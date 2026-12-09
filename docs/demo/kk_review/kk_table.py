@@ -180,7 +180,7 @@ def render_summary(records: list[dict], source: str = "") -> str:
     bad = [r for r in checked if verdicts[r[C_ID]] in ("коряво", "ошибка")]
     types = Counter(t for r in bad for t in split_types(r[C_TYPE]))
     if types:
-        out += ["Метки «Тип проблемы», поставленные проверяющим:", "",
+        out += ["Метки «Тип проблемы», поставленные носителем языка:", "",
                 "| Тип проблемы | Записей |", "| --- | --- |"]
         out += [f"| {md_cell(t)} | {k} |" for t, k in types.most_common()]
         out.append("")
