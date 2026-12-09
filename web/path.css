@@ -13,21 +13,30 @@
   content: ""; position: absolute; top: 10px; left: calc(-50% + 14px); right: calc(50% + 14px);
   border-top: 1.5px solid var(--ink-soft);
 }
-.jp-node.jp-miss + .jp-node::before, .jp-node + .jp-node.jp-miss::before { border-top: 1.5px dashed var(--muted); }
+.jp-node.jp-open + .jp-node::before, .jp-node + .jp-node.jp-open::before { border-top: 1.5px dashed var(--muted); }
+/* значок узла: решена — залитый кружок с ✓; не решена/пропущена — кружок с ×; прервана — пустой пунктир */
 .jp-dot {
   width: 22px; height: 22px; flex: none; box-sizing: border-box; border-radius: 50%;
-  border: 1.5px solid var(--ink); background: var(--paper);
+  display: inline-grid; place-items: center; font-size: 13px; font-weight: 700; line-height: 1;
+  border: 1.5px solid var(--ink-soft); background: var(--paper); color: var(--ink-soft);
 }
-.jp-first .jp-dot { border-color: transparent; background: radial-gradient(circle, var(--pen) 0 6px, transparent 6.5px); }
-.jp-miss .jp-dot { border: 1.5px dashed var(--muted); }
-.jp-last .jp-dot { border-color: var(--pen-line); border-width: 2px; }
-.jp-first.jp-last .jp-dot { border-color: var(--pen-line); background: radial-gradient(circle, var(--pen) 0 5px, var(--paper) 5.5px); }
+.jp-ok .jp-dot { border-color: var(--ink); background: var(--ink); color: var(--paper); }
+.jp-miss .jp-dot { border-color: var(--muted); color: var(--ink-soft); font-size: 15px; font-weight: 500; }
+.jp-open .jp-dot { border: 1.5px dashed var(--muted); }
+/* легенда под линией: одна строка значков с подписью */
+.jpath-legend {
+  display: flex; flex-wrap: wrap; justify-content: center; gap: .3rem 1.1rem; margin: .9rem 0 0;
+  font-size: max(12px, .72rem); line-height: 1.3; color: var(--muted);
+}
+.jpl-item { display: inline-flex; align-items: center; gap: .4rem; white-space: nowrap; }
+.jpl-item .jp-dot { width: 16px; height: 16px; font-size: 10px; border-width: 1.25px; }
+.jpl-item.jp-miss .jp-dot { font-size: 12px; }
 .jp-text { display: flex; flex-direction: column; gap: .1rem; margin-top: .45rem; max-width: 100%; }
 .jp-topic {
   font-size: .78rem; line-height: 1.3; color: var(--ink); overflow-wrap: anywhere;
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
-.jp-miss .jp-topic { color: var(--muted); }
+.jp-miss .jp-topic, .jp-open .jp-topic { color: var(--muted); }
 .jp-att { font-size: .7rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 /* полная подпись: для диктора всегда, на экране — при наведении и фокусе */
 .jp-tip { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -52,10 +61,11 @@
   .jp-node:not(:last-child)::after {
     content: ""; position: absolute; left: 10.25px; top: 26px; bottom: 4px; border-left: 1.5px solid var(--ink-soft);
   }
-  .jp-node.jp-miss:not(:last-child)::after, .jp-node:has(+ .jp-miss)::after { border-left: 1.5px dashed var(--muted); }
+  .jp-node.jp-open:not(:last-child)::after, .jp-node:has(+ .jp-open)::after { border-left: 1.5px dashed var(--muted); }
   .jp-text { margin-top: .1rem; }
   .jp-topic { -webkit-line-clamp: 3; }
   .jpath.is-dense .jp-topic { display: -webkit-box; }
+  .jpath-legend { justify-content: flex-start; gap: .3rem .9rem; }
   .jp-node:hover .jp-tip, .jp-node:focus .jp-tip,
   .jp-node:first-child:hover .jp-tip, .jp-node:first-child:focus .jp-tip,
   .jp-node:last-child:not(:first-child):hover .jp-tip, .jp-node:last-child:not(:first-child):focus .jp-tip {
@@ -65,6 +75,7 @@
 @media print {
   .jp-tip { display: none; }
   .jp-node + .jp-node::before { border-top-color: #000; }
+  .jp-ok .jp-dot { border-color: #000; background: #000; color: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
 
 /* v2: путь — во всю ширину, в такой же карточке, как блоки ниже; фокус только на узле; подсказка — тихая карточка */

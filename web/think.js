@@ -24,13 +24,15 @@
   const TYPING = "form.retry input, form.thought:not(.reply-form) input, textarea.need-thought";
 
   const NS = "http://www.w3.org/2000/svg";
-  function ring(totalMs, passedMs) {
+  /* Кольцо идёт в 1,5 px снаружи кнопки (inset −3px, линия 2px): радиус = радиус кнопки + 1,5,
+     тогда скругления совпадают при любом масштабе (и в режиме проектора). */
+  function ring(totalMs, passedMs, btnRadius) {
     const svg = document.createElementNS(NS, "svg");
     svg.setAttribute("class", "think-ring");
     svg.setAttribute("aria-hidden", "true");
     const r = document.createElementNS(NS, "rect");
     r.setAttribute("x", "1.5"); r.setAttribute("y", "1.5");
-    r.setAttribute("rx", "12"); r.setAttribute("pathLength", "100");
+    r.setAttribute("rx", String((btnRadius >= 0 ? btnRadius : 10) + 1.5)); r.setAttribute("pathLength", "100");
     r.style.animationDuration = totalMs + "ms";
     r.style.animationDelay = -passedMs + "ms";
     svg.append(r);
@@ -52,7 +54,7 @@
     live.setAttribute("aria-live", "polite");
     btn.classList.add("think-wait");
     btn.setAttribute("aria-disabled", "true");
-    btn.replaceChildren(label, ring(total, Math.max(0, passed)));
+    btn.replaceChildren(label, ring(total, Math.max(0, passed), parseFloat(getComputedStyle(btn).borderTopLeftRadius)));
     btn.after(live);
     const why = document.createElement("p");
     why.className = "think-why";

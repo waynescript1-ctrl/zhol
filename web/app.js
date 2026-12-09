@@ -43,6 +43,7 @@
     scroll: null,        // где был ученик до перехода к итогу
     exampleWrong: {},    // id примера → его ответ из набора неверный (можно подставить как пример ошибки)
     exampleFilled: null, // значение, подставленное кнопкой «пример ошибки»
+    random: null,        // «Случайная задача»: {id, own} — own: поле оставлено пустым для своего ответа
     similar: null,       // {sampleId, of}: выбрана «похожая задача» к задаче №of
   };
 
@@ -510,6 +511,12 @@
     $("lessonView").hidden = v !== "lesson";
     $("lessonBtn").setAttribute("aria-pressed", String(v === "lesson"));
     $("lessonBtnText").textContent = v === "lesson" ? "← " + t("backToTask") : t("lessonBtn");
+    // подвал — внутри прокручиваемого итога, под листом: на большом экране он не ложится поверх листа
+    const foot = document.querySelector(".site-foot");
+    if (foot) {
+      if (v === "lesson") $("lessonView").append(foot);
+      else if (foot.parentNode !== document.body) document.body.insertBefore(foot, $("onboarding"));
+    }
   }
   function openLesson() {
     if (state.view === "lesson") return;
@@ -558,7 +565,8 @@
     document.querySelectorAll(".lang-switch button").forEach((b) =>
       b.setAttribute("aria-pressed", String(b.dataset.lang === state.ui)));
     $("obGoal").placeholder = t("obGoalPh");
-    $("studentAnswer").placeholder = state.source === "custom" ? t("answerPhCustom") : t("answerPh");
+    $("studentAnswer").placeholder = answerPh();
+    syncRandomNote();
     $("obSubmit").textContent = state.profile ? t("obUpdate") : t("obSave");
     $("profileChip").title = t("profileHint");
     $("profileChip").setAttribute("aria-label", t("profileHint"));
@@ -758,6 +766,7 @@
     if (sheet && !isOpen(sheet.x)) clearSheet(); // прошлый разбор относится к другой задаче
     $("studentAnswer").value = "";
     state.exampleFilled = null;
+    clearRandom();
     showSample();
   });
   $("exampleBtn").addEventListener("click", () => {
@@ -767,6 +776,56 @@
     state.exampleFilled = s.student_answer;
     $("formError").textContent = "";
     $("runBtn").focus();
+  });
+  /* «Случайная задача»: любая задача из списка на языке интерфейса. В двух случаях из трёх —
+     с неверным ответом из набора (как «Подставить пример ошибки»: сервер отдаёт только ответы,
+     которые не совпадают с верным, и это проверено через /demo/check), в одном из трёх — с пустым
+     полем: ученик вписывает свой ответ, можно и верный. Верный ответ в браузер не приходит. */
+  const answerPh = () => state.source === "custom" ? t("answerPhCustom")
+    : state.random && state.random.own ? t("randomOwnPh") : t("answerPh");
+  function syncRandomNote() {
+    const r = state.random, note = $("randomNote");
+    note.hidden = !r || state.source !== "sample";
+    note.textContent = r ? t(r.own ? "randomNoteOwn" : "randomNoteWrong") : "";
+  }
+  function clearRandom() {
+    if (!state.random) return;
+    state.random = null;
+    $("studentAnswer").placeholder = answerPh();
+    syncRandomNote();
+  }
+  async function knownWrong(s) {
+    if (!s.student_answer) return false;
+    const w = state.exampleWrong[s.id];
+    if (w === true || w === false) return w;
+    try {
+      const r = await api("/demo/check", { sample_id: s.id, student_answer: s.student_answer });
+      state.exampleWrong[s.id] = !r.correct;
+      return !r.correct;
+    } catch (e) { return false; }
+  }
+  $("randomBtn").addEventListener("click", async () => {
+    if (state.busy || state.source !== "sample" || (sheet && isOpen(sheet.x)) || !state.samples.length) return;
+    const cur = $("sampleSelect").value;
+    let pool = state.samples.filter((s) => s.language === state.ui && s.id !== cur);
+    if (!pool.length) pool = state.samples.filter((s) => s.id !== cur);
+    if (!pool.length) return;
+    const s = pool[Math.floor(Math.random() * pool.length)];
+    const wrong = await knownWrong(s);
+    if (state.busy || (sheet && isOpen(sheet.x))) return;
+    if (sheet) clearSheet(); // прошлый разбор относится к другой задаче
+    $("sampleSelect").value = s.id;
+    state.picked = true;
+    const own = !wrong || Math.random() < 1 / 3;
+    state.random = { id: s.id, own };
+    $("studentAnswer").value = own ? "" : s.student_answer;
+    state.exampleFilled = own ? null : s.student_answer;
+    $("formError").textContent = "";
+    $("studentAnswer").placeholder = answerPh();
+    showSample();
+    syncRandomNote();
+    if (own) $("studentAnswer").focus({ preventScroll: true });
+    else $("runBtn").focus({ preventScroll: true });
   });
   $("studentAnswer").addEventListener("input", () => {
     if ($("studentAnswer").value.trim() !== state.exampleFilled) state.exampleFilled = null;
@@ -800,7 +859,9 @@
     const lab = document.querySelector("label[for=studentAnswer]");
     lab.dataset.i18n = src === "custom" ? "studentAnswerCustom" : "studentAnswer";
     lab.textContent = t(lab.dataset.i18n);
-    $("studentAnswer").placeholder = src === "custom" ? t("answerPhCustom") : t("answerPh");
+    state.random = null;
+    $("studentAnswer").placeholder = answerPh();
+    syncRandomNote();
     if (!sheet) renderEmpty();
     if (src === "sample") showSample();
     else if (!$("cTask").value.trim()) $("cLang").value = state.ui;
@@ -842,12 +903,13 @@
   function syncForm() {
     const active = !!(sheet && isOpen(sheet.x));
     const customShown = !!(sheet && !sheet.x.sampleId);
-    ["sampleSelect", "studentAnswer", "exampleBtn", "srcSample", "srcCustom", "cSubject", "cLang", "cTask", "cCorrect", "cCorrectShow"]
+    ["sampleSelect", "studentAnswer", "exampleBtn", "randomBtn", "srcSample", "srcCustom", "cSubject", "cLang", "cTask", "cCorrect", "cCorrectShow"]
       .forEach((id) => { $(id).disabled = active || state.busy; });
     // «пример ошибки» — только во вкладке «Из списка» (у задачи учителя нет «типичной ошибки» из набора),
     // только если ответ из набора действительно неверный и только пока задача не в работе
     const s = currentSample();
     $("exampleBtn").hidden = active || state.busy || state.source !== "sample" || !(s && state.exampleWrong[s.id] === true);
+    $("randomBtn").hidden = active || state.busy || state.source !== "sample" || !state.samples.length;
     $("cCorrectBox").hidden = customShown;
     $("cCorrectMask").hidden = !customShown;
     // задача закончена и на листе её конец: главная кнопка там («Следующая задача»), «Разобрать» приглушена
@@ -949,6 +1011,17 @@
 
   function scrollTo(node, block) {
     node.scrollIntoView({ behavior: smooth(), block: block || "nearest" });
+  }
+
+  /* Телефон, первый ответ репетитора после «Разобрать»: плавно к его началу,
+     с запасом на шапку, если она прилипает к верху экрана. */
+  function scrollToAnswer(node) {
+    if (!node) return;
+    const top = document.querySelector(".top");
+    const cs = top ? getComputedStyle(top) : null;
+    const stuck = cs && (cs.position === "sticky" || cs.position === "fixed") ? top.getBoundingClientRect().height : 0;
+    node.style.scrollMarginTop = Math.round(stuck + 12) + "px";
+    node.scrollIntoView({ behavior: smooth(), block: "start" });
   }
 
   /* Показать новое: прокрутить так, чтобы был виден конец (поле ввода),
@@ -1132,11 +1205,38 @@
     if (i === total) { checkEntry(r); sheet.list = null; }
   }
 
-  /* Поля ввода внизу листа — из состояния задачи. */
+  /* «Что вернул сервис (JSON)»: ответ POST /tutor (или /demo/tutor для задачи из списка) без правок.
+     В нём только diagnosis, hint_steps, check_question — верного ответа там нет. Показывается
+     в режиме проектора, под показом (?tour=1) и по ?json=1. */
+  const jsonOn = () => document.documentElement.classList.contains("projector")
+    || ["json", "tour"].some((k) => new URLSearchParams(location.search).get(k) === "1");
+  function jsonBox() {
+    if (!sheet || !sheet.raw || !jsonOn()) return;
+    const L = UI[state.ui];
+    const box = el("details", { class: "json-box" },
+      el("summary", null, L.jsonTitle, el("code", { class: "json-path" }, "POST " + sheet.raw.path)),
+      el("p", { class: "json-note" }, L.jsonNote),
+      el("pre", { class: "json-pre", tabindex: "0" }, JSON.stringify(sheet.raw.body, null, 2)));
+    if (sheet.jsonOpen) box.open = true;
+    box.addEventListener("toggle", () => { if (sheet) sheet.jsonOpen = box.open; });
+    tail("", "json-entry", box);
+  }
+
+  // проектор включили или выключили — блок JSON появляется или убирается сразу
+  new MutationObserver(() => {
+    const on = jsonOn();
+    if (sheet && !state.busy && on !== !!dialog.querySelector(".json-entry")) renderTail();
+  }).observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+
+  /* Поля ввода внизу листа — из состояния задачи; блок JSON (если включён) — последним, под ними. */
   function renderTail() {
     if (state.busy) return; // внизу листа сейчас «Думаю…»
     clearTail();
     if (!sheet) return;
+    renderInputs();
+    jsonBox();
+  }
+  function renderInputs() {
     const x = sheet.x;
     if (pending(x)) { if (sheet.error && isOpen(x)) errorBox(); return; }
     const r = lastTurn(x);
@@ -1372,6 +1472,7 @@
     }
     $("studentAnswer").value = "";
     state.exampleFilled = null;
+    clearRandom();
     const panel = document.querySelector(".task-panel");
     panel.scrollIntoView({ behavior: smooth(), block: "start" });
     (state.source === "sample" ? $("studentAnswer") : $("cTask")).focus({ preventScroll: true });
@@ -1419,6 +1520,7 @@
     showSpan($("waiting"), $("waiting"));
     const t0 = performance.now();
     const req = reqOf(x);
+    s.raw = null;
     try {
       // первый ответ: разбор и проверка вместе (верный сразу — репетитор объясняет почему);
       // новый ответ: сначала быстрая проверка, модель зовём только для неверного
@@ -1433,12 +1535,16 @@
       const ms = Math.round(performance.now() - t0);
       busy(false);
       if (sheet !== s) return;
+      // ответ сервиса как есть — для блока «Что вернул сервис (JSON)» (только в памяти, не в журнале)
+      if (answer) s.raw = { path: req.sampleId ? "/demo/tutor" : "/tutor", body: answer };
       const data = answer && answer.diagnosis
         ? { diagnosis: answer.diagnosis, hint_steps: answer.hint_steps || [], check_question: answer.check_question || "" } : null;
       if (ok) finish(x, solvedStatus(x));
+      const firstTurn = answersOf(x).length === 1;
       addEvent({ k: "res", correct: ok, mode: state.mode, ms, data });
       syncForm();
       focusTail();
+      if (firstTurn && isPhone()) scrollToAnswer(sheet.added);
     } catch (e) {
       busy(false);
       if (sheet !== s) return;
@@ -1483,6 +1589,7 @@
       return;
     }
     const example = state.source === "sample" && state.exampleFilled !== null && req.student === state.exampleFilled;
+    clearRandom();
     const x = startTask(req);
     maskCorrect(true);
     openSheet(x);
