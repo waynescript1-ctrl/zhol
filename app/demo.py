@@ -54,8 +54,10 @@ def clean_answer(text: str) -> str:
     t = _TRAILING_BASE.sub("", t)  # основание системы счисления: 11100111₂ → 11100111
     t = t.translate(str.maketrans("₀₁₂₃₄₅₆₇₈₉", "0123456789"))
     t = _ANSWER_WORD.sub("", t)
-    if "=" in t:  # x = 13, f'(2)=90
-        t = t.rsplit("=", 1)[1]
+    if "=" in t:  # x = 13, f'(2)=90; «35=70» — не ответ, а два числа: не трогаем
+        left, right = t.rsplit("=", 1)
+        if re.search(r"[^\W\d_]", left):
+            t = right
     t = t.strip().lstrip(":：").strip()
     m = _NUMBER_THEN_WORDS.match(t)
     if m:  # 125 ядро, 6 узлов, 0,61 секунд, 70 %
