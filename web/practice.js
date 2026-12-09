@@ -338,6 +338,7 @@
     $('task-empty').hidden = !!x;
     $('feedback').hidden = true;
     state.hintsFor = null;
+    syncMain();
     if (!x) {
       $('task-count').textContent = '';
       return;
@@ -419,7 +420,19 @@
     $('retry').hidden = !!data.correct;
     $('answer').disabled = !!data.correct;
     $('check').disabled = !!data.correct;
+    syncMain();
     (data.correct ? $('next-task') : $('next-hint').hidden ? $('retry') : $('next-hint')).focus();
+  }
+  /* Одна синяя кнопка: после неверного ответа — «Подсказка» (пока есть), затем «Попробовать ещё раз»;
+     «Следующая задача» синяя только после верного ответа. */
+  function syncMain() {
+    const fb = $('feedback');
+    const wrong = !fb.hidden && fb.classList.contains('is-wrong');
+    const main = fb.hidden ? $('check')
+      : !wrong ? $('next-task')
+      : !$('next-hint').hidden ? $('next-hint')
+      : !$('retry').hidden ? $('retry') : $('check');
+    ['check', 'next-hint', 'retry', 'next-task'].forEach((id) => $(id).classList.toggle('primary', $(id) === main));
   }
   function revealHint() {
     if (state.shown < state.hints.length) {
@@ -432,11 +445,13 @@
     $('next-hint').hidden = !more;
     // проверочный вопрос — после последней подсказки
     $('check-q').hidden = more || !$('check-q').textContent;
+    syncMain();
   }
 
   function retry() {
     // разбор и уже открытые подсказки остаются на экране: ученик решает заново, глядя на них
     $('retry').hidden = true;
+    syncMain();
     $('answer').disabled = false;
     $('check').disabled = false;
     $('answer').select();
