@@ -1,7 +1,7 @@
 IMAGE ?= ai-tutor:dev
 PY ?= python3
 
-.PHONY: numbers install bench speed serve docker-build docker-run docker-bench check
+.PHONY: numbers install bench speed serve docker-build docker-run docker-bench check gguf
 
 install:            ## зависимости сервиса
 	$(PY) -m pip install -r requirements.txt
@@ -29,3 +29,11 @@ check:              ## быстрая проверка, что всё на ме�
 
 numbers:            ## проверить, что цифры в README и docs совпадают с docs/numbers.json
 	$(PY) scripts/project_numbers.py --check
+
+MERGED ?= merged
+LLAMA_CPP ?= llama.cpp
+LLAMA_BIN_DIR ?= .
+GGUF_OUT ?= models
+
+gguf:               ## HF merged -> f16 -> imatrix (data/train.csv) -> Q4_0, IQ4_NL, Q4_K_M, Q8_0 в $(GGUF_OUT)
+	$(PY) scripts/build_gguf.py $(MERGED) --out $(GGUF_OUT) --llama-cpp $(LLAMA_CPP) --bin $(LLAMA_BIN_DIR)
