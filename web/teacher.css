@@ -1980,3 +1980,21 @@ body.plan-open {
     width: 100%;
   }
 }
+
+/* ---------- Без процентов и оценок: счёт «N из M», нейтральные ярлыки состояния ---------- */
+.donut .big {
+  font-size: 24px;
+}
+.chip.state,
+.chip.state.ok,
+.chip.state.support {
+  background: var(--chip);
+  color: var(--text);
+  border: 1px solid var(--line);
+}
+.plan-q-shared {
+  margin: 0 0 10px;
+}
+.meter.low > span {
+  background: var(--accent);
+}
