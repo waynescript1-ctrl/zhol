@@ -27,6 +27,8 @@
 
 ## Быстрый старт
 
+**Как проверить:** каждое требование ТЗ с файлом, тестом и командой — [docs/EVALUATION.md](docs/EVALUATION.md); что сделано сверх него — [docs/BEYOND.md](docs/BEYOND.md). Проверка репозитория без модели и Docker: `make verify` ([scripts/verify.sh](scripts/verify.sh)).
+
 Репозиторий: <!--n:repo_url-->[ССЫЛКА]<!--/n-->
 
 ### Без модели (проверить сервис за минуту)

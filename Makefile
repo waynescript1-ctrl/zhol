@@ -3,7 +3,7 @@ PY ?= python3
 # базовый образ только linux/amd64: на Apple Silicon и ARM-Linux сборка и запуск идут через эмуляцию
 DOCKER_PLATFORM ?= linux/amd64
 
-.PHONY: numbers install bench speed serve run-native docker-build docker-run docker-bench check check-image gguf
+.PHONY: numbers install bench speed serve run-native docker-build docker-run docker-bench check check-image gguf verify
 
 install:            ## зависимости сервиса
 	$(PY) -m pip install -r requirements.txt
@@ -45,3 +45,6 @@ GGUF_OUT ?= models
 
 gguf:               ## HF merged -> f16 -> imatrix (data/train.csv) -> Q4_0, IQ4_NL, Q4_K_M, Q8_0 в $(GGUF_OUT)
 	$(PY) scripts/build_gguf.py $(MERGED) --out $(GGUF_OUT) --llama-cpp $(LLAMA_CPP) --bin $(LLAMA_BIN_DIR)
+
+verify:             ## без модели и Docker: тесты, цифры, ссылки в docs, бенч rule на 5 записях, секреты, запреты ТЗ
+	PY=$(PY) bash scripts/verify.sh
