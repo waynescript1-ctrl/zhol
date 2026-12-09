@@ -26,7 +26,7 @@
 |---|---|---|
 | `TARGETS` | `q_proj,k_proj,v_proj,o_proj,gate_proj,up_proj,down_proj` | модули LoRA, рецепт ho1 (без проекций DeltaNet) |
 | `EPOCHS`, `LR`, `RANK` | 2, 2e-4, 32 | как в локальном обучении |
-| `BS`, `GRAD_ACCUM` | 8, 2 | эффективный батч 16, как локально; при CUDA OOM на T4 — `BS = 4`, `GRAD_ACCUM = 4` (тот же эффективный 16) |
+| `BS`, `GRAD_ACCUM` | 4, 4 | эффективный батч 16, как локально (там 8 × 2); bs 8 на T4 падает с CUDA OOM (проверено smoke-прогоном, версия 6) |
 | `TRAIN_CSV`, `EXTRA_CSV` | `data/train.csv`, `None` | `None` — `data/synth/synth_train.csv`, если он есть в коммите, иначе без доп. данных; синтетика: `EXTRA_CSV = 'data/synth/synth_final.csv'` |
 | `QUANT_TYPES` | `q4_0,q8_0` | кванты `build_gguf.py`; Q4_0 становится `model.gguf`, Q8_0 — `model-q8_0.gguf` |
 | `CALIB_N` | 300 | записей калибровки imatrix (как по умолчанию в скрипте; ru и kk поровну, seed 42) |
