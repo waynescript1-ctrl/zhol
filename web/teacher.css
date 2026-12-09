@@ -1162,8 +1162,11 @@ td .meter {
   border-color: var(--line-strong);
 }
 .nav a:focus-visible,
-.back-link:focus-visible {
-  outline-offset: 0;
+.back-link:focus-visible,
+.site-link:focus-visible {
+  /* .nav прокручивается по горизонтали (overflow-x: auto) и обрезает внешнее кольцо сверху и снизу —
+     рисуем его внутри ссылки (с запасом в 1 px: на телефоне ссылка сдвинута на 1 px вниз) */
+  outline-offset: -3px;
 }
 
 /* ---------- Телефон: 360 px ---------- */
