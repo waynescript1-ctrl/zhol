@@ -158,7 +158,7 @@ pause 3
 
 # 6. конвейер данных
 header 6 "Конвейер обучающих разборов" "задачи → модель-учитель → фильтры (формат, длина, утечка, язык, стиль); здесь на заглушке учителя"
-run "python data/synth/check_pipeline.py" "$PY data/synth/check_pipeline.py 2>&1 | grep -E '^(задач|итог:|OK)' | cut -c1-110"
+run "python scripts/course.py build courses/electricity" "$PY scripts/course.py build courses/electricity 2>&1 | cut -c1-110"
 pause 3
 
 # 7. ловушки
