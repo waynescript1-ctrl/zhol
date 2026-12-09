@@ -1,0 +1,30 @@
+/* Экран разбора компактнее: один крупный акцент (вопрос репетитора), остальное — тише и ниже ростом. */
+#page .entry.greet .say { font-size: 1rem; }
+#page .task-body { font-size: 1.08rem; line-height: 1.5; }
+#page .say.soc-q { font-size: 1.14rem; line-height: 1.45; font-weight: 600; }
+#page .steps { font-size: 1.02rem; }
+/* «Подсказка» / «Подумай… N с» — второстепенная кнопка: ниже и без заливки; главное действие — «Проверить» */
+#page .tail.controls .next {
+  min-height: 36px; height: 36px; padding: 0 .9rem; font-size: .86rem; font-weight: 500;
+  background: transparent; color: var(--ink); border: 1px solid var(--line-strong); box-shadow: none;
+}
+#page .tail.controls .next:hover { background: var(--paper-3); }
+#page .tail.controls .next.think-wait { color: var(--muted); }
+#page .soc-count { font-size: .74rem; color: var(--muted); }
+/* новый ответ: поле и кнопка одной высоты 44px */
+#page form.retry input, #page form.retry .primary { min-height: 44px; height: 44px; }
+#page .retry-entry .lead { font-size: .84rem; font-weight: 500; color: var(--ink-soft); }
+#page .quiet-links .link { font-size: .8rem; }
+/* мысль — свёрнута в одну тихую строку */
+#page .thought-more > summary {
+  display: inline-flex; align-items: center; gap: .35rem; cursor: pointer; list-style: none;
+  font-size: .8rem; color: var(--muted); padding: .15rem 0;
+}
+#page .thought-more > summary::-webkit-details-marker { display: none; }
+#page .thought-more > summary::before { content: "+"; font-size: .95rem; line-height: 1; width: .8rem; text-align: center; }
+#page .thought-more[open] > summary::before { content: "−"; }
+#page .thought-more > summary:hover { color: var(--ink); }
+#page .thought-more[open] > form { margin-top: .5rem; }
+#page .thought-more form input, #page .thought-more form .ghost { min-height: 40px; height: 40px; }
+#page .thought-more > summary, #page .thought-more > summary .opt { font-weight: 400; }
+#page .tail.thought-entry-box { margin-top: -.35rem; }

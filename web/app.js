@@ -581,11 +581,10 @@
     chip.replaceChildren();
     if (!state.profile) { chip.hidden = true; return; }
     chip.hidden = false;
-    const toneName = { dos: "Дос", ustaz: "Ұстаз", short: t("toneShortName") }[toneOf()];
     chip.append(el("span", { class: "chip-avatar", "aria-hidden": "true" }, state.profile.name.charAt(0).toUpperCase()));
     chip.append(el("span", { class: "chip-name" }, state.profile.name));
     if (state.profile.group) chip.append(el("span", { class: "chip-meta" }, state.profile.group));
-    chip.append(el("span", { class: "chip-tone" }, toneName));
+    // тон («Дос» / «Ұстаз» / «Кратко») — только в профиле: в шапке без пояснения он непонятен
   }
 
   function setNameError(on) {
@@ -1205,9 +1204,13 @@
     const sendBtn = el("button", { type: "submit", class: "ghost" }, L.send);
     const form = el("form", { class: "thought" }, thought, sendBtn);
     const thoughtErr = fieldError(thoughtErrId);
-    tail("", "thought-entry-box",
-      el("label", { class: "opt-label", for: thoughtId }, L.thoughtLabel, el("span", { class: "opt" }, ` · ${L.optional}`)),
+    // свёрнуто в одну тихую строку: главное действие на экране — новый ответ
+    thought.setAttribute("aria-label", L.thoughtLabel);
+    const more = el("details", { class: "thought-more" },
+      el("summary", { class: "opt-label" }, L.thoughtLabel, el("span", { class: "opt" }, ` · ${L.optional}`)),
       form, thoughtErr);
+    more.addEventListener("toggle", () => { if (more.open) thought.focus(); });
+    tail("", "thought-entry-box", more);
     thought.addEventListener("input", () => { thoughtErr.textContent = ""; thought.removeAttribute("aria-invalid"); });
     form.addEventListener("submit", (e) => {
       e.preventDefault();
