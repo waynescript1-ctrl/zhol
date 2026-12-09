@@ -88,6 +88,7 @@ input:disabled, select:disabled, textarea:disabled { cursor: not-allowed; color:
 
 /* следующая задача */
 .next-task { min-height: 2.8rem; padding: .6rem 1.2rem; }
+.next-row { display: flex; flex-wrap: wrap; gap: .6rem; } /* «Закрепить: похожая задача» рядом со «Следующей задачей» */
 
 /* итог: подробности по каждой задаче */
 .tl-rows { margin: .35rem 0 0; display: flex; flex-direction: column; gap: .15rem; font-size: .92rem; }

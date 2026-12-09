@@ -14,6 +14,15 @@ function ruPlural(n, one, few, many) {
   return many;
 }
 
+/* 1 попытка, 2 попытки, 5 попыток */
+function ruPlural(n, one, few, many) {
+  const a = Math.abs(n) % 100, b = a % 10;
+  if (a > 10 && a < 20) return many;
+  if (b === 1) return one;
+  if (b >= 2 && b <= 4) return few;
+  return many;
+}
+
 window.UI = {
   kk: {
     tagline: "Жауапты айтпайды, жолды көрсетеді",
@@ -189,6 +198,32 @@ window.UI = {
     modeNames: { explain: "Түсіндіру", socrates: "Сократ" },
     tasksN: (n) => `${n} есеп`,
     reportHead: "«Жол» репетиторы — сабақ қорытындысы",
+    /* ұқсас есеп, оқушының жолы, QR, «Ойлан» үзілісі (web/similar.js, path.js, qr.js, think.js) */
+    similarBtn: "Бекіту: ұқсас есеп",
+    similarTag: (n) => `№${n} есепке ұқсас`,
+    sumSimilar: "Бекіту",
+    similarDone: (n) => `ұқсас есеппен бекітті: №${n} есеп шығарылды`,
+    similarOpen: (n, st) => `ұқсас есеп №${n}: ${st}`,
+    pathTitle: "Оқушының жолы",
+    pathAttempts: (n) => `${n} талпыныс`,
+    pathHints: (a, b) => `кеңес: ${a} / ${b}`,
+    qrTitle: "Қорытынды QR-кодта",
+    qrScan: "Телефонмен сканерлеңіз — интернет қажет емес",
+    qrNote: "Кодта: аты, сыныбы, күні және әр есеп бойынша тақырыбы, нәтижесі, талпыныс саны, оқушының түйіні. Дұрыс жауаптар кодта жоқ.",
+    qrShort: "Код оқылуы үшін мәтін қысқартылды.",
+    qrText: "Кодтағы мәтін",
+    qrHead: "Жол · сабақ қорытындысы",
+    qrStatus: {
+      solvedFirst: "✓ бірден", solvedRepeat: "✓ қайталағанда", solvedNoHints: "✓ сұрақтан кейін", solvedAfter: "✓ кеңестен кейін",
+      unsolved: "шығарылмады", skipped: "өткізілді", interrupted: "тоқтатылды", active: "талдануда",
+    },
+    qrAttempts: (n) => `талпыныс ${n}`,
+    qrMore: (n) => `…тағы ${n} есеп`,
+    qrSimilar: "бекіту",
+    thinkWait: (n) => `Ойлан… ${n} с`,
+    thinkLive: (n) => `Келесі кеңес ${n} секундтан кейін ашылады`,
+    thinkReady: "Келесі кеңес дайын",
+    thinkSetting: "Келесі кеңес алдында «Ойлан» үзілісі",
   },
   ru: {
     tagline: "Не говорит ответ, а показывает путь",
@@ -363,6 +398,32 @@ window.UI = {
     modeNames: { explain: "Объяснить", socrates: "Сократ" },
     tasksN: (n) => `${n} ${ruPlural(n, "задача", "задачи", "задач")}`,
     reportHead: "Репетитор «Жол» — итог занятия",
+    /* похожая задача, путь ученика, QR, пауза «Подумай» (web/similar.js, path.js, qr.js, think.js) */
+    similarBtn: "Закрепить: похожая задача",
+    similarTag: (n) => `похожая на №${n}`,
+    sumSimilar: "Закрепление",
+    similarDone: (n) => `закрепил на похожей: задача №${n} решена`,
+    similarOpen: (n, st) => `похожая задача №${n}: ${st}`,
+    pathTitle: "Путь ученика",
+    pathAttempts: (n) => `${n} ${ruPlural(n, "попытка", "попытки", "попыток")}`,
+    pathHints: (a, b) => `подсказок: ${a} из ${b}`,
+    qrTitle: "Итог в QR-коде",
+    qrScan: "Отсканируйте телефоном — интернет не нужен",
+    qrNote: "В коде: имя, класс, дата и по каждой задаче — тема, исход, число попыток и вывод ученика. Верных ответов в коде нет.",
+    qrShort: "Текст сокращён, чтобы код читался.",
+    qrText: "Текст в коде",
+    qrHead: "Жол · итог занятия",
+    qrStatus: {
+      solvedFirst: "✓ с 1-й попытки", solvedRepeat: "✓ при повторе", solvedNoHints: "✓ после вопроса", solvedAfter: "✓ после подсказок",
+      unsolved: "не решена", skipped: "пропущена", interrupted: "прервана", active: "идёт разбор",
+    },
+    qrAttempts: (n) => `попыток ${n}`,
+    qrMore: (n) => `…и ещё задач: ${n}`,
+    qrSimilar: "закрепление",
+    thinkWait: (n) => `Подумай… ${n} с`,
+    thinkLive: (n) => `Подсказка будет доступна через ${n} ${ruPlural(n, "секунду", "секунды", "секунд")}`,
+    thinkReady: "Подсказка доступна",
+    thinkSetting: "Пауза «Подумай» перед следующей подсказкой",
   },
 };
 
