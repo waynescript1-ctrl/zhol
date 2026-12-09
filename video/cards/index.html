@@ -1,0 +1,470 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Жол — кадры видео</title>
+<!--
+  16 кадров по docs/VIDEO_TECH.md, стиль «янтарный терминал», 1080×1080.
+  ?scene=N   — только кадр N (1..16), по кругу
+  ?lang=kk   — казахские подписи там, где они есть (data-kk)
+  ?t=MS      — остановить кадр на моменте MS (для проверки)
+  ?render=1  — без масштабирования и автопроигрывания (так снимает video/render.py)
+  Числа: window.NUMBERS (render.py подставляет docs/numbers.json); null → «[ЦИФРА]».
+-->
+<style>
+:root{--bg:#0c0b08;--amber:#e8d27a;--soft:#cfc08a;--dim:#8a7c46;--line:#5c5230;--glow:rgba(232,210,122,.55)}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#000;overflow:hidden}
+body{display:grid;place-items:center}
+#stage{position:relative;width:1080px;height:1080px;background:var(--bg);color:var(--amber);overflow:hidden;
+  font-family:"Cascadia Mono","Cascadia Code",Consolas,"DejaVu Sans Mono",monospace;transform-origin:center center}
+/* рамка, развёртка, виньетка */
+#stage .br{position:absolute;width:44px;height:44px;border:3px solid var(--line);z-index:5}
+.br.a{left:36px;top:36px;border-right:0;border-bottom:0}.br.b{right:36px;top:36px;border-left:0;border-bottom:0}
+.br.c{left:36px;bottom:36px;border-right:0;border-top:0}.br.d{right:36px;bottom:36px;border-left:0;border-top:0}
+#scan{position:absolute;inset:0;pointer-events:none;z-index:6;
+  background:repeating-linear-gradient(0deg,rgba(0,0,0,.30) 0 2px,transparent 2px 4px)}
+#vig{position:absolute;inset:0;pointer-events:none;z-index:7;
+  background:radial-gradient(ellipse at center,transparent 52%,rgba(0,0,0,.82) 100%)}
+#roll{position:absolute;left:0;right:0;height:180px;z-index:6;pointer-events:none;
+  background:linear-gradient(180deg,transparent,rgba(232,210,122,.035),transparent)}
+#hud{position:absolute;left:96px;right:96px;top:62px;display:flex;justify-content:space-between;z-index:4;
+  font-size:22px;letter-spacing:.14em;color:var(--dim)}
+#foot{position:absolute;left:96px;right:96px;bottom:60px;z-index:4;font-size:21px;color:#a8975a;letter-spacing:.04em}
+/* кадр */
+.scene{position:absolute;inset:0;padding:130px 96px 120px;display:none;flex-direction:column;justify-content:center}
+.scene.on{display:flex}
+.glow{text-shadow:0 0 6px var(--glow),0 0 24px rgba(232,210,122,.22)}
+h1{font-size:68px;line-height:1.12;letter-spacing:.04em;margin:0 0 34px;font-weight:700;text-transform:uppercase;
+  text-shadow:0 0 6px var(--glow),0 0 28px rgba(232,210,122,.25)}
+h1.xl{font-size:84px}
+h2{font-size:38px;margin:0 0 22px;font-weight:600;color:var(--amber);letter-spacing:.03em;text-transform:uppercase}
+.t{font-size:33px;line-height:1.45;color:var(--soft);white-space:pre-wrap;margin:0 0 14px}
+.s{font-size:27px;line-height:1.45;color:var(--soft);white-space:pre-wrap;margin:0 0 10px}
+.d{color:var(--dim)}
+.k{color:var(--amber)}
+.cmd{font-size:30px;line-height:1.4;white-space:pre-wrap;color:var(--amber);margin:0 0 16px}
+.box{border:2px solid var(--line);padding:26px 30px;margin:10px 0 18px;box-shadow:inset 0 0 26px rgba(232,210,122,.06)}
+.lab{font-size:22px;letter-spacing:.14em;color:var(--dim);text-transform:uppercase;margin-bottom:10px}
+.big{font-size:150px;font-weight:700;line-height:1;text-shadow:0 0 12px var(--glow),0 0 50px rgba(232,210,122,.3)}
+.row{display:flex;align-items:center;gap:36px}
+.ico{flex:none;filter:drop-shadow(0 0 6px rgba(232,210,122,.7)) drop-shadow(0 0 18px rgba(232,210,122,.25))}
+.ico *{fill:none;stroke:var(--amber);stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+.ico .f{fill:var(--amber);stroke:none}
+.ico text{fill:var(--amber);stroke:none;font-family:inherit;font-weight:700}
+.cards{display:grid;grid-template-columns:1fr 1fr 1fr;gap:22px;margin-top:16px}
+.cards .box{margin:0;min-height:170px}
+.pair{display:grid;grid-template-columns:330px 1fr;align-items:baseline;font-size:34px;margin:10px 0}
+.pair .v{font-size:46px;font-weight:700;text-shadow:0 0 8px var(--glow)}
+.chain{display:flex;flex-wrap:wrap;gap:14px 10px;font-size:30px;align-items:center;margin:12px 0 20px}
+.chain b{border:2px solid var(--line);padding:8px 16px;font-weight:600}
+.hl{background:rgba(232,210,122,.12);outline:2px solid rgba(232,210,122,.35)}
+/* печать и курсор: невидимый хвост держит раскладку */
+.rest{visibility:hidden}
+.cur{display:inline-block;width:.6em;margin-right:-.6em;height:1.05em;vertical-align:-.15em;background:var(--amber);
+  box-shadow:0 0 10px var(--glow)}
+.big.mid{font-size:104px;margin:6px 0}
+.dense h2{font-size:32px;margin-bottom:14px}.dense .t{font-size:28px;margin-bottom:8px}.dense .s{font-size:25px;margin-bottom:6px}
+.dense .box{padding:18px 24px;margin:8px 0 12px}.dense .lab{margin:6px 0 4px}.dense h1{font-size:60px}
+.tick{display:inline-block;width:1.4em;color:var(--amber)}
+</style></head><body>
+<div id="stage">
+ <i class="br a"></i><i class="br b"></i><i class="br c"></i><i class="br d"></i>
+ <div id="hud"><span id="hudL">ЖОЛ // 01/16</span><span id="hudR">OFFLINE · CPU</span></div>
+
+ <!-- 1 -->
+ <section class="scene" data-dur="8000" data-foot="data/check.csv · id 2">
+  <svg class="ico" width="250" height="200" viewBox="0 0 250 200" data-fx="draw" data-at="0" data-dur="1100">
+   <rect pathLength="1" x="45" y="40" width="160" height="105" rx="6"/>
+   <path pathLength="1" d="M20 160 H230 L215 178 H35 Z"/>
+   <path pathLength="1" d="M95 92 a42 42 0 0 1 60 0"/><path pathLength="1" d="M108 106 a24 24 0 0 1 34 0"/>
+   <circle class="f" cx="125" cy="120" r="5"/>
+   <path pathLength="1" d="M78 60 L172 132"/>
+  </svg>
+  <div style="height:40px"></div>
+  <h1 data-fx="type" data-at="900" data-cps="22" data-kk="Қате жасадың.">Ошибся.</h1>
+  <h1 data-fx="type" data-at="2200" data-cps="22" data-kk="Репетитор жоқ.">Репетитора нет.</h1>
+  <h1 data-fx="type" data-at="3500" data-cps="22" data-kk="Интернет жоқ.">Интернета нет.</h1>
+  <p class="s d" data-fx="type" data-at="5000" data-cps="45">f′(2), f(x) = (5x − 1)^2   ответ ученика: 18</p>
+ </section>
+
+ <!-- 2 -->
+ <section class="scene" data-dur="8000" data-foot="README.md · JSON ответа · пример: data/check.csv · id 2">
+  <h1 class="xl" data-fx="scr" data-at="0" data-dur="800">Не ответ, а путь</h1>
+  <p class="t" data-fx="type" data-at="900" data-cps="30">ошибка → шаги → вопрос</p>
+  <div class="box">
+   <p class="s" data-fx="type" data-at="2000" data-cps="70" data-hl="2000">"diagnosis": "Ты продифференцировал внешнюю степень, но не умножил на производную внутренней функции."</p>
+   <p class="s" data-fx="type" data-at="3900" data-cps="70" data-hl="3900">"hint_steps": ["Это сложная функция: внешняя — степень, внутренняя — линейная", …]</p>
+   <p class="s" data-fx="type" data-at="5500" data-cps="70" data-hl="5500">"check_question": "Чему равна производная (2x)² по твоей формуле и если сначала раскрыть скобки?"</p>
+  </div>
+ </section>
+
+ <!-- 3 -->
+ <section class="scene dense" data-dur="18000" data-foot="эталон: data/check.csv · id 30 · в ролике — ответ модели">
+  <h2 data-fx="scr" data-at="0">Живой разбор · математика · ru</h2>
+  <div class="box">
+   <div class="lab">задача</div>
+   <p class="s" data-fx="type" data-at="500" data-cps="55">log₂(x − 8) + log₂(x − 10) = 3</p>
+   <p class="s d" data-fx="type" data-at="1300" data-cps="45">ответ ученика: 6; 12</p>
+  </div>
+  <p class="s d"><span data-fx="type" data-at="2300" data-cps="40">&gt; репетитор думает… </span><b class="k" data-fx="num" data-key="latency_mean_ours" data-at="3000"></b><span class="d" data-fx="fade" data-at="3400"> с</span></p>
+  <div class="box">
+   <div class="lab" data-fx="fade" data-at="4200">в чём ошибка</div>
+   <p class="t" data-fx="type" data-at="4400" data-cps="40">Ты решил квадратное уравнение, но не проверил область допустимых значений: один из корней посторонний.</p>
+   <div class="lab" data-fx="fade" data-at="8200">подсказки</div>
+   <p class="s" data-fx="type" data-at="8400" data-cps="45">1. Аргумент логарифма должен быть строго больше нуля</p>
+   <p class="s" data-fx="type" data-at="10000" data-cps="45">2. Запиши ОДЗ: оба выражения x − 8 и x − 10 положительны</p>
+   <p class="s" data-fx="type" data-at="11800" data-cps="45">3. Проверь каждый найденный корень по ОДЗ и отбрось лишний</p>
+  </div>
+  <p class="t k glow" data-fx="type" data-at="14000" data-cps="35">? Можно ли вычислить log₂ от отрицательного числа?</p>
+ </section>
+
+ <!-- 4 -->
+ <section class="scene dense" data-dur="16000" data-foot="эталонный разбор: data/check.csv · id 4 · kk">
+  <div class="row">
+   <svg class="ico" width="190" height="130" viewBox="0 0 190 130" data-fx="draw" data-at="0" data-dur="900">
+    <path pathLength="1" d="M10 14 H84 V74 H46 L28 92 V74 H10 Z"/><text x="20" y="54" font-size="26">ҚАЗ</text>
+    <path pathLength="1" d="M106 40 H180 V100 H162 V118 L144 100 H106 Z"/><text x="116" y="80" font-size="26">РУС</text>
+   </svg>
+   <div><h1 style="margin:0" data-fx="scr" data-at="200">Физика · қазақша</h1>
+   <p class="t d" style="margin:6px 0 0" data-fx="type" data-at="1100" data-cps="35">разбор на языке задачи</p></div>
+  </div>
+  <div class="box" style="margin-top:30px">
+   <p class="s" data-fx="type" data-at="2200" data-cps="60">Зат фокус аралығы 15 см жинағыш линзадан 58 см қашықтықта тұр. Кескін қай қашықтықта?</p>
+   <p class="s d" data-fx="type" data-at="4000" data-cps="45">оқушы жауабы: 11,9</p>
+  </div>
+  <div class="box">
+   <div class="lab" data-fx="fade" data-at="5000">Қате неде</div>
+   <p class="t" data-fx="type" data-at="5200" data-cps="40">Сен 1/F пен 1/d-ны қостың, ал жұқа линза формуласы бойынша 1/f = 1/F − 1/d.</p>
+   <div class="lab" data-fx="fade" data-at="8300">Кеңестер</div>
+   <p class="s" data-fx="type" data-at="8500" data-cps="45">1. Жұқа линза формуласы: 1/F = 1/d + 1/f</p>
+   <p class="s" data-fx="type" data-at="9800" data-cps="45">2. 1/f-ті 1/F және 1/d арқылы өрнекте</p>
+   <div class="lab" data-fx="fade" data-at="11200">Өзіңді тексер</div>
+   <p class="s k" data-fx="type" data-at="11400" data-cps="45">Фокустан әрі тұрған заттың нақты кескіні линзаға фокустан жақын бола ма?</p>
+  </div>
+ </section>
+
+ <!-- 5 -->
+ <section class="scene" data-dur="10000" data-foot="эталонные подсказки: data/check.csv · id 56">
+  <h1 data-fx="scr" data-at="0" data-kk="Бір кеңес, бір қадам">Сократ: подсказка за подсказкой</h1>
+  <p class="s d" data-fx="type" data-at="900" data-cps="60">Массовая доля Fe в Fe₂O₃ (M = 160 г/моль)? Ответ ученика: 35</p>
+  <div class="box">
+   <p class="s" data-fx="type" data-at="2300" data-cps="45">[ Подсказка ]  Массовая доля: ω = n·Ar(элемента)/M(вещества)</p>
+   <p class="s" data-fx="type" data-at="4700" data-cps="45">[ Ещё подсказка ]  Посчитай, сколько атомов Fe в формуле Fe₂O₃</p>
+   <p class="s" data-fx="type" data-at="7100" data-cps="45">[ Ещё подсказка ]  Умножь атомную массу на число атомов и раздели на молярную массу</p>
+  </div>
+ </section>
+
+ <!-- 6 -->
+ <section class="scene" data-dur="12000" data-foot="app/leak.py · leaks_answer · примеры из описания модуля">
+  <div class="row">
+   <svg class="ico" width="170" height="190" viewBox="0 0 170 190" data-fx="draw" data-at="0" data-dur="1000">
+    <path pathLength="1" d="M85 10 L150 34 V90 C150 132 122 160 85 178 C48 160 20 132 20 90 V34 Z"/>
+    <path pathLength="1" d="M85 44 L74 78 L92 96 L80 132"/>
+    <path pathLength="1" d="M118 120 C128 134 136 140 136 150 a10 10 0 0 1 -20 0 C116 140 112 134 118 120 Z"/>
+   </svg>
+   <h1 style="margin:0" data-fx="scr" data-at="200">Защита 1: утечка ответа</h1>
+  </div>
+  <p class="t d" style="margin-top:26px" data-fx="type" data-at="1300" data-cps="40">верный ответ ищется в любой записи:</p>
+  <div class="box">
+   <p class="s" data-fx="type" data-at="2300" data-cps="40">0,61  /  0.610</p>
+   <p class="s" data-fx="type" data-at="3300" data-cps="40">−512  /  минус 512</p>
+   <p class="s" data-fx="type" data-at="4300" data-cps="40">7/12 ≈ 0,583  /  «семь двенадцатых»</p>
+   <p class="s" data-fx="type" data-at="5500" data-cps="40">10 м/с  =  «36 км/ч»</p>
+   <p class="s k" data-fx="type" data-at="6700" data-cps="40">нашли → маскируем или отбрасываем шаг</p>
+  </div>
+  <div class="pair"><span class="d" data-fx="type" data-at="8300" data-cps="40">утечек:</span><b class="v" data-fx="num" data-key="leak_rate_ours" data-at="9000"></b></div>
+ </section>
+
+ <!-- 7 -->
+ <section class="scene" data-dur="8000" data-foot="app/tutor.py · app/kk_fix.py · tests/traps/">
+  <h1 style="margin:0" data-fx="scr" data-at="0">Защита 2: язык</h1>
+  <h1 data-fx="scr" data-at="400">Защита 3: формат</h1>
+  <div class="cards">
+   <div class="box" data-fx="fade" data-at="1200"><div class="lab">01</div><p class="s">язык по полям</p></div>
+   <div class="box" data-fx="fade" data-at="1800"><div class="lab">02</div><p class="s">JSON по схеме</p></div>
+   <div class="box" data-fx="fade" data-at="2400"><div class="lab">03</div><p class="s">запасной ответ</p></div>
+  </div>
+  <p class="t k glow" style="margin-top:34px" data-fx="type" data-at="3300" data-cps="35">всегда 200 и корректный JSON</p>
+  <div class="pair"><span class="d" data-fx="type" data-at="5000" data-cps="40">JSON:</span><b class="v" data-fx="num" data-key="json_ok_ours" data-at="5500"></b></div>
+ </section>
+
+ <!-- 8 -->
+ <section class="scene" data-dur="12000" data-foot="make speed · bench/speed.py">
+  <div class="row">
+   <svg class="ico" width="180" height="180" viewBox="0 0 180 180" data-fx="draw" data-at="0" data-dur="1000">
+    <circle pathLength="1" cx="100" cy="95" r="66"/><path pathLength="1" d="M100 95 V55"/><path pathLength="1" d="M100 95 L130 112"/>
+    <path pathLength="1" d="M88 18 H112"/><path pathLength="1" d="M100 18 V29"/>
+    <path pathLength="1" d="M8 70 H28"/><path pathLength="1" d="M2 95 H26"/><path pathLength="1" d="M8 120 H28"/>
+   </svg>
+   <h1 style="margin:0" data-fx="scr" data-at="200">Слабый ПК: 4 ядра, 8 ГБ</h1>
+  </div>
+  <p class="t" style="margin-top:30px" data-fx="type" data-at="1400" data-cps="35">квант Q4_0 + imatrix</p>
+  <div class="box">
+   <div class="lab" data-fx="fade" data-at="2800">ток/с · было → стало</div>
+   <div class="big mid"><span data-fx="num" data-key="tps_base" data-at="3200"></span></div>
+   <div class="big mid"><span class="d" data-fx="fade" data-at="4400">→ </span><span data-fx="num" data-key="tps_ours" data-at="5000"></span></div>
+  </div>
+  <p class="s d" data-fx="type" data-at="7500" data-cps="40">обычный процессор, без видеокарты</p>
+ </section>
+
+ <!-- 9 -->
+ <section class="scene" data-dur="8000" data-foot="scripts/build_gguf.py · make gguf">
+  <h1 data-fx="scr" data-at="0">Квантование по тексту сервиса</h1>
+  <div class="chain">
+   <b data-fx="fade" data-at="900">f16</b><span data-fx="fade" data-at="1300">→</span>
+   <b data-fx="fade" data-at="1700">imatrix</b><span data-fx="fade" data-at="2100">→</span>
+   <b class="hl" data-fx="fade" data-at="2500">Q4_0</b>
+  </div>
+  <p class="t" data-fx="type" data-at="3200" data-cps="35">imatrix на ru и kk поровну</p>
+  <p class="cmd" data-fx="type" data-at="5200" data-cps="25">$ make gguf</p>
+ </section>
+
+ <!-- 10 -->
+ <section class="scene" data-dur="15000" data-foot="web/teacher.html · web/teacher.demo.csv">
+  <div class="row">
+   <svg class="ico" width="200" height="170" viewBox="0 0 200 170" data-fx="draw" data-at="0" data-dur="1200">
+    <circle pathLength="1" cx="40" cy="38" r="15"/><path pathLength="1" d="M14 80 a26 22 0 0 1 52 0"/>
+    <circle pathLength="1" cx="100" cy="38" r="15"/><path pathLength="1" d="M74 80 a26 22 0 0 1 52 0"/>
+    <circle pathLength="1" cx="160" cy="38" r="15"/><path pathLength="1" d="M134 80 a26 22 0 0 1 52 0"/>
+    <circle pathLength="1" cx="40" cy="108" r="15"/><path pathLength="1" d="M14 150 a26 22 0 0 1 52 0"/>
+    <circle pathLength="1" cx="100" cy="108" r="15"/><path pathLength="1" d="M74 150 a26 22 0 0 1 52 0"/>
+    <rect pathLength="1" x="134" y="94" width="52" height="58" rx="4"/><path pathLength="1" d="M160 106 V130"/><circle class="f" cx="160" cy="142" r="4"/>
+   </svg>
+   <h1 style="margin:0" data-fx="scr" data-at="200" data-kk="Мұғалімге: кімге көмек керек">Кабинет учителя</h1>
+  </div>
+  <div class="box" style="margin-top:30px">
+   <p class="t" data-fx="type" data-at="1600" data-cps="40">&gt; таблица класса → кто справляется</p>
+   <p class="t" data-fx="type" data-at="3800" data-cps="40">&gt; пометка «Нужна поддержка»</p>
+   <p class="t" data-fx="type" data-at="6000" data-cps="40">&gt; карточка ученика: разбор каждой записи</p>
+   <p class="t k glow" data-fx="type" data-at="8800" data-cps="40">&gt; верного ответа в карточке нет</p>
+  </div>
+  <p class="s d" data-fx="type" data-at="11000" data-cps="45">пример класса: 5 учеников, 15 записей</p>
+ </section>
+
+ <!-- 11 -->
+ <section class="scene" data-dur="8000" data-foot="POST /class/check · docs/CLASS_MODE.md">
+  <h1 data-fx="scr" data-at="0">Один запрос — весь класс</h1>
+  <div class="box">
+   <p class="cmd" data-fx="type" data-at="900" data-cps="45">$ curl -X POST .../class/check \
+    --data-binary @web/teacher.demo.csv</p>
+   <p class="s d" data-fx="type" data-at="3300" data-cps="45">→ "needs_help": [ … ]</p>
+  </div>
+  <p class="t k glow" data-fx="type" data-at="4800" data-cps="35">отчёт CSV → Excel двойным щелчком</p>
+ </section>
+
+ <!-- 12 -->
+ <section class="scene" data-dur="12000" data-foot="scripts/course.py · courses/electricity/ (168 задач: 84 ru + 84 kk)">
+  <div class="row">
+   <svg class="ico" width="170" height="170" viewBox="0 0 170 170" data-fx="draw" data-at="0" data-dur="1100">
+    <path pathLength="1" d="M85 14 L156 50 V122 L85 158 L14 122 V50 Z"/><path pathLength="1" d="M14 50 L85 86 L156 50"/>
+    <path pathLength="1" d="M85 86 V158"/><path pathLength="1" d="M50 32 L120 68 V96"/>
+   </svg>
+   <h1 style="margin:0" data-fx="scr" data-at="200">Учебный пакет одной командой</h1>
+  </div>
+  <p class="cmd" style="margin-top:28px" data-fx="type" data-at="1400" data-cps="40">$ python scripts/course.py build courses/electricity</p>
+  <div class="chain">
+   <b data-fx="fade" data-at="3600">пакет</b><span data-fx="fade" data-at="3900">→</span>
+   <b data-fx="fade" data-at="4200">учитель</b><span data-fx="fade" data-at="4500">→</span>
+   <b data-fx="fade" data-at="4800">фильтры</b><span data-fx="fade" data-at="5100">→</span>
+   <b data-fx="fade" data-at="5400">обучение</b><span data-fx="fade" data-at="5700">→</span>
+   <b class="hl" data-fx="fade" data-at="6000">бенч на отложенных</b>
+  </div>
+  <p class="s" data-fx="type" data-at="7200" data-cps="45">фильтры: формат · длина · утечка · язык · стиль</p>
+ </section>
+
+ <!-- 13 -->
+ <section class="scene" data-dur="12000" data-foot="make verify · scripts/verify.sh">
+  <div class="row">
+   <svg class="ico" width="160" height="170" viewBox="0 0 160 170" data-fx="draw" data-at="0" data-dur="1200">
+    <rect pathLength="1" x="10" y="14" width="30" height="30" rx="3"/><path pathLength="1" d="M17 29 L24 36 L36 20"/><path pathLength="1" d="M58 29 H150"/>
+    <rect pathLength="1" x="10" y="70" width="30" height="30" rx="3"/><path pathLength="1" d="M17 85 L24 92 L36 76"/><path pathLength="1" d="M58 85 H140"/>
+    <rect pathLength="1" x="10" y="126" width="30" height="30" rx="3"/><path pathLength="1" d="M17 141 L24 148 L36 132"/><path pathLength="1" d="M58 141 H120"/>
+   </svg>
+   <h1 style="margin:0" data-fx="scr" data-at="200">Одна команда — вся проверка</h1>
+  </div>
+  <p class="cmd" style="margin-top:26px" data-fx="type" data-at="1300" data-cps="25">$ make verify</p>
+  <div class="box">
+   <p class="s" data-fx="type" data-at="2300" data-cps="50">1/7 тесты           5/7 секреты в git</p>
+   <p class="s" data-fx="type" data-at="3300" data-cps="50">2/7 цифры           6/7 запреты задания</p>
+   <p class="s" data-fx="type" data-at="4300" data-cps="50">3/7 ссылки в docs   7/7 служебные слова</p>
+   <p class="s" data-fx="type" data-at="5300" data-cps="50">4/7 бенч на rule-бэкенде, 5 записей</p>
+  </div>
+  <p class="t k glow" data-fx="type" data-at="7000" data-cps="35">без модели и без Docker</p>
+  <p class="s d" data-fx="type" data-at="8700" data-cps="45">итог ✓/✗ по каждому пункту</p>
+ </section>
+
+ <!-- 14 -->
+ <section class="scene" data-dur="8000" data-foot="tests/traps/ · 683 passed на коммите ccae37f">
+  <h1 data-fx="scr" data-at="0">Ловушки: плохой ответ, плохой запрос</h1>
+  <p class="cmd" data-fx="type" data-at="900" data-cps="35">$ pytest tests/traps -q</p>
+  <p class="s" data-fx="type" data-at="2000" data-cps="60">................................ [100%]</p>
+  <p class="t k glow" data-fx="type" data-at="2800" data-cps="35">683 passed</p>
+  <div class="pair"><span class="d" data-fx="type" data-at="4200" data-cps="40">отложенные темы:</span><b class="v"><span data-fx="num" data-key="quality_holdout_base" data-at="4800"></span><span class="d" data-fx="fade" data-at="5300"> → </span><span data-fx="num" data-key="quality_holdout_ours" data-at="5600"></span></b></div>
+ </section>
+
+ <!-- 15 -->
+ <section class="scene" data-dur="7000" data-foot="scripts/preflight.py · .github/workflows/tests.yml">
+  <h1 data-fx="scr" data-at="0">Перед показом — preflight</h1>
+  <p class="cmd" data-fx="type" data-at="800" data-cps="35">$ make preflight</p>
+  <p class="t k glow" data-fx="type" data-at="2000" data-cps="30">PREFLIGHT PASS</p>
+  <p class="t" data-fx="type" data-at="3500" data-cps="40">тесты на каждый коммит: workflow Tests</p>
+ </section>
+
+ <!-- 16 -->
+ <section class="scene" data-dur="13000" data-foot="docs/numbers.json">
+  <div data-fx="out" data-at="6600">
+   <h1 data-fx="scr" data-at="0">Было → стало</h1>
+   <div class="pair"><span class="d">утечки</span><b class="v"><span data-fx="num" data-key="leak_rate_base" data-at="600"></span> → <span data-fx="num" data-key="leak_rate_ours" data-at="1000"></span></b></div>
+   <div class="pair"><span class="d">JSON</span><b class="v"><span data-fx="num" data-key="json_ok_base" data-at="1500"></span> → <span data-fx="num" data-key="json_ok_ours" data-at="1900"></span></b></div>
+   <div class="pair"><span class="d">ток/с</span><b class="v"><span data-fx="num" data-key="tps_base" data-at="2400"></span> → <span data-fx="num" data-key="tps_ours" data-at="2800"></span></b></div>
+   <div class="pair"><span class="d">ответ, с</span><b class="v"><span data-fx="num" data-key="latency_mean_base" data-at="3300"></span> → <span data-fx="num" data-key="latency_mean_ours" data-at="3700"></span></b></div>
+  </div>
+  <div data-fx="in" data-at="7000" style="position:absolute;inset:130px 96px 120px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center">
+   <div style="position:relative;width:440px;height:330px">
+   <svg class="ico" width="440" height="330" viewBox="0 0 440 330" data-fx="draw" data-at="7000" data-dur="1600">
+    <path pathLength="1" d="M190 300 C90 290 40 210 50 120 C56 80 72 50 96 28"/>
+    <path pathLength="1" d="M250 300 C350 290 400 210 390 120 C384 80 368 50 344 28"/>
+    <g id="leavesL"></g><g id="leavesR"></g>
+    <path pathLength="1" d="M190 300 L220 314 L250 300"/>
+   </svg>
+   <div class="big" style="position:absolute;left:0;right:0;top:112px;font-size:118px" data-fx="scr" data-at="7600" data-dur="900">1.0</div>
+   </div>
+   <h1 class="xl" style="margin:10px 0 6px" data-fx="scr" data-at="8800">Жол</h1>
+   <p class="t" data-fx="type" data-at="9600" data-cps="30">не ответ, а путь</p>
+   <p class="cmd d"><span data-fx="type" data-at="10800" data-cps="30">$ make serve · </span><span data-fx="num" data-key="repo_url" data-at="11300" data-ph="[ССЫЛКА]"></span></p>
+  </div>
+ </section>
+
+ <div id="foot"></div>
+ <div id="roll"></div><div id="scan"></div><div id="vig"></div>
+</div>
+<script>
+"use strict";
+const Q = new URLSearchParams(location.search);
+const LANG = Q.get("lang") === "kk" ? "kk" : "ru";
+const RENDER = Q.get("render") === "1";
+let NUMBERS = window.NUMBERS;
+if (!NUMBERS) { // открыто через http-сервер из корня репозитория — берём docs/numbers.json
+  try { const x = new XMLHttpRequest(); x.open("GET", "../../docs/numbers.json", false); x.send(); NUMBERS = JSON.parse(x.responseText); }
+  catch (e) { NUMBERS = {}; }
+}
+const G = "ӘҒҚҢӨҰҮҺІЖЩЮЯЁФЫВАПРОЛДЭ#$%&@*+=<>/\\0123456789";
+const stage = document.getElementById("stage");
+const scenes = [...document.querySelectorAll(".scene")];
+const foot = document.getElementById("foot");
+
+// листья венка (кадр 16): эллипсы вдоль двух дуг
+(function leaves(){
+  const mk = (g, mirror) => { for (let i = 0; i < 9; i++) {
+    const k = i / 8, a = Math.PI * (0.62 + 0.62 * k);
+    const x = 220 + Math.cos(a) * 170 * (mirror ? -1 : 1), y = 175 - Math.sin(a) * 150 + 20;
+    const rot = (mirror ? -1 : 1) * (a * 180 / Math.PI - 90 + 40);
+    g.insertAdjacentHTML("beforeend", `<ellipse pathLength="1" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="11" ry="24" transform="rotate(${rot.toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)})"/>`);
+  }};
+  mk(document.getElementById("leavesL"), false); mk(document.getElementById("leavesR"), true);
+})();
+
+// детерминированный «шум» для шифра: один и тот же t даёт один и тот же кадр
+function rnd(a, b, c) { let h = (a * 73856093) ^ (b * 19349663) ^ (c * 83492791); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
+const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+
+function numText(el) {
+  const v = NUMBERS[el.dataset.key];
+  return v === null || v === undefined || v === "" ? (el.dataset.ph || "[ЦИФРА]") : String(v);
+}
+
+// подготовка: запомнить текст каждого эффекта
+scenes.forEach((s, si) => s.querySelectorAll("[data-fx]").forEach((e, ei) => {
+  e._i = ei; e._s = si;
+  const fx = e.dataset.fx;
+  if (fx === "type" || fx === "scr") {
+    if (e.querySelector("[data-fx]")) { e._txt = null; return; } // контейнер с вложенными эффектами — печатаем только свой текст
+    e._txt = LANG === "kk" && e.dataset.kk ? e.dataset.kk : e.textContent.replace(/\n\s+/g, "\n    ");
+  }
+  if (fx === "num") e._txt = numText(e);
+}));
+
+function scramble(e, t, txt, dur) {
+  const k = Math.max(0, Math.min(1, t / dur)), n = txt.length, f = Math.floor(t / 45);
+  let o = "";
+  for (let i = 0; i < n; i++) {
+    const ch = txt[i];
+    o += (ch === " " || ch === "\n" || i < k * n) ? ch : G[Math.floor(rnd(e._s * 97 + e._i, i, f) * G.length)];
+  }
+  e.textContent = t < 0 ? "" : o;
+  e.style.visibility = t < 0 ? "hidden" : "visible";
+}
+
+function render(si, t) {
+  const s = scenes[si];
+  scenes.forEach((x, i) => x.classList.toggle("on", i === si));
+  document.getElementById("hudL").textContent = `ЖОЛ // ${String(si + 1).padStart(2, "0")}/${String(scenes.length).padStart(2, "0")}`;
+  foot.textContent = s.dataset.foot || "";
+  const dur = +s.dataset.dur;
+  // включение/выключение кадра, мерцание люминофора, бегущая полоса
+  const fin = Math.min(1, t / 220), fout = Math.min(1, (dur - t) / 260);
+  const fl = 0.965 + 0.035 * rnd(si, Math.floor(t / 83), 7);
+  stage.style.filter = `brightness(${(Math.min(fin, fout) * fl).toFixed(3)})`;
+  document.getElementById("roll").style.top = (((t / 6) % 1260) - 180) + "px";
+
+  let cursorEl = null, cursorAt = -1;
+  s.querySelectorAll("[data-fx]").forEach(e => {
+    const fx = e.dataset.fx, at = +(e.dataset.at || 0), lt = t - at;
+    if (fx === "type") {
+      if (e._txt === null) return;
+      const cps = +(e.dataset.cps || 40), n = Math.max(0, Math.min(e._txt.length, Math.floor(lt * cps / 1000)));
+      e.innerHTML = lt < 0 ? `<span class="rest">${esc(e._txt)}</span>` : esc(e._txt.slice(0, n)) + `<i class="cur" style="display:none"></i><span class="rest">${esc(e._txt.slice(n))}</span>`;
+      if (lt >= 0 && at >= cursorAt) { cursorAt = at; cursorEl = e; }
+      if (e.dataset.hl) e.classList.toggle("hl", lt >= 0 && lt < 1500);
+    } else if (fx === "scr") {
+      if (e._txt === null) return;
+      scramble(e, lt, e._txt, +(e.dataset.dur || 700));
+    } else if (fx === "num") {
+      const txt = e._txt, m = /^(-?)(\d+(?:[.,]\d+)?)(.*)$/.exec(txt);
+      if (lt < 0) { e.textContent = ""; return; }
+      if (m) { // настоящее число: счётчик с затуханием
+        const k = Math.min(1, lt / 900), ease = 1 - Math.pow(1 - k, 3);
+        const dec = (m[2].split(/[.,]/)[1] || "").length, sep = m[2].includes(",") ? "," : ".";
+        e.textContent = m[1] + (parseFloat(m[2].replace(",", ".")) * ease).toFixed(dec).replace(".", sep) + m[3];
+      } else scramble(e, lt, txt, 600);
+    } else if (fx === "fade") {
+      e.style.opacity = Math.max(0, Math.min(1, lt / 250));
+    } else if (fx === "in") {
+      e.style.opacity = Math.max(0, Math.min(1, lt / 300));
+    } else if (fx === "out") {
+      e.style.opacity = 1 - Math.max(0, Math.min(1, lt / 350));
+    } else if (fx === "draw") {
+      const k = Math.max(0, Math.min(1, lt / +(e.dataset.dur || 1000)));
+      e.querySelectorAll("[pathLength]").forEach((p, j, all) => {
+        const kk = Math.max(0, Math.min(1, k * 1.4 - j / all.length * 0.4));
+        p.style.strokeDasharray = "1 1"; p.style.strokeDashoffset = 1 - kk;
+      });
+      e.querySelectorAll(".f,text").forEach(p => p.style.opacity = k >= 1 ? 1 : 0);
+      e.style.opacity = lt < 0 ? 0 : 1;
+    }
+  });
+  // курсор-блок: на последней начатой строке; печатает — горит, стоит — мигает
+  if (cursorEl) {
+    const c = cursorEl.querySelector(".cur"), cps = +(cursorEl.dataset.cps || 40);
+    const done = (t - cursorAt) * cps / 1000 >= cursorEl._txt.length;
+    c.style.display = (!done || Math.floor(t / 500) % 2 === 0) ? "inline-block" : "none";
+  }
+}
+
+// API для render.py
+window.ZHOL = { count: scenes.length, dur: i => +scenes[i].dataset.dur, seek: (i, t) => render(i, t) };
+
+if (!RENDER) {
+  const fit = () => stage.style.transform = `scale(${Math.min(innerWidth, innerHeight) / 1080})`;
+  fit(); addEventListener("resize", fit);
+  const only = Q.get("scene") ? Math.max(1, Math.min(scenes.length, +Q.get("scene"))) - 1 : -1;
+  const freeze = Q.get("t");
+  let si = only >= 0 ? only : 0, t0 = performance.now();
+  (function loop(now) {
+    if (freeze !== null) { render(si, +freeze); return; }
+    let t = now - t0;
+    if (t >= +scenes[si].dataset.dur) { si = only >= 0 ? only : (si + 1) % scenes.length; t0 = now; t = 0; }
+    render(si, t); requestAnimationFrame(loop);
+  })(performance.now());
+}
+</script>
+</body></html>
