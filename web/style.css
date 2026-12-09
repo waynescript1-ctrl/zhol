@@ -539,6 +539,7 @@ input[type=text]:disabled, select:disabled, textarea:disabled { background-color
 .retry { display: flex; gap: .5rem; max-width: 32rem; margin-top: .5rem; }
 .retry input { flex: 1; min-width: 0; font-size: 1.1rem; font-weight: 550; min-height: 2.75rem; }
 .retry .primary { min-height: 2.75rem; }
+.retry input::placeholder { font-weight: 400; }
 .retry-entry .link { margin-top: .3rem; }
 
 .takeaway-entry .body { padding: .85rem 1.1rem 1rem; background: var(--paper-2); border-radius: var(--radius); }
