@@ -156,10 +156,64 @@ q { quotes: "«" "»" "„" "“"; }
 }
 .brand { display: flex; align-items: center; gap: .7rem; min-width: 0; }
 .brand > div { display: flex; align-items: baseline; gap: .75rem; min-width: 0; }
-.brand-mark {
-  flex: none; width: 1.9rem; height: 1.9rem; display: grid; place-items: center;
-  font-size: 1.05rem; font-weight: 700; line-height: 1; color: var(--desk); background: var(--ink);
-  border-radius: var(--radius-sm);
+.brand-mark {   /* тёмная плашка с маленьким синим облаком внутри */
+  flex: none; width: 2rem; height: 2rem; display: grid; place-items: center;
+  font-size: 1.05rem; font-weight: 700; line-height: 1; color: #FFFFFF; border-radius: var(--radius-ctl);
+  background:
+    radial-gradient(42% 34% at 52% 60%, rgba(150, 190, 255, .9), transparent 75%),
+    radial-gradient(60% 46% at 40% 62%, rgba(37, 99, 235, .95), transparent 78%),
+    radial-gradient(40% 36% at 74% 48%, rgba(59, 130, 246, .8), transparent 78%),
+    #0E0F13;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06);
+}
+.top { box-shadow: 0 1px 0 var(--line), 0 6px 20px -14px rgba(15, 23, 42, .25); border-bottom: 0 !important;
+  -webkit-backdrop-filter: saturate(160%) blur(10px); backdrop-filter: saturate(160%) blur(10px); position: relative; z-index: 3; }
+.teacher-link {   /* пилюля навигации: «Кабинет учителя» */
+  order: -1; display: inline-flex; align-items: center; min-height: 2.25rem; padding: .25rem .8rem;
+  border-radius: var(--radius-ctl); font-size: .84rem; font-weight: 500; color: var(--ink-soft); text-decoration: none; white-space: nowrap;
+}
+.teacher-link:hover { background: var(--paper-3); color: var(--ink); }
+/* главная кнопка «Разобрать» — с треугольником слева */
+#runBtn.primary::before {
+  content: ""; display: inline-block; width: 0; height: 0; margin-right: .5rem; vertical-align: .05em;
+  border-style: solid; border-width: .34em 0 .34em .56em; border-color: transparent transparent transparent currentColor;
+}
+/* подвал: тонкая линия и мелкий серый текст; на одноэкранном столе — только при открытом итоге */
+.site-foot { margin: 0 auto; max-width: 72rem; padding: .9rem 1.5rem 1.4rem; border-top: 1px solid var(--line); }
+.site-foot p { margin: 0; font-size: .74rem; color: var(--muted); }
+@media screen and (min-width: 801px) and (min-height: 600px) {
+  .site-foot { display: none; }
+  body:has(#lessonView:not([hidden])) .site-foot { display: block; }
+}
+/* итог занятия и итог класса: шапка листа — тёмный баннер с синим облаком и кикером «// …» */
+@media screen {
+  .lesson-head {
+    position: relative; isolation: isolate; overflow: hidden; flex-direction: column; justify-content: center;
+    margin: -.5rem -1rem 1.1rem; padding: 2rem 1.5rem 1.4rem; border-radius: var(--radius-xl);
+    background: var(--hero); color: #FFFFFF; text-align: center; box-shadow: var(--shadow-3);
+  }
+  .lesson-head::after {
+    content: ""; position: absolute; z-index: -1; left: 50%; top: 42%; width: 68%; height: 120%;
+    transform: translate(-50%, -50%) rotate(-4deg); filter: blur(22px); opacity: .85;
+    background:
+    radial-gradient(40% 32% at 50% 48%, rgba(170, 205, 255, .95), transparent 72%),
+    radial-gradient(44% 40% at 36% 58%, rgba(59, 130, 246, 1), transparent 72%),
+    radial-gradient(40% 34% at 66% 40%, rgba(37, 99, 235, 1), transparent 72%),
+    radial-gradient(30% 26% at 86% 62%, rgba(29, 78, 216, .9), transparent 75%),
+    radial-gradient(30% 28% at 14% 42%, rgba(30, 64, 175, .85), transparent 75%);
+  }
+  .lesson-head::before {
+    content: "// итог занятия"; content: "// итог занятия" / "";
+    font-family: var(--mono); font-size: .66rem; letter-spacing: .06em; color: rgba(255, 255, 255, .62);
+  }
+  :root[lang="kk"] .lesson-head::before { content: "// сабақ қорытындысы"; content: "// сабақ қорытындысы" / ""; }
+  .class-sheet .lesson-head::before { content: "// итог класса"; content: "// итог класса" / ""; }
+  :root[lang="kk"] .class-sheet .lesson-head::before { content: "// сынып қорытындысы"; content: "// сынып қорытындысы" / ""; }
+  .lesson-head h2 { color: #FFFFFF; font-size: 1.9rem !important; font-weight: 700 !important; letter-spacing: -.03em; text-shadow: 0 2px 16px rgba(8, 20, 60, .35); }
+  .lesson-head .lesson-actions { justify-content: center; }
+  .lesson-head .ghost { background: rgba(255, 255, 255, .08); border-color: rgba(255, 255, 255, .18); color: #FFFFFF; }
+  .lesson-head .ghost:hover:not(:disabled) { background: rgba(255, 255, 255, .14); }
+  .lesson-head .ghost:disabled { background: rgba(255, 255, 255, .04); color: rgba(255, 255, 255, .62); }
 }
 .brand-name { font-size: 1.08rem; font-weight: 650; letter-spacing: -.015em; line-height: 1.2; }
 .brand-sub { font-size: .76rem; color: var(--muted); white-space: nowrap; }
@@ -677,6 +731,9 @@ dialog::backdrop { background: rgba(10, 10, 11, .45); }
   .top .profile-chip .chip-meta, .top .profile-chip .chip-tone { display: none; }
   .top .lesson-btn { order: 5; margin-left: auto; }
   .brand-sub { display: none; }
+  .teacher-link { display: none; }
+  .lesson-head { margin: -.25rem -.25rem 1rem; padding: 1.6rem 1rem 1.1rem; }
+  .lesson-head h2 { font-size: 1.5rem !important; }
 
   .layout { grid-template-columns: minmax(0, 1fr); padding: .75rem .6rem 1.25rem; gap: .75rem; }   /* длинное слово не распирает страницу */
   .side { display: contents; }
