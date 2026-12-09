@@ -983,11 +983,6 @@
     if (r.mode === "socrates") add("?", "soc", takeStamp(), el("p", { class: "say soc-q", lang }, sheet.own > 1 && p.socAgain ? p.socAgain : p.socOpen));
     else explainBlock(r, false, takeStamp());
   }
-  function pendingText(x, r) {
-    const i = x.log.indexOf(r);
-    for (let j = i - 1; j >= 0; j--) if (x.log[j].k === "ans") return x.log[j].text;
-    return "";
-  }
 
   /* Разбор уже начинается со своей подводки с двоеточием («Жауабың дұрыс емес: …») —
      тогда своя подводка не нужна, иначе два двоеточия подряд. */
