@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Жол — питч</title>
+<link rel="icon" href="data:,">
+<style>
+/* Тот же стиль, что у интерфейса web/: тетрадь в клетку, синие чернила,
+   красная линия полей, жёлтый маркер. Только системные шрифты, без сети. */
+:root {
+  --desk: #E9EEF2;
+  --paper: #FCFDFB;
+  --grid: #E1E8F0;
+  --ink: #1B2A47;
+  --ink-soft: #4C5A73;
+  --pen: #2B4BB0;
+  --margin: #C2363B;
+  --ok: #1D7149;
+  --marker: #FFF1A8;
+  --line: #C9D3DE;
+  --sans: "Segoe UI", system-ui, -apple-system, Roboto, "Noto Sans", Arial, sans-serif;
+  --serif: Cambria, Georgia, "Noto Serif", "PT Serif", "Times New Roman", serif;
+  --mono: ui-monospace, Menlo, Consolas, "Liberation Mono", monospace;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  background: var(--desk); color: var(--ink); font-family: var(--sans);
+  overflow: hidden;
+}
+
+/* Сцена 1280×720 масштабируется целиком под окно — вёрстка внутри не плывёт. */
+#stage {
+  position: absolute; left: 50%; top: 50%;
+  width: 1280px; height: 720px;
+  transform-origin: 0 0;
+}
+.slide {
+  position: absolute; inset: 0;
+  background-color: var(--paper);
+  background-image:
+    linear-gradient(var(--grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 32px 32px;
+  box-shadow: 0 10px 40px rgba(27, 42, 71, .18);
+  padding: 64px 80px 56px 150px;
+  display: none; flex-direction: column;
+}
+.slide.on { display: flex; }
+/* красная линия полей */
+.slide::before {
+  content: ""; position: absolute; top: 0; bottom: 0; left: 112px;
+  width: 2px; background: var(--margin); opacity: .75;
+}
+.num {
+  position: absolute; left: 40px; top: 60px; width: 48px;
+  font: 700 22px/1 var(--serif); color: var(--margin); text-align: right;
+}
+.kicker {
+  font: 700 18px/1 var(--sans); letter-spacing: .08em; text-transform: uppercase;
+  color: var(--pen); margin: 0 0 18px;
+}
+h1 {
+  font: 700 58px/1.08 var(--serif); margin: 0 0 26px; letter-spacing: -.01em;
+  max-width: 1020px;
+}
+h1 .hl { background: linear-gradient(transparent 58%, var(--marker) 58%); padding: 0 4px; }
+.lead { font-size: 28px; line-height: 1.4; color: var(--ink-soft); margin: 0; max-width: 980px; }
+.foot {
+  margin-top: auto; font-size: 19px; color: var(--ink-soft);
+  border-top: 1px solid var(--line); padding-top: 14px;
+}
+
+/* метки-заглушки: [ЦИФРА: …] и [ПРОВЕРИТЬ: …] — заменить до выступления */
+mark.tbd {
+  font: 600 15px/1.3 var(--mono); color: #6A4A00; background: var(--marker);
+  border: 1px dashed #B58900; border-radius: 4px; padding: 2px 6px;
+  display: inline-block;
+}
+mark.chk {
+  font: 600 13px/1.3 var(--mono); color: var(--margin);
+  border: 1px dashed var(--margin); border-radius: 4px; padding: 1px 5px;
+  display: inline-block; background: #FFF6F6;
+}
+
+/* слайд 1 */
+.trio { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; margin-top: 44px; }
+.card {
+  background: rgba(252, 253, 251, .94); border: 1px solid var(--line);
+  border-radius: 10px; padding: 20px 22px;
+}
+.card b { display: block; font: 700 25px/1.2 var(--serif); margin-bottom: 8px; }
+.card span { font-size: 19px; line-height: 1.4; color: var(--ink-soft); }
+
+/* слайд 2: путь от ошибки к проверке */
+.flow { display: grid; grid-template-columns: 1fr 34px 1fr 34px 1fr 34px 1fr; align-items: stretch; margin-top: 30px; }
+.step {
+  background: rgba(252, 253, 251, .94); border: 2px solid var(--ink); border-radius: 10px;
+  padding: 18px 16px; box-shadow: 4px 4px 0 var(--line);
+}
+.step small { display: block; font: 700 15px/1 var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-soft); margin-bottom: 10px; }
+.step b { font: 700 25px/1.2 var(--serif); }
+.step.bad { border-color: var(--margin); }
+.step.bad small { color: var(--margin); }
+.arrow { display: grid; place-items: center; font: 700 28px/1 var(--sans); color: var(--pen); }
+.rule {
+  margin-top: 30px; font: 700 30px/1.3 var(--serif);
+  border-left: 6px solid var(--margin); padding: 6px 0 6px 20px;
+}
+.kk { font-style: italic; color: var(--ink-soft); font-weight: 400; font-size: 24px; display: block; margin-top: 6px; }
+
+/* слайд 3: живой показ */
+.live { justify-content: center; }
+.live h1 { font-size: 76px; }
+.url { font: 600 30px/1 var(--mono); color: var(--pen); background: var(--paper); border: 2px solid var(--pen); border-radius: 8px; padding: 12px 18px; display: inline-block; }
+.tasks { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-top: 34px; }
+.task { border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; background: rgba(252, 253, 251, .94); }
+.task i { font: 700 30px/1 var(--serif); color: var(--margin); font-style: normal; display: block; margin-bottom: 6px; }
+.task b { font-size: 22px; display: block; }
+.task span { font-size: 18px; color: var(--ink-soft); }
+.keys { margin-top: 26px; font-size: 20px; color: var(--ink-soft); }
+kbd {
+  font: 600 17px/1 var(--mono); color: var(--ink); background: var(--paper);
+  border: 1px solid var(--ink-soft); border-bottom-width: 3px; border-radius: 5px; padding: 3px 8px;
+}
+
+/* слайд 4: было / стало */
+table { border-collapse: collapse; width: 100%; font-size: 20px; margin-top: 6px; background: rgba(252, 253, 251, .94); }
+th, td { text-align: left; padding: 11px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+th { font: 700 15px/1.2 var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-soft); border-bottom: 2px solid var(--ink); }
+td:first-child { font-weight: 600; width: 27%; }
+td.how { color: var(--ink-soft); font-size: 17px; width: 27%; }
+.slide.metrics h1 { font-size: 50px; margin-bottom: 18px; }
+
+/* слайд 5: сверх шаблона */
+.grid5 { display: grid; grid-template-columns: repeat(6, 1fr); gap: 16px; margin-top: 8px; }
+.grid5 .card { grid-column: span 2; padding: 16px 18px; }
+.grid5 .card:nth-child(4), .grid5 .card:nth-child(5) { grid-column: span 3; }
+.grid5 .card b { font-size: 23px; }
+.grid5 .card span { font-size: 18px; }
+.slide.extra h1 { font-size: 50px; margin-bottom: 20px; }
+
+/* слайд 6: команда */
+.team { display: grid; grid-template-columns: 1fr 1fr; gap: 26px; margin-top: 10px; }
+.person { background: rgba(252, 253, 251, .94); border: 2px solid var(--ink); border-radius: 12px; padding: 24px 26px; box-shadow: 5px 5px 0 var(--line); }
+.person b { font: 700 38px/1.1 var(--serif); display: block; }
+.person em { display: block; font-style: normal; color: var(--margin); font-weight: 700; font-size: 20px; margin: 8px 0 12px; }
+.person span { font-size: 21px; line-height: 1.45; color: var(--ink-soft); }
+.bye { margin-top: 40px; font: 700 40px/1.2 var(--serif); }
+.bye small { display: block; font: 400 24px/1.4 var(--sans); color: var(--ink-soft); margin-top: 8px; }
+
+/* служебное: номер слайда и подсказка */
+#pager {
+  position: fixed; right: 14px; bottom: 10px; font: 600 13px/1 var(--sans);
+  color: var(--ink-soft); opacity: .7; user-select: none;
+}
+</style>
+</head>
+<body>
+<div id="stage">
+
+<!-- 1. Проблема -->
+<section class="slide" data-title="Проблема">
+  <div class="num">1</div>
+  <p class="kicker">Проблема</p>
+  <h1>Ученик ошибся. Готовый ответ <span class="hl">ничему не научит</span>.</h1>
+  <p class="lead">Нужен разбор: где ошибка и как дойти самому. И он нужен там, где нет интернета.</p>
+  <div class="trio">
+    <div class="card"><b>Офлайн</b><span>Школы и сёла без интернета, закрытые сети.</span></div>
+    <div class="card"><b>Приватно</b><span>Ответы учеников не уходят в облако.</span></div>
+    <div class="card"><b>Қазақша</b><span>Казахский наравне с русским.</span></div>
+  </div>
+</section>
+
+<!-- 2. Решение -->
+<section class="slide" data-title="Решение">
+  <div class="num">2</div>
+  <p class="kicker">Решение</p>
+  <h1>«Жол»: путь <span class="hl">вместо ответа</span></h1>
+  <div class="flow">
+    <div class="step bad"><small>Вход</small><b>Неверный ответ ученика</b></div>
+    <div class="arrow">→</div>
+    <div class="step"><small>1</small><b>Диагноз: в чём ошибка</b></div>
+    <div class="arrow">→</div>
+    <div class="step"><small>2</small><b>2–4 шага к решению</b></div>
+    <div class="arrow">→</div>
+    <div class="step"><small>3</small><b>Вопрос для самопроверки</b></div>
+  </div>
+  <p class="rule">Верный ответ модель знает, но не называет.
+    <span class="kk">Жауапты айтпайды, жолды көрсетеді.</span></p>
+  <p class="foot">Qwen3.5-0.8B · 4 ядра CPU · 8 ГБ · без интернета и видеокарты · қазақша и по-русски</p>
+</section>
+
+<!-- 3. Живой показ: только заставка, без снимков ответов -->
+<section class="slide live" data-title="Живой показ">
+  <div class="num">3</div>
+  <p class="kicker">Живой показ</p>
+  <h1>Переключаемся на живой показ</h1>
+  <div><span class="url">localhost:8000/?tour=1</span> <mark class="chk">[ПРОВЕРИТЬ: есть в продукте]</mark></div>
+  <div class="tasks">
+    <div class="task"><i>1</i><b>Математика</b><span>по-русски</span></div>
+    <div class="task"><i>2</i><b>Физика</b><span>қазақша</span></div>
+    <div class="task"><i>3</i><b>Химия</b><span>қазақша</span></div>
+    <div class="task"><i>4</i><b>Информатика</b><span>по-русски</span></div>
+  </div>
+  <p class="keys">Ответы считает модель на этом ноутбуке, без интернета.</p>
+</section>
+
+<!-- 4. Было / стало: только цифры из BENCH_REPORT.md -->
+<section class="slide metrics" data-title="Было / стало">
+  <div class="num">4</div>
+  <p class="kicker">Было → стало</p>
+  <h1>Что улучшали и что сдвинулось</h1>
+  <table>
+    <thead><tr><th>Метрика на check.csv</th><th>Шаблон</th><th>«Жол»</th><th>Что меняли</th></tr></thead>
+    <tbody>
+      <tr><td>Ответ в формате JSON</td>
+        <td><mark class="tbd">[ЦИФРА: JSON, шаблон]</mark></td>
+        <td><mark class="tbd">[ЦИФРА: JSON, Жол]</mark></td>
+        <td class="how">JSON-схема в llama.cpp, дообучение</td></tr>
+      <tr><td>Утечки ответа</td>
+        <td><mark class="tbd">[ЦИФРА: утечки, шаблон]</mark></td>
+        <td><mark class="tbd">[ЦИФРА: утечки, Жол]</mark></td>
+        <td class="how">маскирование ответа, запасные шаги</td></tr>
+      <tr><td>Язык записи соблюдён</td>
+        <td><mark class="tbd">[ЦИФРА: язык, шаблон]</mark></td>
+        <td><mark class="tbd">[ЦИФРА: язык, Жол]</mark></td>
+        <td class="how">дообучение на kk и ru</td></tr>
+      <tr><td>Оценка судьи</td>
+        <td><mark class="tbd">[ЦИФРА: судья, шаблон]</mark></td>
+        <td><mark class="tbd">[ЦИФРА: судья, Жол]</mark></td>
+        <td class="how">LoRA на train.csv</td></tr>
+      <tr><td>Время ответа, среднее / p95</td>
+        <td><mark class="tbd">[ЦИФРА: время, шаблон]</mark></td>
+        <td><mark class="tbd">[ЦИФРА: время, Жол]</mark></td>
+        <td class="how">4 CPU, 8 ГБ, как в ТЗ</td></tr>
+    </tbody>
+  </table>
+  <p class="foot">Источник: BENCH_REPORT.md, полный прогон data/check.csv, 100 задач · <mark class="tbd">[ЦИФРА: коммит и дата прогона]</mark></p>
+</section>
+
+<!-- 5. Сверх шаблона -->
+<section class="slide extra" data-title="Сверх шаблона">
+  <div class="num">5</div>
+  <p class="kicker">Сверх шаблона</p>
+  <h1>Модель дообучена, ответ защищён</h1>
+  <div class="grid5">
+    <div class="card"><b>Дообучение LoRA</b><span>2000 задач train.csv, Kaggle T4. Ноутбук воспроизводит модель в образе.</span></div>
+    <div class="card"><b>Похожие примеры</b><span>Ближайшие решённые задачи того же предмета и языка, без сети. <mark class="chk">[ПРОВЕРИТЬ: включено в образе]</mark></span></div>
+    <div class="card"><b>Защита от утечки</b><span>JSON-схема, маскирование ответа, запасные шаги вместо пропавших.</span></div>
+    <div class="card"><b>Қазақша наравне</b><span>Обучение и примеры на обоих языках, запасные фразы и интерфейс на казахском.</span></div>
+    <div class="card"><b>Интерфейс</b><span>«Объяснить» и «Сократ», история попыток, «что я понял», итог для учителя. <mark class="chk">[ПРОВЕРИТЬ: есть в продукте]</mark></span></div>
+  </div>
+  <p class="foot">Внутри образа только Qwen3.5-0.8B в GGUF для llama.cpp <mark class="chk">[ПРОВЕРИТЬ: квантование Q8_0 или Q4_K_M]</mark></p>
+</section>
+
+<!-- 6. Команда -->
+<section class="slide" data-title="Команда">
+  <div class="num">6</div>
+  <p class="kicker">Команда</p>
+  <h1>Двое: модель и продукт</h1>
+  <div class="team">
+    <div class="person"><b>Бегзат</b><em>Модель и техника</em>
+      <span>Дообучение, бенч, Docker, релиз</span></div>
+    <div class="person"><b>Нурали</b><em>Продукт</em>
+      <span>Сайт, режим показа, тесты, питч</span></div>
+  </div>
+  <p class="bye">Жауапты айтпайды — жолды көрсетеді.
+    <small>Не говорит ответ — показывает путь. Ждём вопросов.</small></p>
+</section>
+
+</div>
+<div id="pager" aria-hidden="true"></div>
+
+<script>
+(function () {
+  var slides = Array.prototype.slice.call(document.querySelectorAll(".slide"));
+  var stage = document.getElementById("stage");
+  var pager = document.getElementById("pager");
+  var cur = 0;
+
+  function fit() {
+    var s = Math.min(window.innerWidth / 1280, window.innerHeight / 720);
+    stage.style.transform = "translate(" + (-640 * s) + "px," + (-360 * s) + "px) scale(" + s + ")";
+  }
+
+  function show(i) {
+    cur = Math.max(0, Math.min(slides.length - 1, i));
+    slides.forEach(function (el, k) { el.classList.toggle("on", k === cur); });
+    pager.textContent = (cur + 1) + " / " + slides.length;
+    document.title = "Жол — " + slides[cur].dataset.title;
+    if (location.hash !== "#" + (cur + 1)) history.replaceState(null, "", "#" + (cur + 1));
+  }
+
+  function fromHash() {
+    var n = parseInt(location.hash.slice(1), 10);
+    return isNaN(n) ? 0 : n - 1;
+  }
+
+  document.addEventListener("keydown", function (e) {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    var k = e.key;
+    if (k === "ArrowRight" || k === "ArrowDown" || k === "PageDown" || (k === " " && !e.shiftKey) || k === "Enter") {
+      show(cur + 1);
+    } else if (k === "ArrowLeft" || k === "ArrowUp" || k === "PageUp" || (k === " " && e.shiftKey) || k === "Backspace") {
+      show(cur - 1);
+    } else if (k === "Home") {
+      show(0);
+    } else if (k === "End") {
+      show(slides.length - 1);
+    } else if (/^[1-9]$/.test(k)) {
+      show(parseInt(k, 10) - 1);
+    } else if (k === "f" || k === "F" || k === "а" || k === "А") {
+      if (!document.fullscreenElement && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen();
+      else if (document.exitFullscreen) document.exitFullscreen();
+    } else {
+      return;
+    }
+    e.preventDefault();
+  });
+
+  window.addEventListener("resize", fit);
+  window.addEventListener("hashchange", function () { show(fromHash()); });
+  fit();
+  show(fromHash());
+})();
+</script>
+</body>
+</html>
