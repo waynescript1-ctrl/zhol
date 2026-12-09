@@ -100,6 +100,15 @@ mark.chk {
   display: inline-block; background: var(--warn-tint);
 }
 
+/* На сцене незаполненная метка [ЦИФРА: …] выглядит как тихое «—»: текст метки остаётся в файле
+   (его ищут скрипт слайда 4 и scripts/project_numbers.py), только не показывается. С ?chk=1 — метки как есть. */
+html:not(.show-marks) mark.tbd {
+  font-size: 0; line-height: 0; color: transparent; background: none; border: 0; padding: 0;
+}
+html:not(.show-marks) mark.tbd::after {
+  content: "—"; font: 400 24px/1.2 var(--sans); color: var(--muted);
+}
+
 /* карточки — как на сайте: поверхность, рамка 1px, радиус 10, без теней */
 .card, .step, .task, .person {
   background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius);
@@ -109,7 +118,7 @@ mark.chk {
 .trio { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-top: 44px; }
 .card { padding: 20px 22px; }
 .card b { display: block; font: 700 26px/1.2 var(--sans); letter-spacing: -.01em; margin-bottom: 8px; }
-.card span { font-size: 22px; line-height: 1.4; color: var(--muted); }
+.card span { font-size: 24px; line-height: 1.4; color: var(--muted); }
 
 /* слайд 2: путь от ошибки к проверке */
 .flow { display: grid; grid-template-columns: 1fr 34px 1fr 34px 1fr 34px 1fr; align-items: stretch; margin-top: 26px; }
@@ -133,8 +142,8 @@ mark.chk {
 .task { padding: 16px 18px; }
 .task i { font: 500 26px/1 var(--mono); color: var(--pen-text); font-style: normal; display: block; margin-bottom: 10px; }
 .task b { font-size: 24px; display: block; letter-spacing: -.01em; }
-.task span { font-size: 22px; color: var(--muted); }
-.task small { display: block; margin-top: 8px; font: 400 22px/1.45 var(--sans); color: var(--ink-soft); }
+.task span { font-size: 24px; color: var(--muted); }
+.task small { display: block; margin-top: 8px; font: 400 24px/1.45 var(--sans); color: var(--ink-soft); }
 .task small kbd { font-size: 18px; padding: 1px 6px; }
 .task.live-one { border-color: var(--pen); }
 .keys { margin: 26px 0 0; font-size: 24px; line-height: 1.4; color: var(--muted); }
@@ -156,6 +165,9 @@ td.how { color: var(--muted); font-size: 20px; width: 27%; }
 .slide.metrics h1 { font-size: 44px; margin-bottom: 16px; }
 .slide.metrics td, .slide.metrics th { padding: 5px 14px; line-height: 1.2; }
 .slide.metrics h1 { margin-bottom: 12px; }
+.slide.metrics table { font-size: 24px; }
+.slide.metrics td:first-child { width: 35%; }
+.slide.metrics td.how { width: 26%; }
 .slide.metrics td:nth-child(3) { font-weight: 700; background: var(--pen-tint); }
 .slide.metrics th:nth-child(3) { color: var(--pen-text); }
 
@@ -171,22 +183,23 @@ td.how { color: var(--muted); font-size: 20px; width: 27%; }
 .ho { margin: 14px 0 0; font-size: 24px; line-height: 1.35; color: var(--ink-soft); }
 .ho b { color: var(--ink); font-weight: 600; white-space: nowrap; }
 .ho em { font-style: normal; color: var(--pen-text); font-weight: 700; }
-.slide.metrics .ho { margin-top: 10px; font-size: 22px; }
+.slide.metrics .ho { margin-top: 10px; font-size: 24px; }
 
 /* слайд 5: что мы добавили */
-.grid5 { display: grid; grid-template-columns: repeat(6, 1fr); gap: 14px; margin-top: 2px; }
-.grid5 .card { grid-column: span 2; padding: 14px 18px; }
+.grid5 { display: grid; grid-template-columns: repeat(6, 1fr); gap: 14px; margin: 2px 0 14px; }
+.grid5 .card { grid-column: span 2; padding: 12px 18px; }
 .grid5 .card b { font-size: 24px; margin-bottom: 6px; }
-.grid5 .card span { font-size: 22px; line-height: 1.33; }
+.grid5 .card span { font-size: 24px; line-height: 1.28; }
 .grid5 code, .slide.extra .foot code { font: 500 .88em/1 var(--mono); color: var(--ink-soft); }
-.slide.extra h1 { font-size: 44px; margin-bottom: 16px; }
+.slide.extra h1 { font-size: 44px; margin-bottom: 14px; }
+.slide.extra .foot { padding-top: 10px; }
 
 /* слайд 6: команда */
 .team { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 8px; }
 .person { padding: 24px 26px; }
 .person b { font: 700 38px/1.1 var(--sans); letter-spacing: -.02em; display: block; }
 .person em { display: block; font-style: normal; color: var(--pen-text); font-weight: 500; font-size: 22px; margin: 8px 0 12px; }
-.person span { font-size: 22px; line-height: 1.45; color: var(--muted); }
+.person span { font-size: 24px; line-height: 1.45; color: var(--muted); }
 .bye { margin: 40px 0 0; font: 700 40px/1.2 var(--sans); letter-spacing: -.02em; }
 .bye small { display: block; font: 400 24px/1.4 var(--sans); color: var(--muted); margin-top: 8px; letter-spacing: 0; }
 
@@ -232,7 +245,7 @@ td.how { color: var(--muted); font-size: 20px; width: 27%; }
 #stage.r43 .slide.metrics th:nth-child(4), #stage.r43 .slide.metrics td.how { display: none; }
 #stage.r43 .slide.metrics td:first-child { width: 44%; }
 #stage.r43 .slide.metrics td, #stage.r43 .slide.metrics th { padding: 5px 10px; }
-#stage.r43 mark.tbd { font-size: 22px; line-height: 1.2; padding: 1px 5px; }
+html.show-marks #stage.r43 mark.tbd { font-size: 22px; line-height: 1.2; padding: 1px 5px; }
 #stage.r43 .slide.changes table { font-size: 24px; }
 #stage.r43 .slide.changes td { padding: 10px 12px; }
 #stage.r43 .slide.changes td.where { width: 42%; white-space: normal; }
@@ -445,8 +458,10 @@ td.how { color: var(--muted); font-size: 20px; width: 27%; }
 
   /* Фразы, зависящие от финальной модели (<span data-needs>, слайд 5): пока в них осталась
      метка «[ПРОВЕРИТЬ», фраза убирается целиком. Любая другая забытая метка mark.chk тоже
-     не показывается на сцене. Для проверки: slides.html?chk=1 — показать метки. */
-  if (new URLSearchParams(location.search).get("chk") !== "1") {
+     не показывается на сцене, а mark.tbd рисуется как «—». Для проверки: slides.html?chk=1 — показать метки. */
+  if (new URLSearchParams(location.search).get("chk") === "1") {
+    document.documentElement.classList.add("show-marks");
+  } else {
     Array.prototype.forEach.call(document.querySelectorAll("[data-needs]"), function (el) {
       if (el.textContent.indexOf("[ПРОВЕРИТЬ") !== -1) el.remove();
     });
