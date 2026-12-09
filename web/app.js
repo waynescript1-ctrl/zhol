@@ -510,6 +510,12 @@
     $("lessonView").hidden = v !== "lesson";
     $("lessonBtn").setAttribute("aria-pressed", String(v === "lesson"));
     $("lessonBtnText").textContent = v === "lesson" ? "← " + t("backToTask") : t("lessonBtn");
+    // подвал — внутри прокручиваемого итога, под листом: на большом экране он не ложится поверх листа
+    const foot = document.querySelector(".site-foot");
+    if (foot) {
+      if (v === "lesson") $("lessonView").append(foot);
+      else if (foot.parentNode !== document.body) document.body.insertBefore(foot, $("onboarding"));
+    }
   }
   function openLesson() {
     if (state.view === "lesson") return;
@@ -949,6 +955,17 @@
 
   function scrollTo(node, block) {
     node.scrollIntoView({ behavior: smooth(), block: block || "nearest" });
+  }
+
+  /* Телефон, первый ответ репетитора после «Разобрать»: плавно к его началу,
+     с запасом на шапку, если она прилипает к верху экрана. */
+  function scrollToAnswer(node) {
+    if (!node) return;
+    const top = document.querySelector(".top");
+    const cs = top ? getComputedStyle(top) : null;
+    const stuck = cs && (cs.position === "sticky" || cs.position === "fixed") ? top.getBoundingClientRect().height : 0;
+    node.style.scrollMarginTop = Math.round(stuck + 12) + "px";
+    node.scrollIntoView({ behavior: smooth(), block: "start" });
   }
 
   /* Показать новое: прокрутить так, чтобы был виден конец (поле ввода),
@@ -1436,9 +1453,11 @@
       const data = answer && answer.diagnosis
         ? { diagnosis: answer.diagnosis, hint_steps: answer.hint_steps || [], check_question: answer.check_question || "" } : null;
       if (ok) finish(x, solvedStatus(x));
+      const firstTurn = answersOf(x).length === 1;
       addEvent({ k: "res", correct: ok, mode: state.mode, ms, data });
       syncForm();
       focusTail();
+      if (firstTurn && isPhone()) scrollToAnswer(sheet.added);
     } catch (e) {
       busy(false);
       if (sheet !== s) return;
