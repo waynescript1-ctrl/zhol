@@ -52,7 +52,8 @@
     btn.replaceChildren(label, ring(total, Math.max(0, passed)));
     btn.after(live);
     const left = () => Math.max(0, Math.ceil((total - (Date.now() - since)) / 1000));
-    live.textContent = L.thinkLive(left());
+    // живую область заполняем после вставки в DOM — иначе диктор может её не озвучить
+    setTimeout(() => { if (btn.getAttribute("aria-disabled") === "true") live.textContent = L.thinkLive(left()); }, 60);
     label.textContent = L.thinkWait(left());
     const timer = setInterval(() => {
       if (!btn.isConnected) { clearInterval(timer); return; }
