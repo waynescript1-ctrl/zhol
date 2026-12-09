@@ -151,6 +151,12 @@ def test_design_tokens_and_motion():
     assert "substance" not in css and "brand-drop" not in css
 
 
-def test_shared_place_wording():
+def test_help_first_list_without_places_or_percent():
+    """«Кому помочь первым»: список по возрастанию доли верных, «верно 1 из 3», без мест и процентов."""
     d = dictionaries()
-    assert "place_shared" in d["ru"] and "place_shared" in d["kk"]
+    assert {"help_title", "help_of", "err_of"} <= d["ru"] & d["kk"]
+    assert not {"place", "place_shared"} & (d["ru"] | d["kk"])
+    js = (WEB / "teacher.js").read_text(encoding="utf-8")
+    body = js[js.index("function renderRating"):js.index("function renderStudents")]
+    assert "pct(" not in body and "place" not in body
+    assert 'id="help-first"' in (WEB / "teacher.html").read_text(encoding="utf-8")

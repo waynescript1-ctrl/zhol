@@ -14,7 +14,7 @@
       nav_load: 'Загрузка',
       nav_offline: 'Жол · офлайн',
       nav_students: 'Ученики',
-      nav_rating: 'Рейтинг',
+      nav_help: 'Кому помочь',
       nav_errors: 'Частые ошибки',
       nav_journal: 'Журнал',
       lang_aria: 'Язык интерфейса',
@@ -53,11 +53,11 @@
       errors_note_type: 'Считаются по типу ошибки из файла. Рядом — тема, где она встретилась.',
       errors_note_subject: 'В файле нет типа ошибки, поэтому неверные ответы сгруппированы по предметам.',
       errors_none: 'Неверных ответов нет.',
-      times: 'встречается: {n}',
-      rating_eyebrow: 'рейтинг',
-      rating_title: 'Рейтинг класса',
-      rating_note: 'Ученики по доле верных ответов. Это не оценка, а подсказка, кому сейчас уделить время.',
-      place: '{n} место',
+      err_of: '{c} из {t} {w}',
+      help_eyebrow: 'поддержка',
+      help_title: 'Кому помочь первым',
+      help_note: 'Сверху — ученики, у которых меньше всего верных ответов. Это не оценка, а подсказка, кому сейчас уделить время.',
+      help_of: 'верно {c} из {t}',
       support: 'Нужна поддержка',
       ok: 'Справляется',
       students_eyebrow: 'ученики',
@@ -116,8 +116,8 @@
       lessons_tasks: 'Разобрано задач',
       lessons_period: 'Период',
       lessons_hard: 'Где класс ошибался чаще',
-      lessons_hard_lead: 'Темы, где задачи решены после подсказок или не решены. Число — сколько таких задач.',
-      lessons_hard_none: 'Задач, решённых после подсказок или не решённых, нет.',
+      lessons_hard_lead2: 'Темы, где задачи решены после подсказок, не решены или прерваны после неверного ответа. Число — сколько таких задач; сверху — где их больше.',
+      lessons_hard_none2: 'Задач, решённых после подсказок, не решённых или прерванных после неверного ответа, нет.',
       lessons_hard_item: '{n} · учеников: {s}',
       lessons_by_student: 'Ученики',
       lessons_col_sessions: 'Занятий',
@@ -129,7 +129,6 @@
       lessons_draft: 'занятие идёт',
       lessons_broken: 'Журнал занятий на этом компьютере не удалось прочитать: запись повреждена. Новые занятия запишутся в чистый журнал.',
       lessons_draft_note: 'Занятие, которое ещё идёт, записывается по ходу: незаконченная задача пока считается «прервана».',
-      place_shared: 'общее {n} место',
       nav_practice: 'Тренажёр',
     },
     kk: {
@@ -141,7 +140,7 @@
       nav_load: 'Жүктеу',
       nav_offline: 'Жол · офлайн',
       nav_students: 'Оқушылар',
-      nav_rating: 'Рейтинг',
+      nav_help: 'Кімге көмек керек',
       nav_errors: 'Жиі қателер',
       nav_journal: 'Журнал',
       lang_aria: 'Интерфейс тілі',
@@ -180,11 +179,11 @@
       errors_note_type: 'Файлдағы қате түрі бойынша саналады. Жанында — қате кездескен тақырып.',
       errors_note_subject: 'Файлда қате түрі жоқ, сондықтан қате жауаптар пәндер бойынша топталды.',
       errors_none: 'Қате жауаптар жоқ.',
-      times: '{n} рет',
-      rating_eyebrow: 'рейтинг',
-      rating_title: 'Сынып рейтингі',
-      rating_note: 'Оқушылар дұрыс жауап үлесі бойынша орналасқан. Бұл баға емес: қазір кімге көбірек көңіл бөлу керек екенін көрсетеді.',
-      place: '{n}-орын',
+      err_of: '{t} қатенің {c}-{part}',
+      help_eyebrow: 'қолдау',
+      help_title: 'Алдымен кімге көмектесу керек',
+      help_note: 'Жоғарыда — дұрыс жауабы ең аз оқушылар. Бұл баға емес: қазір кімге көбірек көңіл бөлу керек екенін көрсетеді.',
+      help_of: '{t}-{abl} {c} дұрыс',
       support: 'Қолдау керек',
       ok: 'Жақсы меңгерген',
       students_eyebrow: 'оқушылар',
@@ -243,8 +242,8 @@
       lessons_tasks: 'Талданған есептер',
       lessons_period: 'Кезең',
       lessons_hard: 'Сынып жиі қателескен тақырыптар',
-      lessons_hard_lead: 'Есептері кеңестерден кейін шығарылған немесе шығарылмаған тақырыптар. Сан — осындай есептердің саны.',
-      lessons_hard_none: 'Кеңестерден кейін шығарылған немесе шығарылмаған есеп жоқ.',
+      lessons_hard_lead2: 'Есептері кеңестерден кейін шығарылған, шығарылмаған немесе қате жауаптан кейін тоқтатылған тақырыптар. Сан — осындай есептердің саны; жоғарыда — олар көп тақырыптар.',
+      lessons_hard_none2: 'Кеңестерден кейін шығарылған, шығарылмаған немесе қате жауаптан кейін тоқтатылған есеп жоқ.',
       lessons_hard_item: '{n} есеп · {s} оқушы',
       lessons_by_student: 'Оқушылар',
       lessons_col_sessions: 'Сабақ',
@@ -256,7 +255,6 @@
       lessons_draft: 'сабақ жүріп жатыр',
       lessons_broken: 'Осы компьютердегі сабақтар журналын оқу мүмкін болмады — жазба бүлінген. Жаңа сабақтар таза журналға жазылады.',
       lessons_draft_note: 'Әлі жүріп жатқан сабақ барысында жазылады: аяқталмаған есеп әзірге «тоқтатылды» деп саналады.',
-      place_shared: 'ортақ {n}-орын',
       nav_practice: 'Жаттықтырғыш',
     },
   };
@@ -475,7 +473,10 @@
     $('kpis').innerHTML = kpis.map(([k, v]) => '<div><dt>' + esc(t(k)) + '</dt><dd>' + esc(v) + '</dd></div>').join('');
     $('by-subject').innerHTML = bars(s.by_subject, subjectName);
     $('by-language').innerHTML = bars(s.by_language, langName);
-    const topics = (s.by_topic || []).filter((g) => g.share < 1);
+    // трудные темы: сначала те, где больше неверных ответов (одна ошибка в теме с одной записью — ниже)
+    const wrongOf = (g) => g.total - g.correct;
+    const topics = (s.by_topic || []).filter((g) => g.share < 1)
+      .sort((a, b) => wrongOf(b) - wrongOf(a) || a.share - b.share || b.total - a.total);
     $('by-topic').innerHTML = bars(topics, topicKk, 5);
     $('by-topic').parentElement.hidden = topics.length === 0;
   }
@@ -503,26 +504,19 @@
         } else {
           title = subjectName(it.key);
         }
-        const share = wrong ? Math.round((it.count / wrong) * 100) + '%' : '';
+        // «3 из 8 ошибок» / «8 қатенің 3-еуі»: без процентов, только счёт
+        const of = wrong ? t('err_of', { c: it.count, t: wrong, w: ruPlural(wrong, 'ошибки', 'ошибок', 'ошибок'), part: kkPart(it.count) }) : String(it.count);
         return '<li><span class="err-n">#' + (i + 1) + '</span><span class="err-key">' + esc(title) + '</span>' +
           (code ? '<span class="err-code">' + esc(code) + '</span>' : '') +
-          '<span class="err-count">' + esc(t('times', { n: it.count })) + (share ? ' <span class="muted" style="font-size:14px;font-weight:500">· ' + share + '</span>' : '') +
-          '</span></li>';
+          '<span class="err-count">' + esc(of) + '</span></li>';
       })
       .join('');
   }
 
-  // Равная доля и равное число верных — общее место; следующее место идёт после всех, кто его делит (1, 2, 3, 3, 5).
-  function ranked(students) {
-    const list = students.slice().sort((a, b) => b.share - a.share || b.correct - a.correct);
-    list.forEach((x, i) => {
-      const prev = list[i - 1];
-      x.place = i > 0 && prev.share === x.share && prev.correct === x.correct ? prev.place : i + 1;
-    });
-    list.forEach((x) => {
-      x.shared = list.filter((y) => y.place === x.place).length > 1;
-    });
-    return list;
+  // «Кому помочь первым»: меньшая доля верных — выше; при равной доле — у кого больше неверных.
+  function helpOrder(students) {
+    return students.slice().sort((a, b) => a.share - b.share || (b.total - b.correct) - (a.total - a.correct) ||
+      personName(a.key).localeCompare(personName(b.key)));
   }
   function statusChip(st) {
     return st.needs_help
@@ -531,24 +525,14 @@
   }
 
   function renderRating(students) {
-    const list = ranked(students);
+    const list = helpOrder(students);
     $('rating').hidden = list.length === 0;
-    $('podium').innerHTML = list
-      .slice(0, 3)
+    $('help-first').innerHTML = list
       .map(
         (st) =>
-          '<li class="' + (st.place === 1 ? 'first' : '') + '"><span class="place">' + esc(t(st.shared ? 'place_shared' : 'place', { n: st.place })) + '</span>' +
-          '<span class="who">' + esc(personName(st.key)) + '</span><span class="pts">' + pct(st.share) + '</span>' +
-          '<span class="muted">' + esc(t('of', { c: st.correct, t: st.total })) + '</span></li>',
-      )
-      .join('');
-    $('rank-list').innerHTML = list
-      .slice(3)
-      .map(
-        (st) =>
-          '<li><span class="rank-n">' + st.place + '</span><span>' + esc(personName(st.key)) +
-          (st.shared ? ' <span class="muted tie">· ' + esc(t('place_shared', { n: st.place })) + '</span>' : '') + '</span>' +
-          statusChip(st) + '<span class="rank-share">' + pct(st.share) + '</span></li>',
+          '<li' + (st.needs_help ? ' class="needs"' : '') + '><span class="who">' + esc(personName(st.key)) + '</span>' +
+          '<span class="help-of">' + esc(t('help_of', { c: st.correct, t: st.total, abl: kkAbl(st.total) })) + '</span>' +
+          statusChip(st) + '</li>',
       )
       .join('');
   }
@@ -651,7 +635,9 @@
   const CLASS_KEY = 'tutor.class';
   const ST_ORDER = ['solvedFirst', 'solvedNoHints', 'solvedAfter', 'solvedRepeat', 'unsolved', 'skipped', 'interrupted'];
   const ST_ALWAYS = ['solvedFirst', 'solvedAfter', 'unsolved', 'skipped'];
-  const ST_HARD = ['solvedAfter', 'unsolved'];
+  const ST_HARD = ['solvedAfter', 'unsolved', 'interrupted'];
+  // прерванная задача трудная, если ученик успел дать хотя бы один ответ (он был неверным — иначе задача решена)
+  const isHard = (x) => ST_HARD.includes(x.status) && (x.status !== 'interrupted' || x.answers > 0);
 
   // Тот же разбор, что в class.js: битую запись пропускаем, неизвестный исход (незаконченная задача
   // в черновике идущего занятия) считаем «прервана». lessonsBroken — журнал не читается целиком.
@@ -691,6 +677,7 @@
               subject: String(x.subject || ''),
               topic: String(x.topic || ''),
               status: ST_ORDER.includes(x.status) ? x.status : 'interrupted',
+              answers: Array.isArray(x.answers) ? x.answers.length : 0,
             })),
         };
       });
@@ -737,7 +724,7 @@
     });
     const hard = new Map();
     entries.forEach((e) => e.tasks.forEach((x) => {
-      if (!ST_HARD.includes(x.status)) return;
+      if (!isHard(x)) return;
       const k = lessonTopic(x);
       const h = hard.get(k) || { topic: k, n: 0, by: {}, who: new Set() };
       h.n++;
@@ -769,12 +756,12 @@
     let html = '<dl class="kpis lessons-kpis">' + kpis.map(([k, v]) => '<div><dt>' + esc(t(k)) + '</dt><dd>' + esc(v) + '</dd></div>').join('') +
       '<div class="period"><dt>' + esc(t('lessons_period')) + '</dt><dd>' + esc(fmtPeriod(s.from, s.to)) + '</dd></div></dl>';
     html += '<ul class="st-row">' + s.cols.map((st) => '<li class="st-' + st + '"><b>' + s.count(s.tasks, st) + '</b> ' + esc(stLabel(st)) + '</li>').join('') + '</ul>';
-    html += '<h3>' + esc(t('lessons_hard')) + '</h3><p class="muted small">' + esc(t('lessons_hard_lead')) + '</p>';
+    html += '<h3>' + esc(t('lessons_hard')) + '</h3><p class="muted small">' + esc(t('lessons_hard_lead2')) + '</p>';
     html += s.hardList.length
       ? '<ol class="hard-list">' + s.hardList.map((h) => '<li><span class="hard-topic">' + esc(h.topic) + '</span><span class="hard-n">' +
           esc(t('lessons_hard_item', { n: h.n, s: h.who.size })) + '</span><span class="muted hard-by">' +
           esc(ST_HARD.filter((st) => h.by[st]).map((st) => stLabel(st) + ': ' + h.by[st]).join(', ')) + '</span></li>').join('') + '</ol>'
-      : '<p class="muted">' + esc(t('lessons_hard_none')) + '</p>';
+      : '<p class="muted">' + esc(t('lessons_hard_none2')) + '</p>';
     html += '<h3>' + esc(t('lessons_by_student')) + '</h3><div class="table-wrap"><table class="students-table lessons-table"><thead><tr>' +
       '<th scope="col">' + esc(t('col_student')) + '</th><th scope="col" class="num">' + esc(t('lessons_col_tasks')) + '</th>' +
       s.cols.map((st) => '<th scope="col" class="num">' + esc(stLabel(st)) + '</th>').join('') + '</tr></thead><tbody>' +
