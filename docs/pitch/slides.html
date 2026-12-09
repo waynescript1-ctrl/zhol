@@ -6,36 +6,35 @@
 <title>Жол — питч</title>
 <link rel="icon" href="data:,">
 <style>
-/* Тот же стиль, что у интерфейса web/: тетрадь в клетку, синие чернила,
-   красная линия полей, жёлтый маркер. Цвета, шрифты и клетка — токены из web/style.css.
-   Красный — только линия полей и «ошибка»; номера, роли и акценты — синие.
-   Только системные шрифты, без сети. */
+/* Тот же стиль, что у сайта web/ (тёмная тема): почти чёрный фон, ровные карточки с рамкой 1px,
+   без теней; заголовки — белым системным гротеском; синий — только акценты (номер слайда, метка,
+   ключевые слова, узел пути). Моноширинный — только числа и пути к файлам. Токены — из web/style.css.
+   Только системные шрифты, без сети. Контраст текста к фону — не ниже 7:1. */
 :root {
-  --desk: #EDF1F5;
-  --paper: #FFFFFF;
-  --grid: #E7EDF4;
-  --ink: #14203A;
-  --ink-soft: #3F4B63;
-  --muted: #5F6B82;
-  --pen: #2847B0;
-  --pen-dark: #1B3489;
-  --pen-tint: #EEF2FF;
-  --margin: #C4343A;      /* красный = «ошибся»: линия полей и неверный ответ; больше нигде */
-  --ok: #146B43;
-  --warn: #8A5300;
-  --warn-tint: #FFF4DC;
-  --marker: #FFF0A3;
-  --line: #D2DAE4;
-  --cell: 26px;           /* клетка — как на главной */
-  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Helvetica Neue", Arial, sans-serif;
-  --serif: "PT Serif", Cambria, "Noto Serif", Georgia, serif;
-  --mono: ui-monospace, Menlo, Consolas, "Liberation Mono", monospace;
+  --desk: #08090B;
+  --paper: #0F1013;
+  --paper-3: #1A1C21;
+  --ink: #F2F3F5;         /* 18:1 */
+  --ink-soft: #D5D8DE;    /* 14:1 */
+  --muted: #A7ADB8;       /* 8,4:1 к карточке */
+  --line: rgba(255, 255, 255, .14);
+  --line-strong: rgba(255, 255, 255, .22);
+  --pen: #2F5BFF;         /* линии, узлы, рамка выбранного */
+  --pen-text: #93ADFF;    /* синий текст: 8,6:1 */
+  --pen-tint: rgba(61, 107, 255, .14);
+  --margin: #FF8A8F;      /* «ошибся» */
+  --warn: #F5B544;
+  --warn-tint: rgba(245, 181, 68, .08);
+  --radius: 10px;
+  --sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans", "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  color-scheme: dark;
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
 body {
   background: var(--desk); color: var(--ink); font-family: var(--sans);
-  overflow: hidden;
+  overflow: hidden; -webkit-font-smoothing: antialiased;
 }
 
 /* Сцена 1280×720 масштабируется целиком под окно — вёрстка внутри не плывёт. */
@@ -45,64 +44,53 @@ body {
   transform-origin: 0 0;
 }
 .slide {
-  position: absolute; inset: 0;
-  background-color: var(--paper);
-  background-image:
-    linear-gradient(var(--grid) 1px, transparent 1px),
-    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
-  background-size: var(--cell) var(--cell);
-  box-shadow: 0 10px 40px rgba(27, 42, 71, .18);
-  padding: 64px 80px 56px 150px;
+  position: absolute; inset: 0; overflow: hidden;
+  background: var(--desk);
+  padding: 108px 80px 48px;
   display: none; flex-direction: column;
 }
 .slide.on { display: flex; }
-/* красная линия полей */
-.slide::before {
-  content: ""; position: absolute; top: 0; bottom: 0; left: 112px;
-  width: 2px; background: var(--margin); opacity: .6;
-}
-.num {
-  position: absolute; left: 40px; top: 60px; width: 48px;
-  font: 700 22px/1 var(--serif); color: var(--pen); text-align: right;
-}
-/* логотип — как в шапке сайта: тёмный квадрат «Ж» с синей тенью */
+/* шапка слайда: слева значок «путь» + «Жол», справа номер */
 .brand {
-  position: absolute; top: 50px; right: 72px;
-  display: flex; align-items: center; gap: 14px;
-  font: 700 36px/1 var(--serif); color: var(--ink);
+  position: absolute; top: 40px; left: 80px;
+  display: flex; align-items: center; gap: 10px;
+  font: 700 26px/1 var(--sans); letter-spacing: -.02em; color: var(--ink);
 }
-.brand-mark {
-  width: 58px; height: 58px; display: grid; place-items: center;
-  font: 700 36px/1 var(--serif); color: #fff; background: var(--ink);
-  border-radius: 11px; box-shadow: 4px 4px 0 var(--pen);
+.brand svg { width: 34px; height: 34px; color: var(--ink); }
+.num {
+  position: absolute; top: 42px; right: 80px;
+  font: 600 22px/1 var(--mono); color: var(--pen-text);
 }
+.num::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--pen); margin-right: 10px; vertical-align: 3px; }
+
+/* титульный слайд: тонкая дуга пути и очень слабое синее пятно — как баннер сайта; статично */
+.slide.cover { background: radial-gradient(ellipse 720px 300px at 58% 0%, rgba(47, 91, 255, .10), transparent 70%), var(--desk); }
+.arc { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.arc path { fill: none; stroke: rgba(255, 255, 255, .22); stroke-width: 1.5; }
+.arc circle { fill: var(--desk); stroke: rgba(255, 255, 255, .45); stroke-width: 1.5; }
+.arc circle.end { stroke: var(--pen); }
+.arc .a43 { display: none; }
+
+/* метка секции — в шапке справа, перед номером: обычным шрифтом, синим */
 .kicker {
-  font: 700 18px/1 var(--sans); letter-spacing: .08em; text-transform: uppercase;
-  color: var(--pen); margin: 0 0 18px;
+  position: absolute; top: 40px; right: 128px; margin: 0;
+  font: 500 22px/1.2 var(--sans); color: var(--pen-text);
 }
 h1 {
-  font: 700 58px/1.08 var(--serif); margin: 0 0 26px; letter-spacing: -.01em;
-  max-width: 1020px;
+  font: 700 56px/1.08 var(--sans); margin: 0 0 24px; letter-spacing: -.03em;
+  max-width: 1080px; color: var(--ink);
 }
-h1 .hl {
-  background: linear-gradient(var(--marker), var(--marker)) no-repeat 0 100% / 0% 44%;
-  padding: 0 4px;
-  animation: sweep .45s ease-out .15s forwards;
-}
-@keyframes sweep { to { background-size: 100% 44%; } }
-@media (prefers-reduced-motion: reduce) {
-  h1 .hl { animation: none; background-size: 100% 44%; }
-}
+h1 .hl { color: var(--pen-text); }
 .lead { font-size: 28px; line-height: 1.4; color: var(--ink-soft); margin: 0; max-width: 980px; }
 .foot {
-  margin-top: auto; font-size: 20px; color: var(--ink-soft);
+  margin-top: auto; font-size: 21px; line-height: 1.35; color: var(--muted);
   border-top: 1px solid var(--line); padding-top: 14px;
 }
 
 /* метки-заглушки: mark.tbd — [ЦИФРА: …], mark.chk — [ПРОВЕРИТЬ: …]; найти поиском «[ПРОВЕРИТЬ» и удалить до выступления.
    Цифра с ключом в docs/numbers.json обёрнута в <!--n:KEY-->…<!--/n-->: вместе с заглушкой заменяется числом. */
 mark.tbd {
-  font: 600 15px/1.3 var(--mono); color: var(--warn); background: var(--marker);
+  font: 600 15px/1.3 var(--mono); color: var(--warn); background: var(--warn-tint);
   border: 1px dashed var(--warn); border-radius: 4px; padding: 2px 6px;
   display: inline-block;
 }
@@ -112,120 +100,119 @@ mark.chk {
   display: inline-block; background: var(--warn-tint);
 }
 
-/* слайды с логотипом (1 и 6): заголовок не заходит под него */
-.slide.title h1 { max-width: 880px; }
+/* карточки — как на сайте: поверхность, рамка 1px, радиус 10, без теней */
+.card, .step, .task, .person {
+  background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius);
+}
 
 /* слайд 1 */
-.trio { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; margin-top: 44px; }
-.card {
-  background: rgba(255, 255, 255, .94); border: 1px solid var(--line);
-  border-radius: 10px; padding: 20px 22px;
-}
-.card b { display: block; font: 700 25px/1.2 var(--serif); margin-bottom: 8px; }
-.card span { font-size: 22px; line-height: 1.4; color: var(--ink-soft); }
+.trio { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-top: 44px; }
+.card { padding: 20px 22px; }
+.card b { display: block; font: 700 26px/1.2 var(--sans); letter-spacing: -.01em; margin-bottom: 8px; }
+.card span { font-size: 22px; line-height: 1.4; color: var(--muted); }
 
 /* слайд 2: путь от ошибки к проверке */
-.flow { display: grid; grid-template-columns: 1fr 34px 1fr 34px 1fr 34px 1fr; align-items: stretch; margin-top: 30px; }
-.step {
-  background: rgba(255, 255, 255, .94); border: 2px solid var(--ink); border-radius: 10px;
-  padding: 18px 16px; box-shadow: 4px 4px 0 var(--line);
-}
-.step small { display: block; font: 700 18px/1 var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-soft); margin-bottom: 10px; }
-.step b { font: 700 25px/1.2 var(--serif); }
-.step.bad { border-color: var(--margin); }
-.step.bad small { color: var(--margin); }
-.arrow { display: grid; place-items: center; font: 700 28px/1 var(--sans); color: var(--pen); }
+.flow { display: grid; grid-template-columns: 1fr 34px 1fr 34px 1fr 34px 1fr; align-items: stretch; margin-top: 26px; }
+.step { padding: 18px 18px; }
+.step small { display: block; font: 500 22px/1 var(--mono); color: var(--pen-text); margin-bottom: 12px; }
+.step b { font: 700 26px/1.2 var(--sans); letter-spacing: -.01em; }
+.step.bad small { font-family: var(--sans); color: var(--margin); }
+.step.bad small::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--margin); margin-right: 8px; vertical-align: 3px; }
+.arrow { display: grid; place-items: center; font: 400 26px/1 var(--sans); color: var(--muted); }
 .rule {
-  margin-top: 30px; font: 700 30px/1.3 var(--serif);
-  border-left: 6px solid var(--pen); padding: 6px 0 6px 20px;
+  margin: 30px 0 0; font: 700 30px/1.3 var(--sans); letter-spacing: -.01em;
+  border-left: 2px solid var(--pen); padding: 4px 0 4px 22px;
 }
-.kk { font-style: italic; color: var(--ink-soft); font-weight: 400; font-size: 24px; display: block; margin-top: 6px; }
+.kk { font-style: italic; color: var(--muted); font-weight: 400; font-size: 24px; display: block; margin-top: 6px; letter-spacing: 0; }
 
 /* слайд 3: живой показ */
-.live { justify-content: center; }
-.live h1 { font-size: 60px; max-width: none; }
-.url { font: 600 30px/1 var(--mono); color: var(--pen); background: var(--paper); border: 2px solid var(--pen); border-radius: 8px; padding: 12px 18px; display: inline-block; }
-.tasks { display: grid; grid-template-columns: 1fr 1fr 1.7fr; gap: 16px; margin-top: 34px; }
-.task { border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; background: rgba(255, 255, 255, .94); }
-.task i { font: 700 30px/1 var(--serif); color: var(--pen); font-style: normal; display: block; margin-bottom: 6px; }
-.task b { font-size: 22px; display: block; }
-.task span { font-size: 22px; color: var(--ink-soft); }
-.task small { display: block; margin-top: 8px; font: 700 18px/1.3 var(--sans); letter-spacing: .05em; text-transform: uppercase; color: var(--pen); }
-.task small { line-height: 1.55; }
-.task small kbd { font-size: 18px; text-transform: none; letter-spacing: 0; padding: 1px 6px; }
-.task.live-one { border: 2px solid var(--pen); }
-.keys { margin-top: 26px; font-size: 24px; color: var(--ink-soft); }
+.live, .slide.title { justify-content: center; padding-bottom: 72px; }
+.live h1 { font-size: 56px; max-width: none; }
+.url { font: 500 28px/1 var(--mono); color: var(--pen-text); background: var(--paper); border: 1px solid var(--line-strong); border-radius: var(--radius); padding: 14px 18px; display: inline-block; }
+.tasks { display: grid; grid-template-columns: 1fr 1fr 1.7fr; gap: 16px; margin-top: 30px; }
+.task { padding: 16px 18px; }
+.task i { font: 500 26px/1 var(--mono); color: var(--pen-text); font-style: normal; display: block; margin-bottom: 10px; }
+.task b { font-size: 24px; display: block; letter-spacing: -.01em; }
+.task span { font-size: 22px; color: var(--muted); }
+.task small { display: block; margin-top: 8px; font: 400 22px/1.45 var(--sans); color: var(--ink-soft); }
+.task small kbd { font-size: 18px; padding: 1px 6px; }
+.task.live-one { border-color: var(--pen); }
+.keys { margin: 26px 0 0; font-size: 24px; line-height: 1.4; color: var(--muted); }
 kbd {
-  font: 600 17px/1 var(--mono); color: var(--ink); background: var(--paper);
-  border: 1px solid var(--ink-soft); border-bottom-width: 3px; border-radius: 5px; padding: 3px 8px;
+  font: 600 17px/1 var(--mono); color: var(--ink); background: var(--paper-3);
+  border: 1px solid var(--line-strong); border-radius: 5px; padding: 3px 8px;
 }
 
-/* слайд 4: было / стало */
-table { border-collapse: collapse; width: 100%; font-size: 22px; margin-top: 6px; background: rgba(255, 255, 255, .94); }
-th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
-th { font: 700 18px/1.2 var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-soft); border-bottom: 2px solid var(--ink); }
+/* слайд 4: было / стало — таблица как на сайте («Карта ошибок»): карточка с рамкой */
+table {
+  border-collapse: separate; border-spacing: 0; width: 100%; font-size: 22px; margin-top: 4px;
+  background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden;
+}
+th, td { text-align: left; padding: 9px 14px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+tbody tr:last-child td { border-bottom: 0; }
+th { font: 500 20px/1.2 var(--sans); color: var(--muted); }
 td:first-child { font-weight: 600; width: 27%; }
-td.how { color: var(--ink-soft); font-size: 20px; width: 27%; }
-.slide.metrics h1 { font-size: 50px; margin-bottom: 18px; }
-.slide.metrics td:nth-child(3) { font-weight: 700; background: rgba(255, 241, 168, .55); }
-.slide.metrics th:nth-child(3) { color: var(--ink); }
+td.how { color: var(--muted); font-size: 20px; width: 27%; }
+.slide.metrics h1 { font-size: 44px; margin-bottom: 16px; }
+.slide.metrics td, .slide.metrics th { padding: 5px 14px; line-height: 1.2; }
+.slide.metrics h1 { margin-bottom: 12px; }
+.slide.metrics td:nth-child(3) { font-weight: 700; background: var(--pen-tint); }
+.slide.metrics th:nth-child(3) { color: var(--pen-text); }
 
 /* слайд 4, запасной вариант «Что улучшали»: без цифр, две колонки */
-.slide.changes h1 { font-size: 50px; margin-bottom: 18px; }
+.slide.changes h1 { font-size: 44px; margin-bottom: 16px; }
 .slide.changes table { font-size: 24px; }
-.slide.changes td { padding: 11px 14px; }
+.slide.changes td { padding: 11px 16px; }
 .slide.changes td:first-child { width: auto; font-weight: 600; }
-.slide.changes td.where { width: 40%; font-weight: 700; color: var(--pen-dark); white-space: nowrap; }
-.slide.changes th .fname { text-transform: none; letter-spacing: 0; }
-.slide.changes .foot b { color: var(--ink); }
+.slide.changes td.where { width: 40%; font-weight: 600; color: var(--pen-text); white-space: nowrap; }
+.slide.changes .foot b { color: var(--ink); font-weight: 600; }
 
 /* слайд 5: что мы добавили */
-.grid5 { display: grid; grid-template-columns: repeat(6, 1fr); gap: 16px; margin-top: 4px; }
+.grid5 { display: grid; grid-template-columns: repeat(6, 1fr); gap: 14px; margin-top: 2px; }
 .grid5 .card { grid-column: span 2; padding: 14px 18px; }
 .grid5 .card b { font-size: 24px; margin-bottom: 6px; }
-.grid5 .card span { font-size: 22px; line-height: 1.35; }
-.grid5 code, .slide.extra .foot code { font: 600 .9em/1 var(--mono); color: var(--pen-dark); }
-.slide.extra h1 { font-size: 50px; margin-bottom: 18px; }
+.grid5 .card span { font-size: 22px; line-height: 1.33; }
+.grid5 code, .slide.extra .foot code { font: 500 .88em/1 var(--mono); color: var(--ink-soft); }
+.slide.extra h1 { font-size: 44px; margin-bottom: 16px; }
 
 /* слайд 6: команда */
-.team { display: grid; grid-template-columns: 1fr 1fr; gap: 26px; margin-top: 10px; }
-.person { background: rgba(255, 255, 255, .94); border: 2px solid var(--ink); border-radius: 12px; padding: 24px 26px; box-shadow: 5px 5px 0 var(--line); }
-.person b { font: 700 38px/1.1 var(--serif); display: block; }
-.person em { display: block; font-style: normal; color: var(--pen); font-weight: 700; font-size: 22px; margin: 8px 0 12px; }
-.person span { font-size: 22px; line-height: 1.45; color: var(--ink-soft); }
-.bye { margin-top: 40px; font: 700 40px/1.2 var(--serif); }
-.bye small { display: block; font: 400 24px/1.4 var(--sans); color: var(--ink-soft); margin-top: 8px; }
+.team { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 8px; }
+.person { padding: 24px 26px; }
+.person b { font: 700 38px/1.1 var(--sans); letter-spacing: -.02em; display: block; }
+.person em { display: block; font-style: normal; color: var(--pen-text); font-weight: 500; font-size: 22px; margin: 8px 0 12px; }
+.person span { font-size: 22px; line-height: 1.45; color: var(--muted); }
+.bye { margin: 40px 0 0; font: 700 40px/1.2 var(--sans); letter-spacing: -.02em; }
+.bye small { display: block; font: 400 24px/1.4 var(--sans); color: var(--muted); margin-top: 8px; letter-spacing: 0; }
 
 /* Экран 4:3 и близкие (ширина / высота < 1,5, например проектор 1024×768): сцена 1024×768
    вместо 1280×720, чтобы на 1024×768 она шла в масштабе 1 и текст не мельчал.
    Класс r43 ставит скрипт внизу (fit). Основной текст — от 22 px сцены. */
 #stage.r43 { width: 1024px; height: 768px; }
-#stage.r43 .slide { padding: 52px 44px 40px 108px; }
-#stage.r43 .slide::before { left: 84px; }
-#stage.r43 .num { left: 18px; top: 50px; width: 48px; }
-#stage.r43 .brand { top: 40px; right: 44px; font-size: 30px; gap: 12px; }
-#stage.r43 .brand-mark { width: 48px; height: 48px; font-size: 30px; border-radius: 9px; }
-#stage.r43 .kicker { font-size: 22px; margin-bottom: 14px; }
-#stage.r43 h1 { font-size: 50px; margin-bottom: 22px; max-width: none; }
-#stage.r43 .slide.title h1 { max-width: 700px; }
+#stage.r43 .slide { padding: 92px 48px 36px; }
+#stage.r43 .brand { top: 34px; left: 48px; font-size: 24px; }
+#stage.r43 .brand svg { width: 30px; height: 30px; }
+#stage.r43 .num { top: 36px; right: 48px; }
+#stage.r43 .arc .a169 { display: none; }
+#stage.r43 .arc .a43 { display: inline; }
+#stage.r43 .kicker { top: 34px; right: 96px; }
+#stage.r43 h1 { font-size: 48px; margin-bottom: 22px; max-width: none; }
 #stage.r43 .lead { font-size: 26px; }
 #stage.r43 .foot { font-size: 22px; padding-top: 12px; }
 
 /* 4:3, слайд 1 */
-#stage.r43 .trio { gap: 16px; margin-top: 36px; }
+#stage.r43 .trio { gap: 14px; margin-top: 36px; }
 #stage.r43 .card { padding: 16px 18px; }
 #stage.r43 .card b { font-size: 24px; }
 
 /* 4:3, слайд 2: четыре шага сеткой 2 × 2 */
-#stage.r43 .flow { grid-template-columns: 1fr 34px 1fr; row-gap: 18px; margin-top: 22px; }
+#stage.r43 .flow { grid-template-columns: 1fr 34px 1fr; row-gap: 16px; margin-top: 20px; }
 #stage.r43 .flow .arrow:nth-child(4) { display: none; }
-#stage.r43 .step small { font-size: 22px; }
 #stage.r43 .rule { font-size: 28px; margin-top: 26px; }
 
 /* 4:3, слайд 3 */
-#stage.r43 .live h1 { font-size: 50px; }
-#stage.r43 .url { font-size: 28px; }
-#stage.r43 .tasks { grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 28px; }
+#stage.r43 .live h1 { font-size: 48px; }
+#stage.r43 .url { font-size: 26px; }
+#stage.r43 .tasks { grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 26px; }
 #stage.r43 .task.live-one { grid-column: span 2; }
 #stage.r43 .task small, #stage.r43 .task small kbd { font-size: 22px; }
 #stage.r43 kbd { font-size: 22px; }
@@ -234,7 +221,7 @@ td.how { color: var(--ink-soft); font-size: 20px; width: 27%; }
 /* 4:3, слайд 4 */
 #stage.r43 table { font-size: 24px; }
 #stage.r43 th { font-size: 22px; }
-#stage.r43 .slide.metrics h1, #stage.r43 .slide.changes h1, #stage.r43 .slide.extra h1 { font-size: 44px; margin-bottom: 16px; }
+#stage.r43 .slide.metrics h1, #stage.r43 .slide.changes h1, #stage.r43 .slide.extra h1 { font-size: 42px; margin-bottom: 16px; }
 /* таблица с цифрами: колонка «Что меняли» — второстепенная, на 4:3 её нет */
 #stage.r43 .slide.metrics th:nth-child(4), #stage.r43 .slide.metrics td.how { display: none; }
 #stage.r43 .slide.metrics td:first-child { width: 44%; }
@@ -245,12 +232,15 @@ td.how { color: var(--ink-soft); font-size: 20px; width: 27%; }
 #stage.r43 .slide.changes td.where { width: 42%; white-space: normal; }
 
 /* 4:3, слайд 5: шесть карточек в две колонки */
-#stage.r43 .grid5 { grid-template-columns: 1fr 1fr; gap: 12px; }
-#stage.r43 .grid5 .card, #stage.r43 .grid5 .card:nth-child(4) { grid-column: auto; padding: 12px 16px; }
+#stage.r43 .grid5 { grid-template-columns: 1fr 1fr; gap: 10px; }
+#stage.r43 .grid5 .card { grid-column: auto; padding: 10px 16px; }
 #stage.r43 .grid5 .card b { font-size: 24px; margin-bottom: 4px; }
-#stage.r43 .grid5 .card span { font-size: 22px; line-height: 1.3; }
+#stage.r43 .grid5 .card span { font-size: 22px; line-height: 1.25; }
 #stage.r43 mark.chk { font-size: 22px; }
 #stage.r43 .grid5 code, #stage.r43 .slide.extra .foot code { font-size: 1em; }
+
+#stage.r43 .slide.extra { padding-bottom: 26px; }
+#stage.r43 .slide.extra h1 { margin-bottom: 10px; }
 
 /* 4:3, слайд 6 */
 #stage.r43 .person b { font-size: 34px; }
@@ -258,8 +248,8 @@ td.how { color: var(--ink-soft); font-size: 20px; width: 27%; }
 
 /* служебное: номер слайда и подсказка */
 #pager {
-  position: fixed; right: 14px; bottom: 10px; font: 600 13px/1 var(--sans);
-  color: var(--ink-soft); user-select: none;
+  position: fixed; right: 14px; bottom: 10px; font: 500 13px/1 var(--mono);
+  color: var(--muted); user-select: none;
 }
 </style>
 </head>
@@ -267,9 +257,13 @@ td.how { color: var(--ink-soft); font-size: 20px; width: 27%; }
 <div id="stage">
 
 <!-- 1. Проблема -->
-<section class="slide title" data-title="Проблема">
+<section class="slide title cover" data-title="Проблема">
+  <svg class="arc" aria-hidden="true">
+    <g class="a169"><path d="M36 684 L36 96 C36 40 52 22 108 22 L1172 22 C1228 22 1244 40 1244 96 L1244 296"/><circle cx="36" cy="684" r="5"/><circle class="end" cx="1244" cy="296" r="5"/></g>
+    <g class="a43"><path d="M22 736 L22 84 C22 34 34 18 84 18 L940 18 C990 18 1002 34 1002 84 L1002 330"/><circle cx="22" cy="736" r="5"/><circle class="end" cx="1002" cy="330" r="5"/></g>
+  </svg>
   <div class="num">1</div>
-  <div class="brand" aria-label="Жол"><span class="brand-mark" aria-hidden="true">Ж</span>Жол</div>
+  <div class="brand" aria-label="Жол"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18 C9 18 9 6 14 6 S20 12 20 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="4" cy="18" r="2" fill="#08090B" stroke="currentColor" stroke-width="1.5"/><circle cx="20" cy="12" r="2" fill="#08090B" stroke="#2f5bff" stroke-width="1.5"/></svg>Жол</div>
   <p class="kicker">Проблема</p>
   <h1>Ученик ошибся. Готовый ответ <span class="hl">ничему не научит</span>.</h1>
   <p class="lead">Нужен разбор: где ошибка и как дойти самому. И он нужен там, где нет интернета.</p>
@@ -283,6 +277,7 @@ td.how { color: var(--ink-soft); font-size: 20px; width: 27%; }
 <!-- 2. Решение -->
 <section class="slide" data-title="Решение">
   <div class="num">2</div>
+  <div class="brand" aria-label="Жол"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18 C9 18 9 6 14 6 S20 12 20 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="4" cy="18" r="2" fill="#08090B" stroke="currentColor" stroke-width="1.5"/><circle cx="20" cy="12" r="2" fill="#08090B" stroke="#2f5bff" stroke-width="1.5"/></svg>Жол</div>
   <p class="kicker">Решение</p>
   <h1>«Жол»: путь <span class="hl">вместо ответа</span></h1>
   <div class="flow">
@@ -302,6 +297,7 @@ td.how { color: var(--ink-soft); font-size: 20px; width: 27%; }
 <!-- 3. Живой показ: только заставка, без снимков ответов -->
 <section class="slide live" data-title="Живой показ">
   <div class="num">3</div>
+  <div class="brand" aria-label="Жол"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18 C9 18 9 6 14 6 S20 12 20 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="4" cy="18" r="2" fill="#08090B" stroke="currentColor" stroke-width="1.5"/><circle cx="20" cy="12" r="2" fill="#08090B" stroke="#2f5bff" stroke-width="1.5"/></svg>Жол</div>
   <p class="kicker">Живой показ</p>
   <h1>Переключаемся на живой показ</h1>
   <div><span class="url">http://localhost:8000/?tour=1&amp;n=2</span></div>
@@ -318,6 +314,7 @@ td.how { color: var(--ink-soft); font-size: 20px; width: 27%; }
      хоть одна незаполненная метка «[ЦИФРА», показывается запасной 4б. -->
 <section class="slide metrics" id="s4-metrics" data-title="Было / стало">
   <div class="num">4</div>
+  <div class="brand" aria-label="Жол"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18 C9 18 9 6 14 6 S20 12 20 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="4" cy="18" r="2" fill="#08090B" stroke="currentColor" stroke-width="1.5"/><circle cx="20" cy="12" r="2" fill="#08090B" stroke="#2f5bff" stroke-width="1.5"/></svg>Жол</div>
   <p class="kicker">Было → стало</p>
   <h1>Что улучшали и что сдвинулось</h1>
   <table>
@@ -357,6 +354,7 @@ td.how { color: var(--ink-soft); font-size: 20px; width: 27%; }
      Каждая строка — то, что есть в коде: app/tutor.py, app/leak.py, app/kk_fix.py, kaggle/train.ipynb. -->
 <section class="slide changes" id="s4-changes" data-title="Что улучшали">
   <div class="num">4</div>
+  <div class="brand" aria-label="Жол"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18 C9 18 9 6 14 6 S20 12 20 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="4" cy="18" r="2" fill="#08090B" stroke="currentColor" stroke-width="1.5"/><circle cx="20" cy="12" r="2" fill="#08090B" stroke="#2f5bff" stroke-width="1.5"/></svg>Жол</div>
   <p class="kicker">Что улучшали</p>
   <h1>Что меняли и где это проверить</h1>
   <table>
@@ -379,6 +377,7 @@ td.how { color: var(--ink-soft); font-size: 20px; width: 27%; }
      (как слайд 4). Заполнить: вписать значение и удалить <mark class="chk">. -->
 <section class="slide extra" data-title="Что мы добавили">
   <div class="num">5</div>
+  <div class="brand" aria-label="Жол"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18 C9 18 9 6 14 6 S20 12 20 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="4" cy="18" r="2" fill="#08090B" stroke="currentColor" stroke-width="1.5"/><circle cx="20" cy="12" r="2" fill="#08090B" stroke="#2f5bff" stroke-width="1.5"/></svg>Жол</div>
   <p class="kicker">Что мы добавили сами</p>
   <h1>Модель дообучена, ответ защищён</h1>
   <div class="grid5">
@@ -395,7 +394,7 @@ td.how { color: var(--ink-soft); font-size: 20px; width: 27%; }
 <!-- 6. Команда -->
 <section class="slide title" data-title="Команда">
   <div class="num">6</div>
-  <div class="brand" aria-label="Жол"><span class="brand-mark" aria-hidden="true">Ж</span>Жол</div>
+  <div class="brand" aria-label="Жол"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18 C9 18 9 6 14 6 S20 12 20 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="4" cy="18" r="2" fill="#08090B" stroke="currentColor" stroke-width="1.5"/><circle cx="20" cy="12" r="2" fill="#08090B" stroke="#2f5bff" stroke-width="1.5"/></svg>Жол</div>
   <p class="kicker">Команда</p>
   <h1>Двое: модель и продукт</h1>
   <div class="team">
