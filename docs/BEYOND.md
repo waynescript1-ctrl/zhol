@@ -33,32 +33,11 @@
 
 ## Скорость и воспроизводимость
 
-<<<<<<< HEAD
-42. **Проверка образа как при оценке одной командой.** `make check-image`: сборка с нуля, размер, внутренняя сеть, официальные лимиты, время до `/health`, нет выхода в интернет, полный бенч, скорость, запись только в `/tmp`. [scripts/check_image.sh](../scripts/check_image.sh), [RELEASE.md](RELEASE.md)
-43. **Единый источник чисел.** Все числа в README и docs подставляются из `numbers.json`, у каждого — файл-источник и его SHA-256; `make numbers` ловит расхождения. [scripts/project_numbers.py](../scripts/project_numbers.py), [numbers.json](numbers.json)
-44. **Одни флаги llama-server везде.** Образ, Kaggle-ноутбук и запуск без Docker берут флаги из одного файла. [scripts/llama_server_args.sh](../scripts/llama_server_args.sh), тест `test_native_scripts_reuse_shared_args`
-45. **Ноутбук на конкретном коммите.** `COMMIT` в первой ячейке, в конце — коммит, SHA-256 и размер `model.gguf` для сверки с релизом. [kaggle/train.ipynb](../kaggle/train.ipynb)
-46. **Отложенные темы.** Темы убираются из обучения целиком в обеих языковых версиях, модель проверяется на том, чего не видела. [train/split_topics.py](../train/split_topics.py), [data/synth/holdout_topics.csv](../data/synth/holdout_topics.csv)
-47. **Близость к эталонным разборам.** chrF по полям ответа, с разбивкой по языку, предмету и верности ответа ученика. [bench/score_ref.py](../bench/score_ref.py)
-48. **Разбор результатов.** По предмету, языку и верности ответа ученика, с худшими записями. [bench/analyze.py](../bench/analyze.py)
-49. **Конвейер синтетических данных с фильтрами.** Задачи новых тем строит код (ответ считает программа), разборы проходят фильтры формата, длины, утечки, языка и стиля; сквозная проверка на заглушке учителя. [data/synth/README.md](../data/synth/README.md), [data/synth/check_pipeline.py](../data/synth/check_pipeline.py)
-50. **<!--n:tests_total-->2420<!--/n--> тестов без модели** (`python -m pytest --collect-only -q`): формат, язык, утечки, казахские правки, тела запросов, бюджет времени, entrypoint, флаги Makefile, потоки, режим класса, ловушки, свойства. [tests/](../tests)
-51. **`make verify`.** Тесты, числа, ссылки в docs, бенч rule-бэкенда, секреты, запреты ТЗ, служебные слова — без модели и Docker. [scripts/verify.sh](../scripts/verify.sh)
-52. **Ловушки для `POST /tutor`: <!--n:traps_total-->683<!--/n--> случая.** Заведомо плохой ответ модели или плохой запрос (утечка в цифрах с шумом, словами, дробях; чужой язык по полям; битый JSON, 0/1/7 шагов, иероглифы; тело в 1,2 млн символов, cp1251, UTF-16) — сервис всё равно отдаёт 200 и ответ по ТЗ. Число — из `pytest tests/traps --collect-only -q`. [tests/traps/README.md](../tests/traps/README.md), `tests/traps/test_trap_leaks.py`, `test_trap_language.py`, `test_trap_format.py`, `test_trap_input.py`
-53. **Свойства на случайных входах.** Случайные записи и случайные плохие ответы модели, seed фиксирован, номер случая воспроизводит его; для каждого — 200, схема, 2–4 шага, вопрос с «?», язык, ответ не раскрыт. [tests/test_properties.py](../tests/test_properties.py), тест `test_generator_is_deterministic`
-54. **Тесты в GitHub Actions.** Те же тесты на rule-бэкенде при пуше в `main` и вручную, без модели и Docker. [.github/workflows/tests.yml](../.github/workflows/tests.yml)
-55. **`make preflight` перед показом.** `/health`, `/tutor` на ru и kk, `/class/check`, страница без внешних ссылок, цифры в документах; итог «PREFLIGHT PASS N/N». [scripts/preflight.py](../scripts/preflight.py)
-56. **Протокол проверок.** Кто проверял, что нашёл и чем закреплено. [CHECKS.md](CHECKS.md)
-57. **Разбор неполадок запуска.** Симптом, причина, команда. [TROUBLESHOOTING.md](TROUBLESHOOTING.md)
-58. **История версий модели «было → стало».** Версии, кванты, вывод. [MODEL_HISTORY.md](MODEL_HISTORY.md)
-59. **Лицензия MIT** в корне репозитория; проверка: `head -1 LICENSE` (`MIT License`). [LICENSE](../LICENSE)
-=======
 16. **Квантование с imatrix на текстах сервиса.** Калибровка — системный промпт, сообщение и эталонный JSON, ru и kk поровну; кванты Q4_0, IQ4_NL, Q4_K_M, Q8_0 одной командой `make gguf`. [scripts/build_gguf.py](../scripts/build_gguf.py), [bench/QUANT.md](../bench/QUANT.md)
 17. **Потоки по ядрам контейнера.** Учитываются и `--cpuset-cpus`, и квота `--cpus` (cgroup `cpu.max`), без переподписки на слабой машине. [`llama_default_threads`](../scripts/llama_server_args.sh), тест `test_default_threads_not_oversubscribed`
 18. **Проверка образа как при оценке одной командой.** `make check-image`: сборка с нуля, размер, официальные лимиты, нет выхода в интернет, время до `/health`, бенч, скорость, запись только в `/tmp`. [scripts/check_image.sh](../scripts/check_image.sh)
 19. **Единый источник чисел.** Числа в README и docs подставляются из `numbers.json`, у каждого — файл-источник и его SHA-256; `make numbers` ловит расхождения. [scripts/project_numbers.py](../scripts/project_numbers.py), [numbers.json](numbers.json)
 20. **Конвейер синтетических данных с фильтрами.** Задачи новых тем строит код (ответ считает программа), разборы проходят фильтры формата, длины, утечки, языка и стиля. [data/synth/README.md](../data/synth/README.md), [data/synth/check_pipeline.py](../data/synth/check_pipeline.py)
->>>>>>> worktree-agent-a21cb9e3b995508d5
 
 ## Для ученика и учителя
 
@@ -82,7 +61,7 @@
 34. **Одни флаги llama-server** в образе, Kaggle-ноутбуке и запуске без Docker. [scripts/llama_server_args.sh](../scripts/llama_server_args.sh)
 35. **Ноутбук на конкретном коммите**, в конце — SHA-256 и размер `model.gguf`. [kaggle/train.ipynb](../kaggle/train.ipynb)
 36. **chrF по полям ответа** с разбивкой по языку, предмету и верности ответа ученика; разбор худших записей. [bench/score_ref.py](../bench/score_ref.py), [bench/analyze.py](../bench/analyze.py)
-37. **<!--n:tests_total-->2415<!--/n--> тестов без модели** (`python -m pytest --collect-only -q`) и `make verify`: тесты, числа, ссылки в docs, бенч rule-бэкенда, секреты. [scripts/verify.sh](../scripts/verify.sh)
+37. **<!--n:tests_total-->2444<!--/n--> тестов без модели** (`python -m pytest --collect-only -q`) и `make verify`: тесты, числа, ссылки в docs, бенч rule-бэкенда, секреты. [scripts/verify.sh](../scripts/verify.sh)
 38. **Тесты в GitHub Actions** на rule-бэкенде. [.github/workflows/tests.yml](../.github/workflows/tests.yml)
 39. **`make preflight`** — `/health`, `/tutor` на ru и kk, `/class/check`, страница без внешних ссылок. [scripts/preflight.py](../scripts/preflight.py)
 40. **Без модели за минуту** — бэкенд `rule` с шаблонными ответами. [`RuleBackend`](../app/tutor.py)
