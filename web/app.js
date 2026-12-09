@@ -551,6 +551,10 @@
       const v = t(node.dataset.i18n);
       if (typeof v === "string") node.textContent = v;
     });
+    document.querySelectorAll("[data-i18n-aria]").forEach((node) => {
+      const v = t(node.dataset.i18nAria);
+      if (typeof v === "string") node.setAttribute("aria-label", v);
+    });
     document.querySelectorAll(".lang-switch button").forEach((b) =>
       b.setAttribute("aria-pressed", String(b.dataset.lang === state.ui)));
     $("obGoal").placeholder = t("obGoalPh");

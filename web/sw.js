@@ -29,6 +29,7 @@ const ASSETS = [
   '/web/motion.js',
   '/web/motion.css',
   '/web/compact.css',
+  '/web/shell.css',
   '/web/manifest.webmanifest',
   '/web/icons/icon-192.png',
   '/web/icons/icon-512.png'
