@@ -1,7 +1,7 @@
 IMAGE ?= ai-tutor:dev
 PY ?= python3
 
-.PHONY: numbers install bench speed serve docker-build docker-run docker-bench check
+.PHONY: numbers install bench speed serve docker-build docker-run docker-bench check check-image
 
 install:            ## зависимости сервиса
 	$(PY) -m pip install -r requirements.txt
@@ -29,3 +29,6 @@ check:              ## быстрая проверка, что всё на ме�
 
 numbers:            ## проверить, что цифры в README и docs совпадают с docs/numbers.json
 	$(PY) scripts/project_numbers.py --check
+
+check-image:        ## перед сдачей: сборка с нуля, лимиты, evalnet, /health, полный бенч и скорость (LIMIT=10 для отладки)
+	bash scripts/check_image.sh
