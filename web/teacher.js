@@ -135,7 +135,7 @@
       skip: 'Мазмұнға өту',
       nav_aria: 'Кабинет бөлімдері',
       nav_summary: 'Қорытынды',
-      nav_g_report: 'Есеп', // kk: проверить носителем
+      nav_g_report: 'Нәтижелер',
       nav_g_data: 'Деректер',
       nav_load: 'Жүктеу',
       nav_offline: 'Жол · офлайн',
@@ -154,13 +154,13 @@
       drop_title: 'CSV файлын осында сүйреп әкеліңіз',
       drop_hint: 'немесе файлды таңдау үшін басыңыз. <code>task</code>, <code>correct_answer</code>, <code>student_answer</code> бағандары керек; оқушылар тізімі үшін <code>student</code> бағанын қосыңыз. 200 жазбаға дейін.',
       checking: 'Репетитор жазбаларды тексеріп жатыр…',
-      done: 'Дайын: {t} жазбаның {n} тексерілді.',
+      done: 'Дайын: {t} жазбаның ішінен {n} тексерілді.',
       err_network: 'Сервер жауап бермеді. «Жол» іске қосылғанын тексеріңіз.',
       err_type: 'CSV форматындағы файл керек.',
       empty: 'Әзірге дерек жоқ. CSV жүктеңіз немесе сынып үлгісін ашыңыз.',
-      export: 'CSV есебін жүктеп алу',
+      export: 'Нәтижені CSV түрінде жүктеп алу',
       print: 'Басып шығару',
-      exporting: 'Есеп дайындалып жатыр…',
+      exporting: 'Нәтиже дайындалып жатыр…',
       sum_eyebrow: 'қорытынды',
       sum_title: 'Сынып бойынша қорытынды',
       total: 'Барлық жазба',
@@ -168,7 +168,7 @@
       correct: 'Дұрыс',
       share: 'Дұрыс жауап үлесі',
       skipped: 'Тексерілмеді',
-      donut_label: 'Дұрыс жауаптар үлесі: {p}',
+      donut_label: 'Дұрыс жауап үлесі: {p}',
       donut_small: 'дұрыс',
       by_subject: 'Пәндер бойынша',
       by_language: 'Жазба тілі бойынша',
@@ -179,13 +179,13 @@
       errors_note_type: 'Файлдағы қате түрі бойынша саналады. Жанында — қате кездескен тақырып.',
       errors_note_subject: 'Файлда қате түрі жоқ, сондықтан қате жауаптар пәндер бойынша топталды.',
       errors_none: 'Қате жауаптар жоқ.',
-      times: 'кездесуі: {n}',
+      times: '{n} рет',
       rating_eyebrow: 'рейтинг',
       rating_title: 'Сынып рейтингі',
-      rating_note: 'Оқушылар дұрыс жауап үлесі бойынша. Бұл баға емес, қазір кімге көбірек көңіл бөлу керегін көрсетеді.',
+      rating_note: 'Оқушылар дұрыс жауап үлесі бойынша орналасқан. Бұл баға емес: қазір кімге көбірек көңіл бөлу керек екенін көрсетеді.',
       place: '{n}-орын',
       support: 'Қолдау керек',
-      ok: 'Жақсы меңгеруде',
+      ok: 'Жақсы меңгерген',
       students_eyebrow: 'оқушылар',
       students_title: 'Оқушылар',
       students_caption: 'Сынып оқушылары: дұрыс жауап үлесі, жағдайы және әлсіз пәндері',
@@ -200,7 +200,7 @@
       no_weak: 'жоқ',
       no_name: 'Аты жоқ',
       card_eyebrow: 'оқушы',
-      student_meta: '{t} жазбаның {c} дұрыс · {p}',
+      student_meta: '{t} жазбаның ішінен {c} дұрыс · {p}',
       hidden_note: 'Дұрыс жауап оқушыға көрсетілмейді: репетитор оған сұрақтар мен кеңестер арқылы жетелейді.',
       close: 'Жабу',
       task: 'Есеп',
@@ -217,52 +217,55 @@
       log_demo: 'Сынып үлгісі ашылды',
       log_checked: '{n} жазба тексерілді, дұрысы {c}',
       log_error: 'Қате: {m}',
-      log_export: 'CSV есебі жүктелді',
+      log_export: 'Нәтиже CSV түрінде жүктелді',
       log_print: 'Басып шығаруға жіберілді',
       log_student: 'Жазбалар ашылды: {name}',
       log_lang: 'Интерфейс тілі: қазақша',
       demo_name: 'сынып үлгісі',
-      footer: '«Жол» — офлайн репетитор. Сынып жауаптары осы компьютерде тексеріледі және ешқайда жіберілмейді.',
+      footer: '«Жол» — интернетсіз жұмыс істейтін репетитор. Сынып жауаптары осы компьютерде тексеріледі және ешқайда жіберілмейді.',
       s_math: 'математика',
       s_physics: 'физика',
       s_chemistry: 'химия',
       s_informatics: 'информатика',
       l_ru: 'орыс тілі',
       l_kk: 'қазақ тілі',
-      brand_aria: 'Жол — репетиторға', // kk: проверить носителем
+      brand_aria: 'Жол — репетиторға оралу',
       back: '← Репетиторға', // kk: проверить носителем
       nav_lessons: 'Сабақтар', // kk: проверить носителем
       local: 'Осы компьютердегі сабақтар', // kk: проверить носителем
       lessons_eyebrow: 'сабақтар', // kk: проверить носителем
       lessons_title: 'Осы компьютердегі сабақтар', // kk: проверить носителем
       lessons_local: 'тек осында сақталады', // kk: проверить носителем
-      lessons_note: 'Осы компьютерде кезекпен оқыған оқушылардың дайын сабақ қорытындылары. Модель оларды қайта тексермейді: мұнда тек есептер мен олардың нәтижелері саналады.', // kk: проверить носителем
+      lessons_note: 'Осы компьютерде кезек-кезек оқыған оқушылардың дайын сабақ қорытындылары. Модель оларды қайта тексермейді: мұнда тек есептер мен олардың нәтижелері саналады.', // kk: проверить носителем
       lessons_students: 'Оқушылар', // kk: проверить носителем
       lessons_sessions: 'Сабақтар', // kk: проверить носителем
       lessons_tasks: 'Талданған есептер', // kk: проверить носителем
       lessons_period: 'Кезең', // kk: проверить носителем
       lessons_hard: 'Сынып жиі қателескен тақырыптар', // kk: проверить носителем
-      lessons_hard_lead: 'Есептері кеңестерден кейін шешілген немесе шешілмеген тақырыптар. Сан — осындай есептердің саны.', // kk: проверить носителем
-      lessons_hard_none: 'Кеңестерден кейін шешілген немесе шешілмеген есеп жоқ.', // kk: проверить носителем
-      lessons_hard_item: '{n} · оқушы: {s}', // kk: проверить носителем
+      lessons_hard_lead: 'Есептері кеңестерден кейін шығарылған немесе шығарылмаған тақырыптар. Сан — осындай есептердің саны.', // kk: проверить носителем
+      lessons_hard_none: 'Кеңестерден кейін шығарылған немесе шығарылмаған есеп жоқ.', // kk: проверить носителем
+      lessons_hard_item: '{n} есеп · {s} оқушы',
       lessons_by_student: 'Оқушылар', // kk: проверить носителем
       lessons_col_sessions: 'Сабақ', // kk: проверить носителем
       lessons_col_tasks: 'Есеп', // kk: проверить носителем
       lessons_empty: 'Бұл компьютерде әзірге бірде-бір сабақ жоқ.', // kk: проверить носителем
-      lessons_how: 'Журнал өздігінен толады: оқушы репетитормен есеп шығарады, ол «Жаңа сабақ» батырмасын басқанда немесе профильде атын өзгерткенде, сабағының қорытындысы осы компьютерде сақталады. Есепсіз сабақтар жазылмайды.', // kk: проверить носителем
+      lessons_how: 'Журнал өздігінен толады: оқушы «Жаңа сабақ» батырмасын басқанда немесе профильде атын өзгерткенде, оның сабақ қорытындысы осы компьютерде сақталады. Есепсіз сабақтар жазылмайды.',
       lessons_open_tutor: 'Репетиторды ашу', // kk: проверить носителем
       log_lessons: 'Осы компьютердегі сабақтар ашылды: {n}', // kk: проверить носителем
       lessons_draft: 'сабақ жүріп жатыр', // kk: проверить носителем
       lessons_broken: 'Осы компьютердегі сабақтар журналын оқу мүмкін болмады — жазба бүлінген. Жаңа сабақтар таза журналға жазылады.', // kk: проверить носителем
       lessons_draft_note: 'Әлі жүріп жатқан сабақ барысында жазылады: аяқталмаған есеп әзірге «тоқтатылды» деп саналады.', // kk: проверить носителем
-      place_shared: '{n}-орын, ортақ', // kk: проверить носителем
+      place_shared: 'ортақ {n}-орын',
     },
   };
 
-  const LANG_KEY = 'zhol.teacher.lang';
+  // Язык интерфейса — общий для всех страниц «Жол» (ключ tutor.ui, как на главной; по умолчанию — казахский).
+  // Старый ключ кабинета читается как запасной.
+  const LANG_KEY = 'tutor.ui';
+  const OLD_LANG_KEY = 'zhol.teacher.lang';
   const $ = (id) => document.getElementById(id);
   const state = {
-    lang: 'ru',
+    lang: 'kk',
     data: null, // ответ /class/check
     input: null, // { body: Blob, name: string } — для отчёта CSV
     student: null, // открытый ученик
@@ -270,10 +273,12 @@
   };
 
   try {
-    const saved = localStorage.getItem(LANG_KEY);
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem(LANG_KEY)); } catch (e) { saved = null; }
+    if (saved !== 'ru' && saved !== 'kk') saved = localStorage.getItem(OLD_LANG_KEY);
     if (saved === 'ru' || saved === 'kk') state.lang = saved;
   } catch (e) {
-    /* хранилище недоступно — остаётся русский */
+    /* хранилище недоступно — остаётся язык по умолчанию */
   }
 
   function t(key, args) {
@@ -322,7 +327,7 @@
     if (lang === state.lang) return;
     state.lang = lang;
     try {
-      localStorage.setItem(LANG_KEY, lang);
+      localStorage.setItem(LANG_KEY, JSON.stringify(lang));
     } catch (e) {
       /* без сохранения */
     }
@@ -469,7 +474,7 @@
     $('by-subject').innerHTML = bars(s.by_subject, subjectName);
     $('by-language').innerHTML = bars(s.by_language, langName);
     const topics = (s.by_topic || []).filter((g) => g.share < 1);
-    $('by-topic').innerHTML = bars(topics, (k) => k, 5);
+    $('by-topic').innerHTML = bars(topics, topicKk, 5);
     $('by-topic').parentElement.hidden = topics.length === 0;
   }
 
@@ -490,8 +495,9 @@
         if (te.by === 'error_type') {
           // Тема берётся из записей, где встретилась эта ошибка.
           const row = rows.find((r) => r.error_type === it.key && r.correct === false);
-          title = row && row.topic ? row.topic : it.key;
-          code = it.key;
+          title = row && row.topic ? topicKk(row.topic) : it.key;
+          // вместо внутреннего кода — подпись ошибки на языке интерфейса (если она известна)
+          code = ((window.ERROR_TYPE_NAME || {})[state.lang] || {})[it.key] || '';
         } else {
           title = subjectName(it.key);
         }
@@ -584,7 +590,7 @@
         if (r.status !== 'checked') verdict = '<span class="chip skip">' + esc(t('v_skip')) + '</span>';
         else if (r.correct) verdict = '<span class="chip ok">' + esc(t('v_ok')) + '</span>';
         else verdict = '<span class="chip support">' + esc(t('v_bad')) + '</span>';
-        const meta = [subjectName(r.subject), r.topic, langName(r.language)].filter(Boolean).map(esc).join(' · ');
+        const meta = [subjectName(r.subject), topicKk(r.topic), langName(r.language)].filter(Boolean).map(esc).join(' · ');
         let body = '';
         if (r.status === 'checked' && r.answer) {
           const a = r.answer;
@@ -687,6 +693,10 @@
         };
       });
   }
+  // Тема из журнала (по-русски) — на языке кабинета: казахские названия в web/phrases.js (TOPIC_KK).
+  function topicKk(topic) {
+    return topic && state.lang === 'kk' ? (window.TOPIC_KK || {})[topic] || topic : topic || '';
+  }
   // Подписи исходов — те же, что на сайте репетитора (web/phrases.js).
   function stLabel(st) {
     const ui = window.UI && window.UI[state.lang];
@@ -696,7 +706,7 @@
     const ui = (window.UI && window.UI[state.lang]) || {};
     const subj = (ui.subjects || {})[x.subject] || x.subject || '';
     let topic = x.topic || ui.customTask || '';
-    if (x.topic && state.lang === 'kk') topic = (window.TOPIC_KK || {})[x.topic] || x.topic;
+    if (x.topic) topic = topicKk(x.topic);
     return subj ? subj + ': ' + topic : topic;
   }
   const pad2 = (n) => String(n).padStart(2, '0');

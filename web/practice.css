@@ -215,7 +215,21 @@ button,
   }
 }
 
-/* шапка тренажёра: переключатель языка — у правого края (кнопок проектора и темы здесь нет) */
-.topbar .lang {
-  margin-left: auto;
+/* ошибка ответа — прямо под полем */
+.answer-row input[aria-invalid='true'] {
+  border-color: var(--warn-text);
+}
+.field-error {
+  margin: 8px 0 0;
+  color: var(--warn-text);
+  font-size: 14px;
+  font-weight: 600;
+}
+.field-error:empty {
+  display: none;
+}
+/* «Баптау»: пустая строка состояния не добавляет отступ снизу */
+.status:empty {
+  min-height: 0;
+  margin: 0;
 }

@@ -681,6 +681,7 @@
     $("sampleTask").textContent = s ? s.task : "";
     $("sampleTask").lang = s ? s.language : "";
     syncTaskText();
+    if (s && !s.student_answer) state.exampleWrong[s.id] = false; // сервер не отдаёт верный ответ под видом примера
     if (s && state.exampleWrong[s.id] === undefined) {
       state.exampleWrong[s.id] = null;
       api("/demo/check", { sample_id: s.id, student_answer: s.student_answer })
@@ -1185,7 +1186,7 @@
     tail("✎", "retry-entry",
       p.retry ? el("p", { class: "lead", lang }, p.retry) : null,
       needThought ? el("p", { class: "aside need-thought-lead", lang }, L.thoughtNeed) : null,
-      thought, thoughtErr, form, err, skip);
+      thought, thoughtErr, form, err, el("div", { class: "quiet-links" }, skip));
     const clearErr = (n, box) => { box.textContent = ""; n.removeAttribute("aria-invalid"); };
     input.addEventListener("input", () => clearErr(input, err));
     if (thought) thought.addEventListener("input", () => clearErr(thought, thoughtErr));
@@ -1220,10 +1221,15 @@
       "aria-controls": formId }, L.replyOpen);
     form.hidden = !sheet.replyOpen;
     open.hidden = !!sheet.replyOpen;
-    tail("", "reply-entry", open, form);
+    // ссылка — в одной строке с «Пропустить задачу»; само поле — отдельной записью ниже
+    const links = dialog.querySelector(".tail.retry-entry .quiet-links");
+    if (links) links.append(open);
+    const box = tail("", "reply-entry", links ? null : open, form);
+    if (links) box.hidden = !sheet.replyOpen;
     open.addEventListener("click", () => {
       sheet.replyOpen = true;
       open.hidden = true;
+      box.hidden = false;
       open.setAttribute("aria-expanded", "true");
       form.hidden = false;
       input.focus();
@@ -1379,6 +1385,7 @@
   $("runBtn").addEventListener("click", async () => {
     $("formError").textContent = "";
     if (state.busy) return;
+    if (!state.profile) { openOnboarding(); return; }
     if (sheet && isOpen(sheet.x)) {
       if (!(await ask(t("interruptAsk"), t("askInterrupt")))) return;
       if (!sheet || !isOpen(sheet.x)) return;
@@ -1467,7 +1474,9 @@
     if (location.hash === "#summary") history.replaceState({ view: "work" }, "", location.pathname + location.search);
     else history.replaceState({ view: "work" }, "", location.href);
     applyUi();
-    if (!state.profile) openOnboarding();
+    // показ (/?tour=1) идёт поверх страницы: знакомство не открываем ни под ним, ни после Esc —
+    // оно откроется при первом действии (кнопка «Разобрать») или при обычном заходе
+    if (!state.profile && new URLSearchParams(location.search).get("tour") !== "1") openOnboarding();
     try {
       const [info, samples] = await Promise.all([api("/demo/info"), api("/demo/samples")]);
       state.backend = info.backend;

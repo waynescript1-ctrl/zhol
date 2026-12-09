@@ -1,0 +1,38 @@
+/* «Живое облако» (web/glow.js): холст за текстом баннера. Холст — первый дочерний элемент,
+   растянут на весь баннер, мышь не перехватывает; текст баннера — над ним. */
+.hero[data-glow], .page-hero[data-glow] { isolation: isolate; }
+.glow-canvas {
+  position: absolute; inset: 0; z-index: 0;
+  width: 100%; height: 100%;
+  border-radius: inherit;
+  pointer-events: none;
+  display: block;
+}
+.hero[data-glow] > :not(.glow-canvas) { position: relative; z-index: 1; }
+/* в тёмной теме текст белый поверх светящегося синего — лёгкая тень для читаемости */
+.hero.glow-dark .hero-name, .page-hero.glow-dark h1 { text-shadow: 0 1px 18px rgba(8, 16, 60, .45); }
+.hero.glow-dark .hero-status, .page-hero.glow-dark .eyebrow { text-shadow: 0 1px 8px rgba(8, 16, 60, .6); }
+@media print { .glow-canvas { display: none; } }
+
+/* баннер с живым облаком: без большой дуги — путь показан тонкой прямой линией через шаги 01 → 02 → 03 */
+@media screen {
+  .hero, .page-hero { background-image: none !important; }
+  .hero-steps::before {
+    content: ""; position: absolute; left: 16.667%; right: 16.667%; top: .3rem; height: 1px;
+    background: var(--hero-line, rgba(255,255,255,.22));
+  }
+  .hero-steps::after {
+    content: ""; position: absolute; left: 50%; right: 16.667%; top: .3rem; height: 1px;
+    background: var(--pen-line);
+  }
+  .hero-steps li { padding-top: 1.15rem; }
+  .hero-steps li::before {
+    content: ""; position: absolute; top: 0; left: 50%; width: .62rem; height: .62rem; margin-left: -.31rem;
+    border-radius: 50%; border: 1.5px solid var(--hero-muted); background: var(--paper, #0f1013); box-sizing: border-box;
+  }
+  .hero-steps li:last-child::before { border-color: var(--pen-line); background: var(--pen-line); box-shadow: none; }
+}
+@media screen and (max-width: 640px) {
+  .hero-steps::before, .hero-steps::after, .hero-steps li::before { content: none; }
+  .hero-steps li { padding-top: 0; }
+}

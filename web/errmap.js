@@ -20,6 +20,7 @@
   const oneLine = (s) => str(s).replace(/\s+/g, " ").trim();
   const shorten = (s, n) => (s.length > n ? s.slice(0, n - 1).trimEnd() + "…" : s);
   const clean = (s) => str(s).replace(/­/g, "");
+  const cap = (s) => str(s).charAt(0).toLocaleUpperCase() + str(s).slice(1); // шапка столбцов — с прописной, как «Предмет и тема»
 
   function el(tag, attrs, ...children) {
     const node = document.createElement(tag);
@@ -102,7 +103,7 @@
     const rows = new Map();
     list.forEach((r) => {
       const subject = subjectName(str(r.subject));
-      const topic = str(r.topic) || t("emNoTopic");
+      const topic = str(r.topic) ? topicName({ topic: str(r.topic) }) : t("emNoTopic");
       const k = subject + "|" + topic;
       const row = rows.get(k) || { subject, topic, cells: {} };
       const o = outcome(r);
@@ -185,7 +186,7 @@
     table.append(el("caption", { class: "em-cap" }, t("emCaption")));
     table.append(el("thead", null, el("tr", null,
       el("th", { scope: "col", class: "em-topic-h" }, t("emTopic")),
-      ...model.cols.map((c) => el("th", { scope: "col", class: "em-col" + (c.hard ? " em-hard" : "") }, c.label)),
+      ...model.cols.map((c) => el("th", { scope: "col", class: "em-col" + (c.hard ? " em-hard" : "") }, cap(c.label))),
       el("th", { scope: "col", class: "em-col em-sum" }, t("emTotal")))));
     const tbody = el("tbody");
     model.rows.forEach((row) => {

@@ -443,12 +443,12 @@ input[type=text]:disabled, select:disabled, textarea:disabled { background-color
 .hero-steps li:last-child span { color: var(--pen-text); }
 .hero-steps small { font-size: .74rem; color: var(--hero-muted); line-height: 1.35; }
 @media (prefers-reduced-motion: no-preference) {
-  .hero-steps::before { animation: zh-draw .9s var(--ease) .15s both; }
-  .hero-steps::after { animation: zh-draw .45s var(--ease) .75s both; }
-  .hero-steps li::before, .hero-steps li > * { animation: zh-in .35s var(--ease) both; }
-  .hero-steps li:nth-child(1)::before, .hero-steps li:nth-child(1) > * { animation-delay: .15s; }
-  .hero-steps li:nth-child(2)::before, .hero-steps li:nth-child(2) > * { animation-delay: .5s; }
-  .hero-steps li:nth-child(3)::before, .hero-steps li:nth-child(3) > * { animation-delay: 1.05s; }
+  .hero-steps::before { animation: zh-draw .4s var(--ease) 0s both; }
+  .hero-steps::after { animation: zh-draw .2s var(--ease) .35s both; }
+  .hero-steps li::before, .hero-steps li > * { animation: zh-in .3s var(--ease) both; }
+  .hero-steps li:nth-child(1)::before, .hero-steps li:nth-child(1) > * { animation-delay: 0s; }
+  .hero-steps li:nth-child(2)::before, .hero-steps li:nth-child(2) > * { animation-delay: .1s; }
+  .hero-steps li:nth-child(3)::before, .hero-steps li:nth-child(3) > * { animation-delay: .2s; }
   @keyframes zh-draw { from { transform: scaleX(0); } to { transform: none; } }
   @keyframes zh-in { from { opacity: 0; } to { opacity: 1; } }
 }
@@ -986,3 +986,75 @@ input[type=text]:focus, select:focus, textarea:focus { border-color: var(--pen);
   .task-list > li { border-color: #BBB; break-inside: avoid; }
   .lesson-sec h3 { color: #000; break-after: avoid; }
 }
+
+/* ---------- левая панель v2: сегменты в общей дорожке, задача — тихая карточка, ровный ритм */
+.task-panel { gap: 1.1rem; padding: 1.25rem; }
+.source-switch, .mode-switch {
+  gap: 2px; padding: 3px; background: var(--paper-2); border: 1px solid var(--line); border-radius: calc(var(--radius-ctl) + 3px);
+}
+.source-switch button, .mode-switch button {
+  height: calc(var(--ctl) - 8px); min-height: calc(var(--ctl) - 8px); border-radius: var(--radius-ctl);
+  transition: background-color .15s ease, color .15s ease, box-shadow .15s ease;
+}
+.source-switch button[aria-selected="true"], .mode-switch button[aria-checked="true"] {
+  background: var(--paper-3); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+@media (hover: hover) {
+  .source-switch button:not([aria-selected="true"]):hover, .mode-switch button:not([aria-checked="true"]):hover { background: transparent; color: var(--ink); }
+}
+#sampleBox { display: flex; flex-direction: column; gap: .6rem; }
+.task-text:not(:empty) {
+  padding: .7rem .85rem; background: var(--paper-2); border: 1px solid var(--line); border-left: 2px solid var(--pen-line);
+  border-radius: var(--radius-ctl); font-size: .86rem; line-height: 1.55; color: var(--ink);
+}
+.task-text:empty { display: none; }
+.answer-field input::placeholder { color: var(--muted); opacity: .75; }
+.example-btn {
+  display: inline-flex; align-items: center; gap: .4rem; margin-top: .1rem;
+  color: var(--muted); text-decoration: underline dotted; text-underline-offset: 3px; text-decoration-color: var(--line-strong);
+}
+.example-btn::before {
+  content: ""; width: .8rem; height: .8rem; flex: none; background: currentColor; opacity: .8;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http%3A//www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8a5 5 0 1 0 1.5-3.5M3 2.5V5h2.5' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http%3A//www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8a5 5 0 1 0 1.5-3.5M3 2.5V5h2.5' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.example-btn:hover { color: var(--ink); text-decoration-color: currentColor; }
+#runBtn { margin-top: .15rem; }
+.backend-note { margin-top: -.35rem; text-align: center; justify-content: center; }
+@media print { .task-text:not(:empty) { border: 0; padding: 0; background: none; } }
+
+/* ---------- левая панель v3: шаги 1-2-3 как узлы пути, иконки режимов */
+.task-panel #sampleBox > .field > span,
+.task-panel #customBox > .field:has(textarea) > span,
+.task-panel .answer-field > label,
+.task-panel #modeLabel {
+  display: inline-flex; align-items: center; gap: .55rem; color: var(--ink-soft); font-weight: 500;
+}
+.task-panel #sampleBox > .field > span::before,
+.task-panel #customBox > .field:has(textarea) > span::before,
+.task-panel .answer-field > label::before,
+.task-panel #modeLabel::before {
+  content: "1"; display: inline-grid; place-items: center; width: 1.15rem; height: 1.15rem; flex: none;
+  border-radius: 50%; border: 1.5px solid var(--line-strong); color: var(--muted);
+  font: 600 .64rem/1 var(--mono, ui-monospace, monospace);
+}
+.task-panel .answer-field > label::before { content: "2"; }
+.task-panel #modeLabel::before { content: "3"; border-color: var(--pen-line); color: var(--pen-text); }
+.mode-switch button { gap: .45rem; }
+.mode-switch button::before {
+  content: ""; width: .95rem; height: .95rem; flex: none; background: currentColor; opacity: .85;
+  -webkit-mask: var(--mode-ico) center / contain no-repeat; mask: var(--mode-ico) center / contain no-repeat;
+}
+.mode-switch button[data-mode="explain"] {
+  --mode-ico: url("data:image/svg+xml,%3Csvg xmlns='http%3A//www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 4h10M3 8h10M3 12h6' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+.mode-switch button[data-mode="socrates"] {
+  --mode-ico: url("data:image/svg+xml,%3Csvg xmlns='http%3A//www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M6 6a2 2 0 1 1 3 1.7c-.6.4-1 .8-1 1.5V10' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round'/%3E%3Ccircle cx='8' cy='12.6' r='.9' fill='black'/%3E%3Ccircle cx='8' cy='8' r='6.5' fill='none' stroke='black' stroke-width='1.3'/%3E%3C/svg%3E");
+}
+.mode-switch button[aria-checked="true"]::before { background: var(--pen-text); opacity: 1; }
+.task-panel select { background-color: var(--paper-2); }
+.task-panel input[type=text], .task-panel textarea { background-color: var(--paper-2); }
+.task-panel input[type=text]:focus, .task-panel select:focus, .task-panel textarea:focus {
+  background-color: var(--paper); box-shadow: 0 0 0 3px var(--pen-tint);
+}
+#runBtn { height: calc(var(--ctl) + 4px); font-size: .95rem; letter-spacing: .005em; }

@@ -776,8 +776,8 @@ button:hover:not(:disabled):not(.primary) {
   overflow-wrap: anywhere;
 }
 .err-code {
-  font-family: var(--mono);
-  font-size: 12px;
+  display: block;
+  font-size: 13px;
   color: var(--muted);
   overflow-wrap: anywhere;
 }
@@ -1271,6 +1271,7 @@ td .meter {
     display: flex;
     overflow-x: auto;
     scroll-snap-type: x mandatory;
+    scroll-padding-inline: 16px;
     margin: 0 -16px 14px;
     padding: 2px 16px 6px;
     scrollbar-width: none;
