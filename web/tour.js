@@ -1,5 +1,6 @@
 /* Режим показа: /?tour=1.
-   Полноэкранный слой поверх страницы: живой разбор четырёх задач, листается клавишами,
+   Полноэкранный слой поверх страницы: живой разбор четырёх задач (/?tour=1&n=2 — только
+   первых двух), листается клавишами,
    кликом или свайпом. Каждый ответ репетитора приходит от сервиса (POST /demo/tutor)
    в момент показа — заранее записанных ответов здесь нет. Верный ответ в браузер не попадает.
    Запросы: до первого «дальше» ни одного /demo/tutor (грузится только список задач).
@@ -11,18 +12,24 @@
 (function () {
   "use strict";
 
-  if (new URLSearchParams(location.search).get("tour") !== "1") return;
+  const params = new URLSearchParams(location.search);
+  if (params.get("tour") !== "1") return;
 
   /* Сценарий: по одной задаче на предмет, две на казахском. lang — до загрузки /demo/samples. */
-  const TASKS = [
+  const ALL_TASKS = [
     { id: "2", lang: "ru" },    // математика
     { id: "9", lang: "kk" },    // физика
     { id: "83", lang: "kk" },   // химия
     { id: "85", lang: "ru" },   // информатика
   ];
+  /* &n=2 — показ только из первых n задач. Сервер модели отвечает на один запрос за раз,
+     поэтому задачи за пределами n не запрашиваются никогда, даже заранее: живая задача
+     на главной странице после Esc не встаёт в очередь за ними. Без n — все четыре. */
+  const nParam = Number.parseInt(params.get("n") || "", 10);
+  const TASKS = ALL_TASKS.slice(0, nParam >= 1 && nParam <= ALL_TASKS.length ? nParam : ALL_TASKS.length);
   const TASK_IDS = TASKS.map((x) => x.id);
   const SLOW_MS = 30000;                     // после 30 с — сообщение и «Повторить», ответ всё ещё ждём
-  const END = TASK_IDS.length + 1;           // сегменты: 0 — обложка, 1..4 — задачи, 5 — конец
+  const END = TASK_IDS.length + 1;           // сегменты: 0 — обложка, 1..n — задачи, n+1 — конец
 
   const SUBJECTS = { math: "Математика", physics: "Физика", chemistry: "Химия", informatics: "Информатика" };
 
@@ -30,7 +37,7 @@
     ru: {
       langName: "по-русски",
       task: (n, total) => `Задача ${n} / ${total}`,
-      step: (i, n) => `шаг ${i} / ${n}`,
+      step: (i, n) => `${i} / ${n}`,
       condition: "Условие задачи",
       student: "Ответ ученика",
       hidden: "Верный ответ знает только репетитор, на экран он не попадает.",
@@ -62,7 +69,7 @@
     kk: {
       langName: "қазақша",
       task: (n, total) => `Есеп ${n} / ${total}`,
-      step: (i, n) => `${i} / ${n}`,                        // без «қадам»: в приложении это шаг-подсказка
+      step: (i, n) => `${i} / ${n}`,
       condition: "Есептің шарты",
       student: "Оқушының жауабы",
       hidden: "Дұрыс жауапты репетитор біледі, бірақ экранға шығармайды.",
@@ -98,7 +105,10 @@
   const BOTH = {
     title: "Жол — көрсетілім · режим показа",                                       // kk: проверить носителем
     tagline: { kk: "Жауапты айтпайды, жолды көрсетеді", ru: "Не говорит ответ, а показывает путь" },
-    lead: { kk: "Төрт есеп көз алдыңызда талданады", ru: "Живой разбор четырёх задач" }, // kk: проверить носителем
+    lead: {                                                                          // kk: проверить носителем
+      kk: ["Бір есеп", "Екі есеп", "Үш есеп", "Төрт есеп"][TASKS.length - 1] + " көз алдыңызда талданады",
+      ru: "Живой разбор " + ["одной задачи", "двух задач", "трёх задач", "четырёх задач"][TASKS.length - 1],
+    },
     startKeys: {
       kk: ["Бастау үшін ", ["бос орын"], " пернесін басыңыз"],                        // kk: проверить носителем
       ru: ["Нажмите ", ["пробел"], ", чтобы начать"],
@@ -107,7 +117,7 @@
       kk: ["Бастау үшін ", ["Әрі қарай"], " батырмасын басыңыз"],                     // kk: проверить носителем
       ru: ["Нажмите ", ["Дальше"], ", чтобы начать"],
     },
-    service: { kk: "Қызмет", ru: "Сервис" },                                          // kk: проверить носителем
+    service: { kk: "Жүйе", ru: "Сервис" },                                            // kk: проверить носителем
     done: { kk: "Көрсетілім аяқталды", ru: "Показ окончен" },                       // kk: проверить носителем
     avg: { kk: "Орташа жауап уақыты", ru: "Среднее время ответа" },               // kk: проверить носителем
   };
@@ -163,16 +173,22 @@
 
   /* ------------------------------------------------------------ сеть */
 
+  /* Время — везде одним форматом: один знак после запятой, меньше 0,1 с — «< 0,1 с». */
   function fmtSec(ms) {
     const s = ms / 1000;
-    return (s < 10 ? s.toFixed(2) : s.toFixed(1)).replace(".", ",") + " с";
+    if (s < 0.1) return "< 0,1 с";
+    return s.toFixed(1).replace(".", ",") + " с";
   }
 
   function elapsedOf(task) { return performance.now() - task.started; }
 
+  /* Esc отменяет всё, что показ ещё ждёт: разборы — через task.ctrl, служебные запросы — через life. */
+  const life = new AbortController();
+
   async function getJSON(path) {
     const ctrl = new AbortController();
     const kill = setTimeout(() => ctrl.abort(), SLOW_MS);
+    life.signal.addEventListener("abort", () => ctrl.abort(), { once: true });
     try {
       const res = await fetch(path, { cache: "no-store", signal: ctrl.signal });
       if (!res.ok) throw { kind: "http", code: res.status };
@@ -381,11 +397,14 @@
     if (task) {
       const t = T[lang];
       const slides = slidesOf(state.seg);
-      const dots = el("span", { class: "zt-dots", "aria-hidden": "true" },
-        slides.map((_, k) => el("i", { class: k === state.i ? "on" : k < state.i ? "done" : "" })));
+      /* Сколько шагов в задаче, известно только после ответа модели — до него шаги не показываем,
+         чтобы «шаг 2 / 2» не превращалось в «шаг 2 / 7». */
+      const known = task.status === "ok";
+      const dots = known ? el("span", { class: "zt-dots", "aria-hidden": "true" },
+        slides.map((_, k) => el("i", { class: k === state.i ? "on" : k < state.i ? "done" : "" }))) : null;
       top.append(el("div", { class: "zt-meta", lang },
         el("span", { class: "zt-progress" }, t.task(state.seg, TASK_IDS.length)),
-        el("span", { class: "zt-stepno" }, t.step(state.i + 1, slides.length)),
+        known ? el("span", { class: "zt-stepno" }, t.step(state.i + 1, slides.length)) : null,
         dots,
         task.sample ? el("span", { class: "zt-subject" }, `${SUBJECTS[task.sample.subject] || task.sample.subject} · ${t.langName}`) : null));
       const chips = el("div", { class: "zt-chips", lang });
@@ -416,11 +435,20 @@
     btnPrev.disabled = state.seg === 0 && state.i === 0;
     btnNext.disabled = state.seg === END;
     const keys = t.keys;
+    const kbds = (list) => list.map((x, j) => [j ? " / " : "", el("kbd", null, x)]);
     const parts = [];
     for (let k = 0; k < keys.length; k += 2) {
       if (keys[k][0] === "R" && !canRetry()) continue;
-      const word = lang === "both" ? `${tk.keys[k + 1]} · ${keys[k + 1]}` : keys[k + 1];
-      parts.push(el("span", { class: "zt-key" }, keys[k].map((x, j) => [j ? " / " : "", el("kbd", null, x)]), " ", word));
+      if (lang === "both") {
+        /* Каждая половина на своём языке: «[→] / [бос орын] әрі қарай · [пробел] дальше».
+           Клавиши, одинаковые в обоих языках (стрелки, Esc), — один раз, в казахской половине. */
+        const ruOnly = keys[k].filter((x) => !tk.keys[k].includes(x));
+        parts.push(el("span", { class: "zt-key" },
+          el("span", { lang: "kk" }, kbds(tk.keys[k]), " ", tk.keys[k + 1]), " · ",
+          el("span", { lang: "ru" }, ruOnly.length ? [kbds(ruOnly), " "] : null, keys[k + 1])));
+      } else {
+        parts.push(el("span", { class: "zt-key" }, kbds(keys[k]), " ", keys[k + 1]));
+      }
     }
     keysHint.replaceChildren(...parts);
     keysHint.lang = lang === "both" ? "ru" : lang;
@@ -450,10 +478,12 @@
         el("div", { class: "zt-actions" }, retryButton(lang),
           el("span", { class: "zt-skip" }, el("kbd", null, "→"), " — ", t.skip)));
     }
+    /* Секунды — в одном блоке с текстом: на узком экране они переносятся целиком под текст,
+       а не сжимаются в столбик справа. */
     const thinking = el("div", { class: "zt-wait" },
       el("span", { class: "zt-pulse", "aria-hidden": "true" }, el("span"), el("span"), el("span")),
-      el("span", null, t.thinking),
-      task.status === "pending" ? el("span", { class: "zt-elapsed", "data-zt-elapsed": task.id }, elapsedLabel(task)) : null);
+      el("span", { class: "zt-wait-text" }, t.thinking,
+        task.status === "pending" ? [" ", el("span", { class: "zt-elapsed", "data-zt-elapsed": task.id }, elapsedLabel(task))] : null));
     if (task.status === "pending" && task.slow) {
       return el("div", { class: "zt-waitbox" }, thinking,
         el("div", { class: "zt-alert" },
@@ -524,7 +554,7 @@
       const avg = okTimes.reduce((a, b) => a + b, 0) / okTimes.length;
       slide.append(el("p", { class: "zt-avg" }, `${BOTH.avg.kk} · ${BOTH.avg.ru}: `, el("b", null, fmtSec(avg))));
     }
-    slide.append(el("p", { class: "zt-start" },
+    slide.append(el("p", { class: "zt-start zt-esc-hint" },
       el("span", null, el("kbd", null, "Esc"), ` — ${T.kk.exit} · ${T.ru.exit}`)));
     return slide;
   }
@@ -543,7 +573,8 @@
         node.append(waitBlock(Object.assign({}, task, { status: "error", error: task.error || state.samplesError }), lang));
       } else {
         node.append(el("div", { class: "zt-wait" },
-          el("span", { class: "zt-pulse", "aria-hidden": "true" }, el("span"), el("span"), el("span")), el("span", null, t.thinking)));
+          el("span", { class: "zt-pulse", "aria-hidden": "true" }, el("span"), el("span"), el("span")),
+          el("span", { class: "zt-wait-text" }, t.thinking)));
       }
       return node;
     }
@@ -634,7 +665,7 @@
     else if (e.code === "KeyR") retry();
     else if (k === "Home") jump(0);
     else if (k === "End") jump(END);
-    else if (/^Digit[1-4]$/.test(e.code)) jump(Number(e.code.slice(5)));
+    else if (/^Digit[1-9]$/.test(e.code) && Number(e.code.slice(5)) <= TASK_IDS.length) jump(Number(e.code.slice(5)));
     else handled = false;
     if (handled) { e.preventDefault(); e.stopPropagation(); }
   }
@@ -688,6 +719,7 @@
     for (const task of state.tasks) {
       if (task.ctrl) { const c = task.ctrl; task.ctrl = null; c.abort(); }
     }
+    life.abort();
     window.removeEventListener("keydown", onKey, true);
     window.removeEventListener("resize", onResize);
     observer.disconnect();
@@ -697,6 +729,7 @@
     document.title = savedTitle;
     const url = new URL(location.href);
     url.searchParams.delete("tour");
+    url.searchParams.delete("n");
     history.replaceState(history.state, "", url.pathname + url.search + url.hash);
   }
 
