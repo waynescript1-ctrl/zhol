@@ -147,6 +147,7 @@ run_logged() {   # файл лога, команда... — вывод в фай
 gen() {   # имя, gguf, выборка, папка ответов
   local name="$1" gguf="$2" set="$3" dir="$4"
   [ -f "${gguf}" ] || die "нет ${gguf}"
+  mkdir -p "${dir}"
   run_logged "${dir}/${name}.gen.log" "${PY}" scripts/rubric_compare.py gen --gguf "${gguf}" --name "${name}" \
     --csv "${set}" --dir "${dir}" --llama-server "${LLAMA_SERVER}" --port "${GEN_PORT}"
   "${PY}" - "${dir}/${name}/bench_results.json" <<'PY' | while read -r l; do log "${name}: ${l}"; done
