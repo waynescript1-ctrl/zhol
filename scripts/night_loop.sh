@@ -274,6 +274,10 @@ grep -q "без ответа сервера" "${DISTILL_LOG}" && log "ВНИМА
 [ -s "${SYNTH}" ] || die "нет ${SYNTH}"
 [ "${SYNTH_OUT}" -nt "${SYNTH}" ] && die "${SYNTH} старше ${SYNTH_OUT}: итоговый набор не пересобран"
 log "дистилляция готова: ${SYNTH}, строк $(( $(wc -l < "${SYNTH}") - 1 )); $(grep 'итог' "${DISTILL_LOG}" | tail -1 | tr -d '\r')"
+# чистка синтетики детекторами data/synth/audit_synth.py (уходят диагнозы-«или», шаги с готовыми вычислениями, «вы», русизмы в kk)
+if "${PY}" data/synth/audit_synth.py --synth "${SYNTH}" --write-clean "${NIGHT}/synth_clean.csv" > "${NIGHT}/audit.log" 2>&1; then
+  SYNTH="${NIGHT}/synth_clean.csv"; log "синтетика очищена: ${SYNTH}, строк $(( $(wc -l < "${SYNTH}") - 1 ))"
+else log "чистка синтетики не удалась (см. ${NIGHT}/audit.log), беру неочищенный набор"; fi
 
 STEP="sets"
 run_logged "${NIGHT}/sets.log" "${PY}" scripts/rubric_compare.py make-set --out "${SET_MAIN}" --holdout-n 60 --seed "${SEED}"
