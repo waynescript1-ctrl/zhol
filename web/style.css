@@ -1,62 +1,67 @@
-/* «Жол»: светлый серо-голубой фон, белые карточки с радиусом 16 и большой мягкой тенью,
-   один сплошной синий акцент, системный гротеск; моноширинный шрифт — только у мелких служебных
-   подписей. Баннер приветствия — тёмный, с мягким синим пятном (свой рисунок, статичный).
-   Тёмная тема — те же токены с другими значениями. Без внешних ресурсов. Все цвета, радиусы,
-   тени, отступы и движение — токены в :root (их же используют flow.css, class.css, tour.css и
-   teacher.css). Печать всегда светлая. */
+/* «Жол»: строгий спокойный стиль. Почти чёрный фон и ровные карточки с рамкой 1px, один синий
+   акцент (главная кнопка и выбранное), крупные заголовки системным гротеском, подписи — обычным
+   шрифтом серым; моноширинный — только для чисел. Без облаков, стекла и неона.
+   Светлая тема — те же линии и метки на белом. Все цвета, радиусы, тени, отступы и движение —
+   токены в :root (их же используют flow.css, class.css, tour.css). Печать всегда светлая. */
 
 :root {
   color-scheme: light;
   /* нейтральные */
-  --desk: #EBEEF3;        /* фон страницы: светлый серо-голубой */
+  --desk: #FAFAFA;        /* фон страницы */
   --paper: #FFFFFF;       /* карточки, лист */
   --paper-solid: #FFFFFF; /* непрозрачная поверхность: диалоги */
-  --paper-2: #F6F7FA;     /* поля ввода, тихие подложки */
-  --paper-3: #EEF0F4;     /* наведение, выключенное */
-  --ink: #0B0D12;         /* основной текст: 19:1 к белому */
-  --ink-soft: #343947;    /* 11:1 */
-  --muted: #5B6170;       /* подписи: 6,2:1 к белому, 5,2:1 к --desk */
-  --line: #E3E6EC;        /* тонкие линии */
-  --line-strong: #D0D4DC;
-  --field: #8D93A0;       /* рамка полей ввода: 3,2:1 (AA для элементов) */
-  --edge: rgba(15, 23, 42, .06);
-  --header: rgba(250, 251, 253, .88);
+  --paper-2: #FFFFFF;     /* поля ввода */
+  --paper-3: #F4F4F5;     /* наведение, тихие подложки */
+  --ink: #0A0A0B;         /* основной текст: 19:1 */
+  --ink-soft: #3F3F46;    /* 10,4:1 */
+  --muted: #52525B;       /* подписи и метки: 7,4:1 к фону */
+  --line: #E4E4E7;        /* тонкие линии */
+  --line-strong: #D4D4D8;
+  --field: #8A8A93;       /* рамка полей ввода: 3,4:1 (AA для элементов) */
+  --edge: #E4E4E7;        /* рамка карточек */
+  --header: #FAFAFA;
   --on-pen: #FFFFFF;
 
   /* один акцент — сплошной синий */
-  --pen: #2563EB;         /* 5,2:1 к белому (и белый текст на нём) */
-  --pen-dark: #1D4FD0;
-  --pen-text: #1F55D6;    /* синий текст: 6,3:1 */
-  --pen-tint: #EEF3FF;
-  --pen-soft: #CBDAFD;
+  --pen: #2F5BFF;         /* белый текст на нём: 5,2:1 */
+  --pen-dark: #2448E0;
+  --pen-text: #2448E0;    /* синий текст: 6,8:1 */
+  --pen-line: #2F5BFF;    /* линии, узлы, кольцо фокуса */
+  --pen-tint: #F0F3FF;
+  --pen-soft: #C9D5FF;
 
   /* смысл: маленькие точки и короткий текст */
-  --margin: #D0313A;      /* «ошибся» */
+  --margin: #C62B33;      /* «ошибся» */
   --margin-tint: #FEF2F2;
   --ok: #157F3C;
   --ok-tint: #F0FAF3;
-  --warn: #9A5B00;
+  --warn: #8A5200;
   --warn-tint: #FFF8E6;
   --marker: var(--pen-tint);   /* текущая подсказка */
-  --disabled: #E9ECF1;
-  --disabled-ink: #4B5262;
+  --disabled: #F4F4F5;
+  --disabled-ink: #52525B;
 
-  /* баннер приветствия: тёмный в обеих темах */
-  --hero: #0E0F13;
-  --hero-edge: transparent;
+  /* баннеры: в светлой теме — белая карточка с чёрным текстом */
+  --hero: #FFFFFF;
+  --hero-ink: #0A0A0B;
+  --hero-soft: #3F3F46;
+  --hero-muted: #52525B;
+  --hero-line: #E4E4E7;
+  --hero-edge: #E4E4E7;
 
   /* форма */
   --radius-xs: 6px;
   --radius-sm: 8px;
   --radius-ctl: 10px;     /* кнопки, поля */
-  --radius: 12px;
-  --radius-lg: 16px;      /* карточки, лист */
-  --radius-xl: 20px;      /* баннер */
+  --radius: 10px;
+  --radius-lg: 12px;      /* карточки, лист */
+  --radius-xl: 12px;      /* баннер */
   --pill: 999px;
-  --shadow-1: 0 1px 2px rgba(15, 23, 42, .05);
-  --shadow-2: 0 10px 30px rgba(15, 23, 42, .08);
-  --shadow-3: 0 18px 44px rgba(15, 23, 42, .14);
-  --ring: 0 0 0 3px rgba(37, 99, 235, .2);
+  --shadow-1: none;
+  --shadow-2: 0 1px 2px rgba(10, 10, 11, .04), 0 8px 24px rgba(10, 10, 11, .04);
+  --shadow-3: 0 1px 2px rgba(10, 10, 11, .04), 0 8px 24px rgba(10, 10, 11, .05);
+  --ring: 0 0 0 2px var(--pen-line);
+  --label-track: .14em;   /* разрядка моноширинных меток */
 
   /* отступы */
   --s-1: .25rem;
@@ -65,6 +70,7 @@
   --s-4: 1rem;
   --s-5: 1.5rem;
   --s-6: 2rem;
+  --s-7: 3rem;
 
   /* движение */
   --ease: cubic-bezier(.25, .1, .25, 1);
@@ -82,39 +88,39 @@
 @media screen {
   :root[data-theme="dark"] {
     color-scheme: dark;
-    --desk: #09090B; --paper: #121216; --paper-solid: #121216; --paper-2: #0D0D10; --paper-3: #1A1A1F;
-    --ink: #EDEDF0; --ink-soft: #CACAD2; --muted: #9696A0;
-    --line: rgba(255, 255, 255, .08); --line-strong: rgba(255, 255, 255, .14); --field: rgba(255, 255, 255, .22);
-    --edge: rgba(255, 255, 255, .08); --header: rgba(9, 9, 11, .85); --on-pen: #FFFFFF;
-    --pen: #2F6BF2; --pen-dark: #2A5FDB; --pen-text: #8CB0FF; --pen-tint: rgba(47, 107, 242, .14); --pen-soft: rgba(47, 107, 242, .38);
-    --margin: #FF7A7F; --margin-tint: rgba(255, 122, 127, .1);
+    --desk: #08090B; --paper: #0F1013; --paper-solid: #0F1013; --paper-2: #0B0C0E; --paper-3: #1A1C21;
+    --ink: #F2F3F5; --ink-soft: #D5D8DE; --muted: #A7ADB8;
+    --line: rgba(255, 255, 255, .14); --line-strong: rgba(255, 255, 255, .22); --field: #7C808A;
+    --edge: rgba(255, 255, 255, .13); --header: #08090B; --on-pen: #FFFFFF;
+    --pen: #3461F5; --pen-dark: #2F5BFF; --pen-text: #93ADFF; --pen-line: #3D6BFF; --pen-tint: rgba(61, 107, 255, .14); --pen-soft: rgba(61, 107, 255, .4);
+    --margin: #FF8A8F; --margin-tint: rgba(255, 138, 143, .1);
     --ok: #4ADE80; --ok-tint: rgba(74, 222, 128, .08);
     --warn: #F5B544; --warn-tint: rgba(245, 181, 68, .08);
-    --disabled: #1C1C21; --disabled-ink: #9696A0;
-    --hero: #0E0F13; --hero-edge: rgba(255, 255, 255, .07);
-    --shadow-1: 0 1px 2px rgba(0, 0, 0, .3);
-    --shadow-2: 0 10px 30px rgba(0, 0, 0, .4);
-    --shadow-3: 0 18px 44px rgba(0, 0, 0, .5);
-    --ring: 0 0 0 3px rgba(47, 107, 242, .35);
+    --disabled: #1C1E23; --disabled-ink: #A7ADB8;
+    --hero: #0D0E11; --hero-ink: #FFFFFF; --hero-soft: #D5D8DE; --hero-muted: #A7ADB8;
+    --hero-line: rgba(255, 255, 255, .18); --hero-edge: rgba(255, 255, 255, .14);
+    --shadow-1: none;
+    --shadow-2: inset 0 1px 0 rgba(255, 255, 255, .06), 0 8px 24px rgba(0, 0, 0, .35);
+    --shadow-3: inset 0 1px 0 rgba(255, 255, 255, .06), 0 8px 24px rgba(0, 0, 0, .35);
   }
 }
 @media screen and (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --desk: #09090B; --paper: #121216; --paper-solid: #121216; --paper-2: #0D0D10; --paper-3: #1A1A1F;
-    --ink: #EDEDF0; --ink-soft: #CACAD2; --muted: #9696A0;
-    --line: rgba(255, 255, 255, .08); --line-strong: rgba(255, 255, 255, .14); --field: rgba(255, 255, 255, .22);
-    --edge: rgba(255, 255, 255, .08); --header: rgba(9, 9, 11, .85); --on-pen: #FFFFFF;
-    --pen: #2F6BF2; --pen-dark: #2A5FDB; --pen-text: #8CB0FF; --pen-tint: rgba(47, 107, 242, .14); --pen-soft: rgba(47, 107, 242, .38);
-    --margin: #FF7A7F; --margin-tint: rgba(255, 122, 127, .1);
+    --desk: #08090B; --paper: #0F1013; --paper-solid: #0F1013; --paper-2: #0B0C0E; --paper-3: #1A1C21;
+    --ink: #F2F3F5; --ink-soft: #D5D8DE; --muted: #A7ADB8;
+    --line: rgba(255, 255, 255, .14); --line-strong: rgba(255, 255, 255, .22); --field: #7C808A;
+    --edge: rgba(255, 255, 255, .13); --header: #08090B; --on-pen: #FFFFFF;
+    --pen: #3461F5; --pen-dark: #2F5BFF; --pen-text: #93ADFF; --pen-line: #3D6BFF; --pen-tint: rgba(61, 107, 255, .14); --pen-soft: rgba(61, 107, 255, .4);
+    --margin: #FF8A8F; --margin-tint: rgba(255, 138, 143, .1);
     --ok: #4ADE80; --ok-tint: rgba(74, 222, 128, .08);
     --warn: #F5B544; --warn-tint: rgba(245, 181, 68, .08);
-    --disabled: #1C1C21; --disabled-ink: #9696A0;
-    --hero: #0E0F13; --hero-edge: rgba(255, 255, 255, .07);
-    --shadow-1: 0 1px 2px rgba(0, 0, 0, .3);
-    --shadow-2: 0 10px 30px rgba(0, 0, 0, .4);
-    --shadow-3: 0 18px 44px rgba(0, 0, 0, .5);
-    --ring: 0 0 0 3px rgba(47, 107, 242, .35);
+    --disabled: #1C1E23; --disabled-ink: #A7ADB8;
+    --hero: #0D0E11; --hero-ink: #FFFFFF; --hero-soft: #D5D8DE; --hero-muted: #A7ADB8;
+    --hero-line: rgba(255, 255, 255, .18); --hero-edge: rgba(255, 255, 255, .14);
+    --shadow-1: none;
+    --shadow-2: inset 0 1px 0 rgba(255, 255, 255, .06), 0 8px 24px rgba(0, 0, 0, .35);
+    --shadow-3: inset 0 1px 0 rgba(255, 255, 255, .06), 0 8px 24px rgba(0, 0, 0, .35);
   }
 }
 
@@ -137,7 +143,7 @@ button { -webkit-tap-highlight-color: transparent; }
 .mono, .badge, .tl-meta, .count, .soc-count, .task-meta, .hero-steps span {
   font-family: var(--mono); font-variant-numeric: tabular-nums; letter-spacing: .04em;
 }
-.task-meta, .hero-steps span { text-transform: uppercase; letter-spacing: .06em; }
+.task-meta, .hero-steps span { text-transform: uppercase; letter-spacing: var(--label-track); }
 .visually-hidden { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 [hidden] { display: none !important; }
 q { quotes: "«" "»" "„" "“"; }
@@ -156,18 +162,12 @@ q { quotes: "«" "»" "„" "“"; }
 }
 .brand { display: flex; align-items: center; gap: .7rem; min-width: 0; }
 .brand > div { display: flex; align-items: baseline; gap: .75rem; min-width: 0; }
-.brand-mark {   /* тёмная плашка с маленьким синим облаком внутри */
+.brand-mark {   /* плашка с буквой: цвет текста на цвете фона */
   flex: none; width: 2rem; height: 2rem; display: grid; place-items: center;
   font-size: 1.05rem; font-weight: 700; line-height: 1; color: #FFFFFF; border-radius: var(--radius-ctl);
-  background:
-    radial-gradient(42% 34% at 52% 60%, rgba(150, 190, 255, .9), transparent 75%),
-    radial-gradient(60% 46% at 40% 62%, rgba(37, 99, 235, .95), transparent 78%),
-    radial-gradient(40% 36% at 74% 48%, rgba(59, 130, 246, .8), transparent 78%),
-    #0E0F13;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06);
+  background: var(--ink); color: var(--desk);
 }
-.top { box-shadow: 0 1px 0 var(--line), 0 6px 20px -14px rgba(15, 23, 42, .25); border-bottom: 0 !important;
-  -webkit-backdrop-filter: saturate(160%) blur(10px); backdrop-filter: saturate(160%) blur(10px); position: relative; z-index: 3; }
+.top { position: relative; z-index: 3; }
 .teacher-link {   /* пилюля навигации: «Кабинет учителя» */
   order: -1; display: inline-flex; align-items: center; min-height: 2.25rem; padding: .25rem .8rem;
   border-radius: var(--radius-ctl); font-size: .84rem; font-weight: 500; color: var(--ink-soft); text-decoration: none; white-space: nowrap;
@@ -185,35 +185,25 @@ q { quotes: "«" "»" "„" "“"; }
   .site-foot { display: none; }
   body:has(#lessonView:not([hidden])) .site-foot { display: block; }
 }
-/* итог занятия и итог класса: шапка листа — тёмный баннер с синим облаком и кикером «// …» */
+/* итог занятия и итог класса: шапка листа — баннер с рамкой 1px, моноширинная метка
+   ВЕРХНИМ РЕГИСТРОМ и крупный заголовок; под ним — тонкая линия */
 @media screen {
   .lesson-head {
-    position: relative; isolation: isolate; overflow: hidden; flex-direction: column; justify-content: center;
-    margin: -.5rem -1rem 1.1rem; padding: 2rem 1.5rem 1.4rem; border-radius: var(--radius-xl);
-    background: var(--hero); color: #FFFFFF; text-align: center; box-shadow: var(--shadow-3);
-  }
-  .lesson-head::after {
-    content: ""; position: absolute; z-index: -1; left: 50%; top: 42%; width: 68%; height: 120%;
-    transform: translate(-50%, -50%) rotate(-4deg); filter: blur(22px); opacity: .85;
-    background:
-    radial-gradient(40% 32% at 50% 48%, rgba(170, 205, 255, .95), transparent 72%),
-    radial-gradient(44% 40% at 36% 58%, rgba(59, 130, 246, 1), transparent 72%),
-    radial-gradient(40% 34% at 66% 40%, rgba(37, 99, 235, 1), transparent 72%),
-    radial-gradient(30% 26% at 86% 62%, rgba(29, 78, 216, .9), transparent 75%),
-    radial-gradient(30% 28% at 14% 42%, rgba(30, 64, 175, .85), transparent 75%);
+    position: relative; flex-direction: column; justify-content: center;
+    margin: -.5rem -1rem 1.5rem; padding: 2rem 1.5rem 1.5rem; border-radius: var(--radius-xl);
+    background: var(--hero); color: var(--hero-ink); text-align: center;
+    border: 1px solid var(--hero-edge);
   }
   .lesson-head::before {
-    content: "// итог занятия"; content: "// итог занятия" / "";
-    font-family: var(--mono); font-size: .66rem; letter-spacing: .06em; color: rgba(255, 255, 255, .62);
+    content: "Итог занятия"; content: "Итог занятия" / "";
+    font-family: var(--mono); font-size: .66rem; font-weight: 500; letter-spacing: var(--label-track);
+    text-transform: uppercase; color: var(--hero-muted);
   }
-  :root[lang="kk"] .lesson-head::before { content: "// сабақ қорытындысы"; content: "// сабақ қорытындысы" / ""; }
-  .class-sheet .lesson-head::before { content: "// итог класса"; content: "// итог класса" / ""; }
-  :root[lang="kk"] .class-sheet .lesson-head::before { content: "// сынып қорытындысы"; content: "// сынып қорытындысы" / ""; }
-  .lesson-head h2 { color: #FFFFFF; font-size: 1.9rem !important; font-weight: 700 !important; letter-spacing: -.03em; text-shadow: 0 2px 16px rgba(8, 20, 60, .35); }
+  :root[lang="kk"] .lesson-head::before { content: "Сабақ қорытындысы"; content: "Сабақ қорытындысы" / ""; }
+  .class-sheet .lesson-head::before { content: "Итог класса"; content: "Итог класса" / ""; }
+  :root[lang="kk"] .class-sheet .lesson-head::before { content: "Сынып қорытындысы"; content: "Сынып қорытындысы" / ""; }
+  .lesson-head h2 { color: var(--hero-ink); font-size: 2rem !important; font-weight: 700 !important; letter-spacing: -.03em; }
   .lesson-head .lesson-actions { justify-content: center; }
-  .lesson-head .ghost { background: rgba(255, 255, 255, .08); border-color: rgba(255, 255, 255, .18); color: #FFFFFF; }
-  .lesson-head .ghost:hover:not(:disabled) { background: rgba(255, 255, 255, .14); }
-  .lesson-head .ghost:disabled { background: rgba(255, 255, 255, .04); color: rgba(255, 255, 255, .62); }
 }
 .brand-name { font-size: 1.08rem; font-weight: 650; letter-spacing: -.015em; line-height: 1.2; }
 .brand-sub { font-size: .76rem; color: var(--muted); white-space: nowrap; }
@@ -284,7 +274,7 @@ input[type=text], select, textarea {
 }
 select {
   cursor: pointer; text-overflow: ellipsis; -webkit-appearance: none; appearance: none; padding-right: 2.2rem;
-  background: var(--paper-2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5' fill='none' stroke='%2364748B' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right .8rem center / .7rem;
+  background: var(--paper-2) url("data:image/svg+xml,%3Csvg xmlns='http%3A//www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5' fill='none' stroke='%2364748B' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right .8rem center / .7rem;
 }
 textarea { resize: vertical; line-height: 1.45; }
 input[type=text]:focus, select:focus, textarea:focus { outline: none; border-color: var(--pen); background-color: var(--paper); box-shadow: var(--ring); }
@@ -415,38 +405,55 @@ input[type=text]:disabled, select:disabled, textarea:disabled { background-color
 .empty { margin: 0; color: var(--ink-soft); }
 .empty p { margin: 0; }
 .page-inner:has(> .welcome) { padding-top: 1.25rem; padding-bottom: 1.5rem; }
-/* баннер: тёмная карточка с мягким синим пятном-облаком (несколько размытых радиальных
-   градиентов, статично), крупное «Жол» по центру, строка-статус с зелёной точкой,
-   снизу — три шага пути. */
+/* баннер: карточка с рамкой 1px; сверху — моноширинная строка-статус, крупное «Жол»,
+   внизу — линия пути слева направо через три узла «01 ОШИБКА — 02 ПОДСКАЗКИ — 03 ОТВЕТ».
+   Линия идёт над подписями и никогда не пересекает текст; последний узел — синий.
+   Прорисовывается один раз при показе; при reduced-motion — сразу статично. */
 .hero {
-  position: relative; overflow: hidden; isolation: isolate; display: flex; flex-direction: column; align-items: center;
-  padding: 2.4rem 1.6rem 1.2rem; border-radius: var(--radius-xl); color: #FFFFFF; text-align: center;
+  position: relative; display: flex; flex-direction: column; align-items: center;
+  padding: 2.25rem 1.5rem 1.5rem; border-radius: var(--radius-xl); color: var(--hero-ink); text-align: center;
   background: var(--hero); border: 1px solid var(--hero-edge); box-shadow: var(--shadow-3);
 }
-.hero::before {   /* пятно: свой рисунок из размытых эллипсов, светлое ядро и синие «крылья» */
-  content: ""; position: absolute; z-index: -1; left: 50%; top: 40%; width: 70%; height: 95%;
-  transform: translate(-50%, -50%) rotate(-5deg);
-  background:
-    radial-gradient(26% 24% at 50% 46%, rgba(170, 205, 255, .95), transparent 72%),
-    radial-gradient(36% 34% at 38% 56%, rgba(59, 130, 246, 1), transparent 72%),
-    radial-gradient(34% 30% at 64% 40%, rgba(37, 99, 235, 1), transparent 72%),
-    radial-gradient(24% 22% at 84% 60%, rgba(29, 78, 216, .9), transparent 75%),
-    radial-gradient(26% 24% at 15% 42%, rgba(30, 64, 175, .85), transparent 75%),
-    radial-gradient(18% 30% at 56% 18%, rgba(96, 150, 255, .8), transparent 75%);
-  filter: blur(22px);
+.hero-name { order: 2; font-size: 3.4rem; font-weight: 750; letter-spacing: -.04em; line-height: 1; }
+.hero-status {
+  order: 1; display: inline-flex; align-items: center; gap: .5rem; margin: 0 0 .9rem !important;
+  font-family: var(--mono); font-size: .64rem; font-weight: 500; letter-spacing: var(--label-track); text-transform: uppercase;
+  color: var(--hero-muted);
 }
-.hero-name { font-size: 3.4rem; font-weight: 700; letter-spacing: -.035em; line-height: 1; text-shadow: 0 2px 18px rgba(8, 20, 60, .35); }
-.hero-status { display: inline-flex; align-items: center; gap: .5rem; margin-top: .85rem !important; font-size: .78rem; font-weight: 500; color: rgba(255, 255, 255, .88); }
-.hero-status::before { content: ""; width: .45rem; height: .45rem; border-radius: 50%; background: #4ADE80; }
+.hero-status::before { content: ""; width: .4rem; height: .4rem; border-radius: 50%; background: var(--ok); }
 .hero-steps {
-  list-style: none; align-self: stretch; margin: 2rem 0 0; padding: .9rem 0 0; border-top: 1px solid rgba(255, 255, 255, .1);
-  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); text-align: left;
+  order: 3; position: relative; list-style: none; align-self: stretch; margin: 2rem 0 0; padding: 0;
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); text-align: center;
 }
-.hero-steps li { display: flex; flex-direction: column; gap: .1rem; padding: 0 .9rem; border-left: 1px solid rgba(255, 255, 255, .14); }
-.hero-steps span { font-size: .62rem; color: rgba(255, 255, 255, .92); }
-.hero-steps small { font-size: .74rem; color: rgba(255, 255, 255, .62); line-height: 1.35; }
+.hero-steps::before {   /* линия пути: от центра первого узла до центра последнего */
+  content: ""; position: absolute; left: 16.667%; right: 16.667%; top: .3rem; height: 1px;
+  background: var(--hero-line); transform-origin: left center;
+}
+.hero-steps::after {    /* синий отрезок к последнему узлу */
+  content: ""; position: absolute; left: 50%; right: 16.667%; top: .3rem; height: 1px;
+  background: var(--pen-line); transform-origin: left center;
+}
+.hero-steps li { position: relative; display: flex; flex-direction: column; align-items: center; gap: .2rem; padding: 1.15rem .5rem 0; min-width: 0; }
+.hero-steps li::before {   /* узел-кольцо */
+  content: ""; position: absolute; top: 0; left: 50%; width: .62rem; height: .62rem; margin-left: -.31rem;
+  border-radius: 50%; border: 1.5px solid var(--hero-muted); background: var(--hero); box-sizing: border-box;
+}
+.hero-steps li:last-child::before { border-color: var(--pen-line); background: var(--pen-line); box-shadow: 0 0 0 4px var(--pen-tint); }
+.hero-steps span { font-size: .62rem; font-weight: 500; letter-spacing: var(--label-track); color: var(--hero-ink); }
+.hero-steps li:last-child span { color: var(--pen-text); }
+.hero-steps small { font-size: .74rem; color: var(--hero-muted); line-height: 1.35; }
+@media (prefers-reduced-motion: no-preference) {
+  .hero-steps::before { animation: zh-draw .9s var(--ease) .15s both; }
+  .hero-steps::after { animation: zh-draw .45s var(--ease) .75s both; }
+  .hero-steps li::before, .hero-steps li > * { animation: zh-in .35s var(--ease) both; }
+  .hero-steps li:nth-child(1)::before, .hero-steps li:nth-child(1) > * { animation-delay: .15s; }
+  .hero-steps li:nth-child(2)::before, .hero-steps li:nth-child(2) > * { animation-delay: .5s; }
+  .hero-steps li:nth-child(3)::before, .hero-steps li:nth-child(3) > * { animation-delay: 1.05s; }
+  @keyframes zh-draw { from { transform: scaleX(0); } to { transform: none; } }
+  @keyframes zh-in { from { opacity: 0; } to { opacity: 1; } }
+}
 .welcome-title {
-  margin-top: 1.75rem !important; max-width: 20em;
+  margin-top: 2rem !important; max-width: 20em;
   font-size: 2.1rem; line-height: 1.15; font-weight: 600; color: var(--ink); letter-spacing: -.02em;
   text-wrap: balance;
 }
@@ -676,9 +683,9 @@ dialog::backdrop { background: rgba(10, 10, 11, .45); }
   .panel { gap: .75rem; padding-top: .95rem; padding-bottom: 1rem; }
   .field { gap: .3rem; }
   #sampleBox, #customBox { gap: .4rem; }
-  .hero { padding-top: 1.6rem; }
+  .hero { padding-top: 1.5rem; padding-bottom: 1.25rem; }
   .hero-name { font-size: 2.8rem; }
-  .hero-steps { margin-top: 1.3rem; }
+  .hero-steps { margin-top: 1.5rem; }
   .welcome-title { margin-top: 1.3rem !important; font-size: 1.85rem; }
 
   /* левая колонка: убрать второстепенные подписи; если что-то всё же ниже края —
@@ -732,7 +739,7 @@ dialog::backdrop { background: rgba(10, 10, 11, .45); }
   .top .lesson-btn { order: 5; margin-left: auto; }
   .brand-sub { display: none; }
   .teacher-link { display: none; }
-  .lesson-head { margin: -.25rem -.25rem 1rem; padding: 1.6rem 1rem 1.1rem; }
+  .lesson-head { margin: -.25rem -.25rem 1.25rem; padding: 1.5rem 1rem 1.25rem; }
   .lesson-head h2 { font-size: 1.5rem !important; }
 
   .layout { grid-template-columns: minmax(0, 1fr); padding: .75rem .6rem 1.25rem; gap: .75rem; }   /* длинное слово не распирает страницу */
@@ -759,11 +766,13 @@ dialog::backdrop { background: rgba(10, 10, 11, .45); }
 
   /* приветствие на телефоне */
   .empty { margin: 0 0 0 1rem; }
+  .empty.welcome { margin: 0; }
   .page-inner:has(> .welcome) { padding: 1rem 1rem 1.25rem; }
-  .hero { padding: 1.8rem 1rem 1rem; }
+  .hero { padding: 1.5rem .75rem 1.25rem; }
   .hero-name { font-size: 2.6rem; }
-  .hero-steps li { padding: 0 .55rem; }
-  .hero-steps small { font-size: .68rem; }
+  .hero-steps li { padding: 1.1rem .25rem 0; }
+  .hero-steps span { letter-spacing: .08em; }
+  .hero-steps small { font-size: .7rem; }
   .welcome-title { font-size: 1.45rem; margin-top: 1.1rem !important; }
   .welcome-lead { font-size: .9rem; }
 
@@ -782,6 +791,184 @@ dialog::backdrop { background: rgba(10, 10, 11, .45); }
 /* широкое, но низкое окно (например, 1280×560): одна колонка не растягивается на всю ширину */
 @media screen and (min-width: 801px) and (max-height: 599.98px) {
   .layout { max-width: 62rem; margin: 0 auto; }
+}
+
+/* ------------------------------------------------------------ спокойный слой: сетка, сегменты, баннер */
+
+/* Одна сетка: поля и кнопки одной высоты (--ctl), радиус 10px, отступы — шаг .5rem.
+   Синий — только главная кнопка, выбранное и фокус; остальное — оттенки серого.
+   Подписи — обычным шрифтом серым; моноширинный — только для чисел. Баннер один: тонкая дуга
+   пути с узлами и слабое пятно за заголовком; рамки в рамке нет. */
+:root {
+  --bg: var(--desk);            /* значок «Жол» заливает узлы цветом фона */
+  --ctl: 2.5rem;                /* высота полей и кнопок */
+  --ctl-top: 2rem;              /* высота кнопок шапки */
+  --cta: #2F5BFF; --cta-hover: #2448E0; --on-cta: #FFFFFF;
+  --glow: radial-gradient(44% 64% at 50% 0%, rgba(47, 91, 255, .05), transparent 72%);
+}
+@media screen {
+  :root[data-theme="dark"] { --glow: radial-gradient(44% 64% at 50% 0%, rgba(61, 107, 255, .09), transparent 74%); }
+}
+@media screen and (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --glow: radial-gradient(44% 64% at 50% 0%, rgba(61, 107, 255, .09), transparent 74%); }
+}
+
+/* ---------- шапка: значок-линия, кнопки одной высоты, текст ровно по центру */
+.brand-mark {
+  width: 22px; height: 22px; display: inline-grid; place-items: center; flex: none;
+  background: none; border-radius: 0; color: var(--ink);
+}
+.brand-mark svg { display: block; overflow: visible; }
+.brand { gap: .5rem; }
+.brand-name { font-size: 1.05rem; font-weight: 700; letter-spacing: -.02em; }
+.lesson-btn, .profile-chip, .theme-btn, .teacher-link, .top .proj-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  height: var(--ctl-top); min-height: var(--ctl-top); padding-top: 0; padding-bottom: 0;
+  line-height: 1; letter-spacing: 0; font-size: .78rem;
+}
+.theme-btn { width: var(--ctl-top); padding: 0; }
+.lesson-btn, .theme-btn, .top .proj-btn { border: 1px solid var(--line-strong); background: transparent; }
+.lesson-btn .count { height: 1.1rem; min-width: 1.1rem; font-size: .66rem; line-height: 1; }
+.top .proj-btn { padding: 0 .7rem; }
+.lang-switch {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 0; height: var(--ctl-top); padding: 3px;
+  border: 1px solid var(--line-strong); border-radius: var(--radius-ctl); background: transparent;
+}
+.lang-switch button {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 2.4rem; height: 100%; min-height: 0;
+  padding: 0 .5rem; border-radius: 7px; font-size: .76rem; font-weight: 500; line-height: 1; letter-spacing: 0; color: var(--muted);
+}
+.lang-switch button[aria-pressed="true"] { background: var(--pen-tint); color: var(--ink); font-weight: 500; box-shadow: none; }
+.ob-lang { height: var(--ctl); }
+
+/* ---------- карточки: ровные, без бликов и теней */
+.panel, .page, .lesson-sheet, .side-extra details { background: var(--paper); box-shadow: none; }
+
+/* ---------- кнопки и поля: одна высота, один радиус */
+.primary, .next, .ghost {
+  display: inline-flex; align-items: center; justify-content: center; gap: .5rem;
+  min-height: var(--ctl); padding-top: 0; padding-bottom: 0; line-height: 1.2; letter-spacing: 0; border-radius: var(--radius-ctl);
+}
+.primary, .next { background: var(--cta); color: var(--on-cta); font-weight: 600; border-color: transparent; }
+.primary:hover, .next:hover { background: var(--cta-hover); }
+.primary.is-busy, .primary.is-busy:disabled { background: var(--cta-hover); color: var(--on-cta); }
+.ghost { background: transparent; border-color: var(--line-strong); }
+#runBtn { min-height: var(--ctl); width: 100%; font-size: .9rem; }
+#runBtn.primary::before { content: none; }
+#runBtn.primary::after { content: "→"; content: "→" / ""; font-weight: 500; }
+input[type=text], select { min-height: var(--ctl); border-radius: var(--radius-ctl); border-color: var(--line-strong); }
+input[type=text]:focus, select:focus, textarea:focus { border-color: var(--pen); }
+
+/* ---------- левая панель: подписи серым, сегменты без рамки-контейнера, ссылка-пример тихая */
+.panel { gap: 1rem; padding: 1.25rem; }
+.task-panel .field { gap: .5rem; }
+.task-panel .field > span, .task-panel .field > label, .task-panel .field > #modeLabel {
+  font-size: .75rem; font-weight: 500; color: var(--muted);
+}
+.source-switch, .mode-switch {
+  display: grid; grid-template-columns: 1fr 1fr; gap: .25rem; padding: 0; border: 0; border-radius: 0; background: none;
+}
+.source-switch button, .mode-switch button {
+  display: inline-flex; flex-direction: row; align-items: center; justify-content: center; gap: 0;
+  height: var(--ctl); min-height: var(--ctl); padding: 0 .75rem; border: 0; border-radius: var(--radius-ctl);
+  background: transparent; box-shadow: none; color: var(--muted); font-size: .84rem; font-weight: 500; line-height: 1; letter-spacing: 0; text-align: center;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
+}
+.source-switch button[aria-selected="true"], .mode-switch button[aria-checked="true"] {
+  background: var(--pen-tint); color: var(--ink); box-shadow: none; border: 0;
+}
+.mode-switch strong { font-size: .84rem; font-weight: 500; color: inherit; }
+.mode-switch button[aria-checked="true"] strong { color: var(--ink); }
+.mode-switch small { display: none; }
+@media (hover: hover) {
+  .source-switch button:not([aria-selected="true"]):hover, .mode-switch button:not([aria-checked="true"]):hover { background: var(--paper-3); color: var(--ink); }
+}
+/* полный текст задачи — один раз, обычным текстом (показывается, только если список его обрезал) */
+.task-text { padding: 0; background: none; border: 0; border-radius: 0; font-size: .84rem; line-height: 1.5; color: var(--ink-soft); }
+.hint-line { font-size: .72rem; }
+.example-btn {
+  align-self: flex-start; padding: 0; font-size: .75rem; font-weight: 400; color: var(--muted);
+  text-decoration: none;
+}
+.example-btn:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+.backend-note { margin-top: -.25rem; font-size: .68rem; color: var(--muted); opacity: .8; }
+.backend-note::before { width: .3rem; height: .3rem; }
+
+/* ---------- метки: обычный шрифт, как в предложении; моноширинный — только числа */
+.task-meta { font-family: var(--sans); text-transform: none; letter-spacing: 0; font-size: .75rem; }
+.task-meta::first-letter { text-transform: uppercase; }
+.hero-steps span { font-family: var(--sans); text-transform: none; letter-spacing: 0; font-size: .8rem; font-weight: 600; }
+.hero-status { font-family: var(--sans); text-transform: none; letter-spacing: 0; font-size: .75rem; }
+.badge { font-family: var(--sans); letter-spacing: 0; }
+.steps.reveal li::before { font-size: .7rem; }
+
+/* ---------- лист разбора: синий — только текущая подсказка; остальное серое */
+.step-lead { color: var(--muted); font-weight: 600; }
+.check .body { background: var(--paper-3); border-left-color: var(--line-strong); }
+.check .lead { color: var(--muted); }
+
+/* ---------- баннер «Жол»: без рамки (он уже внутри листа), одна тонкая дуга и слабое пятно;
+   шаги под заголовком — простые подписи без второй линии */
+@media screen {
+  .hero {
+    background-color: transparent; border: 0; box-shadow: none; padding-top: 2.5rem; padding-bottom: 1.5rem;
+    background-image:
+      url("data:image/svg+xml,%3Csvg xmlns='http%3A//www.w3.org/2000/svg' width='12' height='12'%3E%3Ccircle cx='6' cy='6' r='4.5' fill='none' stroke='%232F5BFF' stroke-width='1.5'/%3E%3C/svg%3E"),
+      var(--arc-node),
+      var(--arc-node),
+      var(--arc-curve),
+      var(--glow);
+    background-size: 12px 12px, 12px 12px, 12px 12px, 100% 100%, 100% 100%;
+    background-position: calc(94% + 5.3px) calc(52% + .2px), calc(9% - 4.9px) calc(20% - 3.6px), calc(5.5% - 5.3px) calc(90% + 4.8px), 0 0, 0 0;
+    background-repeat: no-repeat;
+  }
+  .hero-steps::before, .hero-steps::after, .hero-steps li::before { content: none; }
+  .hero-steps { margin-top: 1.5rem; }
+  .hero-steps li { padding-top: 0; }
+  .hero-steps li:last-child span { color: var(--ink); }
+  .hero-name { font-weight: 700; }
+  /* итог занятия и класса: заголовок без баннера — подпись, заголовок, действия, линия */
+  .lesson-head {
+    background: none; border: 0; box-shadow: none; border-radius: 0; margin: 0 0 1.5rem; padding: .5rem 0 1.5rem;
+    border-bottom: 1px solid var(--line);
+  }
+  .lesson-head::before { font-family: var(--sans); font-size: .75rem; letter-spacing: 0; text-transform: none; color: var(--muted); }
+  .lesson-head h2 { font-size: 1.9rem !important; letter-spacing: -.025em; }
+}
+/* дуга: тонкая серая линия, растянутая по баннеру; толщина не зависит от размера */
+:root {
+  --arc-curve: url("data:image/svg+xml,%3Csvg xmlns='http%3A//www.w3.org/2000/svg' viewBox='0 0 1000 300' preserveAspectRatio='none'%3E%3Cpath d='M55 270 C 62 160, 72 90, 90 60 C 130 22, 300 12, 520 12 C 760 12, 880 20, 915 60 C 935 85, 940 120, 940 156' fill='none' stroke='rgba(10,10,11,.2)' stroke-width='1.25' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
+  --arc-node: url("data:image/svg+xml,%3Csvg xmlns='http%3A//www.w3.org/2000/svg' width='12' height='12'%3E%3Ccircle cx='6' cy='6' r='4.5' fill='%23FFFFFF' stroke='rgba(10,10,11,.4)' stroke-width='1.5'/%3E%3C/svg%3E");
+}
+@media screen {
+  :root[data-theme="dark"] {
+    --arc-curve: url("data:image/svg+xml,%3Csvg xmlns='http%3A//www.w3.org/2000/svg' viewBox='0 0 1000 300' preserveAspectRatio='none'%3E%3Cpath d='M55 270 C 62 160, 72 90, 90 60 C 130 22, 300 12, 520 12 C 760 12, 880 20, 915 60 C 935 85, 940 120, 940 156' fill='none' stroke='rgba(255,255,255,.26)' stroke-width='1.25' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
+    --arc-node: url("data:image/svg+xml,%3Csvg xmlns='http%3A//www.w3.org/2000/svg' width='12' height='12'%3E%3Ccircle cx='6' cy='6' r='4.5' fill='%230D0E11' stroke='rgba(255,255,255,.5)' stroke-width='1.5'/%3E%3C/svg%3E");
+  }
+}
+@media screen and (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --arc-curve: url("data:image/svg+xml,%3Csvg xmlns='http%3A//www.w3.org/2000/svg' viewBox='0 0 1000 300' preserveAspectRatio='none'%3E%3Cpath d='M55 270 C 62 160, 72 90, 90 60 C 130 22, 300 12, 520 12 C 760 12, 880 20, 915 60 C 935 85, 940 120, 940 156' fill='none' stroke='rgba(255,255,255,.26)' stroke-width='1.25' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
+    --arc-node: url("data:image/svg+xml,%3Csvg xmlns='http%3A//www.w3.org/2000/svg' width='12' height='12'%3E%3Ccircle cx='6' cy='6' r='4.5' fill='%230D0E11' stroke='rgba(255,255,255,.5)' stroke-width='1.5'/%3E%3C/svg%3E");
+  }
+}
+/* телефон: в шапке — значок, проектор, тема, язык; ниже — ученик и итог */
+@media screen and (max-width: 800px), screen and (max-height: 599.98px) {
+  .teacher-link { display: none; }
+  .top .proj-btn { order: 2; }
+  .top { row-gap: .5rem; }
+}
+/* на узком экране дуга мешает тексту: остаётся только слабое пятно */
+@media screen and (max-width: 640px) {
+  .hero { background-image: var(--glow); background-size: 100% 100%; background-position: 0 0; }
+}
+/* клавиша рядом с кнопкой «Проверить»: Enter действительно отправляет ответ (только где есть клавиатура) */
+@media screen and (hover: hover) and (pointer: fine) {
+  .retry .primary::after {
+    content: "Enter"; content: "Enter" / ""; margin-left: .55rem; padding: .05rem .35rem;
+    font: 500 .62rem/1.3 var(--sans); letter-spacing: 0;
+    border: 1px solid currentColor; border-radius: 4px; opacity: .55;
+  }
 }
 
 /* ------------------------------------------------------------ печать итога: всегда светлая */

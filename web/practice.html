@@ -1,11 +1,12 @@
 <!doctype html>
-<html lang="ru" data-theme="dark">
+<html lang="ru">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="dark">
+  <meta name="color-scheme" content="light dark">
   <title>Тренажёр · Жол</title>
-  <link rel="icon" href="data:,">
+  <script>try{var jt=localStorage.getItem("tutor.theme");if(jt==="dark"||jt==="light")document.documentElement.dataset.theme=jt;}catch(e){}</script>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http%3A//www.w3.org/2000/svg' viewBox='-2 -2 28 28'%3E%3Crect x='-2' y='-2' width='28' height='28' rx='6' fill='%2308090B'/%3E%3Cpath d='M4 18 C9 18 9 6 14 6 S20 12 20 12' fill='none' stroke='%23F2F3F5' stroke-width='1.6' stroke-linecap='round'/%3E%3Ccircle cx='4' cy='18' r='2' fill='%2308090B' stroke='%23F2F3F5' stroke-width='1.6'/%3E%3Ccircle cx='20' cy='12' r='2' fill='%2308090B' stroke='%233D6BFF' stroke-width='1.6'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="/web/teacher.css">
   <link rel="stylesheet" href="/web/practice.css">
   <link rel="manifest" href="/web/manifest.webmanifest">
@@ -16,7 +17,7 @@
 
   <header class="topbar">
     <a class="brand" href="/" aria-label="Жол">
-      <span class="brand-drop" aria-hidden="true"></span>
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 18 C9 18 9 6 14 6 S20 12 20 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="4" cy="18" r="2" fill="var(--bg)" stroke="currentColor" stroke-width="1.5"/><circle cx="20" cy="12" r="2" fill="var(--bg)" stroke="#2f5bff" stroke-width="1.5"/></svg></span>
       <span class="brand-name">Жол</span>
     </a>
     <nav class="nav" aria-label="Разделы" data-i18n-aria="nav_aria">
@@ -31,14 +32,13 @@
   </header>
 
   <main id="main" class="page" tabindex="-1">
-    <section class="page-hero practice-hero liquid-window" aria-labelledby="hero-title">
-      <span class="substance" aria-hidden="true"></span>
-      <span class="substance substance-2" aria-hidden="true"></span>
+    <section class="page-hero practice-hero" aria-labelledby="hero-title">
       <div class="page-hero-body">
         <span class="eyebrow" data-i18n="eyebrow">тренажёр</span>
         <h1 id="hero-title" data-i18n="title">Тренажёр</h1>
         <p class="page-hero-sub" data-i18n="sub"></p>
       </div>
+      <ol class="path-line" aria-hidden="true"><li></li><li></li><li></li></ol>
     </section>
 
     <section class="card" aria-labelledby="setup-title">

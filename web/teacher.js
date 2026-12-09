@@ -9,6 +9,10 @@
       skip: 'К содержанию',
       nav_aria: 'Разделы кабинета',
       nav_summary: 'Сводка',
+      nav_g_report: 'Отчёт',
+      nav_g_data: 'Данные',
+      nav_load: 'Загрузка',
+      nav_offline: 'Жол · офлайн',
       nav_students: 'Ученики',
       nav_rating: 'Рейтинг',
       nav_errors: 'Частые ошибки',
@@ -131,6 +135,10 @@
       skip: 'Мазмұнға өту',
       nav_aria: 'Кабинет бөлімдері',
       nav_summary: 'Қорытынды',
+      nav_g_report: 'Есеп', // kk: проверить носителем
+      nav_g_data: 'Деректер',
+      nav_load: 'Жүктеу',
+      nav_offline: 'Жол · офлайн',
       nav_students: 'Оқушылар',
       nav_rating: 'Рейтинг',
       nav_errors: 'Жиі қателер',
@@ -606,6 +614,7 @@
     renderRating(s.students || []);
     renderStudents(s.students || []);
     renderStudentCard();
+    if (window.ErrMap) window.ErrMap.teacher(state.data, !$('lessons').hidden); // карта ошибок: web/errmap.js
   }
 
   function openStudent(i) {
@@ -732,6 +741,7 @@
 
   function renderLessons() {
     const sec = $('lessons');
+    if (window.ErrMap) window.ErrMap.teacher(state.data, !sec.hidden); // карта ошибок: web/errmap.js
     if (sec.hidden) return;
     const entries = readLessons();
     const body = $('lessons-body');

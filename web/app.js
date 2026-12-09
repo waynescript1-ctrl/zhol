@@ -680,6 +680,7 @@
     const s = currentSample();
     $("sampleTask").textContent = s ? s.task : "";
     $("sampleTask").lang = s ? s.language : "";
+    syncTaskText();
     if (s && state.exampleWrong[s.id] === undefined) {
       state.exampleWrong[s.id] = null;
       api("/demo/check", { sample_id: s.id, student_answer: s.student_answer })
@@ -688,6 +689,23 @@
     }
     syncForm();
   }
+
+  /* Полный текст задачи под списком — только если в списке он не виден целиком (сокращён или
+     обрезан по ширине поля). Иначе тот же текст был бы на экране дважды. */
+  let measureCtx = null;
+  function selectCut(sel) {
+    const o = sel.selectedOptions[0];
+    if (!o || !sel.clientWidth) return false;
+    const cs = getComputedStyle(sel);
+    measureCtx = measureCtx || document.createElement("canvas").getContext("2d");
+    measureCtx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+    return measureCtx.measureText(o.text).width > sel.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+  }
+  function syncTaskText() {
+    const s = currentSample(), sel = $("sampleSelect");
+    $("sampleTask").hidden = !s || (shorten(s.task, 56) === s.task && !selectCut(sel));
+  }
+  window.addEventListener("resize", syncTaskText);
 
   $("sampleSelect").addEventListener("change", () => {
     state.picked = true;

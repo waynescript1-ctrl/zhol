@@ -3,9 +3,6 @@
 .practice-hero {
   min-height: 190px;
 }
-.practice-hero .substance-2 {
-  opacity: 0.7;
-}
 
 /* ---------- Поля ---------- */
 .setup-grid {
@@ -149,7 +146,6 @@
 
 /* ---------- Размер под палец: кнопки и ссылки не ниже 44 px ---------- */
 button,
-.lang button,
 .skip,
 .brand {
   min-height: 44px;
@@ -217,4 +213,9 @@ button,
   .feedback {
     padding: 14px;
   }
+}
+
+/* шапка тренажёра: переключатель языка — у правого края (кнопок проектора и темы здесь нет) */
+.topbar .lang {
+  margin-left: auto;
 }
