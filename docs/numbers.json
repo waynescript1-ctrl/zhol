@@ -14,5 +14,10 @@
   "quality_kk_base": null,
   "quality_kk_ours": null,
   "release_url": null,
-  "synthetic_data": null
+  "synthetic_data": null,
+  "quality_holdout_base": null,
+  "quality_holdout_ours": null,
+  "repo_url": null,
+  "kaggle_url": null,
+  "release_quant": null
 }

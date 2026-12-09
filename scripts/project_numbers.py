@@ -3,7 +3,7 @@
 Метка в тексте: <!--n:key-->значение<!--/n-->. Цифры попадают в текст только этим скриптом.
 
   python scripts/project_numbers.py collect --base-bench a.json --ours-bench b.json \
-      --base-speed ... --ours-speed ... --base-score ... --ours-score ... [--release-url URL]
+      --base-speed ... --ours-speed ... --base-score ... --ours-score ...       --base-holdout-score ... --ours-holdout-score ...       [--release-url URL] [--repo-url URL] [--kaggle-url URL] [--release-quant Q4_0]
   python scripts/project_numbers.py apply
   python scripts/project_numbers.py --check
 Любой вход в collect можно не указывать: соответствующие ключи не меняются.
@@ -25,7 +25,8 @@ MARK = re.compile(r"<!--n:([a-z0-9_]+)-->(.*?)<!--/n-->", re.S)
 KEYS = ["json_ok_base", "json_ok_ours", "leak_rate_base", "leak_rate_ours",
         "lang_ok_base", "lang_ok_ours", "latency_mean_base", "latency_mean_ours",
         "tps_base", "tps_ours", "quality_ru_base", "quality_ru_ours",
-        "quality_kk_base", "quality_kk_ours", "release_url", "synthetic_data"]
+        "quality_kk_base", "quality_kk_ours", "release_url", "synthetic_data",
+        "quality_holdout_base", "quality_holdout_ours", "repo_url", "kaggle_url", "release_quant"]
 
 
 def _comma(x: float, digits: int) -> str:
@@ -87,9 +88,12 @@ def collect(args, root: Path) -> None:
                 v = _need(d, "summary", "language", lang, "score")
                 put(f"quality_{lang}_{side}", v, f_one(v),
                     {**s, "field": f"summary.language.{lang}.score"})
-    if args.release_url:
-        put("release_url", args.release_url, args.release_url,
-            {"file": None, "date": datetime.date.today().isoformat()})
+        if p := getattr(args, f"{side}_holdout_score"):
+            v, s = _need(_load(p), "summary", "all", "score"), _src(p)
+            put(f"quality_holdout_{side}", v, f_one(v), {**s, "field": "summary.all.score"})
+    for key in ("release_url", "repo_url", "kaggle_url", "release_quant"):
+        if v := getattr(args, key):
+            put(key, v, v, {"file": None, "date": datetime.date.today().isoformat()})
     if args.synthetic_file:
         t = Path(args.synthetic_file).read_text(encoding="utf-8").strip()
         put("synthetic_data", t, t, _src(args.synthetic_file))
@@ -143,10 +147,13 @@ def main() -> None:
     ap.add_argument("--root", default=str(ROOT), help="корень проекта (по умолчанию — репозиторий)")
     sub = ap.add_subparsers(dest="cmd")
     c = sub.add_parser("collect")
-    for n in ("bench", "speed", "score"):
+    for n in ("bench", "speed", "score", "holdout-score"):
         for side in ("base", "ours"):
             c.add_argument(f"--{side}-{n}")
     c.add_argument("--release-url")
+    c.add_argument("--repo-url", help="адрес репозитория проекта")
+    c.add_argument("--kaggle-url", help="адрес Kaggle-ноутбука")
+    c.add_argument("--release-quant", help="квант model.gguf в релизе, например Q4_0")
     c.add_argument("--synthetic-file", help="текст раздела про синтетические данные")
     sub.add_parser("apply")
     args = ap.parse_args()
