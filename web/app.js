@@ -978,10 +978,14 @@
     return "";
   }
 
+  /* Разбор уже начинается со своей подводки с двоеточием («Жауабың дұрыс емес: …») —
+     тогда своя подводка не нужна, иначе два двоеточия подряд. */
+  const ownLead = (d) => /^[^.!?:]{1,40}:/.test(String(d || "").trim());
+
   function explainBlock(r, correct, stamp) {
     const lang = sheet.x.language, p = ph(lang);
     add(correct ? "" : "!", "diag", stamp,
-      correct ? null : el("p", { class: "lead", lang }, p.diagIntro),
+      correct || ownLead(r.data.diagnosis) ? null : el("p", { class: "lead", lang }, p.diagIntro),
       el("p", { class: "model", lang }, r.data.diagnosis));
     const steps = r.data.hint_steps || [];
     if (steps.length) {
@@ -1017,7 +1021,11 @@
     }
     sheet.list.querySelectorAll("li.fresh").forEach((li) => li.classList.remove("fresh"));
     const lead = i === 1 ? p.diagIntro : TONE[lang].step(i - 1, steps.length, toneOf());
-    sheet.list.append(el("li", { class: "fresh" }, el("span", { class: "step-lead" }, lead), " ", i === 1 ? r.data.diagnosis : steps[i - 2]));
+    const text = i === 1 ? r.data.diagnosis : steps[i - 2];
+    const li = el("li", { class: "fresh" });
+    if (!(i === 1 && ownLead(text))) li.append(el("span", { class: "step-lead" }, lead), " ");
+    li.append(text);
+    sheet.list.append(li);
     if (i === total) { checkEntry(r); sheet.list = null; }
   }
 
