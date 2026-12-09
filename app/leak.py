@@ -23,7 +23,9 @@
 from __future__ import annotations
 
 import re
+from decimal import Decimal, InvalidOperation
 from fractions import Fraction
+from functools import lru_cache
 
 _DASHES = "−–—‒"
 # минус — знак числа, только если перед ним нет буквы, цифры, «)» или точки (иначе это вычитание: 2x−4)
@@ -95,6 +97,44 @@ for _v, _stems in _RU_DEN_STEMS.items():
         for _end in ("ых", "ая", "ую", "ой"):
             _WORD_DEN[_s + _end] = _v
 _KK_DEN_SUFFIX = re.compile(r"^(.+?)(?:ден|нен|тен|дан|нан|тан)$")
+# kk-числительное с окончанием («тоқсанға», «он үшке»), собирательное («бесеу») и слитное («онүш»)
+_KK_STEMS = {w: v for v, w in _KK_UNITS.items() if v != 10 ** 6}
+_KK_TENS = {w: v for w, v in _KK_STEMS.items() if v in (10, 20, 30, 40, 50, 60, 70, 80, 90)}
+_KK_ENDINGS = sorted("ға ге қа ке ның нің дың дің тың тің нан нен дан ден тан тен да де та те "
+                     "ны ні ды ді ты ті сы сі ы і".split(), key=len, reverse=True)
+_KK_COLLECTIVE = {"екеу": 2, "үшеу": 3, "төртеу": 4, "бесеу": 5, "алтау": 6, "жетеу": 7, "сегізеу": 8,
+                  "тоғызау": 9, "онау": 10}
+# обычные слова, которые выглядят как число с окончанием: оны (его), онда (там), бірі, бірге, бірден
+_KK_NOT_NUM = {"оны", "онда", "бірі", "біреу", "бірге", "бірден", "бірде"}
+
+
+def _kk_base(w: str) -> int | None:
+    if w in _KK_STEMS:
+        return _KK_STEMS[w]
+    if w in _KK_COLLECTIVE:
+        return _KK_COLLECTIVE[w]
+    for end in _KK_ENDINGS:
+        if w.endswith(end) and w[:-len(end)] in _KK_STEMS:
+            return _KK_STEMS[w[:-len(end)]]
+    return None
+
+
+@lru_cache(maxsize=8192)
+def _kk_inflected(w: str) -> int | None:
+    """Значение kk-числительного с окончанием или слитного «онүш»; None — не число."""
+    if w in _KK_NOT_NUM:
+        return None
+    v = _kk_base(w)
+    if v is not None:
+        return v
+    for tens, tv in _KK_TENS.items():
+        if w.startswith(tens) and len(w) > len(tens):
+            u = _kk_base(w[len(tens):])
+            if u is not None and 1 <= u <= 9:
+                return tv + u
+    return None
+
+
 _WORD_RE = re.compile(r"[^\W\d_]+")
 _MULT = {1000, 10 ** 6}
 
@@ -132,10 +172,11 @@ def _word_spans(text: str) -> list[tuple[int, int, Fraction, int]]:
     i = 0
     while i < len(toks):
         # набираем серию слов-числительных, разделённых только пробелами
-        j, run = i, []
+        j, run, word_val = i, [], {}
         while j < len(toks) and toks[j][2] in _WORD_NUM and \
                 (j == i or not text[toks[j - 1][1]:toks[j][0]].strip()):
             run.append(j)
+            word_val[j] = _WORD_NUM[toks[j][2]]
             j += 1
         # kk-знаменатель: «он екіден жеті», «үштен бір»
         kk_den = None
@@ -143,13 +184,10 @@ def _word_spans(text: str) -> list[tuple[int, int, Fraction, int]]:
             m = _KK_DEN_SUFFIX.match(toks[j][2])
             if m and m.group(1) in _WORD_NUM:
                 kk_den = j
-        if not run and kk_den is None:
-            i += 1
-            continue
         neg = i > 0 and toks[i - 1][2] == "минус" and not text[toks[i - 1][1]:toks[i][0]].strip()
         start_tok = i - 1 if neg else i
         if kk_den is not None:
-            den_vals = [_WORD_NUM[toks[k][2]] for k in run] + [_WORD_NUM[_KK_DEN_SUFFIX.match(toks[kk_den][2]).group(1)]]
+            den_vals = [word_val[k] for k in run] + [_WORD_NUM[_KK_DEN_SUFFIX.match(toks[kk_den][2]).group(1)]]
             parts = _compose(den_vals)
             k = kk_den + 1
             num_run = []
@@ -164,9 +202,17 @@ def _word_spans(text: str) -> list[tuple[int, int, Fraction, int]]:
                     out.append((toks[start_tok][0], toks[end_tok][1], val, len(den_vals) + nparts[0][1]))
                     i = end_tok + 1
                     continue
-            i = kk_den + 1
+        # окончание стоит на последнем слове числа: «он үшке», «тоқсаннан», «онүш»
+        if j < len(toks) and (not run or not text[toks[j - 1][1]:toks[j][0]].strip()):
+            v = _kk_inflected(toks[j][2])
+            if v is not None:
+                run.append(j)
+                word_val[j] = v
+                j += 1
+        if not run:
+            i += 1
             continue
-        vals = [_WORD_NUM[toks[k][2]] for k in run]
+        vals = [word_val[k] for k in run]
         parts = _compose(vals)
         for n, (a, b, v) in enumerate(parts):
             s_tok, e_tok = run[a], run[b - 1]
@@ -184,13 +230,33 @@ def _word_spans(text: str) -> list[tuple[int, int, Fraction, int]]:
     return out
 
 
+_ZERO_WIDTH = re.compile("[\u200b\u200c\u200d\u2060\ufeff\u00ad]")
+_VULGAR = {"½": "1/2", "⅓": "1/3", "⅔": "2/3", "¼": "1/4", "¾": "3/4", "⅕": "1/5", "⅖": "2/5", "⅗": "3/5",
+           "⅘": "4/5", "⅙": "1/6", "⅚": "5/6", "⅛": "1/8", "⅜": "3/8", "⅝": "5/8", "⅞": "7/8"}
+_VULGAR_RE = re.compile(rf"(\d?)([{''.join(_VULGAR)}])")
+# e-нотация 9e1, 1.5e-3: только отдельное число, не часть слова или обозначения
+_SCI_E_RE = re.compile(r"(?<![\w.,])(\d+(?:[.,]\d+)?)[eE]([+-]?\d{1,2})(?![\w.,]?\d|[^\W\d_])")
+
+
+def _sci_e(m: re.Match) -> str:
+    try:
+        out = format(Decimal(f"{m.group(1).replace(',', '.')}e{m.group(2)}"), "f")
+    except InvalidOperation:
+        return m.group(0)
+    return out.rstrip("0").rstrip(".") if "." in out else out
+
+
 def _prep(text: str) -> str:
     """Приводит запись чисел к одному виду, не трогая регистр и запятые (для маскировки)."""
-    text = str(text)
+    text = _ZERO_WIDTH.sub("", str(text))
     for d in _DASHES:
         text = text.replace(d, "-")
     text = re.sub(r"[\u00a0\u2009\u202f]", " ", text)
+    text = re.sub(r"\\[dt]frac(?![a-zA-Z])", r"\\frac", text)
     text = re.sub(r"\\frac\{([^{}]+)\}\{([^{}]+)\}", r"\1/\2", text)
+    text = text.replace("÷", "/")
+    text = _VULGAR_RE.sub(lambda m: m.group(1) + (" " if m.group(1) else "") + _VULGAR[m.group(2)], text)
+    text = _SCI_E_RE.sub(_sci_e, text)
     text = re.sub(r"(?<=\d) (?=\d{3}(?!\d))", "", text)            # 65 499 -> 65499
     text = re.sub(r"(?:(?<=\s)|^)-\s+(?=\d)", "-", text)          # = − 512 -> -512
     text = re.sub(r"\bминус\s+(?=\d)", "-", text, flags=re.I)
@@ -210,11 +276,18 @@ def _interval(text: str) -> tuple[Fraction, Fraction] | None:
     return Fraction(m.group(1).replace(",", ".")), Fraction(m.group(2).replace(",", "."))
 
 
+_KK_RU = "а-яёәғқңөұүһі"
+# число и единица после него: 60 км/сағ, 12 Ом, 5 моль, 30°, 70 %; однобуквенные — только м, с, н, г, т, л, ч
+# (2x, 2х, 2πr — выражения, а не числа с единицей)
+_UNIT_TAIL = re.compile(rf"^(-?\d[\d./ ]*?)\s*(?:%|°[^\W\d_]*|(?:[{_KK_RU}]{{2,}}|[мснгтлч])(?:/[{_KK_RU}]+)?)$")
+
+
 def _as_number(text: str) -> Fraction | None:
-    t = normalize(text).replace(" ", "")
-    for unit in ("км/ч", "м/с", "н", "кг", "м", "с", "%"):
-        if t.endswith(unit):
-            t = t[: -len(unit)]
+    t = normalize(text)
+    m = _UNIT_TAIL.match(t)
+    if m:
+        t = m.group(1)
+    t = t.replace(" ", "")
     try:
         if "/" in t:
             num, den = t.split("/", 1)
@@ -243,8 +316,9 @@ def _number_spans(text: str) -> list[tuple[int, int, Fraction, int]]:
     return out
 
 
-def _numbers_in(text: str) -> list[Fraction]:
-    return [v for _, _, v, _ in _number_spans(normalize(text))]
+@lru_cache(maxsize=1024)
+def _numbers_in(text: str) -> tuple[Fraction, ...]:
+    return tuple(v for _, _, v, _ in _number_spans(normalize(text)))
 
 
 def _close(value: Fraction, digits: int, correct: Fraction, is_fraction: bool) -> bool:
