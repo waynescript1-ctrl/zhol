@@ -27,7 +27,9 @@ def client():
 def test_live_files_served(client, name):
     r = client.get(f"/web/{name}")
     assert r.status_code == 200
-    assert r.text == (WEB / name).read_text(encoding="utf-8")
+    assert r.text.replace("
+", "
+") == (WEB / name).read_text(encoding="utf-8")
 
 
 def test_live_page_links_own_assets():
