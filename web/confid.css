@@ -1,0 +1,49 @@
+/* «Насколько ты уверен?» (web/confid.js): три тихие кнопки-сегмента под полем ответа.
+   Без синего: синий — только у главного действия. Выбранная — тёмная рамка и фон-подложка.
+   Блок всегда на месте (не появляется при вводе), поэтому поле ответа не прыгает. */
+.conf { display: flex; flex-direction: column; gap: .3rem; margin-top: .45rem; max-width: 32rem; }
+.conf-ask { font-size: .78rem; line-height: 1.3; color: var(--ink-soft, var(--strong, inherit)); }
+.conf-opt { color: var(--muted); }
+.conf-seg { display: flex; gap: 0; }
+.conf-seg button {
+  flex: 1 1 0; min-width: 0; min-height: 44px; margin: 0; padding: .3rem .5rem;
+  font: inherit; font-size: .8rem; font-weight: 500; line-height: 1.2; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis;
+  color: var(--ink-soft, var(--strong, inherit)); background: var(--paper, var(--field, transparent));
+  border: 1px solid var(--line); border-radius: 0; cursor: pointer; box-shadow: none;
+}
+.conf-seg button + button { margin-left: -1px; }
+.conf-seg button:first-child { border-radius: var(--radius-ctl, var(--radius-sm, 8px)) 0 0 var(--radius-ctl, var(--radius-sm, 8px)); }
+.conf-seg button:last-child { border-radius: 0 var(--radius-ctl, var(--radius-sm, 8px)) var(--radius-ctl, var(--radius-sm, 8px)) 0; }
+.conf-seg button:hover:not(:disabled) { color: var(--ink, var(--text)); background: var(--paper-2, var(--chip, transparent)); }
+.conf-seg button[aria-checked="true"] {
+  position: relative; z-index: 1; font-weight: 600;
+  color: var(--ink, var(--text)); background: var(--paper-3, var(--chip, transparent)); border-color: var(--ink, var(--text));
+}
+.conf-seg button:focus-visible { position: relative; z-index: 2; outline: 2px solid var(--ink, var(--text)); outline-offset: 1px; }
+.conf-seg button:disabled { cursor: not-allowed; opacity: .55; }
+
+/* на листе разбора — под полем нового ответа, тем же шагом */
+.retry-entry .conf { margin-top: .4rem; }
+/* в тренажёре — под строкой ответа */
+.answer-row + .conf { margin-top: .5rem; }
+
+/* итог занятия и прогресс тренажёра: одна спокойная строка */
+.conf-line { margin: .6rem 0 0; font-size: .86rem; line-height: 1.45; color: var(--ink-soft, var(--strong, inherit)); }
+.conf-line b { font-weight: 600; color: var(--ink, var(--text)); }
+.conf-line .conf-note { color: var(--muted); }
+
+/* путь ученика: маленькая метка у задачи с уверенной ошибкой */
+.jp-conf { display: block; font-size: .75rem; line-height: 1.3; color: var(--muted); }
+
+/* широкий экран с мышью: ниже и плотнее, чтобы «Разобрать» оставалась на первом экране 1366×768;
+   на сенсорном экране кнопки остаются не ниже 44 px */
+@media (min-width: 800px) and (pointer: fine) {
+  .conf { gap: .2rem; margin-top: 0; }
+  .answer-field .conf { margin-top: -.2rem; }
+  .answer-row + .conf { margin-top: .4rem; }
+  .conf-ask { font-size: .75rem; line-height: 1.1; }
+  .conf-seg button { min-height: 30px; padding: .15rem .5rem; }
+}
+
+@media print { .conf { display: none; } }

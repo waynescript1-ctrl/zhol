@@ -24,6 +24,8 @@ const ASSETS = [
   '/web/qr.css',
   '/web/path.js',
   '/web/path.css',
+  '/web/confid.js',
+  '/web/confid.css',
   '/web/similar.js',
   '/web/think.js',
   '/web/think.css',
