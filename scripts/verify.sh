@@ -84,6 +84,22 @@ for f in files:
             lines = p.read_text(encoding="utf-8", errors="replace").count("\n") + 1
             if int(lm.group(2) or lm.group(1)) > lines:
                 bad.append(f"в файле {lines} строк — {where}")
+    # номера строк в коде съезжают после правок: на код ссылаемся файлом и именем, без #L<число>.
+    # Исключение — документы организатора (TZ, POLOZHENIE, PLAN): их строки не меняются.
+    for m in link.finditer(text):
+        target = m.group(1)
+        path = target.partition("#")[0]
+        if re.search(r"#L\d+", target) and Path(path).name not in {"TZ.md", "POLOZHENIE.md", "PLAN.md"}:
+            bad.append(f"ссылка на номер строки (нестабильна) — {f.relative_to(root).as_posix()}: {target}")
+    # «[`имя`](путь.py)»: имя должно быть в этом файле как def / class / присваивание
+    for m in re.finditer(r"\[`([A-Za-z_][A-Za-z0-9_]*)`\]\(([^)#\s]+\.(?:py|sh))\)", text):
+        name, rel = m.groups()
+        p = (base / unquote(rel)).resolve()
+        if not p.is_file():
+            continue
+        src = p.read_text(encoding="utf-8", errors="replace")
+        if not re.search(rf"^\s*(?:(?:async\s+)?def|class)\s+{name}\b|^\s*{name}\s*(?::[^=\n]*)?=|^\s*{name}\s*\(\)", src, re.M):
+            bad.append(f"имени нет в файле — {f.relative_to(root).as_posix()}: `{name}` в {rel}")
 print(f"файлов: {len(files)}, ссылок на файлы: {n}, битых: {len(bad)}")
 print("\n".join(bad))
 sys.exit(1 if bad else 0)
