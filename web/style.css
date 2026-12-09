@@ -391,7 +391,9 @@ dialog::backdrop { background: rgba(20, 32, 58, .5); }
 
 /* ------------------------------------------------------------ большой экран: всё в одном окне */
 
-@media (min-width: 801px) {
+/* Только когда окно и широкое, и достаточно высокое. Низкие экраны (телефон боком 844×390,
+   узкое по высоте окно) получают обычную прокрутку страницы — см. блок «телефон». */
+@media (min-width: 801px) and (min-height: 600px) {
   body { height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
   .layout { flex: 1; min-height: 0; grid-template-rows: minmax(0, 1fr); align-items: stretch; }
   .side { overflow-y: auto; min-height: 0; padding-right: .2rem; scrollbar-width: thin; }
@@ -400,7 +402,7 @@ dialog::backdrop { background: rgba(20, 32, 58, .5); }
 }
 
 /* проектор 1280×720 и ниже по высоте: плотнее по вертикали, шрифт остаётся крупным */
-@media (min-width: 801px) and (max-height: 780px) {
+@media (min-width: 801px) and (min-height: 600px) and (max-height: 780px) {
   .top { padding-top: .5rem; padding-bottom: .5rem; }
   .page-inner { gap: .75rem; padding-top: 1rem; }
   .model { font-size: 1.3rem; line-height: 1.38; }
@@ -412,17 +414,28 @@ dialog::backdrop { background: rgba(20, 32, 58, .5); }
   .retry { margin-top: .25rem; }
   .retry-entry .link { padding: .15rem 0; margin-top: .15rem; }
   .panel { gap: .7rem; }
+
+  /* левая колонка: убрать второстепенные подписи; если что-то всё же ниже края —
+     нижний край колонки растворяется, а не обрезается ровной линией */
+  .hint-line, .mode-switch small { display: none; }
+  .task-text { font-size: 1rem; padding: .45rem .7rem; }
+  .side {
+    padding-bottom: 28px;
+    -webkit-mask-image: linear-gradient(#000 calc(100% - 28px), transparent);
+    mask-image: linear-gradient(#000 calc(100% - 28px), transparent);
+  }
 }
 
-@media (max-width: 1100px) and (min-width: 801px) {
+@media (max-width: 1100px) and (min-width: 801px) and (min-height: 600px) {
   :root { font-size: 17px; }
   .layout { grid-template-columns: minmax(300px, 350px) 1fr; }
   .brand-sub { display: none; }
 }
 
-/* ------------------------------------------------------------ телефон */
+/* ------------------------------------------------------------ телефон и низкие экраны */
 
-@media (max-width: 800px) {
+/* Узкий экран или низкий (меньше 600px по высоте): одна колонка, страница прокручивается целиком. */
+@media (max-width: 800px), (max-height: 599.98px) {
   :root { font-size: 16px; --cell: 22px; --gutter: 2.1rem; }
   .top { flex-wrap: wrap; padding: .6rem .85rem .5rem; gap: .5rem; }
   .top-actions { display: contents; }
@@ -465,6 +478,11 @@ dialog::backdrop { background: rgba(20, 32, 58, .5); }
   #obForm { padding: 1.1rem 1.1rem 1rem; gap: .65rem; }
   #obForm .row { grid-template-columns: 1fr; gap: .65rem; }
   .tone-pick label > span { padding: .45rem .5rem; }
+}
+
+/* широкое, но низкое окно (например, 1280×560): одна колонка не растягивается на всю ширину */
+@media (min-width: 801px) and (max-height: 599.98px) {
+  .layout { max-width: 62rem; margin: 0 auto; }
 }
 
 /* ------------------------------------------------------------ печать итога */
