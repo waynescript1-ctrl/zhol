@@ -122,14 +122,36 @@ def test_pairs_spread_helpers_and_use_lessons():
 
 
 def test_pairs_on_demo_lessons():
-    res = run_pure({"entries": DEMO["entries"]})["pairs"]
-    got = {(p["who"], p["mate"], t["topic"]) for p in res for t in p["topics"]}
-    assert ("Айгерим", "Ерлан", "производная сложной функции") in got
-    assert ("Ерлан", "Дана", "расчёт по недостатку") in got
-    for who, mate, topic in got:
-        tasks = lambda n: [x for e in DEMO["entries"] if e["student"]["name"] == n for x in e["tasks"] if x["topic"] == topic]
-        assert all(x["status"] == "solvedFirst" for x in tasks(mate))
-        assert any(x["status"] in ("solvedAfter", "unsolved", "interrupted") for x in tasks(who))
+    data = {"entries": DEMO["entries"]}
+    out = run_pure(data)
+    people = {n.lower() for n in out["plan"]["people"]}
+    mentees = {}
+    for p in out["pairs"]:
+        assert p["mate"].lower() not in people
+        mentees.setdefault(p["mate"], set()).add(p["who"])
+        for t in p["topics"]:
+            tasks = lambda n: [x for e in DEMO["entries"] if e["student"]["name"] == n for x in e["tasks"] if x["topic"] == t["topic"]]
+            assert all(x["status"] == "solvedFirst" for x in tasks(p["mate"]))
+            assert any(x["status"] in ("solvedAfter", "unsolved", "interrupted") for x in tasks(p["who"]))
+    assert all(len(v) <= 2 for v in mentees.values())
+
+
+def test_pairs_helper_not_in_support_or_priority_and_max_two():
+    rows = [row(n, "дроби", False) for n in ("Аня", "Вика", "Гена", "Дима")]
+    rows += [row("Боря", "дроби", True), row("Ерлан", "дроби", True), row("Ерлан", "корни", False),
+             row("Жан", "дроби", True), row("Жан", "корни", True), row("Жан", "корни", True),
+             row("Зоя", "дроби", True), row("Зоя", "дроби", True)]
+    students = [{"key": "Зоя", "share": 0.5, "total": 2, "correct": 1, "needs_help": True}]
+    res = run_pure({"rows": rows, "students": students})
+    people = res["plan"]["people"]
+    assert len(people) == 3 and "Жан" not in people and "Зоя" not in people
+    mates = [p["mate"] for p in res["pairs"]]
+    # Зоя — «Нужна поддержка», те, кто в «Кому уделить время», — не помощники
+    assert "Зоя" not in mates and not set(mates) & set(people)
+    assert all(mates.count(m) <= 2 for m in set(mates))
+    # Ерлан ошибся в корнях, но по дробям у него всё верно и он не в списке — может помочь с дробями
+    assert set(mates) <= {"Боря", "Ерлан", "Жан"}
+    assert {"who": "Ерлан", "mate": "Жан", "topics": [{"topic": "корни", "subject": "math"}]} in res["pairs"]
 
 
 def test_plan_uses_only_data():
@@ -157,8 +179,33 @@ def test_plan_uses_only_data():
     # нет вопроса в данных — пустая строка (на странице: «Разберите с классом: …»), без выдумки
     assert p["errors"][1]["question"] == "" and p["errors"][1]["name"] == ""
     assert len(p["errors"]) == 2
-    assert p["people"] == ["Аня", "Вика"]
+    # кому уделить время: все, у кого есть ошибки (Боря тоже), меньше верных — выше; Гена (всё верно) — нет
+    assert p["people"] == ["Аня", "Боря", "Вика"]
     assert [x["topic"] for x in p["topics"]] == ["производная сложной функции", "дроби"]
+
+
+def test_plan_question_only_in_ui_language():
+    names = {"chain_rule": "x"}
+    rows = [row("Аня", "т1", False, error_type="chain_rule", language="kk", answer={"check_question": "Сұрақ?"})]
+    data = {"rows": rows, "top_errors": {"by": "error_type", "items": [{"key": "chain_rule", "count": 1}]},
+            "errorNames": names, "lang": "ru"}
+    assert run_pure(data)["plan"]["errors"][0]["question"] == ""
+    data["lang"] = "kk"
+    assert run_pure(data)["plan"]["errors"][0]["question"] == "Сұрақ?"
+
+
+def test_plan_priorities_and_shared_question():
+    q = {"check_question": "На каком шаге?"}
+    rows = [row("Аня", "т%d" % i, False, error_type="e%d" % i, language="ru", answer=q) for i in range(4)]
+    rows += [row(n, "т0", False) for n in ("Боря", "Вика", "Гена", "Дима", "Ерлан")]
+    rows += [row("Жан", "т0", True)]
+    data = {"rows": rows, "lang": "ru",
+            "top_errors": {"by": "error_type", "items": [{"key": "e%d" % i, "count": 1} for i in range(4)]}}
+    p = run_pure(data)["plan"]
+    assert len(p["errors"]) == 3 and len(p["topics"]) == 3
+    assert len(p["people"]) == 3 and "Жан" not in p["people"]
+    # одинаковый вопрос у всех трёх — один раз, а не в каждой ошибке
+    assert p["question"] == "На каком шаге?" and all(e["question"] == "" for e in p["errors"])
 
 
 def test_plan_from_demo_lessons():
@@ -167,4 +214,4 @@ def test_plan_from_demo_lessons():
     assert p["errors"][0]["topic"] == "pH слабой кислоты"
     names = {e["student"]["name"] for e in DEMO["entries"]}
     assert set(p["people"]) <= names and p["people"]
-    assert 1 <= len(p["topics"]) <= 5
+    assert 1 <= len(p["topics"]) <= 3 and 1 <= len(p["people"]) <= 3
