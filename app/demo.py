@@ -56,7 +56,8 @@ def clean_answer(text: str) -> str:
     t = _ANSWER_WORD.sub("", t)
     if "=" in t:  # x = 13, f'(2)=90; «35=70» — не ответ, а два числа: не трогаем
         left, right = t.rsplit("=", 1)
-        if re.search(r"[^\W\d_]", left):
+        # только «имя = ответ»: x = 13, f'(2) = 90; «2x=70» и «x=35=70» не засчитываем
+        if t.count("=") == 1 and re.fullmatch(r"\s*[^\W\d_][\w′'’]*(?:\([^()=]*\))?\s*", left):
             t = right
     t = t.strip().lstrip(":：").strip()
     m = _NUMBER_THEN_WORDS.match(t)

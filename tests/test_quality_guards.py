@@ -271,3 +271,13 @@ def test_bench_print_report_shows_warning(capsys):
     run_bench.print_report(metrics, [], 0)
     out = capsys.readouterr().out
     assert "Запасные ответы:" in out and "проверь llama-server" in out
+
+
+def test_cjk_only_fields_are_replaced_not_left_empty():
+    raw = json.dumps({"diagnosis": "Ошибка в знаке при переносе слагаемого.",
+                      "hint_steps": ["主要来自水", "Перенеси слагаемое и смени знак", "错误"],
+                      "check_question": "？"}, ensure_ascii=False)
+    out, _ = make(_Seq(raw, raw)).answer(RU_RIGHT | {"student_answer": "1", "correct_answer": "2"})
+    assert out.diagnosis.startswith("Ошибка в знаке")
+    assert all(h.strip() for h in out.hint_steps) and len(out.hint_steps) >= 2
+    assert out.check_question.strip().endswith("?") and len(out.check_question) > 3

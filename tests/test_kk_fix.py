@@ -56,7 +56,7 @@ def test_answer_only_for_kk():
     fixed = fix_kk_answer(ans, {"language": "kk"})
     assert fixed.to_dict() == {"diagnosis": "4-ке бөл", "hint_steps": ["3-ке көбейт", "яғни"],
                                "check_question": "6-ға?"}
-    assert fix_kk_answer(ans, {"language": "ru"}).to_dict() == ans.to_dict()
+    assert fix_kk_answer(ans, {"language": "ru"}) is ans
 
 
 def test_references_unchanged():

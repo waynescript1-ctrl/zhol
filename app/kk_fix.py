@@ -202,13 +202,8 @@ def fix_kk_text(text: str) -> str:
 
 def fix_kk_answer(ans, row: dict):
     """Применяет правки к полям ответа; только для записей на казахском."""
-    if ans is None:
+    if ans is None or row.get("language") != "kk":
         return ans
-    if row.get("language") != "kk":  # иероглифы и двойники встречаются и в русском
-        return type(ans)(fix_scripts(ans.diagnosis), [fix_scripts(h) for h in ans.hint_steps],
-                         fix_scripts(ans.check_question))
-    ans = type(ans)(fix_scripts(ans.diagnosis), [fix_scripts(h) for h in ans.hint_steps],
-                    fix_scripts(ans.check_question))
     return type(ans)(fix_kk_text(ans.diagnosis),
                      [fix_kk_text(h) for h in ans.hint_steps],
                      fix_kk_text(ans.check_question))

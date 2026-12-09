@@ -20,7 +20,7 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from app.kk_fix import fix_kk_answer
+from app.kk_fix import fix_kk_answer, fix_scripts
 from app.leak import is_same_answer, leaks_answer, mask_answer
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -633,6 +633,10 @@ class Tutor:
         except Exception as exc:  # таймаут или сбой llama-server
             raw = f"backend error: {exc}"
         parsed = parse_or_repair(raw) or TutorAnswer("", [], "")
+        # чужие алфавиты чистим до проверок: опустевшие поля потом заменятся запасными
+        parsed = TutorAnswer(fix_scripts(parsed.diagnosis),
+                             [t for t in (fix_scripts(h) for h in parsed.hint_steps) if t],
+                             fix_scripts(parsed.check_question))
         # язык проверяется на ответе до kk-правок: правки заменяют русские слова казахскими
         return remove_leaks(parsed, row), raw
 
