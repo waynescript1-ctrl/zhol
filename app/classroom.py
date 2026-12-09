@@ -1,0 +1,374 @@
+"""Проверка всего класса: POST /class/check.
+
+Учитель присылает таблицу ответов класса (CSV или JSON-список записей с полями /tutor
+плюс необязательные student, topic, error_type, id). Каждая запись проходит через тот же
+Tutor.answer, что и POST /tutor, по одной за раз. В ответе — разбор по записям и сводка:
+доля верных по предметам, темам и языкам, самые частые ошибки, кому из учеников нужна помощь.
+
+Без сети и без библиотек сверх requirements.txt: CSV читается модулем csv, тело
+multipart/form-data (загрузка файла из формы) — модулем email из стандартной библиотеки.
+
+Параметры запроса:
+  ui_lang=ru|kk   язык заголовков отчёта и сообщений об ошибках (по умолчанию ru)
+  format=json|csv ответ в JSON (по умолчанию) или CSV-отчётом в UTF-8 с BOM
+  sep=comma|semicolon  разделитель CSV-отчёта (Excel с русской локалью ждёт «;»)
+"""
+
+from __future__ import annotations
+
+import csv
+import io
+import json
+import logging
+import re
+from collections import Counter
+from email import policy
+from email.parser import BytesParser
+
+from fastapi import APIRouter, FastAPI, Request
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import JSONResponse, Response
+
+from app.tutor import fallback_answer, student_is_right
+
+log = logging.getLogger("tutor.classroom")
+
+MAX_ROWS = 200
+MAX_BYTES = 2 * 1024 * 1024
+MAX_NAME_CHARS = 100
+# ученику нужна помощь, если верных меньше этой доли
+HELP_BELOW = 0.6
+REQUIRED = ("task", "correct_answer", "student_answer")
+
+LABELS = {
+    "ru": {
+        "n": "№", "id": "id", "student": "Ученик", "subject": "Предмет", "topic": "Тема",
+        "language": "Язык", "task": "Задача", "student_answer": "Ответ ученика",
+        "correct": "Верно", "yes": "да", "no": "нет", "diagnosis": "Диагноз",
+        "hints": "Подсказки", "check_question": "Проверочный вопрос", "status": "Статус",
+        "skipped": "не проверено", "summary": "Итого", "checked": "Проверено",
+        "correct_count": "Верных", "share": "Доля верных", "total": "Всего",
+        "by_subject": "По предметам", "by_topic": "По темам", "by_language": "По языкам",
+        "top_errors": "Частые ошибки", "error_type": "Тип ошибки", "count": "Сколько раз",
+        "students": "Ученики", "needs_help": "Нужна помощь",
+        "lang_ru": "русский", "lang_kk": "казахский",
+        "math": "математика", "physics": "физика", "chemistry": "химия",
+        "informatics": "информатика",
+        "err_empty": "Нет записей для проверки.",
+        "err_too_many": f"Слишком много записей: не больше {MAX_ROWS} за раз.",
+        "err_too_big": "Файл больше 2 МБ.",
+        "err_columns": "В таблице нет колонок: {cols}.",
+        "err_unreadable": "Не удалось прочитать таблицу.",
+        "reason_empty": "пустое условие или верный ответ",
+        "reason_not_object": "запись не является объектом",
+    },
+    "kk": {
+        "n": "№", "id": "id", "student": "Оқушы", "subject": "Пән", "topic": "Тақырып",
+        "language": "Тіл", "task": "Тапсырма", "student_answer": "Оқушының жауабы",
+        "correct": "Дұрыс", "yes": "иә", "no": "жоқ", "diagnosis": "Диагноз",
+        "hints": "Кеңестер", "check_question": "Тексеру сұрағы", "status": "Күйі",
+        "skipped": "тексерілмеді", "summary": "Қорытынды", "checked": "Тексерілді",
+        "correct_count": "Дұрыс жауаптар", "share": "Дұрыс жауап үлесі", "total": "Барлығы",
+        "by_subject": "Пәндер бойынша", "by_topic": "Тақырыптар бойынша",
+        "by_language": "Тілдер бойынша", "top_errors": "Жиі қателер",
+        "error_type": "Қате түрі", "count": "Саны", "students": "Оқушылар",
+        "needs_help": "Көмек керек", "lang_ru": "орыс тілі", "lang_kk": "қазақ тілі",
+        "math": "математика", "physics": "физика", "chemistry": "химия",
+        "informatics": "информатика",
+        "err_empty": "Тексеретін жазба жоқ.",
+        "err_too_many": f"Жазбалар тым көп: бір реттен {MAX_ROWS}-ден аспауы керек.",
+        "err_too_big": "Файл 2 МБ-тан үлкен.",
+        "err_columns": "Кестеде бағандар жоқ: {cols}.",
+        "err_unreadable": "Кестені оқу мүмкін болмады.",
+        "reason_empty": "тапсырма немесе дұрыс жауап бос",
+        "reason_not_object": "жазба объект емес",
+    },
+}
+
+
+class InputError(Exception):
+    def __init__(self, status: int, key: str, **fmt):
+        super().__init__(key)
+        self.status, self.key, self.fmt = status, key, fmt
+
+
+# ---------------------------------------------------------------- чтение входа
+
+async def read_limited(request: Request) -> bytes:
+    """Тело запроса целиком, но не больше MAX_BYTES: чтение обрывается на превышении."""
+    declared = request.headers.get("content-length", "")
+    if declared.isdigit() and int(declared) > MAX_BYTES:
+        raise InputError(413, "err_too_big")
+    chunks, size = [], 0
+    async for chunk in request.stream():
+        size += len(chunk)
+        if size > MAX_BYTES:
+            raise InputError(413, "err_too_big")
+        chunks.append(chunk)
+    return b"".join(chunks)
+
+
+def decode_text(raw: bytes) -> str:
+    """UTF-8 (с BOM или без); таблица из Excel на Windows бывает в cp1251."""
+    try:
+        return raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return raw.decode("cp1251", errors="replace")
+
+
+def file_from_multipart(raw: bytes, content_type: str) -> bytes:
+    """Первая часть формы с файлом (или первая непустая часть) из multipart/form-data."""
+    msg = BytesParser(policy=policy.HTTP).parsebytes(
+        b"Content-Type: " + content_type.encode("latin-1", errors="replace") + b"\r\n\r\n" + raw)
+    if not msg.is_multipart():
+        raise InputError(400, "err_unreadable")
+    parts = [p for p in msg.iter_parts() if p.get_content_disposition() == "form-data"]
+    files = [p for p in parts if p.get_filename()] or parts
+    for part in files:
+        payload = part.get_payload(decode=True)
+        if payload:
+            return payload
+    return b""
+
+
+def header_key(name) -> str:
+    return re.sub(r"\s+", "_", str(name or "").strip().lower())
+
+
+def parse_csv(text: str) -> list[dict]:
+    lines = text.lstrip("﻿").splitlines()
+    if not any(line.strip() for line in lines):
+        return []
+    head = next(line for line in lines if line.strip())
+    # Excel с русской локалью сохраняет CSV через «;»
+    delimiter = max((",", ";", "\t"), key=head.count)
+    reader = csv.DictReader(io.StringIO(text.lstrip("﻿")), delimiter=delimiter)
+    fields = [header_key(f) for f in (reader.fieldnames or [])]
+    missing = [c for c in REQUIRED if c not in fields]
+    if missing:
+        raise InputError(400, "err_columns", cols=", ".join(missing))
+    rows = []
+    for rec in reader:
+        row = {}
+        for key, value in rec.items():
+            if key is None:  # лишние ячейки в строке
+                continue
+            row[header_key(key)] = value if value is not None else ""
+        if any(str(v).strip() for v in row.values()):
+            rows.append(row)
+    return rows
+
+
+def parse_json(text: str) -> list:
+    data = json.loads(text)
+    if isinstance(data, dict):
+        data = data.get("rows", data.get("records", [data]))
+    if not isinstance(data, list):
+        raise InputError(400, "err_unreadable")
+    return data
+
+
+def parse_records(raw: bytes, content_type: str) -> list:
+    ctype = content_type.lower()
+    if ctype.startswith("multipart/form-data"):
+        raw = file_from_multipart(raw, content_type)
+    text = decode_text(raw)
+    stripped = text.strip()
+    if not stripped:
+        return []
+    if "json" in ctype or stripped[0] in "[{":
+        try:
+            return parse_json(stripped)
+        except ValueError:
+            raise InputError(400, "err_unreadable") from None
+    try:
+        return parse_csv(text)
+    except csv.Error:
+        raise InputError(400, "err_unreadable") from None
+
+
+# ---------------------------------------------------------------- проверка
+
+def check_rows(records: list, tutor, normalize_row) -> list[dict]:
+    """Каждая запись — через tutor.answer, последовательно. Битые записи не останавливают класс."""
+    out = []
+    for n, rec in enumerate(records, start=1):
+        if not isinstance(rec, dict):
+            out.append({"n": n, "status": "skipped", "reason": "not_object"})
+            continue
+        rec = {header_key(k): v for k, v in rec.items()}
+        row = normalize_row(rec)
+        student = str(rec.get("student") or "").strip()[:MAX_NAME_CHARS]
+        item = {
+            "n": n,
+            "id": row.get("id") if row.get("id") not in (None, "") else n,
+            "student": student,
+            "subject": row["subject"].lower(),
+            "topic": str(rec.get("topic") or "").strip(),
+            "language": row["language"],
+            "task": row["task"],
+            "student_answer": row["student_answer"],
+            "error_type": str(rec.get("error_type") or "").strip(),
+        }
+        if not row["task"] or not row["correct_answer"]:
+            item.update(status="skipped", reason="empty")
+            out.append(item)
+            continue
+        right = student_is_right(row)
+        try:
+            parsed, _ = tutor.answer(row)
+            if parsed is None or not parsed.diagnosis or len(parsed.hint_steps) < 2:
+                parsed = fallback_answer(row["language"], right)
+        except Exception:  # noqa: BLE001 — сбой одной записи не роняет проверку класса
+            log.exception("class check: row %s failed, fallback answer", n)
+            parsed = fallback_answer(row["language"], right)
+        item.update(status="checked", correct=right, answer=parsed.to_dict())
+        out.append(item)
+    return out
+
+
+def share(correct: int, total: int) -> float:
+    return round(correct / total, 3) if total else 0.0
+
+
+def group(rows: list[dict], key: str) -> list[dict]:
+    totals, rights = Counter(), Counter()
+    for r in rows:
+        k = r.get(key) or ""
+        if not k:
+            continue
+        totals[k] += 1
+        rights[k] += r["correct"]
+    return [{"key": k, "total": totals[k], "correct": rights[k], "share": share(rights[k], totals[k])}
+            for k in sorted(totals, key=lambda k: (share(rights[k], totals[k]), k))]
+
+
+def summarize(items: list[dict]) -> dict:
+    rows = [r for r in items if r["status"] == "checked"]
+    correct = sum(r["correct"] for r in rows)
+    wrong = [r for r in rows if not r["correct"]]
+    by = "error_type" if any(r["error_type"] for r in wrong) else "subject"
+    counts = Counter(r[by] for r in wrong if r[by])
+    top = [{"key": k, "count": c} for k, c in sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))[:3]]
+    students = group(rows, "student")
+    for s in students:
+        s["needs_help"] = s["share"] < HELP_BELOW
+        weak = Counter(r["subject"] for r in rows if r["student"] == s["key"] and not r["correct"])
+        s["weak_subjects"] = [k for k, _ in weak.most_common() if k]
+    return {
+        "total": len(items),
+        "checked": len(rows),
+        "skipped": len(items) - len(rows),
+        "correct": correct,
+        "share": share(correct, len(rows)),
+        "by_subject": group(rows, "subject"),
+        "by_topic": group(rows, "topic"),
+        "by_language": group(rows, "language"),
+        "top_errors": {"by": by, "items": top},
+        "students": students,
+        "needs_help": [s["key"] for s in students if s["needs_help"]],
+    }
+
+
+# ---------------------------------------------------------------- CSV-отчёт
+
+def safe_cell(value) -> str:
+    """Ячейка не должна стать формулой в Excel: «=», «@», «+»/«-» перед не-числом."""
+    text = str(value)
+    if text[:1] in ("=", "@", "\t", "\r") or (
+            text[:1] in ("+", "-") and not re.fullmatch(r"[+-]\d+(?:[.,]\d+)?", text)):
+        return "'" + text
+    return text
+
+
+def report_csv(items: list[dict], summary: dict, ui: str, delimiter: str) -> bytes:
+    L = LABELS[ui]
+    buf = io.StringIO()
+    w = csv.writer(buf, delimiter=delimiter, lineterminator="\r\n")
+
+    def row(*cells):
+        w.writerow([safe_cell(c) for c in cells])
+
+    def label(key: str) -> str:
+        return L.get(key, key)
+
+    row(L["n"], L["id"], L["student"], L["subject"], L["topic"], L["language"], L["task"],
+        L["student_answer"], L["correct"], L["diagnosis"], L["hints"], L["check_question"])
+    for r in items:
+        if r["status"] != "checked":
+            row(r["n"], r.get("id", ""), r.get("student", ""), label(r.get("subject", "")),
+                r.get("topic", ""), label("lang_" + r["language"]) if r.get("language") else "",
+                r.get("task", ""), r.get("student_answer", ""), L["skipped"],
+                label("reason_" + r["reason"]), "", "")
+            continue
+        a = r["answer"]
+        row(r["n"], r["id"], r["student"], label(r["subject"]), r["topic"], label("lang_" + r["language"]),
+            r["task"], r["student_answer"], L["yes"] if r["correct"] else L["no"],
+            a["diagnosis"], " | ".join(a["hint_steps"]), a["check_question"])
+
+    row()
+    row(L["summary"])
+    row(L["total"], summary["total"])
+    row(L["checked"], summary["checked"])
+    row(L["correct_count"], summary["correct"])
+    row(L["share"], f"{round(summary['share'] * 100)}%")
+    for key, title, fmt in (("by_subject", L["subject"], label), ("by_topic", L["topic"], str),
+                            ("by_language", L["language"], lambda k: label("lang_" + k))):
+        if not summary[key]:
+            continue
+        row()
+        row(L[key])
+        row(title, L["total"], L["correct_count"], L["share"])
+        for g in summary[key]:
+            row(fmt(g["key"]), g["total"], g["correct"], f"{round(g['share'] * 100)}%")
+    if summary["top_errors"]["items"]:
+        row()
+        row(L["top_errors"])
+        by = summary["top_errors"]["by"]
+        row(L["error_type"] if by == "error_type" else L["subject"], L["count"])
+        for e in summary["top_errors"]["items"]:
+            row(e["key"] if by == "error_type" else label(e["key"]), e["count"])
+    if summary["students"]:
+        row()
+        row(L["students"])
+        row(L["student"], L["total"], L["correct_count"], L["share"], L["needs_help"])
+        for s in summary["students"]:
+            row(s["key"], s["total"], s["correct"], f"{round(s['share'] * 100)}%",
+                L["yes"] if s["needs_help"] else L["no"])
+    # BOM: Excel без него читает UTF-8 как cp1251 и ломает кириллицу
+    return ("﻿" + buf.getvalue()).encode("utf-8")
+
+
+# ---------------------------------------------------------------- эндпоинт
+
+def install_classroom(app: FastAPI, tutor, normalize_row) -> None:
+    """Подключает POST /class/check. normalize_row — та же нормализация записи, что у /tutor."""
+    router = APIRouter(prefix="/class")
+
+    @router.post("/check")
+    async def class_check(request: Request, ui_lang: str = "ru", format: str = "json",  # noqa: A002
+                          sep: str = "comma"):
+        ui = "kk" if ui_lang.strip().lower() in ("kk", "kz", "қаз") else "ru"
+        try:
+            raw = await read_limited(request)
+            records = parse_records(raw, request.headers.get("content-type", ""))
+            if not records:
+                raise InputError(400, "err_empty")
+            if len(records) > MAX_ROWS:
+                raise InputError(413, "err_too_many")
+        except InputError as e:
+            return JSONResponse({"error": e.key.removeprefix("err_"),
+                                 "message": LABELS[ui][e.key].format(**e.fmt)}, status_code=e.status)
+        # по одной записи: процессор занят моделью, параллельные вызовы только мешают
+        items = await run_in_threadpool(check_rows, records, tutor, normalize_row)
+        summary = summarize(items)
+        if format.strip().lower() == "csv":
+            body = report_csv(items, summary, ui, ";" if sep.strip().lower() in ("semicolon", ";") else ",")
+            return Response(body, media_type="text/csv; charset=utf-8", headers={
+                "Content-Disposition": 'attachment; filename="class_report.csv"'})
+        for r in items:
+            if r["status"] == "skipped":
+                r["reason_text"] = LABELS[ui]["reason_" + r["reason"]]
+        return {"ui_lang": ui, "summary": summary, "rows": items}
+
+    app.include_router(router)

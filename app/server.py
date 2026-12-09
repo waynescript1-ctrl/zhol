@@ -78,3 +78,8 @@ async def answer(request: Request):
 from app.demo import install_demo  # noqa: E402
 
 install_demo(app, tutor)
+
+# проверка всего класса: POST /class/check (тот же tutor.answer по каждой записи)
+from app.classroom import install_classroom  # noqa: E402
+
+install_classroom(app, tutor, normalize_row)
