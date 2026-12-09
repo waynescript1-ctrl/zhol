@@ -158,6 +158,7 @@ def main() -> None:
             if step % steps_per_epoch == 0:
                 print(f"eval loss step {step}: "
                       f"{eval_loss(model, eval_items, args.bs, pad_id, device):.4f}", flush=True)
+                model.save_pretrained(f"{args.out}-adapter")  # чекпоинт LoRA после каждой эпохи
             if step >= total_steps:
                 break
 

@@ -1,0 +1,14 @@
+{
+  "id": "yako64/ai-tutor-qwen3-5-lora",
+  "title": "ai-tutor qwen3.5 lora",
+  "code_file": "train.ipynb",
+  "language": "python",
+  "kernel_type": "notebook",
+  "is_private": false,
+  "enable_gpu": true,
+  "enable_internet": true,
+  "machine_shape": "NvidiaTeslaT4",
+  "dataset_sources": [],
+  "competition_sources": [],
+  "kernel_sources": []
+}
