@@ -1192,11 +1192,19 @@
     const t0 = performance.now();
     const req = reqOf(x);
     try {
-      const [answer, check] = await Promise.all([askTutor(req, ans.text), checkAnswer(req, ans.text)]);
+      // первый ответ: разбор и проверка вместе (верный сразу — репетитор объясняет почему);
+      // новый ответ: сначала быстрая проверка, модель зовём только для неверного
+      let answer = null, ok;
+      if (answersOf(x).length === 1) {
+        const [a, check] = await Promise.all([askTutor(req, ans.text), checkAnswer(req, ans.text)]);
+        answer = a; ok = !!check.correct;
+      } else {
+        ok = !!(await checkAnswer(req, ans.text)).correct;
+        if (!ok && sheet === s) answer = await askTutor(req, ans.text);
+      }
       const ms = Math.round(performance.now() - t0);
       busy(false);
       if (sheet !== s) return;
-      const ok = !!check.correct;
       const data = answer && answer.diagnosis
         ? { diagnosis: answer.diagnosis, hint_steps: answer.hint_steps || [], check_question: answer.check_question || "" } : null;
       if (ok) finish(x, solvedStatus(x));
