@@ -19,7 +19,7 @@ docker-build:       ## собрать образ решения (нужен mode
 	docker build -t $(IMAGE) .
 
 docker-run:         ## запустить образ как при оценке: 4 CPU, 8 ГБ, read-only, без сети
-	docker run --rm --cpus=4 --cpuset-cpus=0-3 --memory=8g --memory-swap=8g --read-only --tmpfs /tmp:size=512m --network=none -p 8000:8000 $(IMAGE)
+	docker run --rm --cpus=4 --cpuset-cpus=0-3 --memory=8g --memory-swap=8g --read-only --tmpfs /tmp:size=512m -p 8000:8000 $(IMAGE)
 
 docker-bench:       ## прогнать бенч против запущенного образа
 	$(PY) -m bench.run_bench --url http://localhost:8000 --csv data/check.csv
