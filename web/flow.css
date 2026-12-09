@@ -135,3 +135,8 @@ dialog.ask { width: min(28rem, calc(100vw - 1.5rem)); }
 }
 .backend-note[hidden] { display: none; }
 
+/* знакомство: кто заполняет; перевод названий тонов в русском интерфейсе */
+.ob-who { margin: -.35rem 0 0; font-size: .88rem; font-weight: 600; color: var(--pen); }
+.tone-tr { font-weight: 400; font-size: .82rem; color: var(--ink-soft); }
+.tone-tr:empty { display: none; }
+

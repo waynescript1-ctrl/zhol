@@ -31,6 +31,9 @@ window.UI = {
     studentAnswerCustom: "Оқушының жауабы",
     answerPh: "Өзің шығарып, жауабын жаз",
     backendNote: "Модельсіз: жауаптар — үлгі", // kk: проверить носителем
+    obWho: "Оқушы толтырады", // kk: проверить носителем
+    toneDosTr: "",
+    toneUstazTr: "",
     errNumber: "Жауапты санмен жаз.",
     exampleBtn: "Қате жауап мысалын қою", // kk: проверить носителем
     newTask: "Жаңа есеп",
@@ -184,6 +187,9 @@ window.UI = {
     studentAnswerCustom: "Ответ ученика",
     answerPh: "Реши сам и впиши ответ",
     backendNote: "Без модели: ответы — шаблоны",
+    obWho: "Заполняет ученик",
+    toneDosTr: "друг",
+    toneUstazTr: "наставник",
     errNumber: "Напиши ответ числом.",
     exampleBtn: "Подставить пример ошибки",
     newTask: "Новая задача",

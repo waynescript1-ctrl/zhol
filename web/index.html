@@ -152,6 +152,7 @@
 <dialog id="onboarding" aria-labelledby="obTitle">
   <form method="dialog" id="obForm" novalidate>
     <h2 id="obTitle" data-i18n="obTitle"></h2>
+    <p class="ob-who" data-i18n="obWho"></p>
     <p class="ob-lead" data-i18n="obLead"></p>
     <label class="field req">
       <span data-i18n="obName"></span>
@@ -171,9 +172,9 @@
     <fieldset class="tone-pick">
       <legend data-i18n="obTone"></legend>
       <label><input type="radio" name="tone" value="dos" checked>
-        <span><strong>Дос</strong><small data-i18n="toneDos"></small></span></label>
+        <span><strong>Дос <span class="tone-tr" data-i18n="toneDosTr"></span></strong><small data-i18n="toneDos"></small></span></label>
       <label><input type="radio" name="tone" value="ustaz">
-        <span><strong>Ұстаз</strong><small data-i18n="toneUstaz"></small></span></label>
+        <span><strong>Ұстаз <span class="tone-tr" data-i18n="toneUstazTr"></span></strong><small data-i18n="toneUstaz"></small></span></label>
       <label><input type="radio" name="tone" value="short">
         <span><strong data-i18n="toneShortName"></strong><small data-i18n="toneShort"></small></span></label>
     </fieldset>
