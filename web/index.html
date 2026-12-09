@@ -66,6 +66,11 @@
   <div class="side">
     <section class="panel task-panel" aria-labelledby="taskTitle">
       <h2 id="taskTitle" class="visually-hidden" data-i18n="taskTitle"></h2>
+      <button type="button" class="task-fold" id="taskFold" aria-expanded="false" hidden>
+        <span class="task-fold-label" data-i18n="taskFoldLabel"></span>
+        <span class="task-fold-text" id="taskFoldText"></span>
+        <span class="task-fold-edit" data-i18n="taskFoldEdit"></span>
+      </button>
 
       <div class="source-switch" role="tablist" aria-label="Есеп / Задача">
         <button type="button" role="tab" id="srcSample" data-src="sample" aria-controls="sampleBox" data-i18n="fromList"></button>
@@ -85,15 +90,16 @@
       <div id="customBox" role="tabpanel" aria-labelledby="srcCustom" hidden>
         <p class="hint-line custom-hint" data-i18n="customHint"></p>
         <div class="row">
-          <label class="field">
+          <label class="field req">
             <span data-i18n="subject"></span>
-            <select id="cSubject">
+            <select id="cSubject" required aria-required="true" aria-describedby="cSubjectNote">
               <option value="" disabled selected></option>
               <option value="math"></option>
               <option value="physics"></option>
               <option value="chemistry"></option>
               <option value="informatics"></option>
             </select>
+            <small class="field-note" id="cSubjectNote" data-i18n="subjectNote"></small>
           </label>
           <label class="field">
             <span data-i18n="taskLang"></span>
@@ -111,6 +117,7 @@
           <label for="cCorrect" data-i18n="correctAnswer"></label>
           <div class="secret" id="cCorrectBox">
             <input id="cCorrect" class="is-masked" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="60">
+            <span class="secret-dots" aria-hidden="true">••••</span>
             <button type="button" class="ghost secret-toggle" id="cCorrectShow" aria-controls="cCorrect" aria-pressed="false"></button>
           </div>
           <span class="masked" id="cCorrectMask" hidden>••••</span>

@@ -32,10 +32,11 @@
   const state = {
     ui: store.get("tutor.ui", "kk") === "ru" ? "ru" : "kk",
     profile: store.get("tutor.profile", null),
-    mode: store.get("tutor.mode", "socrates"),
+    mode: store.get("tutor.mode", "explain"), // по умолчанию — «Объяснить»: сразу ошибка и путь
     source: "sample",
     samples: [],
     picked: false,       // ученик сам выбрал задачу в списке
+    unfolded: false,     // телефон: блок выбора задачи раскрыт вручную («изменить»)
     backend: "",
     timings: [],
     busy: false,
@@ -272,7 +273,7 @@
     };
   }
 
-  /* Уверенные ошибки задачи: свой ответ с выбором «Уверен», оказавшийся неверным (web/confid.js). */
+  /* Уверенные ошибки задачи: свой ответ с выбором «Точно знаю», оказавшийся неверным (web/confid.js). */
   const sureWrongOf = (x) => (window.JolConf ? window.JolConf.sureWrong(window.JolConf.answersFromLog(x.log)) : 0);
   const sureWrongAll = () => lesson.tasks.reduce((a, x) => a + sureWrongOf(x), 0);
 
@@ -344,7 +345,7 @@
   }
 
   /* Данные для пути ученика и QR-кода: только факты занятия, без ответов.
-     Вывод ученика («Что я понял») чистим от всего, что может быть верным ответом: последний ответ
+     Вывод ученика («Мой вывод») чистим от всего, что может быть верным ответом: последний ответ
      решённой задачи и верный ответ задачи учителя заменяются на «…». */
   function scrubAnswers(text, secrets) {
     let out = oneLine(text);
@@ -489,12 +490,12 @@
   });
 
   /* Подтверждение — свой небольшой диалог на языке интерфейса (а не window.confirm). */
-  function ask(text, yes) {
+  function ask(text, yes, no) {
     const dlg = $("askDlg");
     if (typeof dlg.showModal !== "function") return Promise.resolve(window.confirm(text));
     $("askText").textContent = text;
     $("askYes").textContent = yes;
-    $("askNo").textContent = t("askNo");
+    $("askNo").textContent = no || t("askNo");
     dlg.returnValue = "";
     return new Promise((resolve) => {
       dlg.addEventListener("close", () => resolve(dlg.returnValue === "yes"), { once: true });
@@ -731,8 +732,8 @@
 
   function renderBackend() {
     const b = state.backend;
-    $("backendName").textContent = !b ? "" : b === "rule" ? `rule: ${t("backendRule")}` : `${b}: ${t("backendModel")}`;
-    // без модели ответы — шаблоны: говорим об этом прямо, чтобы шаблон не приняли за слабый ИИ
+    $("backendName").textContent = !b ? "" : b === "rule" ? t("backendNote") : `${b}: ${t("backendModel")}`;
+    // без модели ответы — шаблоны: говорим об этом прямо и одной фразой везде (под кнопкой, в «Времени ответа», на проекторе)
     $("backendNote").hidden = b !== "rule";
   }
 
@@ -877,6 +878,10 @@
   }
   $("cCorrectShow").addEventListener("click", () => maskCorrect(!$("cCorrect").classList.contains("is-masked")));
   ["cTask", "cCorrect", "cSubject"].forEach((id) => $(id).addEventListener("input", () => { $("formError").textContent = ""; }));
+  // «••••» поверх поля — только когда в нём что-то вписано; длина маски от числа знаков не зависит
+  const syncDots = () => $("cCorrectBox").classList.toggle("filled", !!$("cCorrect").value);
+  $("cCorrect").addEventListener("input", syncDots);
+  $("cSubject").addEventListener("change", () => { $("cSubject").removeAttribute("aria-invalid"); $("formError").textContent = ""; });
 
   function setSource(src) {
     if (sheet && isOpen(sheet.x)) return;
@@ -902,8 +907,22 @@
     else if (!$("cTask").value.trim()) $("cLang").value = state.ui;
     syncForm();
   }
-  $("srcSample").addEventListener("click", () => setSource("sample"));
-  $("srcCustom").addEventListener("click", () => setSource("custom"));
+  /* Вкладка во время разбора не заперта: спрашиваем, закончить ли текущую задачу (она станет «прервана»,
+     как при «Новой задаче»), и переключаем. */
+  async function switchSource(src) {
+    if (src === state.source || state.busy) return;
+    if (sheet && isOpen(sheet.x)) {
+      if (!(await ask(t("switchAsk"), t("switchYes"), t("switchNo")))) {
+        $(state.source === "sample" ? "srcSample" : "srcCustom").focus();
+        return;
+      }
+      if (state.busy) return;
+      if (sheet && isOpen(sheet.x)) interruptTask();
+    }
+    setSource(src);
+  }
+  $("srcSample").addEventListener("click", () => switchSource("sample"));
+  $("srcCustom").addEventListener("click", () => switchSource("custom"));
 
   function setMode(mode) {
     state.mode = mode;
@@ -949,7 +968,7 @@
       activate(next);
     });
   }
-  arrowNav(document.querySelector(".source-switch"), "[role=tab]", (b) => setSource(b.dataset.src));
+  arrowNav(document.querySelector(".source-switch"), "[role=tab]", (b) => switchSource(b.dataset.src));
   arrowNav(document.querySelector(".mode-switch"), "[role=radio]", (b) => setMode(b.dataset.mode));
 
   /* Пока задача не закончена, верхняя форма закрыта: нельзя подменить задачу или вписать
@@ -957,8 +976,10 @@
   function syncForm() {
     const active = !!(sheet && isOpen(sheet.x));
     const customShown = !!(sheet && !sheet.x.sampleId);
-    ["sampleSelect", "studentAnswer", "exampleBtn", "randomBtn", "srcSample", "srcCustom", "cSubject", "cLang", "cTask", "cCorrect", "cCorrectShow"]
+    ["sampleSelect", "studentAnswer", "exampleBtn", "randomBtn", "cSubject", "cLang", "cTask", "cCorrect", "cCorrectShow"]
       .forEach((id) => { $(id).disabled = active || state.busy; });
+    // вкладки во время разбора открыты: нажатие спросит, закончить ли текущую задачу (switchSource)
+    ["srcSample", "srcCustom"].forEach((id) => { $(id).disabled = state.busy; });
     if (topConf) topConf.disable(active || state.busy);
     // «пример ошибки» — только во вкладке «Из списка» (у задачи учителя нет «типичной ошибки» из набора),
     // только если ответ из набора действительно неверный и только пока задача не в работе
@@ -976,7 +997,28 @@
     btn.classList.toggle("ghost", quiet && !state.busy);
     btn.classList.toggle("run-new", active && !state.busy);
     btn.textContent = state.busy ? t("running") : active ? t("newTask") : t("run");
+    syncFold();
   }
+
+  /* Телефон: после «Разобрать» выбор задачи и условие сворачиваются в строку «Задача: … · изменить»
+     (web/style.css, .task-panel.folded — только на узком экране); нажатие раскрывает их обратно. */
+  function syncFold() {
+    const x = sheet && sheet.x;
+    const fold = !!x && !state.unfolded;
+    document.querySelector(".task-panel").classList.toggle("folded", fold);
+    $("taskFold").hidden = !fold;
+    if (fold) {
+      $("taskFoldText").textContent = shorten(x.task.replace(/\s+/g, " "), 60);
+      $("taskFoldText").lang = x.language;
+    }
+  }
+  $("taskFold").addEventListener("click", () => {
+    state.unfolded = true;
+    syncFold();
+    const tab = $(state.source === "sample" ? "srcSample" : "srcCustom");
+    tab.focus({ preventScroll: true });
+    tab.scrollIntoView({ block: "nearest" });
+  });
 
   /* Запрос текущей задачи. Для примера из списка верного ответа в браузере нет:
      разбор идёт через /demo/tutor по id, задача учителя — напрямую через POST /tutor. */
@@ -1105,7 +1147,7 @@
     sheet = null;
     lesson.shown = null;
     saveLesson();
-    if (state.source === "custom") $("cCorrect").value = "";
+    if (state.source === "custom") { $("cCorrect").value = ""; syncDots(); }
     renderEmpty();
     syncForm();
   }
@@ -1312,7 +1354,7 @@
     const complete = r.mode !== "socrates" || sheet.revealed >= total;
     if (!complete) socControls(total);
     // одно главное действие — новый ответ; ниже, тише — необязательные поля:
-    // мысль между подсказками (не со 2-й ошибки: там «Как я думал» уже в форме ответа)
+    // мысль между подсказками (не со 2-й ошибки: там «Мой ход мысли» уже в форме ответа)
     // и ответ на проверочный вопрос (за ссылкой)
     retryBox();
     if (!complete && wrongOwn(x) < 2) thoughtBox();
@@ -1469,7 +1511,7 @@
       save(v);
     });
   }
-  /* «Что я понял» — на языке задачи. */
+  /* «Мой вывод» — на языке задачи. */
   function takeawayBox() {
     const x = sheet.x, L = UI[x.language];
     noteBox("", L.takeawayTitle, ph(x.language).takeawayAsk, L.takeawayPh, (v) => {
@@ -1488,7 +1530,7 @@
     }, false);
   }
 
-  /* Одна главная кнопка: пока не сохранено «Что я понял», «Следующая задача» — второстепенная. */
+  /* Одна главная кнопка: пока не сохранено «Мой вывод», «Следующая задача» — второстепенная. */
   function nextBox() {
     const x = sheet.x, L = UI[x.language];
     const main = !(isSolved(x) && !x.takeaway);
@@ -1525,7 +1567,7 @@
       showSample();
     } else {
       $("cTask").value = "";
-      $("cCorrect").value = "";
+      { $("cCorrect").value = ""; syncDots(); }
     }
     $("studentAnswer").value = "";
     state.exampleFilled = null;
@@ -1611,6 +1653,15 @@
     }
   }
 
+  /* Прервать текущую задачу: в итоге она «прервана», лист и верхнее поле ответа — чистые. */
+  function interruptTask() {
+    finish(sheet.x, "interrupted");
+    clearSheet();
+    $("studentAnswer").value = "";
+    resetTopConf();
+    state.exampleFilled = null;
+  }
+
   $("runBtn").addEventListener("click", async () => {
     $("formError").textContent = "";
     if (state.busy) return;
@@ -1618,11 +1669,7 @@
     if (sheet && isOpen(sheet.x)) {
       if (!(await ask(t("interruptAsk"), t("askInterrupt")))) return;
       if (!sheet || !isOpen(sheet.x)) return;
-      finish(sheet.x, "interrupted");
-      clearSheet();
-      $("studentAnswer").value = "";
-      resetTopConf();
-      state.exampleFilled = null;
+      interruptTask();
       (state.source === "sample" ? $("studentAnswer") : $("cTask")).focus();
       return;
     }
@@ -1631,6 +1678,13 @@
       $("formError").textContent = t("errNumber");
       $("studentAnswer").setAttribute("aria-invalid", "true");
       $("studentAnswer").focus();
+      return;
+    }
+    if (state.source === "custom" && !$("cSubject").value) {
+      $("formError").textContent = t("errSubject");
+      $("cSubject").setAttribute("aria-invalid", "true");
+      $("formError").scrollIntoView({ block: "nearest" });
+      $("cSubject").focus();
       return;
     }
     const req = buildRequest();
@@ -1649,6 +1703,7 @@
     const example = state.source === "sample" && state.exampleFilled !== null && req.student === state.exampleFilled;
     clearRandom();
     const x = startTask(req);
+    state.unfolded = false; // новая задача — блок выбора снова свёрнут (на телефоне)
     maskCorrect(true);
     openSheet(x);
     $("page").scrollTop = 0;
@@ -1677,7 +1732,7 @@
       $("cSubject").value = x.subject;
       $("cLang").value = x.language;
       $("cTask").value = x.task;
-      $("cCorrect").value = "";
+      { $("cCorrect").value = ""; syncDots(); }
     }
     // идёт разбор — в закрытом верхнем поле первый ответ; задача закончена — поле пустое для новой
     const first = answersOf(x)[0];
@@ -1701,7 +1756,7 @@
   window.matchMedia("(orientation: portrait)").addEventListener("change", () => setTimeout(showLast, 250));
 
   async function init() {
-    setMode(state.mode === "explain" ? "explain" : "socrates");
+    setMode(state.mode === "socrates" ? "socrates" : "explain");
     $("srcSample").tabIndex = 0;
     $("srcCustom").tabIndex = -1;
     if ("scrollRestoration" in history) history.scrollRestoration = "manual"; // место на листе возвращаем сами
