@@ -417,6 +417,11 @@ def of_errors(count: int, wrong: int, ui: str) -> str:
     return f"{count} из {wrong} {word}"
 
 
+def of_total(correct: int, total: int, ui: str) -> str:
+    """«2 из 3» / «3 ішінен 2»: доля верных счётом, как в кабинете (web/teacher.js, ключ of)."""
+    return f"{total} ішінен {correct}" if ui == "kk" else f"{correct} из {total}"
+
+
 def topic_label(topic: str, ui: str) -> str:
     """Тема на языке отчёта: в kk — перевод из словаря, если он есть; иначе как пришла."""
     return topic_names_kk().get(topic, topic) if ui == "kk" and topic else topic
@@ -455,7 +460,7 @@ def report_csv(items: list[dict], summary: dict, ui: str, delimiter: str) -> byt
     row(L["total"], summary["total"])
     row(L["checked"], summary["checked"])
     row(L["correct_count"], summary["correct"])
-    row(L["share"], f"{round(summary['share'] * 100)}%")
+    row(L["share"], of_total(summary["correct"], summary["checked"], ui))
     for key, title, fmt in (("by_subject", L["subject"], label), ("by_topic", L["topic"], topic),
                             ("by_language", L["language"], lambda k: label("lang_" + k))):
         if not summary[key]:
@@ -468,7 +473,7 @@ def report_csv(items: list[dict], summary: dict, ui: str, delimiter: str) -> byt
             # как в кабинете: тема с одной записью не попадает в начало «самых трудных»
             groups = sorted(groups, key=lambda g: g["total"] < 2)
         for g in groups:
-            row(fmt(g["key"]), g["total"], g["correct"], f"{round(g['share'] * 100)}%")
+            row(fmt(g["key"]), g["total"], g["correct"], of_total(g["correct"], g["total"], ui))
     if summary["top_errors"]["items"]:
         row()
         row(L["top_errors"])
@@ -483,7 +488,7 @@ def report_csv(items: list[dict], summary: dict, ui: str, delimiter: str) -> byt
         row(L["students"])
         row(L["student"], L["total"], L["correct_count"], L["share"], L["needs_help"])
         for s in summary["students"]:
-            row(s["key"], s["total"], s["correct"], f"{round(s['share'] * 100)}%",
+            row(s["key"], s["total"], s["correct"], of_total(s["correct"], s["total"], ui),
                 L["yes"] if s["needs_help"] else L["no"])
     # BOM: Excel без него читает UTF-8 как cp1251 и ломает кириллицу
     return ("﻿" + buf.getvalue()).encode("utf-8")
