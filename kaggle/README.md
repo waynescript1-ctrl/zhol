@@ -15,7 +15,12 @@
    kaggle datasets version -p "$d" -r zip -m "$(git rev-parse HEAD)"
    ```
 
-   Либо `SOURCE = 'github'` (+ `BRANCH`/`COMMIT`) — клон публичного репозитория.
+   Переключение на GitHub, когда репозиторий станет публичным: в первой ячейке
+   `SOURCE = 'github'`, `REPO = 'https://github.com/<владелец>/<имя>.git'`, `BRANCH = 'main'` и
+   `COMMIT = '<полный sha коммита, из которого собирается модель>'`. Ноутбук клонирует репозиторий,
+   делает `git checkout COMMIT` и печатает полученный sha (`commit:`). Датасет `dataset_sources` в
+   `kernel-metadata.json` при этом не нужен. Для финального прогона `COMMIT` задавать всегда; при
+   `SOURCE = 'dataset'` заданный `COMMIT` сверяется с `SOURCE_COMMIT.txt`, при несовпадении остановка.
 2. Ноутбук: `kaggle kernels push -p kaggle` (метаданные в `kernel-metadata.json`: T4, интернет, датасет
    подключён) или в веб-интерфейсе Accelerator — GPU T4, Internet — On, Run All.
 3. Результат: `kaggle kernels output yako64/ai-tutor-qwen3-5-lora -p out/`.
@@ -24,19 +29,50 @@
 
 | параметр | по умолчанию | что это |
 |---|---|---|
-| `TARGETS` | `q_proj,k_proj,v_proj,o_proj,gate_proj,up_proj,down_proj` | модули LoRA, рецепт ho1 (без проекций DeltaNet) |
-| `EPOCHS`, `LR`, `RANK` | 2, 2e-4, 32 | как в локальном обучении |
-| `BS`, `GRAD_ACCUM` | 4, 4 | эффективный батч 16, как локально (там 8 × 2); bs 8 на T4 падает с CUDA OOM (проверено smoke-прогоном, версия 6) |
-| `TRAIN_CSV`, `EXTRA_CSV` | `data/train.csv`, `None` | `None` — `data/synth/synth_train.csv`, если он есть в коммите, иначе без доп. данных; синтетика: `EXTRA_CSV = 'data/synth/synth_final.csv'` |
-| `QUANT_TYPES` | `q4_0,q8_0` | кванты `build_gguf.py`; Q4_0 становится `model.gguf`, Q8_0 — `model-q8_0.gguf` |
-| `CALIB_N` | 300 | записей калибровки imatrix (как по умолчанию в скрипте; ru и kk поровну, seed 42) |
+| `SOURCE`, `DATASET`, `REPO`, `BRANCH`, `COMMIT` | `dataset`, `yako64/zhol-src`, URL репозитория, `main`, пусто | откуда код и какой коммит (см. выше) |
+| `SYNTH_SHARE` | 0.3 | доля синтетики модели-учителя в итоговом train-файле (`data/synth/merge_train.py --synth-share`) |
+| `SYNTH_CSV` | `data/synth/synth_final.csv` | файл синтетики; если его нет в коде, обучение идёт только на `data/train.csv`, ноутбук и скрипт пишут об этом явно |
 | `SMOKE` | `False` | `True` — проверка всего конвейера: 800 строк, 1 эпоха, 40 записей eval, калибровка `SMOKE_CALIB_N`, бенч 10 записей |
 | `LLAMA_TAG` | `b13075` | версия llama.cpp (конвертер и бинарники ubuntu-x64, в том числе `llama-imatrix`, `llama-quantize`, `llama-server`) |
+
+Остальной рецепт (targets `q_proj,k_proj,v_proj,o_proj,gate_proj,up_proj,down_proj`, 2 эпохи, lr 2e-4, rank 32,
+батч 4 × 4 = 16 — bs 8 на T4 падает с CUDA OOM, кванты `q4_0,q8_0`, калибровка imatrix 300 записей, seed 42)
+лежит в словаре `RECIPE` файла `scripts/final_recipe.py` и в ноутбуке не дублируется.
+
+## Единый рецепт: ноутбук и локальная сборка
+
+Ноутбук вызывает `scripts/final_recipe.py` по шагам: `merge` (`data/synth/merge_train.py --synth-share 0.3`
+над `data/train.csv` и `SYNTH_CSV`) → `train` (`train/train_lora.py` на объединённом файле) → `gguf`
+(`scripts/build_gguf.py`: f16 → imatrix → Q4_0 и Q8_0) → `report`. Локально те же шаги одной командой:
+
+```bash
+make final-recipe LLAMA_CPP=path/to/llama.cpp LLAMA_BIN_DIR=path/to/llama-bin FINAL_ARGS="--require-synth"
+# то же без make:
+python scripts/final_recipe.py all --work build --llama-cpp path/to/llama.cpp --bin path/to/llama-bin
+python scripts/final_recipe.py all --dry-run --llama-cpp x --bin y    # только напечатать команды
+```
+
+В конце `report` печатает коммит, sha256 train-файла после merge (и его же с нормализованными переводами
+строк), sha256 `model.gguf`, версии torch, transformers, peft; то же пишется в `final_recipe.json`
+(в Output ноутбука и в `build/` локально).
+
+## Что совпадает с локальной сборкой, а что нет
+
+| что | совпадает бит-в-бит | почему |
+|---|---|---|
+| train-файл после merge (sha256) | да | merge не использует случайность без `--shuffle`, отбор синтетики детерминирован, CSV пишется одинаково на любой ОС; совпадает при тех же `data/train.csv` и `synth_final.csv` (то есть при том же коммите) |
+| команды и аргументы обучения, версии llama.cpp | да | один скрипт, `RECIPE` и `LLAMA_TAG` |
+| `model.gguf` (sha256) | нет | другой GPU (T4 в Kaggle против локального), другие версии torch/CUDA, порядок операций с плавающей запятой и fp16 autocast дают чуть другие веса; imatrix считается на весах, поэтому тоже отличается |
+| метрики бенча на `data/check.csv` | близко, не точно | сравнивать их: доли JSON, утечек, языка, качество; разброс из-за весов |
+
+Поэтому сравнение с локальной сборкой — по sha256 train-файла и по метрикам бенча, а не по sha модели.
+Если sha256 train-файла отличается, чаще всего это другой коммит либо файл `.csv` с другими переводами строк
+(сравнить вторую строку `sha256 (LF)`).
 
 ## Результат (Output)
 
 `model.gguf` (Q4_0 с imatrix), `model-q8_0.gguf`, `build_gguf.json` (размеры, sha256 файлов, калибровка),
-`lora-adapter/`, `BENCH_REPORT.md`, `bench_results.json`, `llama-server.log`.
+`final_recipe.json`, `lora-adapter/`, `BENCH_REPORT.md`, `bench_results.json`, `llama-server.log`.
 
 ## Где sha
 
