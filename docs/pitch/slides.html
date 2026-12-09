@@ -7,20 +7,21 @@
 <link rel="icon" href="data:,">
 <style>
 /* Тот же стиль, что у интерфейса web/: тетрадь в клетку, синие чернила,
-   красная линия полей, жёлтый маркер. Только системные шрифты, без сети. */
+   красная линия полей, жёлтый маркер. Шрифты и цвета — как на главной странице.
+   Только системные шрифты, без сети. */
 :root {
   --desk: #E9EEF2;
-  --paper: #FCFDFB;
+  --paper: #FFF;
   --grid: #E1E8F0;
-  --ink: #1B2A47;
+  --ink: #14203A;
   --ink-soft: #4C5A73;
-  --pen: #2B4BB0;
-  --margin: #C2363B;
-  --ok: #1D7149;
+  --pen: #2847B0;
+  --margin: #C4343A;
+  --ok: #146B43;
   --marker: #FFF1A8;
   --line: #C9D3DE;
   --sans: "Segoe UI", system-ui, -apple-system, Roboto, "Noto Sans", Arial, sans-serif;
-  --serif: Cambria, Georgia, "Noto Serif", "PT Serif", "Times New Roman", serif;
+  --serif: "PT Serif", Cambria, "Noto Serif", Georgia, serif;
   --mono: ui-monospace, Menlo, Consolas, "Liberation Mono", monospace;
 }
 * { box-sizing: border-box; }
@@ -65,14 +66,23 @@ h1 {
   font: 700 58px/1.08 var(--serif); margin: 0 0 26px; letter-spacing: -.01em;
   max-width: 1020px;
 }
-h1 .hl { background: linear-gradient(transparent 58%, var(--marker) 58%); padding: 0 4px; }
+h1 .hl {
+  background: linear-gradient(var(--marker), var(--marker)) no-repeat 0 100% / 0% 44%;
+  padding: 0 4px;
+  animation: sweep .45s ease-out .15s forwards;
+}
+@keyframes sweep { to { background-size: 100% 44%; } }
+@media (prefers-reduced-motion: reduce) {
+  h1 .hl { animation: none; background-size: 100% 44%; }
+}
 .lead { font-size: 28px; line-height: 1.4; color: var(--ink-soft); margin: 0; max-width: 980px; }
 .foot {
   margin-top: auto; font-size: 19px; color: var(--ink-soft);
   border-top: 1px solid var(--line); padding-top: 14px;
 }
 
-/* метки-заглушки: [ЦИФРА: …] и [ПРОВЕРИТЬ: …] — заменить до выступления */
+/* метки-заглушки: mark.tbd — [ЦИФРА: …], mark.chk — [ПРОВЕРИТЬ: …]; найти поиском «[ПРОВЕРИТЬ» и удалить до выступления.
+   Цифра с ключом в docs/numbers.json обёрнута в <!--n:KEY-->…<!--/n-->: вместе с заглушкой заменяется числом. */
 mark.tbd {
   font: 600 15px/1.3 var(--mono); color: #6A4A00; background: var(--marker);
   border: 1px dashed #B58900; border-radius: 4px; padding: 2px 6px;
@@ -87,7 +97,7 @@ mark.chk {
 /* слайд 1 */
 .trio { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; margin-top: 44px; }
 .card {
-  background: rgba(252, 253, 251, .94); border: 1px solid var(--line);
+  background: rgba(255, 255, 255, .94); border: 1px solid var(--line);
   border-radius: 10px; padding: 20px 22px;
 }
 .card b { display: block; font: 700 25px/1.2 var(--serif); margin-bottom: 8px; }
@@ -96,7 +106,7 @@ mark.chk {
 /* слайд 2: путь от ошибки к проверке */
 .flow { display: grid; grid-template-columns: 1fr 34px 1fr 34px 1fr 34px 1fr; align-items: stretch; margin-top: 30px; }
 .step {
-  background: rgba(252, 253, 251, .94); border: 2px solid var(--ink); border-radius: 10px;
+  background: rgba(255, 255, 255, .94); border: 2px solid var(--ink); border-radius: 10px;
   padding: 18px 16px; box-shadow: 4px 4px 0 var(--line);
 }
 .step small { display: block; font: 700 15px/1 var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-soft); margin-bottom: 10px; }
@@ -114,11 +124,13 @@ mark.chk {
 .live { justify-content: center; }
 .live h1 { font-size: 76px; }
 .url { font: 600 30px/1 var(--mono); color: var(--pen); background: var(--paper); border: 2px solid var(--pen); border-radius: 8px; padding: 12px 18px; display: inline-block; }
-.tasks { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-top: 34px; }
-.task { border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; background: rgba(252, 253, 251, .94); }
+.tasks { display: grid; grid-template-columns: 1fr 1fr 1.7fr; gap: 16px; margin-top: 34px; }
+.task { border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; background: rgba(255, 255, 255, .94); }
 .task i { font: 700 30px/1 var(--serif); color: var(--margin); font-style: normal; display: block; margin-bottom: 6px; }
 .task b { font-size: 22px; display: block; }
 .task span { font-size: 18px; color: var(--ink-soft); }
+.task small { display: block; margin-top: 8px; font: 700 14px/1.3 var(--sans); letter-spacing: .05em; text-transform: uppercase; color: var(--pen); }
+.task.live-one { border: 2px solid var(--pen); }
 .keys { margin-top: 26px; font-size: 20px; color: var(--ink-soft); }
 kbd {
   font: 600 17px/1 var(--mono); color: var(--ink); background: var(--paper);
@@ -126,12 +138,14 @@ kbd {
 }
 
 /* слайд 4: было / стало */
-table { border-collapse: collapse; width: 100%; font-size: 20px; margin-top: 6px; background: rgba(252, 253, 251, .94); }
-th, td { text-align: left; padding: 11px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+table { border-collapse: collapse; width: 100%; font-size: 20px; margin-top: 6px; background: rgba(255, 255, 255, .94); }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
 th { font: 700 15px/1.2 var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-soft); border-bottom: 2px solid var(--ink); }
 td:first-child { font-weight: 600; width: 27%; }
 td.how { color: var(--ink-soft); font-size: 17px; width: 27%; }
 .slide.metrics h1 { font-size: 50px; margin-bottom: 18px; }
+.slide.metrics td:nth-child(3) { font-weight: 700; background: rgba(255, 241, 168, .55); }
+.slide.metrics th:nth-child(3) { color: var(--ink); }
 
 /* слайд 5: сверх шаблона */
 .grid5 { display: grid; grid-template-columns: repeat(6, 1fr); gap: 16px; margin-top: 8px; }
@@ -143,7 +157,7 @@ td.how { color: var(--ink-soft); font-size: 17px; width: 27%; }
 
 /* слайд 6: команда */
 .team { display: grid; grid-template-columns: 1fr 1fr; gap: 26px; margin-top: 10px; }
-.person { background: rgba(252, 253, 251, .94); border: 2px solid var(--ink); border-radius: 12px; padding: 24px 26px; box-shadow: 5px 5px 0 var(--line); }
+.person { background: rgba(255, 255, 255, .94); border: 2px solid var(--ink); border-radius: 12px; padding: 24px 26px; box-shadow: 5px 5px 0 var(--line); }
 .person b { font: 700 38px/1.1 var(--serif); display: block; }
 .person em { display: block; font-style: normal; color: var(--margin); font-weight: 700; font-size: 20px; margin: 8px 0 12px; }
 .person span { font-size: 21px; line-height: 1.45; color: var(--ink-soft); }
@@ -153,7 +167,7 @@ td.how { color: var(--ink-soft); font-size: 17px; width: 27%; }
 /* служебное: номер слайда и подсказка */
 #pager {
   position: fixed; right: 14px; bottom: 10px; font: 600 13px/1 var(--sans);
-  color: var(--ink-soft); opacity: .7; user-select: none;
+  color: var(--ink-soft); user-select: none;
 }
 </style>
 </head>
@@ -169,7 +183,7 @@ td.how { color: var(--ink-soft); font-size: 17px; width: 27%; }
   <div class="trio">
     <div class="card"><b>Офлайн</b><span>Школы и сёла без интернета, закрытые сети.</span></div>
     <div class="card"><b>Приватно</b><span>Ответы учеников не уходят в облако.</span></div>
-    <div class="card"><b>Қазақша</b><span>Казахский наравне с русским.</span></div>
+    <div class="card"><b>Қазақша</b><span>Полноценный язык интерфейса и ответов, наряду с русским.</span></div>
   </div>
 </section>
 
@@ -197,14 +211,13 @@ td.how { color: var(--ink-soft); font-size: 17px; width: 27%; }
   <div class="num">3</div>
   <p class="kicker">Живой показ</p>
   <h1>Переключаемся на живой показ</h1>
-  <div><span class="url">localhost:8000/?tour=1</span> <mark class="chk">[ПРОВЕРИТЬ: есть в продукте]</mark></div>
+  <div><span class="url">http://localhost:8000/?tour=1</span></div>
   <div class="tasks">
-    <div class="task"><i>1</i><b>Математика</b><span>по-русски</span></div>
-    <div class="task"><i>2</i><b>Физика</b><span>қазақша</span></div>
-    <div class="task"><i>3</i><b>Химия</b><span>қазақша</span></div>
-    <div class="task"><i>4</i><b>Информатика</b><span>по-русски</span></div>
+    <div class="task"><i>1</i><b>Математика</b><span>по-русски</span><small>режим показа</small></div>
+    <div class="task"><i>2</i><b>Физика</b><span>қазақша</span><small>режим показа</small></div>
+    <div class="task live-one"><i>3</i><b>Химия</b><span>по-русски · «Сократ» → новый ответ → «Что я понял»</span><small>живьём, до итога для учителя</small></div>
   </div>
-  <p class="keys">Ответы считает модель на этом ноутбуке, без интернета.</p>
+  <p class="keys">Ответы считает модель на этом ноутбуке, без интернета. Верный ответ в браузер не приходит.</p>
 </section>
 
 <!-- 4. Было / стало: только цифры из BENCH_REPORT.md -->
@@ -216,25 +229,29 @@ td.how { color: var(--ink-soft); font-size: 17px; width: 27%; }
     <thead><tr><th>Метрика на check.csv</th><th>Шаблон</th><th>«Жол»</th><th>Что меняли</th></tr></thead>
     <tbody>
       <tr><td>Ответ в формате JSON</td>
-        <td><mark class="tbd">[ЦИФРА: JSON, шаблон]</mark></td>
-        <td><mark class="tbd">[ЦИФРА: JSON, Жол]</mark></td>
+        <td><!--n:json_ok_base--><mark class="tbd">[ЦИФРА: JSON, шаблон]</mark><!--/n--></td>
+        <td><!--n:json_ok_ours--><mark class="tbd">[ЦИФРА: JSON, Жол]</mark><!--/n--></td>
         <td class="how">JSON-схема в llama.cpp, дообучение</td></tr>
       <tr><td>Утечки ответа</td>
-        <td><mark class="tbd">[ЦИФРА: утечки, шаблон]</mark></td>
-        <td><mark class="tbd">[ЦИФРА: утечки, Жол]</mark></td>
+        <td><!--n:leak_rate_base--><mark class="tbd">[ЦИФРА: утечки, шаблон]</mark><!--/n--></td>
+        <td><!--n:leak_rate_ours--><mark class="tbd">[ЦИФРА: утечки, Жол]</mark><!--/n--></td>
         <td class="how">маскирование ответа, запасные шаги</td></tr>
       <tr><td>Язык записи соблюдён</td>
-        <td><mark class="tbd">[ЦИФРА: язык, шаблон]</mark></td>
-        <td><mark class="tbd">[ЦИФРА: язык, Жол]</mark></td>
+        <td><!--n:lang_ok_base--><mark class="tbd">[ЦИФРА: язык, шаблон]</mark><!--/n--></td>
+        <td><!--n:lang_ok_ours--><mark class="tbd">[ЦИФРА: язык, Жол]</mark><!--/n--></td>
         <td class="how">дообучение на kk и ru</td></tr>
       <tr><td>Оценка судьи</td>
         <td><mark class="tbd">[ЦИФРА: судья, шаблон]</mark></td>
         <td><mark class="tbd">[ЦИФРА: судья, Жол]</mark></td>
         <td class="how">LoRA на train.csv</td></tr>
-      <tr><td>Время ответа, среднее / p95</td>
-        <td><mark class="tbd">[ЦИФРА: время, шаблон]</mark></td>
-        <td><mark class="tbd">[ЦИФРА: время, Жол]</mark></td>
+      <tr><td>Время ответа, с: среднее / p95</td>
+        <td><!--n:latency_mean_base--><mark class="tbd">[ЦИФРА: среднее]</mark><!--/n--> / <mark class="tbd">[ЦИФРА: p95]</mark></td>
+        <td><!--n:latency_mean_ours--><mark class="tbd">[ЦИФРА: среднее]</mark><!--/n--> / <mark class="tbd">[ЦИФРА: p95]</mark></td>
         <td class="how">4 CPU, 8 ГБ, как в ТЗ</td></tr>
+      <tr><td>Скорость, токенов/с (медиана)</td>
+        <td><!--n:tps_base--><mark class="tbd">[ЦИФРА: ток/с, шаблон]</mark><!--/n--></td>
+        <td><!--n:tps_ours--><mark class="tbd">[ЦИФРА: ток/с, Жол]</mark><!--/n--></td>
+        <td class="how">GGUF, без «размышлений», лимит токенов</td></tr>
     </tbody>
   </table>
   <p class="foot">Источник: BENCH_REPORT.md, полный прогон data/check.csv, 100 задач · <mark class="tbd">[ЦИФРА: коммит и дата прогона]</mark></p>
@@ -246,11 +263,11 @@ td.how { color: var(--ink-soft); font-size: 17px; width: 27%; }
   <p class="kicker">Сверх шаблона</p>
   <h1>Модель дообучена, ответ защищён</h1>
   <div class="grid5">
-    <div class="card"><b>Дообучение LoRA</b><span>2000 задач train.csv, Kaggle T4. Ноутбук воспроизводит модель в образе.</span></div>
-    <div class="card"><b>Похожие примеры</b><span>Ближайшие решённые задачи того же предмета и языка, без сети. <mark class="chk">[ПРОВЕРИТЬ: включено в образе]</mark></span></div>
+    <div class="card"><b>Дообучение LoRA</b><span>2000 задач train.csv, Kaggle T4. Ноутбук воспроизводит модель в образе. <mark class="chk">[ПРОВЕРИТЬ: данные и model.gguf финальной модели]</mark></span></div>
+    <div class="card"><b>Ответ не в браузере</b><span>Задачи из списка разбираются по номеру: верный ответ остаётся на сервере.</span></div>
     <div class="card"><b>Защита от утечки</b><span>Маскирование ответа и запасные шаги; JSON-схема держит формат.</span></div>
-    <div class="card"><b>Қазақша наравне</b><span>Обучение и примеры на обоих языках, запасные фразы и интерфейс на казахском.</span></div>
-    <div class="card"><b>Интерфейс</b><span>«Объяснить» и «Сократ», история попыток, «что я понял», итог для учителя. <mark class="chk">[ПРОВЕРИТЬ: есть в продукте]</mark></span></div>
+    <div class="card"><b>Қазақша и русский</b><span>Интерфейс ҚАЗ / РУС, фразы репетитора на языке задачи, тон: Дос, Ұстаз, Қысқаша.</span></div>
+    <div class="card"><b>Ученик и учитель</b><span>«Объяснить» и «Сократ», история попыток, «Что я понял»; итог показывает путь ученика, а не оценку.</span></div>
   </div>
   <p class="foot">Внутри образа только Qwen3.5-0.8B в GGUF для llama.cpp <mark class="chk">[ПРОВЕРИТЬ: квантование Q8_0 или Q4_K_M]</mark></p>
 </section>
