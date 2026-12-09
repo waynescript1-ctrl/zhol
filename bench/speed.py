@@ -11,6 +11,13 @@
   2) запасной вариант — transformers AutoTokenizer("Qwen/Qwen3.5-0.8B"), если установлен;
   3) иначе токены не считаются, выводится только время.
 
+Дополнительно:
+  --parallel N  N одновременных запросов: медиана ток/с на запрос, общая пропускная способность
+                (токенов всего / длительность прогона), p95 времени ответа. Без флага (N=1)
+                метрика прежняя — запросы идут по одному.
+  --cold        перед прогоном: GET /health, затем первый запрос отдельно (время до первого
+                ответа). Этот запрос в основную статистику не входит.
+
 Только стандартная библиотека — скрипт можно запускать внутри контейнера.
 
 Локально (сервис и llama-server уже запущены):
@@ -36,6 +43,7 @@ import os
 import statistics
 import sys
 import time
+import concurrent.futures
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -101,6 +109,63 @@ def make_checker():
     return check
 
 
+def get_ok(url: str, timeout: float) -> bool:
+    try:
+        with urllib.request.urlopen(url, timeout=timeout) as resp:
+            return 200 <= resp.status < 300
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def measure(row: dict, tutor_url: str, timeout: float, counter, checker) -> dict:
+    """Один запрос к /tutor -> запись с временем, токенами и проверкой."""
+    payload = {k: row[k] for k in FIELDS}
+    try:
+        body, elapsed = post_json(tutor_url, payload, timeout)
+        raw = json.dumps(json.loads(body), ensure_ascii=False)
+        err = None
+    except Exception as exc:  # noqa: BLE001
+        raw, elapsed, err = "", None, str(exc)
+    rec = {"id": row["id"], "language": row["language"], "latency_s": elapsed,
+           "chars": len(raw), "error": err}
+    if err is None:
+        if counter:
+            rec["tokens"] = counter(raw)
+            rec["tok_per_s"] = rec["tokens"] / elapsed if elapsed > 0 else None
+        rec["passed"] = checker(row, raw) if checker else None
+    return rec
+
+
+def run_requests(rows: list[dict], tutor_url: str, timeout: float, counter, checker,
+                 parallel: int = 1) -> tuple[list[dict], float]:
+    """Прогон всех записей; parallel>1 — пул потоков. Возвращает (записи по порядку, длительность)."""
+    start = time.perf_counter()
+    recs: list[dict] = []
+    if parallel <= 1:
+        for i, row in enumerate(rows, 1):
+            recs.append(measure(row, tutor_url, timeout, counter, checker))
+            if i % 10 == 0 or i == len(rows):
+                print(f"  ...{i}/{len(rows)}", flush=True)
+    else:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=parallel) as pool:
+            futs = [pool.submit(measure, row, tutor_url, timeout, counter, checker) for row in rows]
+            for i, fut in enumerate(futs, 1):
+                recs.append(fut.result())
+                if i % 10 == 0 or i == len(rows):
+                    print(f"  ...{i}/{len(rows)}", flush=True)
+    return recs, time.perf_counter() - start
+
+
+def throughput(recs: list[dict], wall_s: float) -> dict:
+    """Общая пропускная способность по успешным записям за длительность прогона."""
+    ok = [r for r in recs if r["error"] is None]
+    out = {"wall_s": wall_s, "requests_per_s": len(ok) / wall_s if wall_s > 0 else None}
+    if ok and all("tokens" in r for r in ok):
+        out["tokens_total"] = sum(r["tokens"] for r in ok)
+        out["tok_per_s_total"] = out["tokens_total"] / wall_s if wall_s > 0 else None
+    return out
+
+
 def pct(values: list[float], q: float) -> float:
     s = sorted(values)
     return s[max(0, math.ceil(q * len(s)) - 1)]
@@ -142,8 +207,13 @@ def main() -> None:
                     help="llama-server для /tokenize; пустая строка — сразу transformers")
     ap.add_argument("--hf-tokenizer", default="Qwen/Qwen3.5-0.8B")
     ap.add_argument("--timeout", type=float, default=60)
+    ap.add_argument("--parallel", type=int, default=1,
+                    help="число одновременных запросов (по умолчанию 1 — по одному, как раньше)")
+    ap.add_argument("--cold", action="store_true",
+                    help="замерить первый запрос после /health отдельно (в статистику не входит)")
     ap.add_argument("--json", default=None, help="сохранить сводку и записи в файл")
     args = ap.parse_args()
+    args.parallel = max(1, args.parallel)
 
     with Path(args.csv).open(encoding="utf-8") as f:
         rows = list(csv.DictReader(f))
@@ -155,41 +225,58 @@ def main() -> None:
     if checker is None:
         print("Проверки app/ недоступны — фильтр «прошли проверки» не применяется")
 
-    tutor_url = args.url.rstrip("/") + "/tutor"
-    recs = []
-    for i, row in enumerate(rows, 1):
-        payload = {k: row[k] for k in FIELDS}
-        try:
-            body, elapsed = post_json(tutor_url, payload, args.timeout)
-            raw = json.dumps(json.loads(body), ensure_ascii=False)
-            err = None
-        except Exception as exc:  # noqa: BLE001
-            raw, elapsed, err = "", None, str(exc)
-        rec = {"id": row["id"], "language": row["language"], "latency_s": elapsed,
-               "chars": len(raw), "error": err}
-        if err is None:
-            if counter:
-                rec["tokens"] = counter(raw)
-                rec["tok_per_s"] = rec["tokens"] / elapsed if elapsed > 0 else None
-            rec["passed"] = checker(row, raw) if checker else None
-        recs.append(rec)
-        if i % 10 == 0 or i == len(rows):
-            print(f"  ...{i}/{len(rows)}", flush=True)
+    base = args.url.rstrip("/")
+    tutor_url = base + "/tutor"
+
+    cold = None
+    if args.cold and rows:
+        health = get_ok(base + "/health", args.timeout)
+        cold = measure(rows[0], tutor_url, args.timeout, counter, checker)
+        cold["health_ok"] = health
+        if cold["error"] is None:
+            print(f"Холодный старт: /health {'ok' if health else 'недоступен'}, "
+                  f"первый запрос {cold['latency_s']:.2f} с")
+        else:
+            print(f"Холодный старт: первый запрос не удался ({cold['error']})")
+
+    recs, wall = run_requests(rows, tutor_url, args.timeout, counter, checker, args.parallel)
 
     ok = [r for r in recs if r["error"] is None]
     summary = {"tokenizer": how if counter else None, "url": args.url,
                "errors": len(recs) - len(ok), "all": summarize(ok)}
     if checker:
         summary["passed"] = summarize([r for r in ok if r["passed"]])
+    if cold is not None:
+        summary["cold"] = {k: cold.get(k) for k in ("health_ok", "latency_s", "tokens", "error")}
+    if args.parallel > 1:
+        summary["parallel"] = {"n": args.parallel, **throughput(recs, wall)}
     for lang in sorted({r["language"] for r in ok}):
         summary[f"lang_{lang}"] = summarize([r for r in ok if r["language"] == lang])
 
     print("\n=== СКОРОСТЬ ===")
     print(f"Ошибок запроса: {summary['errors']} из {len(recs)}")
     for key, s in summary.items():
-        if isinstance(s, dict):
+        if isinstance(s, dict) and key not in ("cold", "parallel"):
             name = {"all": "все", "passed": "прошли пров."}.get(key, key.replace("lang_", "язык "))
             print(fmt(name, s))
+
+    if "cold" in summary:
+        c = summary["cold"]
+        if c["error"] is None and summary["all"].get("records"):
+            print(f"Холодный старт: время до первого ответа {c['latency_s']:.2f} с "
+                  f"(медиана по прогону {summary['all']['latency_median_s']:.2f} с)")
+    if "parallel" in summary:
+        p = summary["parallel"]
+        line = (f"Параллельно N={p['n']}: длительность {p['wall_s']:.1f} с, "
+                f"{p['requests_per_s']:.2f} запросов/с")
+        if "tok_per_s_total" in p:
+            line += f", общая пропускная способность {p['tok_per_s_total']:.2f} ток/с"
+        s_all = summary["all"]
+        if "tok_per_s_median" in s_all:
+            line += f", медиана ток/с на запрос {s_all['tok_per_s_median']:.2f}"
+        if s_all.get("records"):
+            line += f", p95 времени {s_all['latency_p95_s']:.2f} с"
+        print(line)
 
     if args.json:
         Path(args.json).write_text(json.dumps({"summary": summary, "records": recs},
