@@ -70,7 +70,7 @@
 47. **Близость к эталонным разборам.** chrF по полям ответа, с разбивкой по языку, предмету и верности ответа ученика. [bench/score_ref.py](../bench/score_ref.py)
 48. **Разбор результатов.** По предмету, языку и верности ответа ученика, с худшими записями. [bench/analyze.py](../bench/analyze.py)
 49. **Конвейер синтетических данных с фильтрами.** Задачи новых тем строит код (ответ считает программа), разборы проходят фильтры формата, длины, утечки, языка и стиля; сквозная проверка на заглушке учителя. [data/synth/README.md](../data/synth/README.md), [data/synth/check_pipeline.py](../data/synth/check_pipeline.py)
-50. **1431 тест без модели** (`python -m pytest --collect-only -q`): формат, язык, утечки, казахские правки, тела запросов, бюджет времени, entrypoint, флаги Makefile, потоки, режим класса, ловушки, свойства. [tests/](../tests)
+50. **1496 тестов без модели** (`python -m pytest --collect-only -q`): формат, язык, утечки, казахские правки, тела запросов, бюджет времени, entrypoint, флаги Makefile, потоки, режим класса, ловушки, свойства. [tests/](../tests)
 51. **`make verify`.** Тесты, числа, ссылки в docs, бенч rule-бэкенда, секреты, запреты ТЗ, служебные слова — без модели и Docker. [scripts/verify.sh](../scripts/verify.sh)
 52. **Ловушки для `POST /tutor`: 404 случая.** Заведомо плохой ответ модели или плохой запрос (утечка в цифрах с шумом, словами, дробях; чужой язык по полям; битый JSON, 0/1/7 шагов, иероглифы; тело в 1,2 млн символов, cp1251, UTF-16) — сервис всё равно отдаёт 200 и ответ по ТЗ. Число — из `pytest tests/traps --collect-only -q`. [tests/traps/README.md](../tests/traps/README.md), `tests/traps/test_trap_leaks.py`, `test_trap_language.py`, `test_trap_format.py`, `test_trap_input.py`
 53. **Свойства на случайных входах.** Случайные записи и случайные плохие ответы модели, seed фиксирован, номер случая воспроизводит его; для каждого — 200, схема, 2–4 шага, вопрос с «?», язык, ответ не раскрыт. [tests/test_properties.py](../tests/test_properties.py), тест `test_generator_is_deterministic`
@@ -99,14 +99,20 @@
 70. **Разбор не теряется при перезагрузке** страницы: занятие восстанавливается на том же месте. [web/app.js](../web/app.js)
 71. **Режим показа на весь экран.** `/?tour=1&n=2` — живые задачи с листанием пробелом. [web/tour.js](../web/tour.js)
 72. **Телефон.** Вёрстка под узкий экран. [docs/img/site-mobile-kk.png](img/site-mobile-kk.png)
+73. **Кабинет учителя.** Страница строит отчёт по классу из ответа `POST /class/check`, работает офлайн (системные шрифты, без внешних скриптов), на ru и kk. [web/teacher.html](../web/teacher.html), [TEACHER.md](TEACHER.md), тест `tests/test_teacher_page.py`
+74. **Учебные пакеты.** Папка `courses/<имя>/` (`course.json` + `tasks.csv`) превращается в обновлённого репетитора одной командой `make course`; без модели и GPU — `make course-check`. [scripts/course.py](../scripts/course.py), [COURSES.md](COURSES.md), тест `tests/test_course.py`
+75. **Пакет «Электричество».** 168 задач в `courses/electricity/tasks.csv` на русском и казахском, предмет physics. [courses/electricity/](../courses/electricity)
+76. **Тренажёр ученика.** Задачи пакета отдаются без верного ответа, примера ответа и эталонов (только `id`, предмет, уровень, тема, язык, условие); ответ проверяется на сервере. [web/practice.html](../web/practice.html), [`public_task`](../app/courses_api.py), [PRACTICE.md](PRACTICE.md), тест `test_tasks_without_answer` в [tests/test_courses_api.py](../tests/test_courses_api.py)
+77. **Запасной ответ по предмету.** При сбое модели второй шаг и проверочный вопрос называют, что проверить именно в математике, физике, химии или информатике, без цифр, на ru и kk. [`SUBJECT_HINTS`](../app/tutor.py), [`fallback_texts`](../app/tutor.py)
 
 ## Документация
 
-73. **Устройство по шагам** с диаграммой и именами функций. [ARCHITECTURE.md](ARCHITECTURE.md)
-74. **Что проверено на каких платформах** и что нет. [PLATFORMS.md](PLATFORMS.md)
-75. **Чек-лист сдачи.** [RELEASE.md](RELEASE.md)
-76. **Питч.** Слайды без сети, сценарий по секундам, ответы на вопросы, сравнение с аналогами. [docs/pitch/README.md](pitch/README.md), [docs/pitch/SCRIPT.md](pitch/SCRIPT.md), [docs/pitch/QA.md](pitch/QA.md), [docs/pitch/COMPETITORS.md](pitch/COMPETITORS.md)
-77. **Проверка «глазами новичка»** — человек без контекста команды открыл репозиторий и страницу. [docs/demo/REVIEW.md](demo/REVIEW.md)
-78. **Запись демо только живыми ответами** модели, без подставных текстов. [docs/demo/record/README.md](demo/record/README.md)
-79. **Карта соответствия ТЗ** с командами проверки. [EVALUATION.md](EVALUATION.md)
-80. **Отчёт об ИИ-инструментах.** [AI_TOOLS.md](AI_TOOLS.md)
+78. **Устройство по шагам** с диаграммой и именами функций. [ARCHITECTURE.md](ARCHITECTURE.md)
+79. **Что проверено на каких платформах** и что нет. [PLATFORMS.md](PLATFORMS.md)
+80. **Чек-лист сдачи.** [RELEASE.md](RELEASE.md)
+81. **Питч.** Слайды без сети, сценарий по секундам, ответы на вопросы, сравнение с аналогами. [docs/pitch/README.md](pitch/README.md), [docs/pitch/SCRIPT.md](pitch/SCRIPT.md), [docs/pitch/QA.md](pitch/QA.md), [docs/pitch/COMPETITORS.md](pitch/COMPETITORS.md)
+82. **Проверка «глазами новичка»** — человек без контекста команды открыл репозиторий и страницу. [docs/demo/REVIEW.md](demo/REVIEW.md)
+83. **Запись демо только живыми ответами** модели, без подставных текстов. [docs/demo/record/README.md](demo/record/README.md)
+84. **Карта соответствия ТЗ** с командами проверки. [EVALUATION.md](EVALUATION.md)
+85. **Отчёт об ИИ-инструментах.** [AI_TOOLS.md](AI_TOOLS.md)
+86. **Терминал для записи видео.** Скрипт по шагам печатает настоящие команды и их настоящий вывод (`make verify`, бенч, запросы `/tutor`, `/class/check`, ловушки, preflight); сервис поднимает сам на rule-бэкенде. [scripts/video_terminal.sh](../scripts/video_terminal.sh), [VIDEO_TECH.md](VIDEO_TECH.md)

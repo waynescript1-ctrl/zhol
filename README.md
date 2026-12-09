@@ -95,6 +95,28 @@ flowchart LR
 
 Каждый шаг с функцией и порядком вызовов — [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
+## Цикл для школы
+
+Дополнительно к сервису. Официальная проверка — только `POST /tutor`; цикл ниже не меняет ни образ, ни модель.
+
+```mermaid
+flowchart LR
+    A[Методист] --> B[Учебный пакет<br/>courses/]
+    B --> C[make course]
+    C --> D[Дообученный<br/>репетитор]
+    D --> E[Тренажёр<br/>ученика]
+    E --> F[Отчёт]
+    F --> G[Кабинет<br/>учителя]
+```
+
+- Пакет: `course.json` и `tasks.csv` с задачами и эталонами — [docs/COURSES.md](docs/COURSES.md).
+- `make course`: эталоны, обучение, кванты и проверка одной командой — [docs/COURSES.md](docs/COURSES.md).
+- Тренажёр `web/practice.html`: ученик решает задачи пакета, верный ответ в браузер не уходит — [docs/PRACTICE.md](docs/PRACTICE.md).
+- Отчёт: результаты ученика уходят в `/class/check` — [docs/CLASS_MODE.md](docs/CLASS_MODE.md).
+- Кабинет `web/teacher.html`: темы, ошибки, кому помочь — [docs/TEACHER.md](docs/TEACHER.md).
+
+<img src="docs/img/teacher.png" alt="Кабинет учителя" width="380"> <img src="docs/img/practice.png" alt="Тренажёр ученика" width="380">
+
 ## Обучение
 
 **LoRA** поверх `Qwen/Qwen3.5-0.8B` ([train/train_lora.py](train/train_lora.py)). Пример кодируется так же, как запрос в сервисе: тот же системный промпт и сообщение пользователя из `app/tutor.py`, ответ — эталонный JSON, лосс только по токенам ответа. Поэтому в сервисе модель отвечает без примеров в промпте. Адаптер сливается с весами.
@@ -190,6 +212,10 @@ python -m bench.score_ref --csv data/synth/holdout_topics.csv bench_results.json
 | Проверки и найденные ошибки | [docs/CHECKS.md](docs/CHECKS.md) |
 | Если не запускается | [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) |
 | Режим класса | [docs/CLASS_MODE.md](docs/CLASS_MODE.md) |
+| Учебные пакеты | [docs/COURSES.md](docs/COURSES.md) |
+| Тренажёр ученика | [docs/PRACTICE.md](docs/PRACTICE.md) |
+| Кабинет учителя | [docs/TEACHER.md](docs/TEACHER.md) |
+| Технический сценарий видео | [docs/VIDEO_TECH.md](docs/VIDEO_TECH.md) |
 | Платформы | [docs/PLATFORMS.md](docs/PLATFORMS.md) |
 | Ценность | [docs/VALUE.md](docs/VALUE.md) |
 | Самооценка по рубрике | [bench/JUDGE.md](bench/JUDGE.md) |
