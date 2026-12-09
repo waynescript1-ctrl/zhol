@@ -33,3 +33,9 @@ def answer(req: TutorRequest):
         # формат сломан: возвращаем пустой ответ, проверка засчитает 0
         return {"diagnosis": "", "hint_steps": [], "check_question": ""}
     return parsed.to_dict()
+
+
+# веб-интерфейс (web/) и эндпоинты /demo/*; POST /tutor выше не меняется
+from app.demo import install_demo  # noqa: E402
+
+install_demo(app, tutor)

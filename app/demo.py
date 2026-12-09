@@ -1,0 +1,104 @@
+"""Веб-интерфейс репетитора: статика из web/ и вспомогательные эндпоинты /demo/*.
+
+POST /tutor не меняется. Здесь только то, что нужно странице:
+  GET  /demo/info     — какой бэкенд запущен (rule / hf / llamacpp)
+  GET  /demo/samples  — примеры задач из data/check.csv без верного ответа
+  POST /demo/tutor    — разбор примера по его id (верный ответ берётся на сервере)
+  POST /demo/check    — совпадает ли новый ответ ученика с верным
+
+Верный ответ примера не уходит в браузер: страница получает только id.
+"""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+
+from fastapi import APIRouter, FastAPI, HTTPException
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
+
+from app.leak import is_same_answer
+
+ROOT = Path(__file__).resolve().parent.parent
+WEB_DIR = ROOT / "web"
+# Примеры из data/check.csv: по одному неверному ответу на каждый предмет и язык и два
+# верных. Хранятся здесь, потому что в образ попадает только data/train.csv.
+SAMPLES = [
+    {'id': '2', 'subject': 'math', 'language': 'ru', 'level': 'вуз', 'topic': 'производная сложной функции', 'task': 'Найдите f′(2), если f(x) = (5x − 1)^2.', 'correct_answer': '90', 'student_answer': '18'},
+    {'id': '16', 'subject': 'math', 'language': 'kk', 'level': 'старшая школа', 'topic': 'тригонометрическое уравнение на отрезке', 'task': 'sin(12x) = 0 теңдеуінің [0; π] кесіндісінде неше түбірі бар?', 'correct_answer': '13', 'student_answer': '11'},
+    {'id': '63', 'subject': 'physics', 'language': 'ru', 'level': 'старшая школа', 'topic': 'период пружинного маятника', 'task': 'Груз массой 1,5 кг подвешен на пружине жёсткостью 160 Н/м. Найдите период колебаний. Ответ округлите до сотых, в секундах.', 'correct_answer': '0,61', 'student_answer': '64,89'},
+    {'id': '9', 'subject': 'physics', 'language': 'kk', 'level': 'старшая школа', 'topic': 'закон радиоактивного распада', 'task': 'Изотоптың жартылай ыдырау периоды 8 тәулік. 2000 ядроның қаншасы 32 тәуліктен кейін ыдырамай қалады? Жауабын бүтін санға дейін дөңгелектеңіз.', 'correct_answer': '125', 'student_answer': '250'},
+    {'id': '56', 'subject': 'chemistry', 'language': 'ru', 'level': 'старшая школа', 'topic': 'массовая доля элемента', 'task': 'Вычислите массовую долю элемента Fe в соединении Fe₂O₃ (M = 160 г/моль). Ответ в %, округлите до десятых.', 'correct_answer': '70', 'student_answer': '35'},
+    {'id': '83', 'subject': 'chemistry', 'language': 'kk', 'level': 'старшая школа', 'topic': 'массовая доля элемента', 'task': 'H₃PO₄ құрамындағы O массалық үлесі қандай? Қосылыстың молярлық массасы 98 г/моль. Жауабын пайызбен, ондыққа дейін.', 'correct_answer': '65,3', 'student_answer': '16,3'},
+    {'id': '85', 'subject': 'informatics', 'language': 'ru', 'level': 'вуз', 'topic': 'маска подсети', 'task': 'Сколько узлов можно адресовать в сети 192.168.0.0/29?', 'correct_answer': '6', 'student_answer': '8'},
+    {'id': '71', 'subject': 'informatics', 'language': 'kk', 'level': 'старшая школа', 'topic': 'дополнительный код', 'task': '−25 санын 8 биттік қосымша кодта жазыңыз.', 'correct_answer': '11100111', 'student_answer': '11100110'},
+    {'id': '57', 'subject': 'informatics', 'language': 'ru', 'level': 'старшая школа', 'topic': 'перевод из шестнадцатеричной системы', 'task': 'Переведите шестнадцатеричное число FFDB₁₆ в десятичную систему счисления.', 'correct_answer': '65499', 'student_answer': '65499'},
+    {'id': '41', 'subject': 'math', 'language': 'kk', 'level': 'старшая школа', 'topic': 'сумма геометрической прогрессии', 'task': 'Геометриялық прогрессияның бірінші мүшесі 6, еселігі 4. Алғашқы 7 мүшенің қосындысын табыңыз.', 'correct_answer': '32766', 'student_answer': '32766'},
+]
+
+
+class SampleTutorRequest(BaseModel):
+    sample_id: str
+    student_answer: str
+
+
+class CheckRequest(BaseModel):
+    student_answer: str
+    sample_id: str | None = None
+    correct_answer: str | None = None
+
+
+def install_demo(app: FastAPI, tutor) -> None:
+    """Подключает эндпоинты /demo/* и отдаёт web/ по адресу /."""
+    samples = {row["id"]: row for row in SAMPLES}
+    router = APIRouter(prefix="/demo")
+
+    @router.get("/info")
+    def info():
+        return {"backend": os.getenv("TUTOR_BACKEND", "rule"), "samples": len(samples)}
+
+    @router.get("/samples")
+    def list_samples():
+        return [
+            {"id": r["id"], "subject": r["subject"], "language": r["language"],
+             "level": r["level"], "topic": r["topic"], "task": r["task"],
+             "student_answer": r["student_answer"]}
+            for r in samples.values()
+        ]
+
+    @router.post("/tutor")
+    def sample_tutor(req: SampleTutorRequest):
+        row = samples.get(req.sample_id)
+        if row is None:
+            raise HTTPException(404, "unknown sample")
+        parsed, _ = tutor.answer({
+            "subject": row["subject"], "language": row["language"], "task": row["task"],
+            "correct_answer": row["correct_answer"], "student_answer": req.student_answer})
+        if parsed is None:
+            return {"diagnosis": "", "hint_steps": [], "check_question": ""}
+        return parsed.to_dict()
+
+    @router.post("/check")
+    def check(req: CheckRequest):
+        if req.sample_id is not None:
+            row = samples.get(req.sample_id)
+            if row is None:
+                raise HTTPException(404, "unknown sample")
+            correct = row["correct_answer"]
+        elif req.correct_answer is not None:
+            correct = req.correct_answer
+        else:
+            raise HTTPException(422, "sample_id or correct_answer required")
+        answer = req.student_answer.strip()
+        return {"correct": bool(answer) and is_same_answer(answer, correct)}
+
+    app.include_router(router)
+
+    if WEB_DIR.is_dir():
+        @app.get("/", include_in_schema=False)
+        def index():
+            return FileResponse(WEB_DIR / "index.html")
+
+        app.mount("/web", StaticFiles(directory=WEB_DIR), name="web")
