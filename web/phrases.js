@@ -64,7 +64,7 @@ window.UI = {
     studentSaid: "Оқушының жауабы",
     newAnswer: "Жаңа жауап",
     checkBtn: "Тексеру",
-    thoughtPh: "Немесе ойыңызды жазыңыз…",
+    thoughtPh: "Өз ойыңыз…",
     send: "Жіберу",
     attempt: (n) => `${n}-талпыныс`, // kk: проверить носителем («әрекет» или «талпыныс»)
     sec: "с",
@@ -168,7 +168,7 @@ window.UI = {
     studentSaid: "Ответ ученика",
     newAnswer: "Новый ответ",
     checkBtn: "Проверить",
-    thoughtPh: "Или напишите свою мысль…",
+    thoughtPh: "Своя мысль…",
     send: "Отправить",
     attempt: (n) => `Попытка ${n}`,
     sec: "с",
