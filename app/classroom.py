@@ -39,6 +39,8 @@ MAX_NAME_CHARS = 100
 # ученику нужна помощь, если верных меньше этой доли
 HELP_BELOW = 0.6
 REQUIRED = ("task", "correct_answer", "student_answer")
+# отчёт тренажёра (POST /courses/{name}/report) приходит без correct_answer, но с course и id
+FROM_COURSE = ("course", "id")
 
 LABELS = {
     "ru": {
@@ -76,7 +78,7 @@ LABELS = {
         "math": "математика", "physics": "физика", "chemistry": "химия",
         "informatics": "информатика",
         "err_empty": "Тексеретін жазба жоқ.",
-        "err_too_many": f"Жазбалар тым көп: бір реттен {MAX_ROWS}-ден аспауы керек.",
+        "err_too_many": f"Жазбалар тым көп: бір жолы {MAX_ROWS}-ден аспауы керек.",
         "err_too_big": "Файл 2 МБ-тан үлкен.",
         "err_columns": "Кестеде бағандар жоқ: {cols}.",
         "err_unreadable": "Кестені оқу мүмкін болмады.",
@@ -144,7 +146,8 @@ def parse_csv(text: str) -> list[dict]:
     delimiter = max((",", ";", "\t"), key=head.count)
     reader = csv.DictReader(io.StringIO(text.lstrip("﻿")), delimiter=delimiter)
     fields = [header_key(f) for f in (reader.fieldnames or [])]
-    missing = [c for c in REQUIRED if c not in fields]
+    required = [c for c in REQUIRED if not (c == "correct_answer" and all(k in fields for k in FROM_COURSE))]
+    missing = [c for c in required if c not in fields]
     if missing:
         raise InputError(400, "err_columns", cols=", ".join(missing))
     rows = []
@@ -189,6 +192,30 @@ def parse_records(raw: bytes, content_type: str) -> list:
 
 # ---------------------------------------------------------------- проверка
 
+def course_answer(course, task_id) -> str:
+    """Верный ответ задачи учебного пакета courses/<course>/tasks.csv; пусто — пакета или задачи нет.
+    Имя пакета проверяет та же course_dir, что и /courses/*: «..», «/» и прочее не проходят."""
+    from fastapi import HTTPException
+
+    from app.courses_api import course_dir, load_tasks  # здесь: courses_api импортирует classroom
+    course, tid = str(course or "").strip(), str(task_id if task_id is not None else "").strip()
+    if not course or not tid:
+        return ""
+    try:
+        rows = load_tasks(course_dir(course))
+    except (HTTPException, OSError):
+        return ""
+    return next((r.get("correct_answer") or "" for r in rows if r["id"] == tid), "")
+
+
+def fill_answer(rec: dict) -> dict:
+    """Пустой correct_answer при заданных course и id — верный ответ из пакета, на сервере."""
+    if str(rec.get("correct_answer") or "").strip() or not rec.get("course"):
+        return rec
+    found = course_answer(rec.get("course"), rec.get("id"))
+    return {**rec, "correct_answer": found} if found else rec
+
+
 def check_rows(records: list, tutor, normalize_row) -> list[dict]:
     """Каждая запись — через tutor.answer, последовательно. Битые записи не останавливают класс."""
     out = []
@@ -196,7 +223,7 @@ def check_rows(records: list, tutor, normalize_row) -> list[dict]:
         if not isinstance(rec, dict):
             out.append({"n": n, "status": "skipped", "reason": "not_object"})
             continue
-        rec = {header_key(k): v for k, v in rec.items()}
+        rec = fill_answer({header_key(k): v for k, v in rec.items()})
         row = normalize_row(rec)
         student = str(rec.get("student") or "").strip()[:MAX_NAME_CHARS]
         item = {

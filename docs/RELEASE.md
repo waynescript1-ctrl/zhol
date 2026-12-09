@@ -36,7 +36,7 @@ LIMIT=10 make check-image   # отладка на 10 записях
 ## Финальная сборка: что совпадает бит-в-бит, что нет и почему
 
 Локально и в Kaggle-ноутбуке модель собирает один скрипт, `scripts/final_recipe.py`
-(`make final-recipe`; в ноутбуке — параметры `SYNTH_SHARE = 0.3`, `SYNTH_CSV`, `SOURCE`, `COMMIT`):
+(`make final-recipe`; в ноутбуке — параметры `SYNTH_SHARE = 0.3`, `SYNTH_SOURCE`, `REPO_URL`, `COMMIT`):
 merge `data/train.csv` с синтетикой (`merge_train.py --synth-share 0.3`) → `train_lora.py` → `build_gguf.py`
 (Q4_0 с imatrix = `model.gguf`, и Q8_0). В конце печатаются коммит, sha256 train-файла, sha256 `model.gguf`,
 версии torch, transformers и peft.

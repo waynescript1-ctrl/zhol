@@ -1,7 +1,8 @@
 """/courses/*: тренажёр по учебным пакетам на rule-бэкенде (без модели).
 
-Верный ответ не уходит в браузер ни в списке задач, ни в разборе; имя пакета не даёт выйти
-из courses/; CSV «Отчёт для учителя» принимает POST /class/check кабинета учителя.
+Верный ответ не уходит в браузер ни в списке задач, ни в разборе, ни в CSV-отчёте; имя пакета
+не даёт выйти из courses/; CSV «Отчёт для учителя» принимает POST /class/check кабинета учителя:
+верный ответ он берёт на сервере по колонкам course и id.
 """
 
 from __future__ import annotations
@@ -59,6 +60,20 @@ def test_list_courses(client):
     assert c["tasks"] == len(ROWS)
     assert sum(c["tasks_by_language"].values()) == len(ROWS)
     assert c["topics"][:len(META["topics"])] == META["topics"]
+    assert c["topics_kk"] == META["topics_kk"]
+
+
+@pytest.mark.parametrize("pack", sorted(p.name for p in (ROOT / "courses").iterdir() if (p / "tasks.csv").is_file()))
+def test_every_topic_has_kazakh_name(client, pack):
+    """Казахская страница не показывает тему по-русски: перевод есть у каждой темы пакета."""
+    meta = json.loads((ROOT / "courses" / pack / "course.json").read_text(encoding="utf-8"))
+    with open(ROOT / "courses" / pack / "tasks.csv", encoding="utf-8-sig", newline="") as fh:
+        used = {r["topic"] for r in csv.DictReader(fh)}
+    assert used <= set(meta["topics_kk"]), used - set(meta["topics_kk"])
+    for ru, kk in meta["topics_kk"].items():
+        assert kk.strip() and kk != ru, (ru, kk)
+    tasks = client.get(f"/courses/{pack}/tasks", params={"lang": "kk"}).json()
+    assert tasks and all(t["topic_kk"] == meta["topics_kk"][t["topic"]] for t in tasks)
 
 
 @pytest.mark.parametrize("lang", ["ru", "kk"])
@@ -69,7 +84,7 @@ def test_tasks_without_answer(client, lang):
     assert len(tasks) == sum(row["language"] == lang for row in ROWS)
     for t in tasks:
         assert t["language"] == lang
-        assert set(t) == {"id", "subject", "level", "topic", "language", "task"}
+        assert set(t) == {"id", "subject", "level", "topic", "topic_kk", "language", "task"}
     body = r.text
     # ни верного ответа, ни примера ответа ученика, ни эталонов
     for key in ("correct_answer", "student_answer", "is_correct", "error_type", "ref_"):
@@ -126,6 +141,41 @@ def test_correct_answer_with_unit(client):
     assert answer(client, row["id"], row["correct_answer"] + " В").json()["correct"] is True
 
 
+def volt_row(lang: str) -> dict:
+    """Задача, ответ которой условие просит в вольтах («в вольтах», «вольтпен»)."""
+    word = "в вольтах" if lang == "ru" else "вольтпен"
+    return next(r for r in ROWS if r["language"] == lang and word in r["task"])
+
+
+@pytest.mark.parametrize("lang", ["ru", "kk"])
+def test_answer_in_other_units(client, lang):
+    """«2000 мВ» при ответе «2» в вольтах — верно: перевод единиц из app/leak.py."""
+    from fractions import Fraction
+    row = volt_row(lang)
+    volts = Fraction(row["correct_answer"].replace(",", "."))
+    mv = volts * 1000
+    mv_text = (str(mv.numerator) if mv.denominator == 1 else str(float(mv))).replace(".", ",")
+    assert answer(client, row["id"], mv_text + " мВ").json()["correct"] is True
+    assert answer(client, row["id"], mv_text + " милливольт").json()["correct"] is True
+    kv = str(float(volts / 1000)).replace(".", ",")
+    assert answer(client, row["id"], kv + " кВ").json()["correct"] is True
+    # другая величина — неверно; число без единицы сравнивается как есть
+    assert answer(client, row["id"], mv_text + " мА").json()["correct"] is False
+    assert answer(client, row["id"], mv_text).json()["correct"] is False
+
+
+def test_unit_equal_rules():
+    from app.courses_api import unit_equal
+    task = "Найдите напряжение на резисторе. Ответ округлите до сотых, в вольтах."
+    assert unit_equal("2000 мВ", "2", task)
+    assert unit_equal("7468 мВ", "7,47", task)       # точнее округлённого ответа
+    assert not unit_equal("7400 мВ", "7,47", task)
+    assert not unit_equal("2400 мВ", "2", task)      # целый ответ — только точно
+    assert not unit_equal("2000", "2", task)         # без единицы — не сюда
+    assert not unit_equal("2000 мВ", "2", "Найдите напряжение.")  # условие не называет единицу
+    assert unit_equal("36 км/ч", "10 м/с", "")      # единица в самом верном ответе
+
+
 def test_wrong_answer(client):
     row = next(r for r in ROWS if r["is_correct"] == "false")
     data = answer(client, row["id"], row["student_answer"]).json()
@@ -179,13 +229,28 @@ def test_report_csv_format(client):
     assert r.headers["content-type"].startswith("text/csv")
     text = r.content.decode("utf-8-sig")
     rows = list(csv.DictReader(io.StringIO(text)))
-    # те же колонки, что у примера класса web/teacher.demo.csv
+    # колонки примера класса web/teacher.demo.csv, но без correct_answer и с course
     demo_head = (ROOT / "web" / "teacher.demo.csv").read_text(encoding="utf-8-sig").splitlines()[0]
-    assert text.splitlines()[0] == demo_head
+    head = text.splitlines()[0].split(",")
+    assert head == ["course"] + [c for c in demo_head.split(",") if c != "correct_answer"]
     assert len(rows) == 7
     assert {x["student"] for x in rows} == {"Айгерим"}
-    for x in rows:
-        assert x["correct_answer"] == BY_ID[x["id"]]["correct_answer"]
+    assert {x["course"] for x in rows} == {COURSE}
+    assert all(x["id"] in BY_ID for x in rows)
+
+
+def test_report_has_no_correct_answer(client):
+    """Любые id с неверными ответами: в файле нет ни колонки, ни значения верного ответа."""
+    rows = [r for r in ROWS if r["is_correct"] == "false"][:40]
+    attempts = [{"id": r["id"], "student_answer": "0"} for r in rows
+                if r["correct_answer"].strip() not in ("0", "")]
+    r = client.post(f"/courses/{COURSE}/report", json={"student": "x", "attempts": attempts})
+    assert r.status_code == 200
+    text = r.content.decode("utf-8-sig")
+    assert "correct_answer" not in text
+    for rec in csv.DictReader(io.StringIO(text)):
+        cells = [v for k, v in rec.items() if k != "task"]
+        assert BY_ID[rec["id"]]["correct_answer"] not in cells, rec["id"]
 
 
 def test_report_accepted_by_class_check(client):
@@ -215,6 +280,18 @@ def test_report_unit_answer_counts_in_class_check(client):
     row = next(r for r in ROWS if r["language"] == "ru" and "," in r["correct_answer"])
     csv_bytes = client.post(f"/courses/{COURSE}/report", json={
         "student": "Иван", "attempts": [{"id": row["id"], "student_answer": row["correct_answer"] + " В"}]}).content
+    r = client.post("/class/check", content=csv_bytes, headers={"Content-Type": "text/csv"})
+    assert r.json()["rows"][0]["correct"] is True
+
+
+def test_report_other_units_count_in_class_check(client):
+    """«… мВ», засчитанный тренажёром, кабинет учителя тоже считает верным."""
+    from fractions import Fraction
+    row = volt_row("ru")
+    mv = Fraction(row["correct_answer"].replace(",", ".")) * 1000
+    value = (str(mv.numerator) if mv.denominator == 1 else str(float(mv))).replace(".", ",") + " мВ"
+    csv_bytes = client.post(f"/courses/{COURSE}/report", json={
+        "attempts": [{"id": row["id"], "student_answer": value}]}).content
     r = client.post("/class/check", content=csv_bytes, headers={"Content-Type": "text/csv"})
     assert r.json()["rows"][0]["correct"] is True
 

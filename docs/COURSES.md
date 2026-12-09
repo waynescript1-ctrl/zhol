@@ -85,7 +85,7 @@ make course-check COURSE=courses/electricity                   # без моде
 
 ## Первый пакет: «Электричество и электроника»
 
-[courses/electricity](../courses/electricity/course.json), физика, 168 задач (84 ru, 84 kk),
+[courses/electricity](../courses/electricity/course.json), физика, <!--n:course_tasks_electricity-->168<!--/n--> задач (<!--n:course_tasks_electricity_ru-->84<!--/n--> ru, <!--n:course_tasks_electricity_kk-->84<!--/n--> kk),
 14 тем, 26 типов ошибок, 40 верных ответов ученика. Темы и формулы взяты из
 лабораторных автора: PhysLab (мост Уитстона №32, ЭДС методом компенсации №33 с нормальным
 элементом 1,01836 В, RLC-контур) и CircuitLab (закон Ома, делитель, гасящий резистор
@@ -104,9 +104,9 @@ make course-check COURSE=courses/electricity                   # без моде
 кедергі), как в задачах `data/train.csv`. [tests/test_course.py](../tests/test_course.py)
 пересчитывает все ответы независимо: достаёт числа из условия и считает по формулам теста.
 
-Пакеты: [electricity](../courses/electricity/course.json) — физика, 168 задач (84 ru, 84 kk); [numsys](../courses/numsys/course.json) — «Системы счисления и логика», информатика, 132 задачи (66 ru, 66 kk), 11 тем, составлено по школьной программе, ответы пересчитывает [tests/test_course_numsys.py](../tests/test_course_numsys.py).
+Пакеты: [electricity](../courses/electricity/course.json) — физика, <!--n:course_tasks_electricity-->168<!--/n--> задач (<!--n:course_tasks_electricity_ru-->84<!--/n--> ru, <!--n:course_tasks_electricity_kk-->84<!--/n--> kk); [numsys](../courses/numsys/course.json) — «Системы счисления и логика», информатика, <!--n:course_tasks_numsys-->132<!--/n--> задачи (<!--n:course_tasks_numsys_ru-->66<!--/n--> ru, <!--n:course_tasks_numsys_kk-->66<!--/n--> kk), 11 тем, составлено по школьной программе, ответы пересчитывает [tests/test_course_numsys.py](../tests/test_course_numsys.py).
 
-Третий пакет: [stoich](../courses/stoich/course.json) — «Количество вещества и расчёты по уравнениям», химия 8–9 класса, 140 задач (70 ru, 70 kk), 10 тем, 32 типа ошибок, ответы пересчитывает [tests/test_course_stoich.py](../tests/test_course_stoich.py).
+Третий пакет: [stoich](../courses/stoich/course.json) — «Количество вещества и расчёты по уравнениям», химия 8–9 класса, <!--n:course_tasks_stoich-->140<!--/n--> задач (<!--n:course_tasks_stoich_ru-->70<!--/n--> ru, <!--n:course_tasks_stoich_kk-->70<!--/n--> kk), 10 тем, 32 типа ошибок, ответы пересчитывает [tests/test_course_stoich.py](../tests/test_course_stoich.py).
 
 ## Ограничения
 

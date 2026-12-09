@@ -20,7 +20,7 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from app.kk_fix import fix_calques, fix_kk_answer, fix_scripts
+from app.kk_fix import fix_foreign, fix_kk_answer, fix_scripts
 from app.leak import is_same_answer, leaks_answer, mask_answer
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -338,6 +338,45 @@ def _latin_text(t: str) -> bool:
     return False
 
 
+# частые английские слова: в поле с формулой или кодом («What is 5+3?») они всё равно выдают английский текст
+_EN_COMMON = frozenset(
+    "a an the is are was were be what which who how why where when this that these those it its your you we "
+    "check again add subtract multiply divide answer step steps find calculate compute correct wrong right "
+    "please try number result first next equal equals total value means remember think look write".split())
+_CODE_SIGNS = re.compile(r"[()\[\]{}=<>^_\\|;]|[A-Za-z]\d|\d[A-Za-z]")
+_LATIN_WORD2 = re.compile(r"(?<![A-Za-z])[A-Za-z]{2,}(?![A-Za-z])")
+_CYR = re.compile(r"[а-яёәғқңөұүһі]", re.I)
+_LATIN_RUN3 = re.compile(r"(?<![\w(.=])([A-Za-z]{2,}(?:[ ,]+[A-Za-z]{2,}){2,})(?![\w(=])")
+
+
+def _plain(w: str) -> bool:
+    """Обычное слово латиницей (строчное или с заглавной), не химформула и не аббревиатура."""
+    return w[1:].islower() or len(w) == 2 and w.istitle()
+
+
+def _english_text(t: str) -> bool:
+    """Английский текст, который не ловит _latin_text: двухбуквенные слова (is, of, to) и слова
+    из белого списка кода тоже считаются. Поле без кириллицы: ≥2 латинских слова от 2 букв,
+    из них хотя бы одно не из словаря формул и кода, и нет признаков кода или формулы
+    («Count again», «Add 5 and 3», «What is …?»); при признаках кода — ≥2 частых английских слова
+    («What is 5+3?»). Внутри кириллического поля — ≥3 латинских слова подряд, не все из словаря.
+    Формулы и код (sin x, log 2, len(a), H2SO4, F=ma, pH = −lg[H⁺]) не трогаются."""
+    t = str(t)
+    if not _CYR.search(t):
+        words = _LATIN_WORD2.findall(t)
+        plain = [w for w in words if _plain(w)]
+        if len(words) < 2 or len(plain) < 2:
+            return False
+        if _CODE_SIGNS.search(t):
+            return sum(w.lower() in _EN_COMMON and w.lower() not in _LATIN_OK for w in plain) >= 2
+        return any(w.lower() not in _LATIN_OK for w in plain)
+    for m in _LATIN_RUN3.finditer(t):
+        words = re.findall(r"[A-Za-z]+", m.group(1))
+        if all(_plain(w) for w in words) and sum(w.lower() not in _LATIN_OK for w in words) >= 2:
+            return True
+    return False
+
+
 # частые казахские слова без особых букв: в ru-поле это смешение языков (в ru-эталонах их нет)
 _KK_PLAIN = frozenset("жауап жауабы жауабын жауапты жауабың тексер тексеру есеп есепті есептің шартын шартты "
                       "керек мына осы деп сенің сен арқылы".split())
@@ -350,7 +389,7 @@ def _foreign_in_ru(t: str) -> bool:
         return True
     if _KK_PLAIN.intersection(re.findall(r"[^\W\d_]+", str(t).lower())):
         return True
-    return _latin_text(t)
+    return _latin_text(t) or _english_text(t)
 
 
 # казахские окончания на русской основе («граммен», «процентті»): термин с казахской грамматикой
@@ -363,15 +402,16 @@ def _ru_word_in_kk(w: str) -> bool:
 
 
 def _foreign_in_kk(t: str) -> bool:
-    """Поле kk-ответа на чужом языке: русское служебное слово или русское слово по основе из
-    app/ru_stems.txt внутри (после исправимых калек), связный английский/транслит, либо нет
-    казахских букв и это русский текст."""
-    words = re.findall(r"[^\W\d_]+", fix_calques(str(t)).lower())
+    """Поле kk-ответа на чужом языке (проверяется после однозначных исправлений fix_foreign):
+    русское служебное слово или русская основа из app/ru_stems.txt внутри казахского текста,
+    связный английский/транслит, либо нет казахских букв и это русский текст."""
+    fixed = fix_foreign(str(t), "kk")
+    words = re.findall(r"[^\W\d_]+", fixed.lower())
     if set(words) & _RU_IN_KK:
         return True
-    if _latin_text(t):
+    if _latin_text(fixed) or _english_text(fixed):
         return True
-    if looks_kazakh(t):
+    if looks_kazakh(t) or looks_kazakh(fixed):
         return any(_ru_word_in_kk(w) for w in words)
     latin = re.findall(r"[A-Za-z]{3,}", str(t))
     return looks_russian(t) or len(latin) >= 3
@@ -392,25 +432,28 @@ def looks_russian(text: str) -> bool:
     return len(long) >= 2 and (hits >= 2 or hits / len(long) >= 0.5)
 
 
-def fallback_answer(lang: str, correct: bool = False, subject: str = "") -> TutorAnswer:
-    """Запасной ответ; correct=True — ученик ответил верно (без слов об ошибке)."""
-    fb = fallback_texts(lang, correct, subject)
+def fallback_answer(lang: str, correct: bool = False, subject: str = "", topic: str = "") -> TutorAnswer:
+    """Запасной ответ; correct=True — ученик ответил верно (без слов об ошибке).
+    topic — тема записи, уже проверенная row_topic (без ответа)."""
+    fb = fallback_texts(lang, correct, subject, topic)
     return TutorAnswer(fb["diagnosis"], list(fb["hints"]), fb["check"])
 
 
-def force_language(ans: TutorAnswer, lang: str, correct: bool = False) -> TutorAnswer:
+def force_language(ans: TutorAnswer, lang: str, correct: bool = False, subject: str = "",
+                   topic: str = "") -> TutorAnswer:
     """Заменяет запасным текстом только поля не на том языке."""
-    fb = fallback_texts(lang, correct)
+    fb = fallback_texts(lang, correct, subject, topic)
     bad = _wrong_lang(lang)
     diag = fb["diagnosis"] if bad(ans.diagnosis) else ans.diagnosis
     hints = [h for h in ans.hint_steps if not bad(h)]
     for h in fb["hints"]:
         if len(hints) >= 2:
             break
-        hints.append(h)
+        if _norm(h) not in {_norm(x) for x in hints}:
+            hints.append(h)
     check = fb["check"] if bad(ans.check_question) else ans.check_question
     out = TutorAnswer(diag, hints[:4], check)
-    return out if language_ok(out, lang) else fallback_answer(lang, correct)
+    return out if language_ok(out, lang) else fallback_answer(lang, correct, subject, topic)
 
 
 # частые русские слова: короткая фраза с ними в kk-ответе — русский текст, а не формула
@@ -442,11 +485,11 @@ FALLBACK = {
 
 # Ученик ответил верно: «есть ошибка» здесь вредит, нужен свой запасной текст (без чисел).
 FALLBACK_CORRECT = {
-    "ru": {"diagnosis": "Верно! Ответ соответствует условию задачи.",
+    "ru": {"diagnosis": "Верно! Ответ совпадает с верным, значит, ход решения привёл к нужному результату.",
            "hints": ["Проверь ответ подстановкой в условие задачи или обратным действием",
                      "Объясни своими словами, какое правило или формулу ты применил и почему"],
            "check": "Почему выбранный тобой способ решения подходит именно к этой задаче?"},
-    "kk": {"diagnosis": "Дұрыс! Жауабың есептің шартына сәйкес келеді.",
+    "kk": {"diagnosis": "Дұрыс! Жауабың дұрыс жауаппен сәйкес келеді, яғни шешу жолың дұрыс нәтижеге жеткізді.",
            "hints": ["Жауабыңды есептің шартына қойып немесе кері амалмен тексер",
                      "Қандай ережені немесе формуланы қолданғаныңды және неге екенін өз сөзіңмен түсіндір"],
            "check": "Таңдаған шешу тәсілің неге дәл осы есепке сәйкес келеді?"},
@@ -462,7 +505,7 @@ SUBJECT_HINTS = {
                     "Жауабыңды бастапқы өрнекке қойсаң, сол нәтиже шыға ма?")},
     "physics": {"ru": ("Выпиши формулу закона и переведи все величины в СИ",
                        "Совпадают ли единицы измерения в твоём ответе с искомой величиной?"),
-                "kk": ("Заңның формуласын жазып, барлық шамаларды ХБЖ-ға келтір",
+                "kk": ("Заңның формуласын жазып, барлық шамаларды ХБЖ бірліктеріне келтір",
                        "Жауабыңның өлшем бірлігі ізделетін шамаға сәйкес пе?")},
     "chemistry": {"ru": ("Составь уравнение реакции и проверь коэффициенты и количества вещества",
                          "Сходится ли баланс атомов и количества вещества в твоём решении?"),
@@ -475,14 +518,74 @@ SUBJECT_HINTS = {
 }
 
 
-def fallback_texts(lang: str, correct: bool = False, subject: str = "") -> dict:
+# Ученик прав: коротко «почему» по предмету (без чисел и без ответа)
+CORRECT_WHY = {
+    "math": {"ru": "Верно! Ответ совпадает с верным, значит, правило и порядок действий применены правильно.",
+             "kk": "Дұрыс! Жауабың дұрыс жауаппен сәйкес келеді, яғни ереже мен амалдар реті дұрыс қолданылған."},
+    "physics": {"ru": "Верно! Ответ совпадает с верным, значит, формула закона выбрана правильно; "
+                      "проверь, что единицы и округление совпадают.",
+                "kk": "Дұрыс! Жауабың дұрыс жауаппен сәйкес келеді, яғни заңның формуласы дұрыс таңдалған; "
+                      "өлшем бірліктері мен дөңгелектеуді тексер."},
+    "chemistry": {"ru": "Верно! Ответ совпадает с верным, значит, уравнение реакции и количества вещества "
+                        "учтены правильно.",
+                  "kk": "Дұрыс! Жауабың дұрыс жауаппен сәйкес келеді, яғни реакция теңдеуі мен зат мөлшері "
+                        "дұрыс ескерілген."},
+    "informatics": {"ru": "Верно! Ответ совпадает с верным, значит, алгоритм выполнен правильно на каждом шаге.",
+                    "kk": "Дұрыс! Жауабың дұрыс жауаппен сәйкес келеді, яғни алгоритмнің әр қадамы дұрыс "
+                          "орындалған."},
+}
+
+# Диагноз с темой записи (поле topic): конкретнее общего «в одном из шагов есть ошибка»
+TOPIC_DIAGNOSIS = {
+    False: {"ru": "Проверь шаг, связанный с темой «{topic}»: сравни, как ты применил её правило, "
+                  "с условием задачи.",
+            "kk": "«{topic}» тақырыбына қатысты қадамды тексер: оның ережесін қалай қолданғаныңды "
+                  "есептің шартымен салыстыр."},
+    True: {"ru": "Верно! Ответ совпадает с верным: ты правильно применил правило темы «{topic}».",
+           "kk": "Дұрыс! Жауабың дұрыс жауаппен сәйкес келеді: сен «{topic}» тақырыбының ережесін "
+                 "дұрыс қолдандың."},
+}
+MAX_TOPIC_CHARS = 80
+
+
+def _topic_diagnosis(lang: str, correct: bool, topic: str) -> str:
+    """Диагноз с темой или "" (темы нет, она длинная или не на языке записи: в kk-записях
+    данных тема по-русски, и вставлять её в казахский текст нельзя)."""
+    topic = " ".join(str(topic or "").split()).strip(" .«»\"")
+    if not topic or len(topic) > MAX_TOPIC_CHARS or not re.search(r"[^\W\d_]", topic):
+        return ""
+    text = TOPIC_DIAGNOSIS[bool(correct)][lang].format(topic=topic)
+    return "" if _wrong_lang(lang)(text) else text
+
+
+def row_topic(row: dict) -> str:
+    """Тема записи для запасного текста; "" если тема называет ответ (проверка leaks_answer)."""
+    topic = str(row.get("topic") or "").strip()
+    if not topic:
+        return ""
+    correct, task = str(row.get("correct_answer") or ""), str(row.get("task") or "")
+    try:
+        if correct.strip() and leaks_answer(topic, correct, task):
+            return ""
+    except Exception:  # noqa: BLE001 — тема необязательна, сбой проверки = без темы
+        return ""
+    return topic
+
+
+def fallback_texts(lang: str, correct: bool = False, subject: str = "", topic: str = "") -> dict:
     lang = "kk" if lang == "kk" else "ru"
     fb = (FALLBACK_CORRECT if correct else FALLBACK)[lang]
-    sub = SUBJECT_HINTS.get(str(subject or "").strip().lower())
-    if correct or not sub:
-        return fb
+    key = str(subject or "").strip().lower()
+    sub = SUBJECT_HINTS.get(key)
+    diag = _topic_diagnosis(lang, correct, topic)
+    if correct:
+        diag = diag or CORRECT_WHY.get(key, {}).get(lang) or fb["diagnosis"]
+        return {"diagnosis": diag, "hints": fb["hints"], "check": fb["check"]}
+    diag = diag or fb["diagnosis"]
+    if not sub:
+        return {"diagnosis": diag, "hints": fb["hints"], "check": fb["check"]}
     hint, check = sub[lang]
-    return {"diagnosis": fb["diagnosis"], "hints": [fb["hints"][0], hint, fb["hints"][2]], "check": check}
+    return {"diagnosis": diag, "hints": [fb["hints"][0], hint, fb["hints"][2]], "check": check}
 
 
 def student_is_right(row: dict) -> bool:
@@ -509,7 +612,8 @@ def _norm(text: str) -> str:
     return " ".join(re.sub(r"[^\w]+", " ", str(text).lower().replace("ё", "е")).split())
 
 
-FALLBACK_DIAGNOSES = {fb["diagnosis"] for d in (FALLBACK, FALLBACK_CORRECT) for fb in d.values()}
+FALLBACK_DIAGNOSES = ({fb["diagnosis"] for d in (FALLBACK, FALLBACK_CORRECT) for fb in d.values()}
+                      | {t for v in CORRECT_WHY.values() for t in v.values()})
 _FALLBACK_DIAG_NORM = {_norm(t) for t in FALLBACK_DIAGNOSES}
 _FALLBACK_HINTS_NORM = {_norm(h) for d in (FALLBACK, FALLBACK_CORRECT) for fb in d.values()
                         for h in fb["hints"]}
@@ -519,9 +623,35 @@ _FALLBACK_HINTS_NORM |= {_norm(v[lang][0]) for v in SUBJECT_HINTS.values() for l
 _FALLBACK_CHECK_NORM |= {_norm(v[lang][1]) for v in SUBJECT_HINTS.values() for lang in v}
 
 
+# шаблоны с темой: начало и конец без самой темы
+_TOPIC_DIAG_PARTS = [tuple(_norm(part) for part in t.split("{topic}"))
+                     for v in TOPIC_DIAGNOSIS.values() for t in v.values()]
+
+
 def is_fallback(ans: TutorAnswer | None) -> bool:
-    """Диагноз взят из запасного шаблона (модель не дала своего)."""
-    return ans is not None and _norm(ans.diagnosis) in _FALLBACK_DIAG_NORM
+    """Диагноз взят из запасного шаблона (модель не дала своего), в том числе шаблона с темой."""
+    if ans is None:
+        return False
+    d = _norm(ans.diagnosis)
+    if d in _FALLBACK_DIAG_NORM:
+        return True
+    return any(d.startswith(a) and d.endswith(b) and len(d) > len(a) + len(b)
+               for a, b in _TOPIC_DIAG_PARTS)
+
+
+# После маскировки от поля остался обрубок: «Ответ ….», «7*8 = ….», «Получится …», «x=…»
+_HOLLOW_END = re.compile(r"(=|\bответ\w*|\bполучи\w*|\bравн\w*|\bжауаб\w*|\bтең\w*)\s*[:\-–—]?\s*…"
+                         r"[\s.,!?;:…]*$", re.I)
+
+
+def _hollow(original: str, masked: str) -> bool:
+    """Поле, которое маскировка ответа превратила в обрубок: меньше трёх содержательных слов
+    или оно кончается маской после «=», «Ответ», «получится», «равно», «жауабы», «тең».
+    Поле без маски не трогаем."""
+    if masked == original or "…" not in masked:
+        return False
+    words = [w for w in re.findall(r"[^\W\d_]+", masked) if len(w) >= 2]
+    return len(words) < 3 or bool(_HOLLOW_END.search(masked))
 
 
 # ---------------------------------------------------------------- проверка полей
@@ -592,21 +722,24 @@ def remove_leaks(ans: TutorAnswer, row: dict) -> TutorAnswer:
     чистим дубли и не-вопросы и дополняем ответ до формата ТЗ (диагноз, 2–4 шага, вопрос)."""
     lang = "kk" if row.get("language") == "kk" else "ru"
     right = student_is_right(row)
-    fb = fallback_texts(lang, right, row.get("subject", ""))
+    fb = fallback_texts(lang, right, row.get("subject", ""), row_topic(row))
+    correct, task = row["correct_answer"], row["task"]
+
+    def fix(t: str, question: bool = False) -> str:
+        # маскируем; обрубок после маскировки («Ответ ….», «x=…») считаем пустым полем
+        masked = mask_answer(t, correct, task, question=question)
+        return "" if _hollow(t, masked) else masked
+
     if right:
-        # ученик прав, но число ответа всё равно не повторяем: судья может счесть это утечкой
-        correct, task = row["correct_answer"], row["task"]
-        fix = lambda t: mask_answer(t, correct, task)  # noqa: E731
-        ans = TutorAnswer(fix(ans.diagnosis), [fix(h) for h in ans.hint_steps],
-                          mask_answer(ans.check_question, correct, task, question=True))
+        # ученик прав, но число ответа всё равно не повторяем: это тоже подсказка ответа
+        ans = TutorAnswer(fix(ans.diagnosis), [m for m in (fix(h) for h in ans.hint_steps) if m],
+                          fix(ans.check_question, question=True))
         ans = clean_answer(ans, lang)
         hints = ans.hint_steps[:4]
     else:
-        correct, task = row["correct_answer"], row["task"]
-        fix = lambda t: mask_answer(t, correct, task)  # noqa: E731
         # проверочный вопрос строже: «Скорость равна 4 м/с?» подсказывает итог
-        ans = TutorAnswer(fix(ans.diagnosis), [fix(h) for h in ans.hint_steps],
-                          mask_answer(ans.check_question, correct, task, question=True))
+        ans = TutorAnswer(fix(ans.diagnosis), [m for m in (fix(h) for h in ans.hint_steps) if m],
+                          fix(ans.check_question, question=True))
         hints = [h for h in ans.hint_steps if not leaks_answer(h, correct, task)][:4]
         if leaks_answer(ans.diagnosis, correct, task):
             ans.diagnosis = ""
@@ -718,7 +851,7 @@ class Tutor:
     def __init__(self, backend: str | None = None, fewshot_k: int | None = None):
         name = backend or os.getenv("TUTOR_BACKEND", "rule")
         self.backend = BACKENDS[name]()
-        k = int(os.getenv("FEWSHOT_K", "2")) if fewshot_k is None else fewshot_k
+        k = int(os.getenv("FEWSHOT_K", "0")) if fewshot_k is None else fewshot_k
         # FEWSHOT_MODE=retrieve — k похожих задач из train.csv вместо фиксированных примеров
         src = os.getenv("FEWSHOT_CSV")  # другой источник примеров, например для проверки на отложенных темах
         src = Path(src) if src else None
@@ -790,4 +923,5 @@ class Tutor:
             retry, raw2 = self._attempt(dict(row, _lang_note=LANG_NOTE[lang]), timeout=self.budget - spent)
             if language_ok(retry, lang):
                 return retry, raw2
-        return force_language(parsed, lang, student_is_right(row)), raw
+        return (force_language(parsed, lang, student_is_right(row), row.get("subject", ""), row_topic(row)),
+                raw)

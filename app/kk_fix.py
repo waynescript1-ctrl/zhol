@@ -173,6 +173,14 @@ CALQUES: dict[str, str] = {
     "это": "бұл",
     "или": "немесе",
     "чтобы": "үшін",
+    # из ответов модели на прогонах check/holdout; норма — термин kk-эталонов («реагент» там
+    # свой термин, его не трогаем): (вставка в kk-полях эталонов, норма в kk-эталонах train.csv)
+    "продуктар": "өнімдер",    # 0, 54 («ΔHf(өнімдер)»)
+    "продуктер": "өнімдер",    # 0, 54
+    "продукты": "өнімдер",     # 0, 54
+    "продукт": "өнім",         # 0, 86
+    "знак": "таңба",           # 0, 44
+    "и": "және",               # 0, 253 («А и Б» -> «А және Б»)
 }
 # русская частица «ли» перед «?» → казахская «ма/ме» по гармонии предыдущего слова
 _RU_LI = re.compile(r"([^\W\d_]+)\s+ли(?=\s*\?)")
@@ -223,16 +231,74 @@ def fix_scripts(text: str) -> str:
     return re.sub(r"[ 	]{2,}", " ", text).strip()
 
 
+# «меньше 1», «больше 0» перед целым числом -> «1-ден кіші», «0-ден үлкен» (так в kk-эталонах:
+# «негізі 1-ден кіші»); окончание исходного падежа по чтению числа. Без числа не трогаем.
+_RU_CMP = re.compile(rf"(?<!{_LETTER})([Бб]ольше|[Мм]еньше)\s+(\d+)(?![\d.,]\d|{_LETTER})")
+
+
+def _cmp(m: re.Match) -> str:
+    suffix = suffix_for(m.group(2), "ден")
+    if suffix is None:
+        return m.group(0)
+    word = "үлкен" if m.group(1).lower() == "больше" else "кіші"
+    return f"{m.group(2)}-{suffix} {word}"
+
+
 def fix_kk_text(text: str) -> str:
     if not text:
         return text
-    return _RU_LI.sub(_li, fix_calques(fix_number_suffixes(text)))
+    return _RU_LI.sub(_li, fix_calques(_RU_CMP.sub(_cmp, fix_number_suffixes(text))))
+
+
+# Английские вставки (видели в ответах модели) -> термин или оборот, однозначный в любом
+# контексте; фразы, где перевод требует согласования падежа («example of conditional
+# probability»), не трогаем. Ни одна фраза не встречается в эталонах и задачах.
+EN_RU: dict[str, str] = {
+    "comes from both the acid and the base": "поступает и из кислоты, и из основания",
+    "comes from the acid": "поступает из кислоты",
+    "from the dissociation": "от диссоциации",
+    "permutations without repetition": "перестановки без повторений",
+    "raised to the power of": "в степени",
+    "floor division": "целочисленное деление",
+    "shorter than": "короче, чем",
+    "at index": "с индексом",
+    "last bit": "последний бит",
+    "mol": "моль",             # эталоны пишут «моль» (ru и kk), «mol» — ни разу
+}
+EN_KK: dict[str, str] = {
+    "mol": "моль",
+}
+
+
+def _replace_phrases(text: str, table: dict[str, str]) -> str:
+    for bad, good in table.items():
+        text = re.sub(rf"(?<![A-Za-z]){re.escape(bad)}(?![A-Za-z])", good, text)
+        cap_bad, cap_good = bad[:1].upper() + bad[1:], good[:1].upper() + good[1:]
+        text = re.sub(rf"(?<![A-Za-z]){re.escape(cap_bad)}(?![A-Za-z])", cap_good, text)
+        # английская расшифровка в скобках после того же термина: «X (X)» -> «X»
+        text = re.sub(rf"(?i)({re.escape(good)})\s*\({re.escape(good)}\)", r"\1", text)
+    return text
+
+
+def fix_foreign(text: str, lang: str) -> str:
+    """Чинит поле на месте: однозначные чужие слова -> язык записи (kk: калькы, «ли», «больше N»,
+    английские единицы; ru: английские вставки). Поле целиком на чужом языке не чинится."""
+    if not text:
+        return text
+    if lang == "kk":
+        return _replace_phrases(fix_kk_text(text), EN_KK)
+    return _replace_phrases(text, EN_RU)
 
 
 def fix_kk_answer(ans, row: dict):
-    """Применяет правки к полям ответа; только для записей на казахском."""
-    if ans is None or row.get("language") != "kk":
+    """Применяет fix_foreign к полям ответа на языке записи; без изменений — тот же объект."""
+    if ans is None:
         return ans
-    return type(ans)(fix_kk_text(ans.diagnosis),
-                     [fix_kk_text(h) for h in ans.hint_steps],
-                     fix_kk_text(ans.check_question))
+    lang = "kk" if row.get("language") == "kk" else "ru"
+    out = type(ans)(fix_foreign(ans.diagnosis, lang),
+                    [fix_foreign(h, lang) for h in ans.hint_steps],
+                    fix_foreign(ans.check_question, lang))
+    if (out.diagnosis, out.hint_steps, out.check_question) == (ans.diagnosis, ans.hint_steps,
+                                                                ans.check_question):
+        return ans
+    return out

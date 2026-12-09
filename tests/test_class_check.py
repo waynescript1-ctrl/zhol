@@ -197,3 +197,53 @@ def test_tutor_contract_unchanged(client):
     assert set(data) == {"diagnosis", "hint_steps", "check_question"}
     jsonschema.validate(data, ANSWER_SCHEMA)
     assert json.dumps(data, ensure_ascii=False)
+
+
+# ---------------------------------------------------------------- отчёт тренажёра: course + id
+
+def pack_task(course: str = "electricity", lang: str = "ru") -> dict:
+    from app.courses_api import COURSES_DIR, load_tasks
+    return next(r for r in load_tasks(COURSES_DIR / course) if r["language"] == lang)
+
+
+def test_course_and_id_give_correct_answer_on_server(client):
+    """Без колонки correct_answer, но с course и id: верный ответ подставляет сервер."""
+    row = pack_task()
+    rows = [{"course": "electricity", "id": row["id"], "task": row["task"], "language": "ru",
+             "subject": "physics", "student": "Аня", "student_answer": row["correct_answer"]},
+            {"course": "electricity", "id": row["id"], "task": row["task"], "language": "ru",
+             "subject": "physics", "student": "Ваня", "student_answer": "100000"}]
+    fields = ("course", "id", "student", "subject", "language", "task", "student_answer")
+    data = post_csv(client, to_csv(rows, fields=fields)).json()
+    assert [x["status"] for x in data["rows"]] == ["checked", "checked"]
+    assert [x["correct"] for x in data["rows"]] == [True, False]
+    # ответ JSON так же
+    r = client.post("/class/check", json=rows)
+    assert [x["correct"] for x in r.json()["rows"]] == [True, False]
+
+
+def test_given_correct_answer_wins_over_course(client):
+    row = pack_task()
+    rec = {"course": "electricity", "id": row["id"], "task": row["task"], "correct_answer": "42",
+           "student_answer": "42"}
+    assert client.post("/class/check", json=[rec]).json()["rows"][0]["correct"] is True
+
+
+@pytest.mark.parametrize("course", ["../data", "..", "electricity/../../app", "Electricity", "nope", ""])
+def test_course_name_is_guarded(client, course):
+    """Имя пакета проверяется как в /courses/*: выйти из courses/ нельзя, запись пропускается."""
+    row = pack_task()
+    rec = {"course": course, "id": row["id"], "task": row["task"], "student_answer": "1"}
+    item = client.post("/class/check", json=[rec]).json()["rows"][0]
+    assert item["status"] == "skipped" and item["reason"] == "empty"
+
+
+def test_unknown_id_is_skipped(client):
+    rec = {"course": "electricity", "id": "999999", "task": "x", "student_answer": "1"}
+    assert client.post("/class/check", json=[rec]).json()["rows"][0]["status"] == "skipped"
+
+
+def test_csv_without_correct_answer_still_needs_course_and_id(client):
+    r = post_csv(client, b"id,task,student_answer\n1,2+2,4\n")
+    assert r.status_code == 400 and r.json()["error"] == "columns"
+    assert "correct_answer" in r.json()["message"]

@@ -35,14 +35,14 @@ python -m bench.lang_audit runs/*/bench_results.json \
 
 | набор | записей | ложных |
 |---|---|---|
-| train.csv (без слов самой записи) | 2000 | 0 |
-| check.csv | 100 | 0 |
-| synth/holdout_topics.csv | 354 | 0 |
+| train.csv (без слов самой записи) | <!--n:train_rows-->2000<!--/n--> | 0 |
+| check.csv | <!--n:check_rows-->100<!--/n--> | 0 |
+| synth/holdout_topics.csv | <!--n:holdout_rows-->354<!--/n--> | 0 |
 
 Тест `test_calibration_detects_injected` проверяет обратное: «или нет?» в 20 казахских
 эталонах находится во всех 20.
 
-## Прогоны на holdout (354 записи, ответы до последних правок `CALQUES`)
+## Прогоны на holdout (<!--n:holdout_rows-->354<!--/n--> записи, ответы до последних правок `CALQUES`)
 
 | прогон | kk смешано | kk после `fix_kk_text` | ru смешано |
 |---|---|---|---|

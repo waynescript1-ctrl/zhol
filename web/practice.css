@@ -22,14 +22,15 @@
 .answer-row input {
   width: 100%;
   min-width: 0;
-  min-height: 42px;
+  min-height: 44px;
   padding: 8px 12px;
   border: 1px solid var(--line);
   border-radius: 10px;
   background: var(--field);
   color: var(--text);
   font: inherit;
-  font-size: 15px;
+  /* не меньше 16 px: иначе Safari на iPhone приближает страницу при вводе */
+  font-size: 16px;
 }
 .field select:focus,
 .field input:focus,
@@ -130,7 +131,7 @@
   margin-top: 14px;
 }
 .link-btn {
-  min-height: 36px;
+  min-height: 44px;
   margin-top: 12px;
   padding: 4px 0;
   border: 0;
@@ -141,6 +142,23 @@
 }
 .link-btn:hover:not(:disabled) {
   color: var(--accent);
+}
+
+/* ---------- Размер под палец: кнопки и ссылки не ниже 44 px ---------- */
+button,
+.lang button,
+.skip,
+.brand {
+  min-height: 44px;
+}
+.nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.skip {
+  display: inline-flex;
+  align-items: center;
 }
 
 /* ---------- Прогресс и отчёт ---------- */
@@ -157,7 +175,7 @@
 .btn-link {
   display: inline-flex;
   align-items: center;
-  min-height: 40px;
+  min-height: 44px;
   padding: 8px 15px;
   border: 1px solid var(--line);
   border-radius: 10px;

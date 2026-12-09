@@ -302,7 +302,8 @@ def test_interval_with_hyphen_is_masked_not_dropped():
     assert mask_answer("Ответ: (-4; 28).", "(−4; 28)") == "Ответ: …."
     row = {"language": "ru", "task": "Решите неравенство.", "correct_answer": "(−4; 28)", "student_answer": "(0; 1)"}
     out = remove_leaks(TutorAnswer("Д.", ["Ответ: (-4; 28)", "Шаг."], "В?"), row)
-    assert out.hint_steps == ["Ответ: …", "Шаг."]
+    # обрубок «Ответ: …» после маскировки считается пустым шагом и заменяется запасным
+    assert out.hint_steps[0] == "Шаг." and len(out.hint_steps) == 2 and "…" not in " ".join(out.hint_steps)
 
 
 @pytest.mark.parametrize("student", ["(−4;28)", "(−4, 28)", "( −4 ; 28 )", "(-4; 28)", "(–4; 28)"])

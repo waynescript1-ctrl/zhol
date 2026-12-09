@@ -44,7 +44,7 @@
       reset_confirm: 'Удалить прогресс по этому пакету в этом браузере?',
       report_eyebrow: 'учителю',
       report_title: 'Отчёт для учителя',
-      report_note: 'Файл CSV с первой попыткой по каждой задаче. Учитель открывает его в кабинете учителя: «Загрузить CSV». В файле есть верные ответы решённых задач — его получает учитель.',
+      report_note: 'Файл CSV с первой попыткой по каждой задаче. Учитель открывает его в кабинете учителя: «Загрузить CSV». Верных ответов в файле нет: кабинет учителя берёт их на сервере по номеру задачи.',
       export: 'Отчёт для учителя (CSV)',
       open_teacher: 'Кабинет учителя',
       exported: 'Отчёт сохранён: {name}.',
@@ -72,7 +72,7 @@
       f_topic: 'Тақырып',
       f_student: 'Оқушының аты',
       ph_student: 'Мысалы, Айгерім',
-      all_topics: 'Барлық тақырып',
+      all_topics: 'Барлық тақырыптар',
       task_eyebrow: 'тапсырма',
       task_count: '{total} ішінен {n}',
       f_answer: 'Сіздің жауабыңыз',
@@ -82,19 +82,19 @@
       ok: 'Дұрыс',
       wrong: 'Әзірге дұрыс емес',
       next_hint: 'Келесі кеңес',
-      retry: 'Қайта көру',
+      retry: 'Қайта шығару',
       next_task: 'Келесі тапсырма',
       skip_task: 'Тапсырманы өткізіп жіберу',
       no_tasks: 'Бұл тақырыпта таңдалған тілде тапсырма жоқ.',
       progress_eyebrow: 'үлгерім',
       progress_title: 'Тақырыптар бойынша үлгерім',
       progress_total: '{total} тапсырманың {solved} шығарылды, бірінші әрекеттен — {first}.',
-      progress_none: 'Әзірге бірде-бір тапсырма жоқ. Кез келген тақырыптан бастаңыз.',
+      progress_none: 'Әзірге бірде-бір тапсырма шығарылған жоқ. Кез келген тақырыптан бастаңыз.',
       reset: 'Осы пакет бойынша үлгерімді тазалау',
       reset_confirm: 'Осы браузердегі осы пакет бойынша үлгерім өшірілсін бе?',
       report_eyebrow: 'мұғалімге',
       report_title: 'Мұғалімге есеп',
-      report_note: 'Әр тапсырма бойынша бірінші әрекет жазылған CSV файл. Мұғалім оны мұғалім кабинетінде ашады: «CSV жүктеу». Файлда шығарылған тапсырмалардың дұрыс жауаптары бар — оны мұғалім алады.',
+      report_note: 'Әр тапсырма бойынша бірінші әрекет жазылған CSV файл. Мұғалім оны мұғалім кабинетінде ашады: «CSV жүктеу». Файлда дұрыс жауаптар жоқ: мұғалім кабинеті оларды серверден тапсырма нөмірі бойынша алады.',
       export: 'Мұғалімге есеп (CSV)',
       open_teacher: 'Мұғалім кабинеті',
       exported: 'Есеп сақталды: {name}.',
@@ -122,6 +122,7 @@
     current: null,
     hints: [],
     shown: 0,
+    hintsFor: null, // id задачи, к которой открыты подсказки
     busy: false,
   };
 
@@ -158,6 +159,12 @@
   }
   function courseInfo() {
     return state.courses.find((c) => c.name === state.course) || null;
+  }
+  // тема на языке страницы: в пакетах темы записаны по-русски, перевод — topics_kk из course.json
+  function topicName(topic) {
+    if (state.lang !== 'kk') return topic;
+    const info = courseInfo();
+    return (info && info.topics_kk && info.topics_kk[topic]) || topic;
   }
 
   async function api(path, body) {
@@ -229,7 +236,7 @@
       if (!present.has(topic)) continue;
       const o = document.createElement('option');
       o.value = topic;
-      o.textContent = topic;
+      o.textContent = topicName(topic);
       sel.appendChild(o);
     }
     if (!present.has(state.topic)) state.topic = '';
@@ -295,13 +302,14 @@
     $('task-box').hidden = !x;
     $('task-empty').hidden = !!x;
     $('feedback').hidden = true;
+    state.hintsFor = null;
     if (!x) {
       $('task-count').textContent = '';
       return;
     }
     const list = pool();
     $('task-count').textContent = t('task_count', { n: list.indexOf(x) + 1, total: list.length });
-    $('task-topic').textContent = x.topic;
+    $('task-topic').textContent = state.lang === 'kk' ? (x.topic_kk || topicName(x.topic)) : x.topic;
     $('task-text').textContent = x.task;
     $('answer').value = '';
     $('answer').disabled = false;
@@ -362,12 +370,16 @@
     v.className = 'chip ' + (data.correct ? 'ok' : 'support');
     v.textContent = data.correct ? t('ok') : t('wrong');
     $('diagnosis').textContent = data.diagnosis || '';
+    // повторная попытка той же задачи: сколько подсказок ученик уже открыл, столько и видно
+    const x = state.current;
+    const keep = x && state.hintsFor === x.id ? state.shown : 0;
+    state.hintsFor = x ? x.id : null;
     state.hints = Array.isArray(data.hint_steps) ? data.hint_steps : [];
     state.shown = 0;
     $('hints').textContent = '';
     $('check-q').textContent = data.check_question || '';
     $('check-q').hidden = true;
-    revealHint();
+    do revealHint(); while (state.shown < Math.min(keep, state.hints.length));
     $('retry').hidden = !!data.correct;
     $('answer').disabled = !!data.correct;
     $('check').disabled = !!data.correct;
@@ -387,7 +399,8 @@
   }
 
   function retry() {
-    $('feedback').hidden = true;
+    // разбор и уже открытые подсказки остаются на экране: ученик решает заново, глядя на них
+    $('retry').hidden = true;
     $('answer').disabled = false;
     $('check').disabled = false;
     $('answer').select();
@@ -426,7 +439,7 @@
       const head = document.createElement('div');
       head.className = 'bar-head';
       const name = document.createElement('span');
-      name.textContent = topic;
+      name.textContent = topicName(topic);
       const num = document.createElement('span');
       num.textContent = g.solved + ' / ' + g.total;
       head.append(name, num);

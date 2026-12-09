@@ -1,0 +1,15 @@
+chrF к эталонам (data/synth/holdout_topics.csv, q4_0.bench.json)
+
+| группа | n | итог | diagnosis | hints | check |
+|---|---:|---:|---:|---:|---:|
+| **все** | 60 | 29.7 | 29.0 | 31.3 | 27.2 |
+| language=kk | 18 | 30.0 | 33.0 | 27.2 | 28.2 |
+| language=ru | 42 | 29.5 | 27.3 | 33.1 | 26.7 |
+| subject=chemistry | 15 | 26.6 | 21.3 | 32.4 | 27.1 |
+| subject=informatics | 13 | 28.4 | 29.7 | 26.4 | 30.0 |
+| subject=math | 19 | 29.6 | 27.8 | 34.3 | 22.4 |
+| subject=physics | 13 | 34.6 | 39.0 | 30.6 | 31.5 |
+| is_correct=false | 43 | 28.9 | 25.7 | 33.8 | 25.4 |
+| is_correct=true | 17 | 31.6 | 37.4 | 24.9 | 31.8 |
+
+Без ответа в bench_results.json: 294 записей (в оценку не вошли).

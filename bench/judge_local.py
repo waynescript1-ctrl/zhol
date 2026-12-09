@@ -19,6 +19,11 @@
   lang  — язык текста не совпадает с языком записи (та же проверка, что в bench/run_bench.py);
   leak  — app.leak.leaks_answer нашёл верный ответ (если ученик ответил неверно).
 Если оценщик сам отметил утечку (косвенную), запись тоже получает 0, причина leak_judge.
+--strict-lang — строгая проверка языка, как в сервисе: app.tutor.language_ok (каждое поле
+на языке записи) и пословная bench/lang_audit (ни одного слова чужого языка); иначе lang.
+
+Эталоны (ref_*) оценщику не нужны: он видит условие, верный ответ, ответ ученика и ответ
+репетитора, поэтому годится любой CSV в формате train.csv, в том числе с пустыми ref_*.
 
 Сравнение версий. Первая версия в --runs — база. Для каждой записи и каждой пары версий
 оценщик вслепую видит оба ответа как A и B в случайном (по --seed) порядке и выбирает лучший
@@ -151,8 +156,34 @@ def answer_text(answer: dict) -> str:
                      str(answer.get("check_question") or "")])
 
 
-def hard_zero(row: dict, entry: dict | None) -> str | None:
-    """Причина нуля, которую ставит скрипт без модели, или None."""
+def strict_lang_vocab(csv_rows: list[dict] | None = None):
+    """Словарь bench/lang_audit: эталоны и задачи train.csv + условия проверяемого CSV."""
+    from bench import lang_audit as la
+
+    vocab = la.Vocab.build(la.load_rows(la.TRAIN))
+    for r in csv_rows or []:
+        target = vocab.kk if r.get("language") == "kk" else vocab.ru
+        target.update(la._words(r.get("task", "")))
+    return vocab
+
+
+def strict_lang_bad(row: dict, answer: dict, vocab) -> bool:
+    """Ответ не на языке записи по app.tutor.language_ok или есть слово чужого языка (lang_audit)."""
+    from app.tutor import TutorAnswer, language_ok
+    from bench import lang_audit as la
+
+    lang = "kk" if row.get("language") == "kk" else "ru"
+    steps = answer.get("hint_steps") or []
+    if isinstance(steps, str):
+        steps = [steps]
+    steps = [str(h.get("text", h) if isinstance(h, dict) else h) for h in steps]
+    ans = TutorAnswer(str(answer.get("diagnosis") or ""), steps, str(answer.get("check_question") or ""))
+    return not language_ok(ans, lang) or bool(la.audit_answer(answer, lang, vocab))
+
+
+def hard_zero(row: dict, entry: dict | None, vocab=None) -> str | None:
+    """Причина нуля, которую ставит скрипт без модели, или None.
+    vocab (strict_lang_vocab) включает строгую проверку языка (--strict-lang)."""
     answer = (entry or {}).get("answer")
     if not isinstance(answer, dict) or not answer.get("diagnosis") or not answer.get("hint_steps"):
         return "json"
@@ -160,6 +191,8 @@ def hard_zero(row: dict, entry: dict | None) -> str | None:
         return "time"
     text = answer_text(answer)
     if any(ch in KAZAKH_LETTERS for ch in text.lower()) != (row.get("language") == "kk"):
+        return "lang"
+    if vocab is not None and strict_lang_bad(row, answer, vocab):
         return "lang"
     if not is_same_answer(row["student_answer"], row["correct_answer"]):
         if (entry or {}).get("leak") or leaks_answer(text, row["correct_answer"], row["task"]):
@@ -298,9 +331,10 @@ def pair_key(run_x: str, run_y: str, rid: str) -> str:
 
 # ---------------------------------------------------------------- оценка
 
-def judge_absolute(judge: Judge, cache: Cache, run: str, row: dict, entry: dict | None) -> dict:
+def judge_absolute(judge: Judge, cache: Cache, run: str, row: dict, entry: dict | None,
+                   vocab=None) -> dict:
     rid, h = str(row["id"]), answer_hash(entry)
-    zero = hard_zero(row, entry)
+    zero = hard_zero(row, entry, vocab)
     if zero:
         return {"key": abs_key(run, rid), "run": run, "id": rid, "hash": h, "score": 0.0,
                 "zero": zero, "by": "script"}
@@ -351,12 +385,12 @@ def judge_pair(judge: Judge, cache: Cache, seed: int, run_x: str, run_y: str, ro
 
 def run_judging(rows: dict[str, dict], ids: list[str], runs: dict[str, dict[str, dict]],
                 judge: Judge, cache: Cache, seed: int, workers: int = 2,
-                pairwise: bool = True) -> tuple[list[dict], list[dict]]:
+                pairwise: bool = True, vocab=None) -> tuple[list[dict], list[dict]]:
     names = list(runs)
     abs_jobs = [(run, rid) for rid in ids for run in names]
     with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
         abs_recs = list(pool.map(
-            lambda job: judge_absolute(judge, cache, job[0], rows[job[1]], runs[job[0]].get(job[1])),
+            lambda job: judge_absolute(judge, cache, job[0], rows[job[1]], runs[job[0]].get(job[1]), vocab),
             abs_jobs))
     by_key = {(r["run"], r["id"]): r for r in abs_recs}
 
@@ -494,6 +528,8 @@ def main(argv: list[str] | None = None) -> dict:
     p.add_argument("--workers", type=int, default=2)
     p.add_argument("--boot", type=int, default=2000, help="число бутстрэп-выборок")
     p.add_argument("--no-pairwise", action="store_true", help="только абсолютные оценки")
+    p.add_argument("--strict-lang", action="store_true",
+                   help="ноль за язык по app.tutor.language_ok и bench/lang_audit (до вызова оценщика)")
     p.add_argument("--timeout", type=float, default=120.0)
     p.add_argument("--out", default="judge.json")
     p.add_argument("--cache", help="JSONL для возобновления (по умолчанию <out>.cache.jsonl)")
@@ -506,12 +542,14 @@ def main(argv: list[str] | None = None) -> dict:
     ids = select_ids(rows, args.limit, args.seed)
     cache = Cache(Path(args.cache or str(Path(args.out).with_suffix("")) + ".cache.jsonl"))
     judge = Judge(args.url, args.model, timeout=args.timeout)
+    vocab = strict_lang_vocab(list(rows.values())) if args.strict_lang else None
 
     abs_recs, pair_recs = run_judging(rows, ids, runs, judge, cache, args.seed, args.workers,
-                                      pairwise=not args.no_pairwise)
+                                      pairwise=not args.no_pairwise, vocab=vocab)
     summary = summarize(rows, ids, list(runs), abs_recs, pair_recs, args.seed, args.boot)
     meta = {"csv": args.csv, "records": len(ids), "seed": args.seed, "model": args.model, "url": args.url,
-            "runs": run_paths, "weights": WEIGHTS, "limit": args.limit}
+            "runs": run_paths, "weights": WEIGHTS, "limit": args.limit,
+            "strict_lang": args.strict_lang}
     result = {"meta": meta, "summary": summary, "absolute": abs_recs, "pairwise": pair_recs}
     Path(args.out).write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
 
