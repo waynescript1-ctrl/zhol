@@ -1124,11 +1124,15 @@
     let html = state.demoLessons && inp.entries.length ? '<p class="demo-flag">' + esc(t('demo_flag')) + '</p>' : '';
     html += '<p class="muted plan-src">' + esc(t('plan_src', { src: src.join(' + ') })) + '</p>';
     html += '<section class="plan-block"><h3>' + esc(t('plan_errors')) + '</h3>' + (p.errors.length
-      ? '<ol class="plan-errors">' + p.errors.map((e) => '<li><p class="plan-err-name">' + esc(cap(e.name || topicLine(e))) + '</p>' +
-          (e.name && e.topic ? '<p class="muted">' + esc(topicLine(e)) + '</p>' : '') +
-          (e.question
-            ? '<p class="plan-q"><span class="plan-q-label">' + esc(t('plan_question')) + ':</span> ' + esc(e.question) + '</p>'
-            : '<p class="plan-q">' + esc(t('plan_discuss', { topic: topicLine(e) })) + '</p>') + '</li>').join('') + '</ol>'
+      ? '<ol class="plan-errors">' + p.errors.map((e) => {
+          // без подписи ошибки и без вопроса в данных — одна нейтральная строка «Разберите с классом: тема»
+          if (!e.name && !e.question) return '<li><p class="plan-err-name">' + esc(t('plan_discuss', { topic: topicLine(e) })) + '</p></li>';
+          return '<li><p class="plan-err-name">' + esc(cap(e.name || topicLine(e))) + '</p>' +
+            (e.name && e.topic ? '<p class="muted">' + esc(topicLine(e)) + '</p>' : '') +
+            (e.question
+              ? '<p class="plan-q"><span class="plan-q-label">' + esc(t('plan_question')) + ':</span> ' + esc(e.question) + '</p>'
+              : '<p class="plan-q">' + esc(t('plan_discuss', { topic: topicLine(e) })) + '</p>') + '</li>';
+        }).join('') + '</ol>'
       : none) + '</section>';
     html += '<section class="plan-block"><h3>' + esc(t('plan_people')) + '</h3>' + (p.people.length
       ? '<ul class="plan-people">' + p.people.map((n) => '<li>' + esc(n) + '</li>').join('') + '</ul>' : none) + '</section>';
