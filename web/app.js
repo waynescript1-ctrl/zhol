@@ -118,6 +118,8 @@
   function finish(x, status) {
     x.status = status;
     x.ended = Date.now();
+    // задача закончена: верхнее поле снова открыто — пустое, старый ответ в нём не остаётся
+    if (status !== "interrupted") { $("studentAnswer").value = ""; state.exampleFilled = null; }
     saveLesson();
     renderHistory();
   }
