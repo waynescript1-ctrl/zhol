@@ -1,0 +1,31 @@
+/* «Итог в QR-коде» (web/qr.js). Код — чёрный на белом в любой теме: так его читает камера. */
+.jqr {
+  display: flex; gap: 1.4rem; align-items: flex-start; margin: 1.4rem 0 0; padding: 1rem;
+  border: 1px solid var(--edge); border-radius: var(--radius-lg); background: var(--paper);
+}
+.jqr-code {
+  flex: none; width: clamp(9rem, calc(var(--mods) * 4px), 100%); line-height: 0;
+  background: #fff; border-radius: var(--radius-xs); box-shadow: 0 0 0 1px var(--line);
+}
+@media (min-width: 1500px) { .jqr-code { width: calc(var(--mods) * 5px); } }
+:root.projector .jqr-code { width: min(calc(var(--mods) * 7px), 100%); }
+.jqr-code svg { display: block; width: 100%; height: auto; }
+.jqr-info { min-width: 0; flex: 1; }
+.jqr-info h3 { margin: 0 0 .35rem; font-size: 1rem; }
+.jqr-scan { margin: 0 0 .5rem; font-weight: 600; color: var(--ink); }
+.jqr-note { margin: 0 0 .4rem; font-size: .82rem; color: var(--muted); }
+.jqr-details summary { cursor: pointer; font-size: .82rem; color: var(--pen-text); }
+.jqr-pre {
+  margin: .5rem 0 0; padding: .6rem .75rem; white-space: pre-wrap; overflow-wrap: anywhere;
+  font: inherit; font-size: .8rem; line-height: 1.45; color: var(--ink-soft);
+  background: var(--paper-3); border-radius: var(--radius-xs);
+}
+@media (max-width: 600px) {
+  .jqr { flex-direction: column; }
+  .jqr-code { width: min(calc(var(--mods) * 4px), 100%); align-self: center; }
+}
+@media print {
+  .jqr { break-inside: avoid; border-color: #BBB; }
+  .jqr-code { width: 45mm; box-shadow: none; }
+  .jqr-details { display: none; }
+}
