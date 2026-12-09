@@ -44,3 +44,24 @@ def test_validation_error_keeps_input_when_it_is_serializable():
     r = client.post("/demo/check", json={"sample_id": 2, "student_answer": "90"})
     assert r.status_code == 422
     assert r.json()["detail"][0]["input"] == 2
+
+
+@pytest.mark.parametrize("fmt", ["json", "csv"])
+def test_class_check_lone_surrogates_in_names_and_topics(fmt):
+    body = (b'[{"task": "2+2", "correct_answer": "4", "student_answer": "5", "student": ' + LONE
+            + b', "topic": ' + LONE + b', "error_type": ' + LONE + b'}]')
+    r = post(f"/class/check?format={fmt}", body)
+    assert r.status_code == 200
+    if fmt == "json":
+        row = r.json()["rows"][0]
+        assert row["student"] == row["topic"] == row["error_type"] == "x"
+
+
+@pytest.mark.parametrize("raw_id", [b"NaN", b"1e309", b"-Infinity"])
+@pytest.mark.parametrize("fmt", ["json", "csv"])
+def test_class_check_non_finite_id_falls_back_to_row_number(raw_id, fmt):
+    body = b'[{"task": "2+2", "correct_answer": NaN, "student_answer": 5, "id": ' + raw_id + b'}]'
+    r = post(f"/class/check?format={fmt}", body)
+    assert r.status_code == 200
+    if fmt == "json":
+        assert r.json()["rows"][0]["id"] == 1
