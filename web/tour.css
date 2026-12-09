@@ -100,6 +100,13 @@ html dialog.zt-root:focus, html dialog.zt-root:focus-visible { outline: none; }
   max-width: 1500px; min-height: 100%; padding-top: 9vh; padding-bottom: 0;
 }
 .zt-slide.zt-cover { justify-content: center; padding-top: 0; padding-bottom: 6vh; }
+/* обложка и конец: мягкое статичное синее пятно за заголовком (как в баннерах главной) */
+@media screen {
+  .zt-stage:has(.zt-cover) {
+    background-image: radial-gradient(38% 46% at 24% 34%, rgba(61, 107, 255, .13), rgba(61, 107, 255, .04) 55%, transparent 80%);
+    background-repeat: no-repeat;
+  }
+}
 
 .zt-label {
   font-size: max(12px, calc(var(--zt-fit) * clamp(14px, 1.5vw, 24px))); font-weight: 700;
