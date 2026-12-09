@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
 <title>Жол — репетитор</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="/web/style.css">
@@ -19,6 +20,10 @@
     </div>
   </div>
   <div class="top-actions">
+    <button type="button" class="lesson-btn" id="lessonBtn" aria-pressed="false">
+      <span id="lessonBtnText"></span>
+      <span class="count" id="lessonCount" hidden></span>
+    </button>
     <button type="button" class="profile-chip" id="profileChip"></button>
     <div class="lang-switch" role="group" aria-label="Язык / Тіл">
       <button type="button" data-lang="kk">ҚАЗ</button>
@@ -27,87 +32,114 @@
   </div>
 </header>
 
-<main class="layout">
-  <section class="panel task-panel" aria-labelledby="taskTitle">
-    <h2 id="taskTitle" data-i18n="taskTitle"></h2>
+<main class="layout" id="workView">
+  <div class="side">
+    <section class="panel task-panel" aria-labelledby="taskTitle">
+      <h2 id="taskTitle" class="visually-hidden" data-i18n="taskTitle"></h2>
 
-    <div class="source-switch" role="tablist">
-      <button type="button" role="tab" id="srcSample" data-src="sample" data-i18n="fromList"></button>
-      <button type="button" role="tab" id="srcCustom" data-src="custom" data-i18n="ownTask"></button>
-    </div>
+      <div class="source-switch" role="tablist">
+        <button type="button" role="tab" id="srcSample" data-src="sample" data-i18n="fromList"></button>
+        <button type="button" role="tab" id="srcCustom" data-src="custom" data-i18n="ownTask"></button>
+      </div>
 
-    <div id="sampleBox">
-      <label class="field">
-        <span data-i18n="pickTask"></span>
-        <select id="sampleSelect"></select>
-      </label>
-      <p class="task-text" id="sampleTask"></p>
-      <p class="hint-line" data-i18n="answerHidden"></p>
-    </div>
-
-    <div id="customBox" hidden>
-      <div class="row">
+      <div id="sampleBox">
         <label class="field">
-          <span data-i18n="subject"></span>
-          <select id="cSubject">
-            <option value="math"></option>
-            <option value="physics"></option>
-            <option value="chemistry"></option>
-            <option value="informatics"></option>
-          </select>
+          <span data-i18n="pickTask"></span>
+          <select id="sampleSelect"></select>
+        </label>
+        <p class="task-text" id="sampleTask"></p>
+        <p class="hint-line" data-i18n="answerHidden"></p>
+      </div>
+
+      <div id="customBox" hidden>
+        <div class="row">
+          <label class="field">
+            <span data-i18n="subject"></span>
+            <select id="cSubject">
+              <option value="math"></option>
+              <option value="physics"></option>
+              <option value="chemistry"></option>
+              <option value="informatics"></option>
+            </select>
+          </label>
+          <label class="field">
+            <span data-i18n="taskLang"></span>
+            <select id="cLang">
+              <option value="kk">Қазақша</option>
+              <option value="ru">Русский</option>
+            </select>
+          </label>
+        </div>
+        <label class="field">
+          <span data-i18n="taskText"></span>
+          <textarea id="cTask" rows="3"></textarea>
         </label>
         <label class="field">
-          <span data-i18n="taskLang"></span>
-          <select id="cLang">
-            <option value="kk">Қазақша</option>
-            <option value="ru">Русский</option>
-          </select>
+          <span data-i18n="correctAnswer"></span>
+          <input id="cCorrect" type="text" autocomplete="off">
         </label>
       </div>
-      <label class="field">
-        <span data-i18n="taskText"></span>
-        <textarea id="cTask" rows="3"></textarea>
-      </label>
-      <label class="field">
-        <span data-i18n="correctAnswer"></span>
-        <input id="cCorrect" type="text" autocomplete="off">
-      </label>
-    </div>
 
-    <label class="field">
-      <span data-i18n="studentAnswer"></span>
-      <input id="studentAnswer" type="text" autocomplete="off">
-    </label>
+      <label class="field">
+        <span data-i18n="studentAnswer"></span>
+        <input id="studentAnswer" type="text" autocomplete="off">
+      </label>
 
-    <div class="field">
-      <span data-i18n="mode"></span>
-      <div class="mode-switch" role="radiogroup">
-        <button type="button" role="radio" data-mode="explain">
-          <strong data-i18n="modeExplain"></strong>
-          <small data-i18n="modeExplainSub"></small>
-        </button>
-        <button type="button" role="radio" data-mode="socrates">
-          <strong data-i18n="modeSocrates"></strong>
-          <small data-i18n="modeSocratesSub"></small>
-        </button>
+      <div class="field">
+        <span data-i18n="mode"></span>
+        <div class="mode-switch" role="radiogroup">
+          <button type="button" role="radio" data-mode="explain">
+            <strong data-i18n="modeExplain"></strong>
+            <small data-i18n="modeExplainSub"></small>
+          </button>
+          <button type="button" role="radio" data-mode="socrates">
+            <strong data-i18n="modeSocrates"></strong>
+            <small data-i18n="modeSocratesSub"></small>
+          </button>
+        </div>
       </div>
-    </div>
 
-    <button type="button" class="primary" id="runBtn" data-i18n="run"></button>
-    <p class="form-error" id="formError" role="alert"></p>
+      <button type="button" class="primary" id="runBtn" data-i18n="run"></button>
+      <p class="form-error" id="formError" role="alert"></p>
+    </section>
 
-    <details class="metrics" id="metrics" open>
-      <summary><span data-i18n="metricsTitle"></span> <span class="backend" id="backendName"></span></summary>
-      <ol class="metrics-list" id="metricsList"></ol>
-      <p class="metrics-empty" id="metricsEmpty" data-i18n="metricsEmpty"></p>
-    </details>
-  </section>
+    <aside class="side-extra">
+      <details class="history" id="history" open>
+        <summary><span data-i18n="historyTitle"></span> <span class="count" id="historyCount"></span></summary>
+        <ol class="history-list" id="historyList"></ol>
+        <p class="history-empty" id="historyEmpty" data-i18n="historyEmpty"></p>
+        <button type="button" class="ghost wide" id="historyOpen" data-i18n="historyOpen"></button>
+      </details>
 
-  <section class="page" aria-live="polite" aria-labelledby="pageTitle">
+      <details class="metrics" id="metrics" open>
+        <summary><span data-i18n="metricsTitle"></span> <span class="backend" id="backendName"></span></summary>
+        <ol class="metrics-list" id="metricsList"></ol>
+        <p class="metrics-empty" id="metricsEmpty" data-i18n="metricsEmpty"></p>
+      </details>
+    </aside>
+  </div>
+
+  <section class="page" id="page" aria-live="polite" aria-labelledby="pageTitle">
     <h2 id="pageTitle" class="visually-hidden" data-i18n="dialogTitle"></h2>
     <div class="page-inner" id="dialog"></div>
   </section>
 </main>
+
+<section class="lesson" id="lessonView" hidden aria-labelledby="lessonTitle">
+  <div class="lesson-sheet">
+    <div class="lesson-head">
+      <h2 id="lessonTitle" data-i18n="summaryTitle"></h2>
+      <div class="lesson-actions">
+        <button type="button" class="primary small" id="copyBtn" data-i18n="copy"></button>
+        <button type="button" class="ghost" id="printBtn" data-i18n="print"></button>
+        <button type="button" class="ghost danger" id="newLessonBtn" data-i18n="newLesson"></button>
+      </div>
+    </div>
+    <p class="lesson-lead" data-i18n="summaryLead"></p>
+    <p class="copy-status" id="copyStatus" role="status"></p>
+    <div id="lessonBody"></div>
+  </div>
+</section>
 
 <dialog id="onboarding" aria-labelledby="obTitle">
   <form method="dialog" id="obForm">
@@ -117,14 +149,16 @@
       <span data-i18n="obName"></span>
       <input id="obName" type="text" required maxlength="40" autocomplete="given-name">
     </label>
-    <label class="field">
-      <span data-i18n="obGroup"></span>
-      <input id="obGroup" type="text" maxlength="40">
-    </label>
-    <label class="field">
-      <span data-i18n="obGoal"></span>
-      <input id="obGoal" type="text" maxlength="80">
-    </label>
+    <div class="row">
+      <label class="field">
+        <span data-i18n="obGroup"></span>
+        <input id="obGroup" type="text" maxlength="40">
+      </label>
+      <label class="field">
+        <span data-i18n="obGoal"></span>
+        <input id="obGoal" type="text" maxlength="80">
+      </label>
+    </div>
     <fieldset class="tone-pick">
       <legend data-i18n="obTone"></legend>
       <label><input type="radio" name="tone" value="dos" checked>
@@ -135,7 +169,11 @@
         <span><strong data-i18n="toneShortName"></strong><small data-i18n="toneShort"></small></span></label>
     </fieldset>
     <div class="ob-actions">
-      <button type="submit" class="primary" data-i18n="obSave"></button>
+      <div class="lang-switch ob-lang" role="group" aria-label="Язык / Тіл">
+        <button type="button" data-lang="kk">ҚАЗ</button>
+        <button type="button" data-lang="ru">РУС</button>
+      </div>
+      <button type="submit" class="primary" id="obSubmit"></button>
     </div>
   </form>
 </dialog>

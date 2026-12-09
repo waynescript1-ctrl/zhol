@@ -176,11 +176,13 @@ def remove_leaks(ans: TutorAnswer, row: dict) -> TutorAnswer:
     else:
         correct, task = row["correct_answer"], row["task"]
         fix = lambda t: mask_answer(t, correct, task)  # noqa: E731
-        ans = TutorAnswer(fix(ans.diagnosis), [fix(h) for h in ans.hint_steps], fix(ans.check_question))
+        # проверочный вопрос строже: «Скорость равна 4 м/с?» подсказывает итог
+        ans = TutorAnswer(fix(ans.diagnosis), [fix(h) for h in ans.hint_steps],
+                          mask_answer(ans.check_question, correct, task, question=True))
         hints = [h for h in ans.hint_steps if not leaks_answer(h, correct, task)][:4]
         if leaks_answer(ans.diagnosis, correct, task):
             ans.diagnosis = ""
-        if leaks_answer(ans.check_question, correct, task):
+        if leaks_answer(ans.check_question, correct, task, question=True):
             ans.check_question = ""
     for h in fb["hints"]:
         if len(hints) >= 2:
@@ -282,9 +284,11 @@ class Tutor:
         self.backend = BACKENDS[name]()
         k = int(os.getenv("FEWSHOT_K", "2")) if fewshot_k is None else fewshot_k
         # FEWSHOT_MODE=retrieve — k похожих задач из train.csv вместо фиксированных примеров
-        self.retriever = Retriever() if os.getenv("FEWSHOT_MODE") == "retrieve" else None
+        src = os.getenv("FEWSHOT_CSV")  # другой источник примеров, например для проверки на отложенных темах
+        src = Path(src) if src else None
+        self.retriever = Retriever(src) if os.getenv("FEWSHOT_MODE") == "retrieve" else None
         self.k = k
-        self.fewshot = [] if self.retriever else load_fewshot(k=k)
+        self.fewshot = [] if self.retriever else load_fewshot(src, k=k)
 
     def answer(self, row: dict) -> tuple[TutorAnswer | None, str]:
         """Возвращает (разобранный ответ или None, сырой текст модели)."""

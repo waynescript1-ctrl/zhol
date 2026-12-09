@@ -1,0 +1,18 @@
+{
+  "json_ok_base": null,
+  "json_ok_ours": null,
+  "leak_rate_base": null,
+  "leak_rate_ours": null,
+  "lang_ok_base": null,
+  "lang_ok_ours": null,
+  "latency_mean_base": null,
+  "latency_mean_ours": null,
+  "tps_base": null,
+  "tps_ours": null,
+  "quality_ru_base": null,
+  "quality_ru_ours": null,
+  "quality_kk_base": null,
+  "quality_kk_ours": null,
+  "release_url": null,
+  "synthetic_data": null
+}
