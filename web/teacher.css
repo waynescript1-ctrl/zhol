@@ -1995,3 +1995,6 @@ body.plan-open {
 .plan-q-shared {
   margin: 0 0 10px;
 }
+.meter.low > span {
+  background: var(--accent);
+}
