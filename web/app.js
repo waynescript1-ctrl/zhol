@@ -681,6 +681,7 @@
     $("sampleTask").textContent = s ? s.task : "";
     $("sampleTask").lang = s ? s.language : "";
     syncTaskText();
+    if (s && !s.student_answer) state.exampleWrong[s.id] = false; // сервер не отдаёт верный ответ под видом примера
     if (s && state.exampleWrong[s.id] === undefined) {
       state.exampleWrong[s.id] = null;
       api("/demo/check", { sample_id: s.id, student_answer: s.student_answer })
@@ -1384,6 +1385,7 @@
   $("runBtn").addEventListener("click", async () => {
     $("formError").textContent = "";
     if (state.busy) return;
+    if (!state.profile) { openOnboarding(); return; }
     if (sheet && isOpen(sheet.x)) {
       if (!(await ask(t("interruptAsk"), t("askInterrupt")))) return;
       if (!sheet || !isOpen(sheet.x)) return;
@@ -1472,7 +1474,9 @@
     if (location.hash === "#summary") history.replaceState({ view: "work" }, "", location.pathname + location.search);
     else history.replaceState({ view: "work" }, "", location.href);
     applyUi();
-    if (!state.profile) openOnboarding();
+    // показ (/?tour=1) идёт поверх страницы: знакомство не открываем ни под ним, ни после Esc —
+    // оно откроется при первом действии (кнопка «Разобрать») или при обычном заходе
+    if (!state.profile && new URLSearchParams(location.search).get("tour") !== "1") openOnboarding();
     try {
       const [info, samples] = await Promise.all([api("/demo/info"), api("/demo/samples")]);
       state.backend = info.backend;

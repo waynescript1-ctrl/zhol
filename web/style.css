@@ -443,12 +443,12 @@ input[type=text]:disabled, select:disabled, textarea:disabled { background-color
 .hero-steps li:last-child span { color: var(--pen-text); }
 .hero-steps small { font-size: .74rem; color: var(--hero-muted); line-height: 1.35; }
 @media (prefers-reduced-motion: no-preference) {
-  .hero-steps::before { animation: zh-draw .9s var(--ease) .15s both; }
-  .hero-steps::after { animation: zh-draw .45s var(--ease) .75s both; }
-  .hero-steps li::before, .hero-steps li > * { animation: zh-in .35s var(--ease) both; }
-  .hero-steps li:nth-child(1)::before, .hero-steps li:nth-child(1) > * { animation-delay: .15s; }
-  .hero-steps li:nth-child(2)::before, .hero-steps li:nth-child(2) > * { animation-delay: .5s; }
-  .hero-steps li:nth-child(3)::before, .hero-steps li:nth-child(3) > * { animation-delay: 1.05s; }
+  .hero-steps::before { animation: zh-draw .4s var(--ease) 0s both; }
+  .hero-steps::after { animation: zh-draw .2s var(--ease) .35s both; }
+  .hero-steps li::before, .hero-steps li > * { animation: zh-in .3s var(--ease) both; }
+  .hero-steps li:nth-child(1)::before, .hero-steps li:nth-child(1) > * { animation-delay: 0s; }
+  .hero-steps li:nth-child(2)::before, .hero-steps li:nth-child(2) > * { animation-delay: .1s; }
+  .hero-steps li:nth-child(3)::before, .hero-steps li:nth-child(3) > * { animation-delay: .2s; }
   @keyframes zh-draw { from { transform: scaleX(0); } to { transform: none; } }
   @keyframes zh-in { from { opacity: 0; } to { opacity: 1; } }
 }

@@ -98,10 +98,12 @@ def install_demo(app: FastAPI, tutor) -> None:
 
     @router.get("/samples")
     def list_samples():
+        # Если ответ ученика в наборе верный (#41, #57), он и есть верный ответ: не отдаём его,
+        # поле остаётся пустым («пример ошибки» для таких задач интерфейс не показывает).
         return [
             {"id": r["id"], "subject": r["subject"], "language": r["language"],
              "level": r["level"], "topic": r["topic"], "task": r["task"],
-             "student_answer": r["student_answer"]}
+             "student_answer": "" if same_answer(r["student_answer"], r["correct_answer"]) else r["student_answer"]}
             for r in samples.values()
         ]
 
