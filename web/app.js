@@ -661,6 +661,7 @@
     if ($("studentAnswer").value.trim() !== state.exampleFilled) state.exampleFilled = null;
     $("formError").textContent = "";
     $("studentAnswer").removeAttribute("aria-invalid");
+    syncForm();
   });
 
   /* Верный ответ учителя набирается под маской (ученик может стоять рядом); «показать» — проверить, что вписано. */
@@ -731,11 +732,13 @@
       .forEach((id) => { $(id).disabled = active || state.busy; });
     $("cCorrectBox").hidden = customShown;
     $("cCorrectMask").hidden = !customShown;
+    // задача закончена и на листе её конец: главная кнопка там («Следующая задача»), «Разобрать» приглушена
+    const quiet = active || (!!sheet && !$("studentAnswer").value.trim());
     const btn = $("runBtn");
     btn.disabled = state.busy;
     btn.classList.toggle("is-busy", state.busy);
-    btn.classList.toggle("primary", !active || state.busy);
-    btn.classList.toggle("ghost", active && !state.busy);
+    btn.classList.toggle("primary", !quiet || state.busy);
+    btn.classList.toggle("ghost", quiet && !state.busy);
     btn.classList.toggle("run-new", active && !state.busy);
     btn.textContent = state.busy ? t("running") : active ? t("newTask") : t("run");
   }
@@ -1111,10 +1114,10 @@
     });
   }
 
-  function noteBox(kind, title, ask, placeholder, save) {
+  function noteBox(kind, title, ask, placeholder, save, main) {
     const lang = sheet.x.language, L = UI[lang];
     const area = el("textarea", { rows: "2", maxlength: "240", placeholder, "aria-label": title, lang });
-    const btn = el("button", { type: "submit", class: "primary small" }, L.takeawaySave);
+    const btn = el("button", { type: "submit", class: main ? "primary small" : "ghost" }, L.takeawaySave);
     const form = el("form", { class: "takeaway" }, area, btn);
     tail("✎", "takeaway-entry " + kind, el("p", { class: "lead", lang }, title), ask ? say(ask, "aside", lang) : null, form);
     form.addEventListener("submit", (e) => {
@@ -1130,7 +1133,8 @@
     noteBox("", L.takeawayTitle, ph(x.language).takeawayAsk, L.takeawayPh, (v) => {
       x.takeaway = v;
       addEvent({ k: "takeaway", text: v });
-    });
+      focusTail();
+    }, true);
   }
   /* После пропуска — «Что осталось непонятным?» (необязательно). */
   function unclearBox() {
@@ -1138,12 +1142,15 @@
     noteBox("unclear-entry", L.unclearTitle, null, L.unclearPh, (v) => {
       x.unclear = v;
       addEvent({ k: "unclear", text: v });
-    });
+      focusTail();
+    }, false);
   }
 
+  /* Одна главная кнопка: пока не сохранено «Что я понял», «Следующая задача» — второстепенная. */
   function nextBox() {
-    const L = UI[sheet.x.language];
-    const btn = el("button", { type: "button", class: "primary next-task" }, L.nextTask);
+    const x = sheet.x, L = UI[x.language];
+    const main = !(isSolved(x) && !x.takeaway);
+    const btn = el("button", { type: "button", class: (main ? "primary" : "ghost") + " next-task" }, L.nextTask);
     tail("", "next-entry", btn);
     btn.addEventListener("click", goNext);
   }
@@ -1177,7 +1184,7 @@
 
   function errorBox() {
     const lang = sheet.x.language, L = UI[lang];
-    const btn = el("button", { type: "button", class: "ghost" }, L.retryNet);
+    const btn = el("button", { type: "button", class: "primary small" }, L.retryNet);
     tail("!", "error", say(L.errNet, "say", lang), btn);
     btn.addEventListener("click", () => runAttempt());
   }
