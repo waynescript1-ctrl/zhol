@@ -15,7 +15,7 @@ body{color:var(--amber);font-family:"Cascadia Mono","Cascadia Code",Consolas,"De
   background:repeating-linear-gradient(0deg,rgba(0,0,0,.12) 0 2px,transparent 2px 4px)}
 #vig{position:fixed;inset:0;pointer-events:none;z-index:9;
   background:radial-gradient(ellipse at center,transparent 60%,rgba(0,0,0,.55) 100%)}
-#hud{display:flex;justify-content:space-between;gap:1em;color:var(--dim);letter-spacing:.12em;
+#hud{display:flex;justify-content:space-between;align-items:center;gap:1em;color:var(--dim);letter-spacing:.12em;
   font-size:.85em;margin-bottom:1em;text-transform:uppercase}
 #hudL{color:var(--amber);text-shadow:0 0 6px var(--glow)}
 #grid{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,38fr) minmax(0,62fr);gap:1.4em}
@@ -40,7 +40,7 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid v
 .secret input{flex:1;min-width:0}
 button{cursor:pointer;padding:.4em .7em}
 button:hover{border-color:var(--amber)}
-.mini{font-size:.95em;text-transform:none;letter-spacing:0;color:var(--dim)}
+.mini{font-size:max(13px,1em);text-transform:none;letter-spacing:0;color:var(--dim)}
 .go{font-size:1.2em;font-weight:700;padding:.5em;letter-spacing:.06em;text-shadow:0 0 6px var(--glow);
   border-color:var(--amber);margin-top:.2em}
 .go:disabled{opacity:.6;cursor:wait}
@@ -63,7 +63,28 @@ button:hover{border-color:var(--amber)}
 .cur{display:inline-block;width:.6em;height:1.05em;vertical-align:-.15em;margin-left:.1em;background:var(--amber);
   box-shadow:0 0 8px var(--glow)}
 .rest{visibility:hidden}
-@media (max-width:900px){body{overflow:auto}#screen{height:auto}#grid{grid-template-columns:1fr}}
+/* переключатель языка интерфейса: тот же порядок и подписи, что на главной (ҚАЗ / РУС) */
+#hudR{display:flex;align-items:center;gap:.8em;flex-wrap:wrap;justify-content:flex-end}
+.lang-switch{display:inline-flex}
+.lang-switch button{min-height:44px;min-width:3.4em;font-size:max(13px,.9em);letter-spacing:.08em;color:var(--dim);padding:.2em .6em}
+.lang-switch button+button{border-left:0}
+.lang-switch button[aria-pressed="true"]{color:var(--bg);background:var(--amber);border-color:var(--amber)}
+/* палец: всё нажимаемое не ниже 44 px, вспомогательный текст не мельче 13 px */
+button,select,input{min-height:44px}
+.note{font-size:max(13px,.72em)}
+@media (max-width:900px){body{overflow:auto}#screen{height:auto}#grid{grid-template-columns:1fr}
+  #term{min-height:60vh}}
+@media (max-width:600px){
+  #screen{padding:1.6em 1em 1.4em}
+  .br{width:1.1em;height:1.1em;border-width:2px}
+  .br.a,.br.b{top:.5em}.br.c,.br.d{bottom:.5em}.br.a,.br.c{left:.5em}.br.b,.br.d{right:.5em}
+  #hud{flex-direction:column;align-items:stretch;gap:.5em;letter-spacing:.08em}
+  #hudR{justify-content:space-between}
+  #hudInfo{font-size:max(13px,.85em)}
+  .two{grid-template-columns:1fr}
+  .panel{padding:.9em .8em}
+  .ex button{font-size:max(13px,.8em)}
+}
 @media (prefers-reduced-motion:reduce){
   *{transition:none!important;animation:none!important}
   #scan{display:none}

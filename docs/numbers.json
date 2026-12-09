@@ -21,8 +21,13 @@
   "kaggle_url": null,
   "release_quant": null,
   "tests_total": {
+<<<<<<< HEAD
     "raw": 2420,
     "text": "2420",
+=======
+    "raw": 2415,
+    "text": "2415",
+>>>>>>> worktree-agent-a21cb9e3b995508d5
     "source": {
       "command": "pytest --collect-only -q",
       "date": "2026-12-09"
@@ -189,12 +194,16 @@
     }
   },
   "beyond_items": {
-    "raw": 86,
-    "text": "86",
+    "raw": 51,
+    "text": "51",
     "source": {
       "file": "docs/BEYOND.md",
       "rule": "строки «N. » в начале",
+<<<<<<< HEAD
       "sha256": "99cb858cd6a419ba95cf9bbc5f868d74114e59fb0626d1bb2f72462267f9f431",
+=======
+      "sha256": "7528251e57ea076f1a19a2ab9b0e639e6a6a865d3da862333b42b1548171d956",
+>>>>>>> worktree-agent-a21cb9e3b995508d5
       "date": "2026-12-09"
     }
   },
@@ -234,7 +243,7 @@
     "source": {
       "file": "data/eval/unseen_courses.csv",
       "rule": "строки CSV без заголовка",
-      "sha256": "caf0c2deec679ab6e0e961c12201bbfb4b4d36f8910160fa6b207f9e71af9cbe",
+      "sha256": "3de3ac1bbd75682dc0dff840cb1af179775ffde6d5cb834084fe8fea34afeae0",
       "date": "2026-12-09"
     }
   }

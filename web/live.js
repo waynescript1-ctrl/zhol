@@ -22,7 +22,53 @@
      task: "H₃PO₄ құрамындағы O массалық үлесі қандай? Қосылыстың молярлық массасы 98 г/моль. Жауабын пайызбен, ондыққа дейін.",
      correct_answer: "65,3", student_answer: "16,3"}
   ];
-  var SUBJ = {math: "математика", physics: "физика", chemistry: "химия", informatics: "информатика"};
+  // тексты интерфейса; казахские термины — как на главной (web/phrases.js)
+  var T = {
+    ru: {
+      title: "Жол — живой разбор", hud: "ЖОЛ // ЖИВОЙ РАЗБОР", offline: "ОФЛАЙН",
+      inputAria: "Запись ученика", termAria: "Ответ репетитора", examples: "готовые примеры",
+      subject: "предмет", taskLang: "язык задачи", optRu: "ru · русский", task: "задача",
+      correct: "верный ответ", student: "ответ ученика", show: "показать", hide: "скрыть", run: "разобрать",
+      math: "математика", physics: "физика", chemistry: "химия", informatics: "информатика",
+      request: "запрос POST /tutor",
+      note: "Значки считает браузер: JSON разобран и поля на месте; верный ответ не встречается в тексте как отдельное значение; язык — по казахским буквам ә ғ қ ң ө ұ ү һ і.",
+      idleWide: "Выберите пример слева или впишите свою задачу и нажмите «разобрать».",
+      idleNarrow: "Выберите пример выше или впишите свою задачу и нажмите «разобрать».",
+      thinking: "> репетитор думает…",
+      backend: "бэкенд: ", noServer: "сервер: нет связи", pending: "сервер: …",
+      errNoAnswer: "Сервер не отвечает", errNoLink: "нет связи",
+      startHint: "Запустите сервис из папки проекта:", openHint: "и откройте http://localhost:8000/web/live.html",
+      notJson: "Ответ не похож на JSON нужного формата:",
+      bJsonOk: "JSON", bJsonBad: "JSON не разобран", bLeakOk: "утечки нет", bLeakBad: "в тексте есть верный ответ",
+      bLangOk: "язык ", bLangBad: function (want, seen) { return "язык: ждали " + want + ", вижу " + seen; }
+    },
+    kk: {
+      title: "Жол — тікелей талдау", hud: "ЖОЛ // ТІКЕЛЕЙ ТАЛДАУ", offline: "ОФЛАЙН",
+      inputAria: "Оқушының жазбасы", termAria: "Репетитордың жауабы", examples: "дайын мысалдар",
+      subject: "пән", taskLang: "есептің тілі", optRu: "ru · орысша", task: "есептің шарты",
+      correct: "дұрыс жауап", student: "оқушының жауабы", show: "көрсету", hide: "жасыру", run: "талдау",
+      math: "математика", physics: "физика", chemistry: "химия", informatics: "информатика",
+      request: "POST /tutor сұрауы",
+      note: "Белгілерді браузер тексереді: JSON оқылды және өрістер орнында; дұрыс жауап мәтінде жеке мән ретінде кездеспейді; тіл қазақ әріптері бойынша анықталады: ә ғ қ ң ө ұ ү һ і.",
+      idleWide: "Сол жақтан мысал таңдаңыз немесе өз есебіңізді жазып, «Талдау» батырмасын басыңыз.",
+      idleNarrow: "Жоғарыдан мысал таңдаңыз немесе өз есебіңізді жазып, «Талдау» батырмасын басыңыз.",
+      thinking: "> репетитор ойланып жатыр…",
+      backend: "бэкенд: ", noServer: "сервер: байланыс жоқ", pending: "сервер: …",
+      errNoAnswer: "Сервер жауап бермеді", errNoLink: "байланыс жоқ",
+      startHint: "Қызметті жоба қалтасынан іске қосыңыз:", openHint: "содан кейін http://localhost:8000/web/live.html ашыңыз",
+      notJson: "Жауап қажетті JSON форматына сәйкес емес:",
+      bJsonOk: "JSON", bJsonBad: "JSON оқылмады", bLeakOk: "жауап ашылмады", bLeakBad: "мәтінде дұрыс жауап бар",
+      bLangOk: "тіл ", bLangBad: function (want, seen) { return "тіл: " + want + " күтілді, " + seen + " шықты"; }
+    }
+  };
+  function storedUi() {
+    var q = new URLSearchParams(location.search).get("lang");
+    if (q === "kk" || q === "ru") return q;
+    try { return JSON.parse(localStorage.getItem("tutor.ui")) === "kk" ? "kk" : "ru"; } catch (e) { return "ru"; }
+  }
+  var ui = storedUi();
+  var narrow = window.matchMedia ? window.matchMedia("(max-width: 900px)") : {matches: false};
+  function t(k) { return T[ui][k]; }
   var HEAD = {
     ru: {diag: "в чём ошибка", steps: "подсказки", q: "проверь себя"},
     kk: {diag: "қате неде", steps: "кеңестер", q: "өзіңді тексер"}
@@ -36,6 +82,9 @@
   var $ = function (id) { return document.getElementById(id); };
   var out = $("out"), ms = $("ms"), form = $("form"), go = $("go");
   var run = 0;  // номер текущего запуска: новый запрос обрывает печать старого
+  var server = {state: "pending", name: ""};  // для подписи в шапке при смене языка
+  var shown = null;     // что сейчас в «терминале» без ответа модели: idle / offline / thinking
+  var lastBadges = null;
 
   function wait(t) { return new Promise(function (r) { setTimeout(r, still ? 0 : t); }); }
 
@@ -98,14 +147,75 @@
     node.classList.toggle("bad", !ok);
   }
 
-  function offline(msg) {
-    out.textContent = "";
-    out.append(el("p", "err", msg));
-    out.append(el("p", "wait", "Запустите сервис из папки проекта:"));
-    out.append(el("code", "", "make serve"));
-    out.append(el("p", "wait", "и откройте http://localhost:8000/web/live.html"));
-    $("backend").textContent = "сервер: нет связи";
+  function badges(b) {
+    lastBadges = b;
+    badge($("bJson"), b.jsonOk, b.jsonOk ? t("bJsonOk") : t("bJsonBad"));
+    badge($("bLeak"), !b.leak, b.leak ? t("bLeakBad") : t("bLeakOk"));
+    badge($("bLang"), b.seen === b.lang, b.seen === b.lang ? t("bLangOk") + b.lang : t("bLangBad")(b.lang, b.seen));
   }
+
+  function showServer() {
+    $("backend").textContent = server.state === "ok" ? t("backend") + server.name :
+      server.state === "off" ? t("noServer") : t("pending");
+  }
+
+  // подсказка «слева» верна только на широком экране; на узком колонки стоят друг под другом
+  function idle() {
+    shown = {kind: "idle"};
+    out.textContent = "";
+    var p = el("p", "idle");
+    p.append(el("span", "", narrow.matches ? t("idleNarrow") : t("idleWide")), el("span", "cur"));
+    out.append(p);
+  }
+
+  // detail: "" — без пояснения, true — «нет связи», строка — как есть (например, HTTP 500)
+  function offline(detail) {
+    shown = {kind: "offline", detail: detail};
+    out.textContent = "";
+    out.append(el("p", "err", t("errNoAnswer") + (detail ? " (" + (detail === true ? t("errNoLink") : detail) + ")." : ".")));
+    out.append(el("p", "wait", t("startHint")));
+    out.append(el("code", "", "make serve"));
+    out.append(el("p", "wait", t("openHint")));
+    server.state = "off";
+    showServer();
+  }
+
+  function thinking() {
+    shown = {kind: "thinking"};
+    out.textContent = "";
+    var w = el("p", "wait", t("thinking"));
+    w.append(el("span", "cur"));
+    out.append(w);
+  }
+
+  // язык интерфейса; язык ответа репетитора задаёт поле «язык задачи», от переключателя он не зависит
+  function applyUi() {
+    document.documentElement.lang = ui;
+    document.title = t("title");
+    document.querySelectorAll("[data-t]").forEach(function (n) { n.textContent = t(n.dataset.t); });
+    document.querySelectorAll("[data-t-aria]").forEach(function (n) { n.setAttribute("aria-label", t(n.dataset.tAria)); });
+    $("reveal").textContent = $("correct").type === "password" ? t("show") : t("hide");
+    document.querySelectorAll(".lang-switch button").forEach(function (b) {
+      b.setAttribute("aria-pressed", String(b.dataset.lang === ui));
+    });
+    Array.prototype.forEach.call($("examples").children, function (b) {
+      b.lastChild.textContent = t(b.dataset.subject);
+    });
+    showServer();
+    if (lastBadges) badges(lastBadges);
+    if (shown && shown.kind === "idle") idle();
+    else if (shown && shown.kind === "offline") offline(shown.detail);
+    else if (shown && shown.kind === "thinking") thinking();
+  }
+
+  document.querySelectorAll(".lang-switch button").forEach(function (b) {
+    b.addEventListener("click", function () {
+      ui = b.dataset.lang;
+      try { localStorage.setItem("tutor.ui", JSON.stringify(ui)); } catch (e) { /* приватный режим */ }
+      applyUi();
+    });
+  });
+  if (narrow.addEventListener) narrow.addEventListener("change", function () { if (shown && shown.kind === "idle") idle(); });
 
   function fill(ex) {
     $("subject").value = ex.subject;
@@ -123,8 +233,9 @@
     var b = el("button");
     b.type = "button";
     b.dataset.id = ex.id;
+    b.dataset.subject = ex.subject;
     b.setAttribute("aria-pressed", "false");
-    b.append(el("b", "", "id " + ex.id + " · " + ex.language), el("span", "", SUBJ[ex.subject]));
+    b.append(el("b", "", "id " + ex.id + " · " + ex.language), el("span", "", t(ex.subject)));
     b.title = ex.task;
     b.addEventListener("click", function () { fill(ex); ask(); });
     $("examples").append(b);
@@ -141,7 +252,7 @@
   $("reveal").addEventListener("click", function () {
     var inp = $("correct"), show = inp.type === "password";
     inp.type = show ? "text" : "password";
-    this.textContent = show ? "скрыть" : "показать";
+    this.textContent = show ? t("hide") : t("show");
     this.setAttribute("aria-pressed", String(show));
   });
 
@@ -160,10 +271,8 @@
     go.disabled = true;
     $("badges").hidden = true;
     $("note").hidden = true;
-    out.textContent = "";
-    var w = el("p", "wait", "> репетитор думает…");
-    w.append(el("span", "cur"));
-    out.append(w);
+    lastBadges = null;
+    thinking();
 
     var t0 = performance.now(), timing = true;
     (function tick() {
@@ -186,7 +295,7 @@
       if (id !== run) return;
       go.disabled = false;
       ms.textContent = "— мс";
-      offline("Сервер не отвечает (" + (err && err.message ? err.message : "нет связи") + ").");
+      offline(err && err.message ? err.message : true);
       return;
     }
     if (id !== run) return;
@@ -199,15 +308,14 @@
     var leak = leaked(all, row.correct_answer);
     var seen = KK.test(all) ? "kk" : (CYR.test(all) ? "ru" : "?");
 
-    badge($("bJson"), jsonOk, jsonOk ? "JSON" : "JSON не разобран");
-    badge($("bLeak"), !leak, leak ? "в тексте есть верный ответ" : "утечки нет");
-    badge($("bLang"), seen === lang, seen === lang ? "язык " + lang : "язык: ждали " + lang + ", вижу " + seen);
+    badges({jsonOk: jsonOk, leak: leak, seen: seen, lang: lang});
     $("badges").hidden = false;
     $("note").hidden = false;
 
+    shown = null;
     out.textContent = "";
     if (!jsonOk) {
-      out.append(el("p", "err", "Ответ не похож на JSON формата ТЗ:"));
+      out.append(el("p", "err", t("notJson")));
       out.append(el("code", "", String(raw).slice(0, 400)));
       go.disabled = false;
       return;
@@ -240,9 +348,14 @@
 
   // какой бэкенд отвечает — с сервера, как есть
   fetch(API + "/demo/info").then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); })
-    .then(function (info) { $("backend").textContent = "бэкенд: " + info.backend; })
-    .catch(function () { offline("Сервер не отвечает."); });
+    .then(function (info) { server = {state: "ok", name: info.backend}; showServer(); })
+    .catch(function () {
+      if (!run) offline("");  // разбор ещё не запускали — показать, как поднять сервис
+      else { server.state = "off"; showServer(); }
+    });
 
+  idle();
+  applyUi();
   var n = Number(new URLSearchParams(location.search).get("ex"));
   if (n >= 1 && n <= EXAMPLES.length) { fill(EXAMPLES[n - 1]); ask(); }
   else fill(EXAMPLES[0]);
