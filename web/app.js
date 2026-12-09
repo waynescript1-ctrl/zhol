@@ -136,7 +136,11 @@
 
   function startTask(req) {
     const now = Date.now();
-    if (!lesson.started) lesson.started = now;
+    if (!lesson.started) {
+      lesson.started = now;
+      // имя фиксируется в начале занятия: смена профиля потом не переписывает чужой итог
+      if (state.profile) lesson.student = { name: state.profile.name, group: state.profile.group || "", goal: state.profile.goal || "" };
+    }
     const prev = lesson.tasks.findIndex((y) => (req.sampleId ? y.sampleId === req.sampleId : y.task === req.task));
     lesson.tasks.push({
       sampleId: req.sampleId || null, subject: req.subject, language: req.language,
@@ -205,15 +209,25 @@
   const asNum = (s) => (/^[-−]?\d+(?:[.,]\d+)?$/.test(String(s).trim())
     ? parseFloat(String(s).trim().replace(",", ".").replace("−", "-")) : null);
 
-  /* Подряд идущие собственные ответы, отличающиеся ровно на 1: факт, а не оценка. */
+  /* Факт, а не оценка: не меньше трёх своих ответов подряд, каждый отличается от прошлого ровно на 1,
+     ни перед одним нет мысли ученика, все — десятичные числа (двоичные 11100110 → 11100111 не считаем). */
   function guessPairs(x) {
-    const own = ownAnswers(x).map((a) => a.text);
-    const out = [];
-    for (let i = 1; i < own.length; i++) {
-      const a = asNum(own[i - 1]), b = asNum(own[i]);
-      if (a !== null && b !== null && Math.abs(Math.abs(a - b) - 1) < 1e-9) out.push(`${own[i - 1]} → ${own[i]}`);
-    }
-    return out;
+    const runs = [];
+    let run = [], thought = false;
+    const close = () => { if (run.length >= 3) runs.push(run.map((a) => a.text).join(" → ")); run = []; };
+    x.log.forEach((e) => {
+      if (e.k === "thought") { thought = true; return; }
+      if (e.k !== "ans" || e.example) return;
+      const v = asNum(e.text);
+      const decimal = v !== null && !/^[01]{2,}$/.test(e.text.trim());
+      const prev = run.length ? asNum(run[run.length - 1].text) : null;
+      const step = decimal && prev !== null && Math.abs(Math.abs(v - prev) - 1) < 1e-9 && !e.thought && !thought;
+      if (!step) { close(); run = decimal ? [e] : []; }
+      else run.push(e);
+      thought = false;
+    });
+    close();
+    return runs;
   }
 
   function taskDetails(x) {
@@ -244,9 +258,10 @@
   function buildReport() {
     const tasks = lesson.tasks;
     const facts = [];
-    if (state.profile) {
-      facts.push([t("sumStudent"), state.profile.name + (state.profile.group ? `, ${state.profile.group}` : "")]);
-      if (state.profile.goal) facts.push([t("sumGoal"), state.profile.goal]);
+    const who = lesson.student || state.profile; // ученик, который начал это занятие
+    if (who) {
+      facts.push([t("sumStudent"), who.name + (who.group ? `, ${who.group}` : "")]);
+      if (who.goal) facts.push([t("sumGoal"), who.goal]);
     }
     if (tasks.length) {
       const end = Math.max(...tasks.map(lastActivity));
