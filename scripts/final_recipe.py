@@ -1,0 +1,198 @@
+"""Единый рецепт финальной модели: merge -> train_lora -> build_gguf.
+
+Один и тот же скрипт запускается и локально (`make final-recipe`), и в Kaggle-ноутбуке
+`kaggle/train.ipynb`. Все параметры рецепта — в словаре RECIPE ниже; больше нигде не дублируются.
+
+    python scripts/final_recipe.py all --llama-cpp llama.cpp --bin llama.cpp/build/bin
+    python scripts/final_recipe.py merge            # только сборка train-файла и его sha256
+    python scripts/final_recipe.py all --dry-run    # напечатать команды, ничего не запуская
+    python scripts/final_recipe.py report           # итоговая сводка (sha256, версии, коммит)
+
+Шаги: merge (data/train.csv + синтетика, если файл есть) -> train (LoRA + слияние в <work>/merged)
+-> gguf (f16 -> imatrix -> Q4_0 и Q8_0 в <work>/gguf; model-q4_0.gguf = model.gguf) -> report.
+Если файла синтетики нет, обучение идёт только на data/train.csv, и об этом печатается сообщение.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import shlex
+import subprocess
+import sys
+from importlib import metadata
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+
+RECIPE = {
+    "train_csv": "data/train.csv",
+    "synth_csv": "data/synth/synth_final.csv",
+    "synth_share": 0.3,
+    "epochs": 2,
+    "lr": 2e-4,
+    "bs": 4,
+    "grad_accum": 4,
+    "rank": 32,
+    "seed": 42,
+    "targets": "q_proj,k_proj,v_proj,o_proj,gate_proj,up_proj,down_proj",
+    "quant_types": "q4_0,q8_0",
+    "calib_n": 300,
+    "eval_csv": "data/check.csv",
+}
+
+
+def sha256(path: Path, normalize_eol: bool = False) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        if normalize_eol:
+            h.update(f.read().replace(b"\r\n", b"\n"))
+        else:
+            for chunk in iter(lambda: f.read(1 << 20), b""):
+                h.update(chunk)
+    return h.hexdigest()
+
+
+def commit_sha() -> str:
+    marker = ROOT / "SOURCE_COMMIT.txt"
+    if marker.exists():
+        return marker.read_text().split()[0]
+    try:
+        return subprocess.run(["git", "-C", str(ROOT), "rev-parse", "HEAD"], capture_output=True,
+                              text=True, check=True).stdout.strip()
+    except Exception:
+        return "unknown"
+
+
+def version(pkg: str) -> str:
+    try:
+        return metadata.version(pkg)
+    except metadata.PackageNotFoundError:
+        return "not installed"
+
+
+def run(cmd: list[str], dry: bool) -> None:
+    print("$", " ".join(shlex.quote(c) for c in cmd), flush=True)
+    if not dry:
+        subprocess.run(cmd, check=True, cwd=ROOT)
+
+
+def load_state(work: Path) -> dict:
+    p = work / "final_recipe.json"
+    return json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
+
+
+def save_state(work: Path, st: dict) -> None:
+    work.mkdir(parents=True, exist_ok=True)
+    (work / "final_recipe.json").write_text(json.dumps(st, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def train_file(a, st: dict) -> Path:
+    if "train_file" in st:
+        return Path(st["train_file"])
+    return a.work / "train_final.csv" if (ROOT / a.synth_csv).exists() else ROOT / a.train_csv
+
+
+def step_merge(a, r: dict, st: dict) -> None:
+    synth = ROOT / a.synth_csv
+    if synth.exists():
+        out = a.work / "train_final.csv"
+        a.work.mkdir(parents=True, exist_ok=True)
+        run([sys.executable, "data/synth/merge_train.py", "--train", a.train_csv, "--synth", a.synth_csv,
+             "--out", str(out), "--synth-share", str(r["synth_share"])], a.dry_run)
+        st["synth"] = "used"
+        st["synth_share"] = r["synth_share"]
+    else:
+        if a.require_synth:
+            raise SystemExit(f"нет {a.synth_csv}, а --require-synth задан")
+        print(f"ВНИМАНИЕ: {a.synth_csv} не найден — обучение ТОЛЬКО на {a.train_csv}, без синтетики.")
+        out = ROOT / a.train_csv
+        st["synth"] = "absent"
+        st["synth_share"] = 0
+    if not a.dry_run:
+        st["train_file"] = str(out)
+        st["train_sha256"] = sha256(out)
+        st["train_sha256_lf"] = sha256(out, normalize_eol=True)
+        print(f"train-файл: {out}\n  sha256      : {st['train_sha256']}\n  sha256 (LF) : {st['train_sha256_lf']}")
+
+
+def step_train(a, r: dict, st: dict) -> None:
+    cmd = [sys.executable, "train/train_lora.py", "--train", str(train_file(a, st)),
+           "--eval", a.eval_csv or r["eval_csv"], "--out", str(a.work / "merged"),
+           "--epochs", str(r["epochs"]), "--lr", str(r["lr"]), "--bs", str(r["bs"]),
+           "--grad-accum", str(r["grad_accum"]), "--rank", str(r["rank"]), "--seed", str(r["seed"]),
+           "--targets", r["targets"]]
+    run(cmd, a.dry_run)
+
+
+def step_gguf(a, r: dict, st: dict) -> None:
+    if not a.llama_cpp or not a.bin:
+        raise SystemExit("для gguf нужны --llama-cpp и --bin")
+    cmd = [sys.executable, "scripts/build_gguf.py", str(a.work / "merged"), "--out", str(a.work / "gguf"),
+           "--llama-cpp", str(a.llama_cpp), "--bin", str(a.bin), "--types", r["quant_types"],
+           "--calib-n", str(r["calib_n"]), "--seed", str(r["seed"]), "--threads", str(a.threads)]
+    run(cmd, a.dry_run)
+
+
+def step_report(a, r: dict, st: dict) -> None:
+    model = Path(a.model) if a.model else a.work / "gguf" / "model-q4_0.gguf"
+    st.update(commit=commit_sha(), torch=version("torch"), transformers=version("transformers"),
+              peft=version("peft"), recipe=r)
+    print("---- итог рецепта ----")
+    print("commit         :", st["commit"])
+    print("synth          :", st.get("synth", "?"), f"(доля {st.get('synth_share', '?')})")
+    print("train sha256   :", st.get("train_sha256", "?"))
+    print("train sha256 LF:", st.get("train_sha256_lf", "?"))
+    if model.exists():
+        st["model_sha256"] = sha256(model)
+        print("model.gguf     :", model, f"{model.stat().st_size} bytes")
+        print("model sha256   :", st["model_sha256"])
+    else:
+        print("model.gguf     : нет файла", model)
+    print("torch          :", st["torch"])
+    print("transformers   :", st["transformers"])
+    print("peft           :", st["peft"])
+    print("recipe         :", json.dumps(r))
+    print("Сравнение с локальной сборкой: sha256 train-файла (должен совпасть) и метрики бенча; "
+          "sha256 модели при другом GPU не совпадёт.")
+
+
+STEPS = {"merge": step_merge, "train": step_train, "gguf": step_gguf, "report": step_report}
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("step", choices=[*STEPS, "all"])
+    ap.add_argument("--work", type=Path, default=Path("build"), help="рабочая папка (merged, gguf, train_final.csv)")
+    ap.add_argument("--train-csv", default=RECIPE["train_csv"])
+    ap.add_argument("--synth-csv", default=RECIPE["synth_csv"])
+    ap.add_argument("--synth-share", type=float, default=RECIPE["synth_share"])
+    ap.add_argument("--eval-csv", default=None, help="набор для eval при обучении (по умолчанию data/check.csv)")
+    ap.add_argument("--epochs", type=float, default=None, help="только для smoke-проверки, не для финала")
+    ap.add_argument("--calib-n", type=int, default=None, help="только для smoke-проверки, не для финала")
+    ap.add_argument("--llama-cpp", type=Path, default=None)
+    ap.add_argument("--bin", type=Path, default=None)
+    ap.add_argument("--threads", type=int, default=4)
+    ap.add_argument("--model", default=None, help="путь к model.gguf для report (по умолчанию <work>/gguf/model-q4_0.gguf)")
+    ap.add_argument("--require-synth", action="store_true", help="ошибка, если файла синтетики нет")
+    ap.add_argument("--dry-run", action="store_true")
+    a = ap.parse_args(argv)
+    a.work = a.work if a.work.is_absolute() else ROOT / a.work
+
+    r = dict(RECIPE, synth_share=a.synth_share)
+    if a.epochs is not None:
+        r["epochs"] = a.epochs
+    if a.calib_n is not None:
+        r["calib_n"] = a.calib_n
+    st = load_state(a.work)
+    for s in (list(STEPS) if a.step == "all" else [a.step]):
+        print(f"==== шаг: {s} ====", flush=True)
+        STEPS[s](a, r, st)
+        if not a.dry_run:
+            save_state(a.work, st)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

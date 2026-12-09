@@ -33,6 +33,24 @@ LIMIT=10 make check-image   # отладка на 10 записях
 - [ ] `make check-image` прошёл полностью (без `LIMIT`), `BENCH_REPORT.md` из этого прогона закоммичен.
 - [ ] В форму отправлены: ссылка на репозиторий, ссылка на релиз с `model.gguf`, ссылка на Kaggle-ноутбук, файл `BENCH_REPORT.md`.
 
+## Финальная сборка: что совпадает бит-в-бит, что нет и почему
+
+Локально и в Kaggle-ноутбуке модель собирает один скрипт, `scripts/final_recipe.py`
+(`make final-recipe`; в ноутбуке — параметры `SYNTH_SHARE = 0.3`, `SYNTH_CSV`, `SOURCE`, `COMMIT`):
+merge `data/train.csv` с синтетикой (`merge_train.py --synth-share 0.3`) → `train_lora.py` → `build_gguf.py`
+(Q4_0 с imatrix = `model.gguf`, и Q8_0). В конце печатаются коммит, sha256 train-файла, sha256 `model.gguf`,
+версии torch, transformers и peft.
+
+- Совпадает бит-в-бит: train-файл после merge (при том же коммите, то есть тех же `train.csv` и
+  `synth_final.csv`), команды и аргументы, версия llama.cpp. Сверять по sha256 train-файла.
+- Не совпадает: sha256 `model.gguf` и точные веса. Причина: обучение на разных GPU (Kaggle T4 и локальный),
+  разные версии torch и CUDA, порядок операций с плавающей запятой; imatrix и квантование наследуют разницу.
+  Сверять по метрикам бенча на `data/check.csv`, а не по sha модели.
+- Если файла синтетики нет в коде, обучение идёт только на `data/train.csv`, скрипт пишет об этом
+  (`--require-synth` превращает это в ошибку; `train sha256` тогда равен sha256 `data/train.csv`).
+- Для проверки, что в релизе лежит именно собранная модель, как и прежде сверяется sha256 `models/model.gguf`
+  с файлом релиза и отчётом бенча.
+
 ## Автопроверка перед отправкой
 
 ```
