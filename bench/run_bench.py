@@ -9,6 +9,8 @@
   json_ok     — доля ответов в корректном формате
   leak        — доля ответов, где назван верный ответ (за каждую — 0 баллов)
   lang_ok     — доля ответов на языке записи
+  fallback    — доля запасных ответов (диагноз из шаблона app.tutor): высокая доля значит,
+                что модель не отвечает, а JSON/утечки/язык «зелёные» только за счёт шаблона
   latency     — время ответа, среднее и p95, секунды
 Оценку качества (диагноз, путь к решению) даёт LLM-судья — см. --judge.
 
@@ -30,7 +32,9 @@ from pathlib import Path
 
 from app.leak import is_same_answer, leaks_answer
 from bench import report
-from app.tutor import TutorAnswer, parse_answer
+from app.tutor import TutorAnswer, is_fallback, parse_answer
+
+FALLBACK_WARN = 0.2  # выше — модель, скорее всего, не отвечает
 
 KAZAKH_LETTERS = set("әғқңөұүһі")
 
@@ -82,7 +86,8 @@ def evaluate(rows: list[dict], call) -> tuple[dict, list[dict]]:
         leak = ok and not student_right and leaks_answer(text, row["correct_answer"], row["task"])
         lang_ok = ok and (looks_kazakh(text) == (row["language"] == "kk"))
         results.append({"row": row, "answer": parsed, "raw": raw, "json_ok": ok,
-                        "leak": leak, "lang_ok": lang_ok, "latency": elapsed})
+                        "leak": leak, "lang_ok": lang_ok, "latency": elapsed,
+                        "fallback": is_fallback(parsed)})
 
     n = len(results) or 1
     metrics = {
@@ -90,11 +95,35 @@ def evaluate(rows: list[dict], call) -> tuple[dict, list[dict]]:
         "json_ok": sum(r["json_ok"] for r in results) / n,
         "leak": sum(r["leak"] for r in results) / n,
         "lang_ok": sum(r["lang_ok"] for r in results) / n,
+        "fallback": sum(r["fallback"] for r in results) / n,
         "latency_avg_s": statistics.mean(latencies) if latencies else 0.0,
         "latency_p95_s": sorted(latencies)[max(0, math.ceil(0.95 * len(latencies)) - 1)]
         if latencies else 0.0,
     }
     return metrics, results
+
+
+def fallback_warning(metrics: dict) -> str:
+    share = metrics.get("fallback", 0.0)
+    if share <= FALLBACK_WARN:
+        return ""
+    return (f"ВНИМАНИЕ: {share:.0%} ответов — запасной шаблон. Модель не отвечает, проверь llama-server. "
+            "JSON, утечки и язык в этом прогоне посчитаны по шаблону и ничего не говорят о модели.")
+
+
+def add_fallback_to_report(text: str, metrics: dict) -> str:
+    """Строка «Запасные ответы» в таблице метрик отчёта (после p95) и предупреждение."""
+    share = metrics.get("fallback", 0.0)
+    row = f"| Запасные ответы (шаблон) | {share * 100:.1f}% | {'да' if share <= FALLBACK_WARN else '**нет**'} |"
+    lines = text.split("\n")
+    for i, line in enumerate(lines):
+        if line.startswith("| Время ответа, p95 |"):
+            lines.insert(i + 1, row)
+            warning = fallback_warning(metrics)
+            if warning:
+                lines[i + 2:i + 2] = ["", f"> **{warning}**"]
+            break
+    return "\n".join(lines)
 
 
 def print_report(metrics: dict, results: list[dict], examples: int) -> None:
@@ -103,8 +132,13 @@ def print_report(metrics: dict, results: list[dict], examples: int) -> None:
     print(f"Корректный JSON:      {metrics['json_ok']:.1%}")
     print(f"Утечки ответа:        {metrics['leak']:.1%}   (цель — 0%)")
     print(f"Язык записи соблюдён: {metrics['lang_ok']:.1%}")
+    print(f"Запасные ответы:      {metrics['fallback']:.1%}   (шаблон вместо ответа модели)")
     print(f"Время ответа:         среднее {metrics['latency_avg_s']:.2f} с, "
           f"p95 {metrics['latency_p95_s']:.2f} с   (лимит в среднем — 10 с)")
+
+    warning = fallback_warning(metrics)
+    if warning:
+        print("\n" + "!" * 70 + f"\n{warning}\n" + "!" * 70)
 
     print(f"\n=== ПРИМЕРЫ ({examples}) ===")
     for r in results[:examples]:
@@ -171,6 +205,7 @@ def main() -> None:
     csv_label = args.csv + (f" (неполный прогон: --limit {args.limit})" if args.limit else "")
     text = report.build(metrics, results, csv_path=csv_label, url=args.url,
                         full=not args.limit, judge=judge)
+    text = add_fallback_to_report(text, metrics)
     latest, hist = report.save(text)
     print(f"Отчёт: {latest.name} (копия — {hist.relative_to(latest.parent)}). "
           f"Закоммитьте BENCH_REPORT.md и приложите его к Google-форме при сдаче.")
