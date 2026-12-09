@@ -5,7 +5,7 @@
   var root = document.documentElement, btn = document.getElementById("themeBtn");
   if (!btn) return;
   var q = window.matchMedia("(prefers-color-scheme: dark)");
-  var LABEL = { ru: ["Тёмная тема", "Светлая тема"], kk: ["Қараңғы режим", "Жарық режим"] };
+  var LABEL = { ru: ["Тёмная тема", "Светлая тема"], kk: ["Қараңғы режим", "Ашық режим"] };
   function dark() { return (root.dataset.theme || (q.matches ? "dark" : "light")) === "dark"; }
   function sync() {
     var l = LABEL[root.lang] || LABEL.ru, label = dark() ? l[1] : l[0];
