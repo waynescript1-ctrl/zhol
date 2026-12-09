@@ -123,7 +123,7 @@
     x.status = status;
     x.ended = Date.now();
     // задача закончена: верхнее поле снова открыто — пустое, старый ответ в нём не остаётся
-    if (status !== "interrupted") { $("studentAnswer").value = ""; state.exampleFilled = null; }
+    if (status !== "interrupted") { $("studentAnswer").value = ""; state.exampleFilled = null; resetTopConf(); }
     saveLesson();
     renderHistory();
   }
@@ -262,7 +262,8 @@
     const thoughts = [];
     x.log.forEach((e) => { if ((e.k === "ans" && e.thought) || e.k === "thought") thoughts.push(e.k === "ans" ? e.thought : e.text); });
     const replies = x.log.filter((e) => e.k === "reply").map((e) => e.text);
-    const answers = answersOf(x).map((a) => a.text + (a.example ? ` (${t("exampleTag")})` : ""));
+    const answers = answersOf(x).map((a) => a.text + (a.example ? ` (${t("exampleTag")})` : "")
+      + (!a.example && a.conf && t("conf") ? ` (${t("conf")[a.conf]})` : ""));
     const modes = [...new Set(res.map((r) => r.mode))];
     const hintNums = soc.length ? { opened: soc.reduce((a, c) => a + c.opened, 0), total: soc.reduce((a, c) => a + c.total, 0) } : null;
     return {
@@ -270,6 +271,10 @@
       time: fmtDur((isOpen(x) ? Date.now() : (x.ended || lastActivity(x))) - x.started),
     };
   }
+
+  /* Уверенные ошибки задачи: свой ответ с выбором «Уверен», оказавшийся неверным (web/confid.js). */
+  const sureWrongOf = (x) => (window.JolConf ? window.JolConf.sureWrong(window.JolConf.answersFromLog(x.log)) : 0);
+  const sureWrongAll = () => lesson.tasks.reduce((a, x) => a + sureWrongOf(x), 0);
 
   /* Только факты: что было, сколько раз, чем кончилось. Никаких процентов и оценок. */
   function buildReport() {
@@ -364,6 +369,7 @@
         n: i + 1, topic: topicLabel(x), subjectName: t("subjects")[x.subject] || x.subject,
         status: x.status, attempts: ownAnswers(x).length, hints: taskDetails(x).hintNums,
         takeaway: x.takeaway ? scrubAnswers(x.takeaway, secrets) : "", similarOf: x.similarOf || null,
+        confWrong: sureWrongOf(x),
       })),
     };
   }
@@ -388,6 +394,10 @@
     const stat = el("ul", { class: "status-row" });
     r.statuses.forEach(([label, n, st]) => stat.append(el("li", { class: "st-" + st }, el("b", null, String(n)), " ", label)));
     body.append(stat);
+    // одна спокойная строка — только если были уверенные ошибки
+    const sure = sureWrongAll();
+    if (sure) body.append(el("p", { class: "conf-line" }, el("b", null, t("confWrong")(sure)), " ",
+      el("span", { class: "conf-note" }, t("confWrongNote"))));
     const qr = window.JolQR && window.JolQR.card(rc); // итог в QR-коде (web/qr.js)
     if (qr) body.append(qr);
 
@@ -424,6 +434,8 @@
     const lines = [t("reportHead"), ""];
     r.facts.forEach(([k, v]) => lines.push(`${k}: ${v}`));
     r.statuses.forEach(([label, n]) => lines.push(`  · ${label}: ${n}`));
+    const sure = sureWrongAll();
+    if (sure) lines.push("", `${t("confWrong")(sure)}. ${t("confWrongNote")}`);
     const block = (title, items) => {
       lines.push("", `${title}:`);
       (items.length ? items : [t("sumNone")]).forEach((s) => lines.push(`  · ${s}`));
@@ -552,6 +564,12 @@
   });
   darkQuery.addEventListener("change", syncTheme);
 
+  /* «Насколько ты уверен?» под верхним полем ответа (web/confid.js): необязательно,
+     сбрасывается на новой задаче; на сервер не отправляется — только в журнал занятия. */
+  const topConf = window.JolConf ? window.JolConf.widget(state.ui) : null;
+  if (topConf) $("studentAnswer").after(topConf.node);
+  const resetTopConf = () => { if (topConf) topConf.reset(); };
+
   function applyUi() {
     document.documentElement.lang = state.ui;
     document.querySelectorAll("[data-i18n]").forEach((node) => {
@@ -566,6 +584,7 @@
       b.setAttribute("aria-pressed", String(b.dataset.lang === state.ui)));
     $("obGoal").placeholder = t("obGoalPh");
     $("studentAnswer").placeholder = answerPh();
+    if (topConf) topConf.setLang(state.ui);
     syncRandomNote();
     $("obSubmit").textContent = state.profile ? t("obUpdate") : t("obSave");
     $("profileChip").title = t("profileHint");
@@ -905,6 +924,7 @@
     const customShown = !!(sheet && !sheet.x.sampleId);
     ["sampleSelect", "studentAnswer", "exampleBtn", "randomBtn", "srcSample", "srcCustom", "cSubject", "cLang", "cTask", "cCorrect", "cCorrectShow"]
       .forEach((id) => { $(id).disabled = active || state.busy; });
+    if (topConf) topConf.disable(active || state.busy);
     // «пример ошибки» — только во вкладке «Из списка» (у задачи учителя нет «типичной ошибки» из набора),
     // только если ответ из набора действительно неверный и только пока задача не в работе
     const s = currentSample();
@@ -1339,10 +1359,12 @@
     const form = el("form", { class: "retry", novalidate: true }, input, btn);
     const err = fieldError(errId);
     const skip = el("button", { type: "button", class: "link" }, L.skipBtn);
+    // «Насколько ты уверен?» — новый выбор на каждую попытку (блок создаётся заново)
+    const conf = window.JolConf ? window.JolConf.widget(lang) : null;
     tail("✎", "retry-entry",
       p.retry ? el("p", { class: "lead", lang }, p.retry) : null,
       needThought ? el("p", { class: "aside need-thought-lead", lang }, L.thoughtNeed) : null,
-      thought, thoughtErr, form, err, el("div", { class: "quiet-links" }, skip));
+      thought, thoughtErr, form, err, conf ? conf.node : null, el("div", { class: "quiet-links" }, skip));
     const clearErr = (n, box) => { box.textContent = ""; n.removeAttribute("aria-invalid"); };
     input.addEventListener("input", () => clearErr(input, err));
     if (thought) thought.addEventListener("input", () => clearErr(thought, thoughtErr));
@@ -1355,7 +1377,7 @@
       if (thought && th.length < THOUGHT_MIN) { thoughtErr.textContent = L.thoughtShort; thought.setAttribute("aria-invalid", "true"); thought.focus(); return; }
       if (!v) { err.textContent = L.errFillAnswer; input.setAttribute("aria-invalid", "true"); input.focus(); return; }
       if (!hasDigit(v)) { err.textContent = L.errNumber; input.setAttribute("aria-invalid", "true"); input.focus(); return; }
-      submitAnswer({ k: "ans", text: v, thought: th || undefined });
+      submitAnswer({ k: "ans", text: v, thought: th || undefined, conf: (conf && conf.value) || undefined });
     });
     skip.addEventListener("click", () => {
       if (state.busy || !isOpen(x)) return;
@@ -1564,6 +1586,7 @@
       finish(sheet.x, "interrupted");
       clearSheet();
       $("studentAnswer").value = "";
+      resetTopConf();
       state.exampleFilled = null;
       (state.source === "sample" ? $("studentAnswer") : $("cTask")).focus();
       return;
@@ -1595,7 +1618,10 @@
     openSheet(x);
     $("page").scrollTop = 0;
     if (isPhone()) scrollTo($("page"), "start");
-    submitAnswer(example ? { k: "ans", text: req.student, example: true } : { k: "ans", text: req.student });
+    const conf = !example && topConf ? topConf.value : null;
+    resetTopConf(); // выбор — для этой попытки; у следующей задачи начинаем без него
+    submitAnswer(example ? { k: "ans", text: req.student, example: true }
+      : Object.assign({ k: "ans", text: req.student }, conf ? { conf } : {}));
   });
 
   /* ------------------------------------------------------------ старт */

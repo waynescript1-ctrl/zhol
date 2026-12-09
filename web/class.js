@@ -45,8 +45,9 @@
       tasks: e.tasks.filter((x) => x && typeof x === "object").map((x) => ({
         subject: str(x.subject), topic: str(x.topic), language: str(x.language), task: str(x.task),
         status: STATUSES.includes(x.status) ? x.status : "interrupted",
+        // уверенность попытки (c, w — web/confid.js) необязательна: старые записи — просто {t, ex}
         answers: (Array.isArray(x.answers) ? x.answers : []).filter((a) => a && typeof a === "object")
-          .map((a) => ({ t: str(a.t), ex: !!a.ex })),
+          .map((a) => (window.JolConf ? window.JolConf.cleanAnswer(a) : { t: str(a.t), ex: !!a.ex })),
         takeaway: str(x.takeaway).trim(), unclear: str(x.unclear).trim(),
       })),
     };
@@ -96,7 +97,8 @@
     const entry = clean({
       student: who, started: lesson.started || lesson.tasks[0].started || ended, ended, draft: !!draft,
       tasks: lesson.tasks.map((x) => Object.assign({}, x, {
-        answers: (x.log || []).filter((e) => e.k === "ans").map((e) => ({ t: e.text, ex: !!e.example })),
+        answers: window.JolConf ? window.JolConf.answersFromLog(x.log)
+          : (x.log || []).filter((e) => e.k === "ans").map((e) => ({ t: e.text, ex: !!e.example })),
       })),
     });
     if (!entry) return;
@@ -149,7 +151,9 @@
     const topic = !x.topic ? t("customTask") : (lang() === "kk" ? (window.TOPIC_KK || {})[x.topic] || x.topic : x.topic);
     return subj ? `${subj}: ${topic}` : topic;
   }
-  const answersText = (x) => x.answers.map((a) => a.t + (a.ex ? ` (${t("exampleTag")})` : "")).join(" → ");
+  const answersText = (x) => x.answers.map((a) => a.t + (a.ex ? ` (${t("exampleTag")})` : "")
+    + (a.c && t("conf") ? ` (${t("conf")[a.c]})` : "")).join(" → ");
+  const sureWrongIn = (tasks) => (window.JolConf ? tasks.reduce((n, x) => n + window.JolConf.sureWrong(x.answers), 0) : 0);
   const countSt = (tasks, st) => tasks.filter((x) => x.status === st).length;
 
   function summarize(entries) {
@@ -262,6 +266,8 @@
     fact(t("classStudents"), String(s.students));
     if (entries.length !== s.students) fact(t("classSessions"), String(entries.length));
     fact(t("classTasks"), String(s.tasks.length));
+    const sure = sureWrongIn(s.tasks); // только если ученики отмечали уверенность
+    if (sure) fact(t("classConfWrong"), String(sure));
     fact(t("classPeriod"), fmtSpan(s.from, s.to));
     body.append(dl);
 
@@ -352,6 +358,8 @@
     lines.push(`${t("classStudents")}: ${s.students}`);
     if (entries.length !== s.students) lines.push(`${t("classSessions")}: ${entries.length}`);
     lines.push(`${t("classTasks")}: ${s.tasks.length}`);
+    const sure = sureWrongIn(s.tasks);
+    if (sure) lines.push(`${t("classConfWrong")}: ${sure}`);
     lines.push(`${t("classPeriod")}: ${fmtSpan(s.from, s.to)}`);
     s.cols.forEach((st) => lines.push(`  · ${t("status")[st]}: ${countSt(s.tasks, st)}`));
     lines.push("", `${t("classHard")}:`);

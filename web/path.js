@@ -19,7 +19,7 @@
     return n;
   }
 
-  /* rc — данные итога из app.js: { ui, tasks: [{ n, topic, subjectName, status, attempts, hints, similarOf }] } */
+  /* rc — данные итога из app.js: { ui, tasks: [{ n, topic, subjectName, status, attempts, hints, similarOf, confWrong }] } */
   function render(rc) {
     const L = window.UI[rc.ui];
     const sec = el("section", "jpath");
@@ -37,8 +37,11 @@
       const text = el("span", "jp-text");
       text.setAttribute("aria-hidden", "true"); // диктор читает полную подсказку ниже — без повтора
       text.append(el("span", "jp-topic", `${x.n}. ${x.topic}`), el("span", "jp-att", L.pathAttempts(x.attempts)));
+      // была уверенная ошибка («Уверен», а ответ неверный, web/confid.js) — маленькая метка
+      if (x.confWrong && L.pathConfWrong) text.append(el("span", "jp-conf", L.pathConfWrong));
       li.append(text);
       const tip = [`${x.subjectName} · ${x.topic}`, L.status[x.status], L.pathAttempts(x.attempts)];
+      if (x.confWrong && L.pathConfWrong) tip.push(L.pathConfWrong);
       if (x.hints) tip.push(L.pathHints(x.hints.opened, x.hints.total));
       if (x.similarOf) tip.push(L.similarTag(x.similarOf));
       const t = el("span", "jp-tip", `${x.n}. ${tip.join(" · ")}`);
