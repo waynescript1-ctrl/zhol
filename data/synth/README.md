@@ -81,3 +81,38 @@ python data/synth/check_pipeline.py
 28 верных ответов с диагнозом-формулой без объяснения («Верно: V = nRT/p.»),
 2 с числом ответа в тексте. Доля русских слов-маркеров в казахских эталонах:
 медиана 0 %, 95-й перцентиль 2,8 %, максимум 6,3 % — порог 8 % их не задевает.
+
+## Аудит принятых строк (`audit_synth.py`)
+
+Построчные фильтры `gen_refs.py` строка уже прошла; аудит ищет дефекты, найденные ручным
+чтением 60 строк (30 ru, 30 kk, `seed 42`), которые можно измерить кодом. Каждый детектор
+прогоняется и по эталонам `train.csv`: если он срабатывает там чаще 3 % в любом языке, он
+считается ложным и в чистку не входит (сейчас все серьёзные детекторы на эталоне — 0).
+
+```bash
+python data/synth/audit_synth.py                                  # отчёт: synth_train.csv против train.csv
+python data/synth/audit_synth.py --synth data/synth/synth_final.csv \
+       --write-clean data/synth/synth_clean.csv --json audit.json # плюс набор без серьёзных дефектов
+```
+
+Входной файл только читается; `--write-clean` не перезаписывает `synth_final.csv`,
+`synth_train.csv`, `synth_rejected.csv`, `train.csv`.
+
+Серьёзные (строка уходит из чистого набора): `kk_foreign` (русское слово в kk-поле по исходному
+тексту: «Сложный пайыз формуласын қолдан»), `lang_fail` (`app.tutor.language_ok`), `register`
+(ru «Найдите/Вычислите», kk «-ыңыз», все шаги отглагольным именем «табу/есептеу»), `fallback`
+(запасные шаблоны `app.tutor`), `step_computes` (шаг считает сам: «M = 2·12 + 6·1 = 30»),
+`diag_hedge` (диагноз перечисляет варианты ошибки: «…исходов или количество благоприятных»),
+`markup` (LaTeX в тексте). Только отчёт (на эталоне встречаются так же часто или чаще):
+`step_dup`, `check_multi`, `formula_only`, `bare_step`.
+
+Срез на 540 строках `synth_train.csv` (09.12): уходит 39 (7,2 %) — ru 9 из 263 (3,4 %),
+kk 30 из 277 (10,8 %); больше всего `diag_hedge` (ru 5, kk 16) и `register` (ru 2, kk 11).
+Ночной цикл берёт `synth_final.csv`; чистку подключает одна строка в `scripts/night_loop.sh`
+после строки «дистилляция готова» (до шага `merge`):
+
+```bash
+"${PY}" data/synth/audit_synth.py --synth "${SYNTH}" --write-clean "${NIGHT}/synth_clean.csv" > "${NIGHT}/audit.log" && SYNTH="${NIGHT}/synth_clean.csv"
+```
+
+Чистка идёт после балансировки ru/kk в `synth_final.csv`, поэтому kk теряет немного больше строк.
