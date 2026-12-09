@@ -1,0 +1,41 @@
+id,lang,subject,topic,source,score_a,score_b
+143,ru,math,логарифмическое уравнение и ОДЗ,holdout,0.0,13.5
+177,kk,math,формула Байеса,holdout,37.5,56.5
+181,ru,chemistry,pH слабой кислоты,holdout,0.0,0.0
+215,ru,math,логарифмическое уравнение и ОДЗ,holdout,0.0,36.5
+290,ru,math,формула Байеса,holdout,0.0,0.0
+441,kk,informatics,двоичный поиск,holdout,0.0,45.0
+495,ru,physics,закон радиоактивного распада,holdout,0.0,0.0
+568,kk,informatics,маска подсети,holdout,0.0,22.5
+645,ru,physics,закон радиоактивного распада,holdout,0.0,0.0
+737,kk,physics,"дальность полёта тела, брошенного под углом",holdout,0.0,0.0
+777,kk,chemistry,расчёт по недостатку,holdout,0.0,0.0
+814,kk,math,формула Байеса,holdout,16.0,0.0
+895,ru,physics,"дальность полёта тела, брошенного под углом",holdout,0.0,9.0
+903,kk,informatics,двоичный поиск,holdout,0.0,45.0
+906,ru,math,логарифмическое уравнение и ОДЗ,holdout,0.0,13.0
+949,ru,math,формула Байеса,holdout,18.0,0.0
+981,kk,math,формула Байеса,holdout,0.0,30.5
+1011,ru,informatics,маска подсети,holdout,0.0,45.0
+1120,kk,math,логарифмическое уравнение и ОДЗ,holdout,0.0,0.0
+1175,kk,math,формула Байеса,holdout,0.0,0.0
+1222,kk,informatics,маска подсети,holdout,0.0,0.0
+1278,kk,informatics,маска подсети,holdout,0.0,0.0
+1288,ru,chemistry,расчёт по недостатку,holdout,0.0,0.0
+1322,ru,chemistry,pH слабой кислоты,holdout,9.0,0.0
+1415,ru,chemistry,расчёт по недостатку,holdout,0.0,33.0
+1430,ru,informatics,маска подсети,holdout,0.0,41.5
+1434,kk,physics,"дальность полёта тела, брошенного под углом",holdout,0.0,0.0
+1461,kk,chemistry,pH слабой кислоты,holdout,0.0,0.0
+1510,kk,physics,"дальность полёта тела, брошенного под углом",holdout,0.0,0.0
+1517,ru,math,логарифмическое уравнение и ОДЗ,holdout,15.0,93.0
+1521,kk,informatics,двоичный поиск,holdout,0.0,0.0
+1585,ru,informatics,маска подсети,holdout,0.0,0.0
+1600,kk,chemistry,расчёт по недостатку,holdout,0.0,0.0
+1623,ru,chemistry,pH слабой кислоты,holdout,0.0,0.0
+1749,ru,informatics,двоичный поиск,holdout,0.0,0.0
+1752,kk,informatics,двоичный поиск,holdout,0.0,0.0
+1791,kk,chemistry,расчёт по недостатку,holdout,0.0,0.0
+1846,ru,informatics,двоичный поиск,holdout,0.0,0.0
+1852,kk,math,формула Байеса,holdout,68.5,0.0
+1989,ru,informatics,двоичный поиск,holdout,0.0,100.0

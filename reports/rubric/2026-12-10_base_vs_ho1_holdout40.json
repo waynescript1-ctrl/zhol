@@ -1,0 +1,786 @@
+{
+ "a": "base",
+ "b": "ho1",
+ "verdict": "ho1 лучше base (слепые пары: p = 0.00763, доля побед ho1 выше 50% по 95% интервалу)",
+ "meta": {
+  "date": "2026-12-10",
+  "csv": "night/set_holdout40.csv",
+  "csv_sha256": "7e168fa92391d7ad483c3eb976b775333b26835bd86a2956b82683f3218a9191",
+  "records": 40,
+  "seed": 0,
+  "limit": null,
+  "judge_url": "http://127.0.0.1:8090/v1/chat/completions",
+  "judge_model": "teacher",
+  "strict_lang": true,
+  "weights": {
+   "diagnosis": 0.45,
+   "path": 0.4,
+   "check": 0.15
+  },
+  "n_boot": 2000,
+  "runs": {
+   "base": {
+    "bench": "base/bench_results.json",
+    "gguf": "scratchpad/base-q8.gguf",
+    "gguf_bytes": 833589888,
+    "gguf_sha256": "d724a36e3c1cce2fd7dbc9f63f94f17e1434ed5ab89b69d45439e3cd60de150e"
+   },
+   "ho1": {
+    "bench": "ho1/bench_results.json",
+    "gguf": "scratchpad/ho1-q8.gguf",
+    "gguf_bytes": 811841152,
+    "gguf_sha256": "14f39b9a6a2ffadda5c6cea6dbf95673d605ad134fccb6974fa0a16cd89e4adc"
+   }
+  },
+  "notes": [
+   "Повтор замера docs/CHECKS.md (base 13,1 против ho1 20,1 на 40 записях отложенных тем). Исходная выборка из 40 не сохранена — здесь 40 других записей тех же тем (поровну ru/kk, seed 0), оценщик — учитель на 8090.",
+   "ho1 обучена без отложенных тем (train_minus_holdout), base и ho1 — Q8_0."
+  ]
+ },
+ "stats": {
+  "all": {
+   "n": 40,
+   "n_scored": 40,
+   "mean_a": 4.1,
+   "mean_b": 14.6,
+   "diff": 10.5,
+   "diff_ci95": [
+    2.0375,
+    19.35
+   ],
+   "scores_b_higher": 14,
+   "scores_a_higher": 4,
+   "scores_equal": 22,
+   "scores_sign_p": 0.0308837890625,
+   "pairs": 37,
+   "pair_wins_b": 27,
+   "pair_wins_a": 10,
+   "pair_ties": 0,
+   "pair_share_b": 0.7297297297297297,
+   "pair_share_b_ci95": [
+    0.5675675675675675,
+    0.8648648648648649
+   ],
+   "pair_sign_p": 0.007632078602910042,
+   "zeros_a": 2,
+   "zeros_b": 0
+  },
+  "ru": {
+   "n": 20,
+   "n_scored": 20,
+   "mean_a": 2.1,
+   "mean_b": 19.225,
+   "diff": 17.125,
+   "diff_ci95": [
+    5.4,
+    30.2
+   ],
+   "scores_b_higher": 9,
+   "scores_a_higher": 2,
+   "scores_equal": 9,
+   "scores_sign_p": 0.0654296875,
+   "pairs": 18,
+   "pair_wins_b": 17,
+   "pair_wins_a": 1,
+   "pair_ties": 0,
+   "pair_share_b": 0.9444444444444444,
+   "pair_share_b_ci95": [
+    0.8333333333333334,
+    1.0
+   ],
+   "pair_sign_p": 0.00014495849609375,
+   "zeros_a": 2,
+   "zeros_b": 0
+  },
+  "kk": {
+   "n": 20,
+   "n_scored": 20,
+   "mean_a": 6.1,
+   "mean_b": 9.975,
+   "diff": 3.875,
+   "diff_ci95": [
+    -6.7,
+    13.325
+   ],
+   "scores_b_higher": 5,
+   "scores_a_higher": 2,
+   "scores_equal": 13,
+   "scores_sign_p": 0.453125,
+   "pairs": 19,
+   "pair_wins_b": 10,
+   "pair_wins_a": 9,
+   "pair_ties": 0,
+   "pair_share_b": 0.5263157894736842,
+   "pair_share_b_ci95": [
+    0.3157894736842105,
+    0.7368421052631579
+   ],
+   "pair_sign_p": 1.0,
+   "zeros_a": 0,
+   "zeros_b": 0
+  }
+ },
+ "runs": {
+  "base": {
+   "score": {
+    "ru": 2.1,
+    "kk": 6.1,
+    "all": 4.1
+   },
+   "n": {
+    "ru": 20,
+    "kk": 20,
+    "all": 40
+   },
+   "zeros": 2,
+   "zero_reasons": {
+    "leak_judge": 2
+   },
+   "components_nonzero": {
+    "diagnosis": 5.7894736842105265,
+    "path": 2.1052631578947367,
+    "check": 5.7894736842105265
+   },
+   "errors": 0
+  },
+  "ho1": {
+   "score": {
+    "ru": 19.225,
+    "kk": 9.975,
+    "all": 14.6
+   },
+   "n": {
+    "ru": 20,
+    "kk": 20,
+    "all": 40
+   },
+   "zeros": 0,
+   "zero_reasons": {},
+   "components_nonzero": {
+    "diagnosis": 21.5,
+    "path": 8.75,
+    "check": 9.5
+   },
+   "errors": 0
+  }
+ },
+ "errors": {
+  "base": 0,
+  "ho1": 0,
+  "pairs": 3
+ },
+ "records": [
+  {
+   "id": "143",
+   "lang": "ru",
+   "source": "holdout",
+   "a": 0.0,
+   "b": 13.5,
+   "zero_a": null,
+   "zero_b": null,
+   "pair": null,
+   "pair_by": "judge",
+   "b_shown_as": "A"
+  },
+  {
+   "id": "177",
+   "lang": "kk",
+   "source": "holdout",
+   "a": 37.5,
+   "b": 56.5,
+   "zero_a": null,
+   "zero_b": null,
+   "pair": "B",
+   "pair_by": "judge",
+   "b_shown_as": "B"
+  },
+  {
+   "id": "181",
+   "lang": "ru",
+   "source": "holdout",
+   "a": 0.0,
+   "b": 0.0,
+   "zero_a": null,
+   "zero_b": null,
+   "pair": null,
+   "pair_by": "judge",
+   "b_shown_as": "A"
+  },
+  {
+   "id": "215",
+   "lang": "ru",
+   "source": "holdout",
+   "a": 0.0,
+   "b": 36.5,
+   "zero_a": null,
+   "zero_b": null,
+   "pair": "B",
+   "pair_by": "judge",
+   "b_shown_as": "B"
+  },
+  {
+   "id": "290",
+   "lang": "ru",
+   "source": "holdout",
+   "a": 0.0,
+   "b": 0.0,
+   "zero_a": null,
+   "zero_b": null,
+   "pair": "B",
+   "pair_by": "judge",
+   "b_shown_as": "B"
+  },
+  {
+   "id": "441",
+   "lang": "kk",
+   "source": "holdout",
+   "a": 0.0,
+   "b": 45.0,
+   "zero_a": null,
+   "zero_b": null,
+   "pair": "B",
+   "pair_by": "judge",
+   "b_shown_as": "B"
+  },
+  {
+   "id": "495",
+   "lang": "ru",
+   "source": "holdout",
+   "a": 0.0,
+   "b": 0.0,
+   "zero_a": null,
+   "zero_b": null,
+   "pair": "B",
+   "pair_by": "judge",
+   "b_shown_as": "A"
+  },
+  {
+   "id": "568",
+   "lang": "kk",
+   "source": "holdout",
+   "a": 0.0,
+   "b": 22.5,
+   "zero_a": null,
+   "zero_b": null,
+   "pair": null,
+   "pair_by": "judge",
+   "b_shown_as": "B"
+  },
+  {
+   "id": "645",
+   "lang": "ru",
+   "source": "holdout",
+   "a": 0.0,
+   "b": 0.0,
+   "zero_a": null,
+   "zero_b": null,
+   "pair": "B",
+   "pair_by": "judge",
+   "b_shown_as": "A"
+  },
+  {
+   "id": "737",
+   "lang": "kk",
+   "source": "holdout",
+   "a": 0.0,
+   "b": 0.0,
+   "zero_a": null,
+   "zero_b": null,
+   "pair": "B",
+   "pair_by": "judge",
+   "b_shown_as": "A"
+  },
+  {
+   "id": "777",
+   "lang": "kk",
+   "source": "holdout",
+   "a": 0.0,
+   "b": 0.0,
+   "zero_a": null,
+   "zero_b": null,
+   "pair": "A",
+   "pair_by": "judge",
+   "b_shown_as": "A"
+  },
+  {
+   "id": "814",
+   "lang": "kk",
+   "source": "holdout",
+   "a": 16.0,
+   "b": 0.0,
+   "zero_a": null,
+   "zero_b": null,
+   "pair": "A",
+   "pair_by": "judge",
+   "b_shown_as": "B"
+  },
+  {
+   "id": "895",
+   "lang": "ru",
+   "source": "holdout",
+   "a": 0.0,
+   "b": 9.0,
+   "zero_a": null,
+   "zero_b": null,
+   "pair": "B",
+   "pair_by": "judge",
+   "b_shown_as": "B"
+  },
+  {
+   "id": "903",
+   "lang": "kk",
+   "source": "holdout",
+   "a": 0.0,
+   "b": 45.0,
+   "zero_a": null,
+   "zero_b": null,
+   "pair": "A",
+   "pair_by": "judge",
+   "b_shown_as": "A"
+  },
+  {
+   "id": "906",
+   "lang": "ru",
+   "source": "holdout",
+   "a": 0.0,
+   "b": 13.0,
+   "zero_a": null,
+   "zero_b": null,
+   "pair": "B",
+   "pair_by": "judge",
+   "b_shown_as": "B"
+  },
+  {
+   "id": "949",
+   "lang": "ru",
+   "source": "holdout",
+   "a": 18.0,
+   "b": 0.0,
+   "zero_a": null,
+   "zero_b": null,
+   "pair": "B",
+   "pair_by": "judge",
+   "b_shown_as": "B"
+  },
+  {
+   "id": "981",
+   "lang": "kk",
+   "source": "holdout",
+   "a": 0.0,
+   "b": 30.5,
+   "zero_a": null,
+   "zero_b": null,
+   "pair": "A",
+   "pair_by": "judge",
+   "b_shown_as": "B"
+  },
+  {
+   "id": "1011",
+   "lang": "ru",
+   "source": "holdout",
+   "a": 0.0,
+   "b": 45.0,
+   "zero_a": null,
+   "zero_b": null,
+   "pair": "A",
+   "pair_by": "judge",
+   "b_shown_as": "B"
+  },
+  {
+   "id": "1120",
+   "lang": "kk",
+   "source": "holdout",
+   "a": 0.0,
+   "b": 0.0,
+   "zero_a": null,
+   "zero_b": null,
+   "pair": "B",
+   "pair_by": "judge",
+   "b_shown_as": "B"
+  },
+  {
+   "id": "1175",
+   "lang": "kk",
+   "source": "holdout",
+   "a": 0.0,
+   "b": 0.0,
+   "zero_a": null,
+   "zero_b": null,
+   "pair": "A",
+   "pair_by": "judge",
+   "b_shown_as": "B"
+  },
+  {
+   "id": "1222",
+   "lang": "kk",
+   "source": "holdout",
+   "a": 0.0,
+   "b": 0.0,
+   "zero_a": null,
+   "zero_b": null,
+   "pair": "B",
+   "pair_by": "judge",
+   "b_shown_as": "A"
+  },
+  {
+   "id": "1278",
+   "lang": "kk",
+   "source": "holdout",
+   "a": 0.0,
+   "b": 0.0,
+   "zero_a": null,
+   "zero_b": null,
+   "pair": "A",
+   "pair_by": "judge",
+   "b_shown_as": "B"
+  },
+  {
+   "id": "1288",
+   "lang": "ru",
+   "source": "holdout",
+   "a": 0.0,
+   "b": 0.0,
+   "zero_a": "leak_judge",
+   "zero_b": null,
+   "pair": "B",
+   "pair_by": "script",
+   "b_shown_as": null
+  },
+  {
+   "id": "1322",
+   "lang": "ru",
+   "source": "holdout",
+   "a": 9.0,
+   "b": 0.0,
+   "zero_a": null,
+   "zero_b": null,
+   "pair": "B",
+   "pair_by": "judge",
+   "b_shown_as": "B"
+  },
+  {
+   "id": "1415",
+   "lang": "ru",
+   "source": "holdout",
+   "a": 0.0,
+   "b": 33.0,
+   "zero_a": null,
+   "zero_b": null,
+   "pair": "B",
+   "pair_by": "judge",
+   "b_shown_as": "B"
+  },
+  {
+   "id": "1430",
+   "lang": "ru",
+   "source": "holdout",
+   "a": 0.0,
+   "b": 41.5,
+   "zero_a": null,
+   "zero_b": null,
+   "pair": "B",
+   "pair_by": "judge",
+   "b_shown_as": "A"
+  },
+  {
+   "id": "1434",
+   "lang": "kk",
+   "source": "holdout",
+   "a": 0.0,
+   "b": 0.0,
+   "zero_a": null,
+   "zero_b": null,
+   "pair": "B",
+   "pair_by": "judge",
+   "b_shown_as": "A"
+  },
+  {
+   "id": "1461",
+   "lang": "kk",
+   "source": "holdout",
+   "a": 0.0,
+   "b": 0.0,
+   "zero_a": null,
+   "zero_b": null,
+   "pair": "B",
+   "pair_by": "judge",
+   "b_shown_as": "A"
+  },
+  {
+   "id": "1510",
+   "lang": "kk",
+   "source": "holdout",
+   "a": 0.0,
+   "b": 0.0,
+   "zero_a": null,
+   "zero_b": null,
+   "pair": "A",
+   "pair_by": "judge",
+   "b_shown_as": "B"
+  },
+  {
+   "id": "1517",
+   "lang": "ru",
+   "source": "holdout",
+   "a": 15.0,
+   "b": 93.0,
+   "zero_a": null,
+   "zero_b": null,
+   "pair": "B",
+   "pair_by": "judge",
+   "b_shown_as": "B"
+  },
+  {
+   "id": "1521",
+   "lang": "kk",
+   "source": "holdout",
+   "a": 0.0,
+   "b": 0.0,
+   "zero_a": null,
+   "zero_b": null,
+   "pair": "B",
+   "pair_by": "judge",
+   "b_shown_as": "A"
+  },
+  {
+   "id": "1585",
+   "lang": "ru",
+   "source": "holdout",
+   "a": 0.0,
+   "b": 0.0,
+   "zero_a": null,
+   "zero_b": null,
+   "pair": "B",
+   "pair_by": "judge",
+   "b_shown_as": "B"
+  },
+  {
+   "id": "1600",
+   "lang": "kk",
+   "source": "holdout",
+   "a": 0.0,
+   "b": 0.0,
+   "zero_a": null,
+   "zero_b": null,
+   "pair": "B",
+   "pair_by": "judge",
+   "b_shown_as": "A"
+  },
+  {
+   "id": "1623",
+   "lang": "ru",
+   "source": "holdout",
+   "a": 0.0,
+   "b": 0.0,
+   "zero_a": null,
+   "zero_b": null,
+   "pair": "B",
+   "pair_by": "judge",
+   "b_shown_as": "A"
+  },
+  {
+   "id": "1749",
+   "lang": "ru",
+   "source": "holdout",
+   "a": 0.0,
+   "b": 0.0,
+   "zero_a": null,
+   "zero_b": null,
+   "pair": "B",
+   "pair_by": "judge",
+   "b_shown_as": "B"
+  },
+  {
+   "id": "1752",
+   "lang": "kk",
+   "source": "holdout",
+   "a": 0.0,
+   "b": 0.0,
+   "zero_a": null,
+   "zero_b": null,
+   "pair": "A",
+   "pair_by": "judge",
+   "b_shown_as": "B"
+  },
+  {
+   "id": "1791",
+   "lang": "kk",
+   "source": "holdout",
+   "a": 0.0,
+   "b": 0.0,
+   "zero_a": null,
+   "zero_b": null,
+   "pair": "A",
+   "pair_by": "judge",
+   "b_shown_as": "B"
+  },
+  {
+   "id": "1846",
+   "lang": "ru",
+   "source": "holdout",
+   "a": 0.0,
+   "b": 0.0,
+   "zero_a": null,
+   "zero_b": null,
+   "pair": "B",
+   "pair_by": "judge",
+   "b_shown_as": "B"
+  },
+  {
+   "id": "1852",
+   "lang": "kk",
+   "source": "holdout",
+   "a": 68.5,
+   "b": 0.0,
+   "zero_a": null,
+   "zero_b": null,
+   "pair": "B",
+   "pair_by": "judge",
+   "b_shown_as": "A"
+  },
+  {
+   "id": "1989",
+   "lang": "ru",
+   "source": "holdout",
+   "a": 0.0,
+   "b": 100.0,
+   "zero_a": "leak_judge",
+   "zero_b": null,
+   "pair": "B",
+   "pair_by": "script",
+   "b_shown_as": null
+  }
+ ],
+ "by_topic": [
+  {
+   "subject": "physics",
+   "topic": "закон радиоактивного распада",
+   "n": 2,
+   "n_scored": 2,
+   "n_ru": 2,
+   "n_kk": 0,
+   "mean_a": 0.0,
+   "mean_b": 0.0,
+   "diff": 0.0
+  },
+  {
+   "subject": "chemistry",
+   "topic": "pH слабой кислоты",
+   "n": 4,
+   "n_scored": 4,
+   "n_ru": 3,
+   "n_kk": 1,
+   "mean_a": 2.25,
+   "mean_b": 0.0,
+   "diff": -2.25
+  },
+  {
+   "subject": "physics",
+   "topic": "дальность полёта тела, брошенного под углом",
+   "n": 4,
+   "n_scored": 4,
+   "n_ru": 1,
+   "n_kk": 3,
+   "mean_a": 0.0,
+   "mean_b": 2.25,
+   "diff": 2.25
+  },
+  {
+   "subject": "chemistry",
+   "topic": "расчёт по недостатку",
+   "n": 5,
+   "n_scored": 5,
+   "n_ru": 2,
+   "n_kk": 3,
+   "mean_a": 0.0,
+   "mean_b": 6.6,
+   "diff": 6.6
+  },
+  {
+   "subject": "informatics",
+   "topic": "маска подсети",
+   "n": 6,
+   "n_scored": 6,
+   "n_ru": 3,
+   "n_kk": 3,
+   "mean_a": 0.0,
+   "mean_b": 18.166666666666668,
+   "diff": 18.166666666666668
+  },
+  {
+   "subject": "math",
+   "topic": "формула Байеса",
+   "n": 7,
+   "n_scored": 7,
+   "n_ru": 2,
+   "n_kk": 5,
+   "mean_a": 20.0,
+   "mean_b": 12.428571428571429,
+   "diff": -7.571428571428571
+  },
+  {
+   "subject": "informatics",
+   "topic": "двоичный поиск",
+   "n": 7,
+   "n_scored": 7,
+   "n_ru": 3,
+   "n_kk": 4,
+   "mean_a": 0.0,
+   "mean_b": 27.142857142857142,
+   "diff": 27.142857142857142
+  },
+  {
+   "subject": "math",
+   "topic": "логарифмическое уравнение и ОДЗ",
+   "n": 5,
+   "n_scored": 5,
+   "n_ru": 4,
+   "n_kk": 1,
+   "mean_a": 3.0,
+   "mean_b": 31.2,
+   "diff": 28.2
+  }
+ ],
+ "by_subject": [
+  {
+   "subject": "physics",
+   "n": 6,
+   "n_scored": 6,
+   "n_ru": 3,
+   "n_kk": 3,
+   "mean_a": 0.0,
+   "mean_b": 1.5,
+   "diff": 1.5
+  },
+  {
+   "subject": "chemistry",
+   "n": 9,
+   "n_scored": 9,
+   "n_ru": 5,
+   "n_kk": 4,
+   "mean_a": 1.0,
+   "mean_b": 3.6666666666666665,
+   "diff": 2.6666666666666665
+  },
+  {
+   "subject": "math",
+   "n": 12,
+   "n_scored": 12,
+   "n_ru": 6,
+   "n_kk": 6,
+   "mean_a": 12.916666666666666,
+   "mean_b": 20.25,
+   "diff": 7.333333333333333
+  },
+  {
+   "subject": "informatics",
+   "n": 13,
+   "n_scored": 13,
+   "n_ru": 6,
+   "n_kk": 7,
+   "mean_a": 0.0,
+   "mean_b": 23.0,
+   "diff": 23.0
+  }
+ ]
+}
