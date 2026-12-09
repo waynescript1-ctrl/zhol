@@ -36,7 +36,7 @@
       server_fix: 'Запустите сервер из папки проекта (make serve) и нажмите «Проверить ещё раз».',
 
       backend: 'Бэкенд разбора',
-      backend_rule: 'шаблоны (rule): разбор без модели',
+      backend_rule: 'Без модели: ответы по шаблонам',
       backend_llamacpp: 'модель через llama-server (llamacpp)',
       backend_hf: 'модель через transformers (hf)',
       backend_other: 'бэкенд: {name}',
@@ -107,7 +107,7 @@
       server_fix: 'Жоба қалтасында серверді іске қосыңыз (make serve) және «Қайта тексеру» батырмасын басыңыз.',
 
       backend: 'Талдау бэкенді',
-      backend_rule: 'үлгілер (rule): модельсіз талдау',
+      backend_rule: 'Модельсіз: жауаптар шаблон бойынша',
       backend_llamacpp: 'llama-server арқылы модель (llamacpp)',
       backend_hf: 'transformers арқылы модель (hf)',
       backend_other: 'бэкенд: {name}',
