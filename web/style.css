@@ -858,6 +858,19 @@ dialog::backdrop { background: rgba(10, 10, 11, .45); }
     -webkit-text-fill-color: transparent; color: var(--hero-ink);
   }
 }
+/* клавиша рядом с кнопкой «Проверить»: Enter действительно отправляет ответ (только где есть клавиатура) */
+@media screen and (hover: hover) and (pointer: fine) {
+  .retry .primary::after {
+    content: "Enter"; content: "Enter" / ""; margin-left: .55rem; padding: .05rem .35rem;
+    font: 500 .62rem/1.3 var(--mono); letter-spacing: .04em;
+    border: 1px solid currentColor; border-radius: 4px; opacity: .55;
+  }
+}
+/* левая панель как строки настроек: жирная подпись, под ней — серое пояснение */
+@media screen {
+  .task-panel .field > span, .task-panel .field > label { font-size: .78rem; font-weight: 600; color: var(--ink); }
+  .mode-switch small { color: var(--muted); }
+}
 @media screen and (forced-colors: active) {
   .hero-name, .lesson-head h2 { -webkit-text-fill-color: CanvasText; }
 }

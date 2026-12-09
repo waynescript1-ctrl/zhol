@@ -57,7 +57,7 @@ html dialog.zt-root:focus, html dialog.zt-root:focus-visible { outline: none; }
 .zt-mark {
   width: 1.5em; height: 1.5em; display: inline-grid; place-items: center; flex: none;
   font-family: var(--zt-serif); font-weight: 700; font-size: .95em;
-  background: var(--zt-ink); color: var(--zt-paper); border-radius: 8px; box-shadow: 3px 3px 0 var(--zt-pen);
+  background: var(--zt-ink); color: var(--zt-paper); border-radius: 8px; box-shadow: none;
 }
 .zt-meta { display: flex; align-items: center; flex-wrap: wrap; gap: .35em .8em; color: var(--zt-soft); }
 .zt-progress { color: var(--zt-ink); font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -180,7 +180,7 @@ html dialog.zt-root:focus, html dialog.zt-root:focus-visible { outline: none; }
   font-family: var(--zt-serif); font-weight: 700; line-height: 1;
   font-size: calc(var(--zt-fit) * clamp(44px, 7vw, 112px));
 }
-.zt-cover-title .zt-mark { box-shadow: 4px 4px 0 var(--zt-pen); border-radius: 10px; }
+.zt-cover-title .zt-mark { box-shadow: none; border-radius: 10px; }
 .zt-tag { display: flex; flex-direction: column; font-size: calc(var(--zt-fit) * clamp(19px, 2.5vw, 40px)); font-weight: 600; line-height: 1.25; }
 .zt-tag .ru { color: var(--zt-soft); font-weight: 500; }
 .zt-cover-lead { color: var(--zt-soft); font-size: calc(var(--zt-fit) * clamp(14px, 1.5vw, 24px)); }
@@ -220,11 +220,11 @@ html dialog.zt-root:focus, html dialog.zt-root:focus-visible { outline: none; }
   display: inline-flex; align-items: center; justify-content: center; gap: .45em;
   min-height: 40px; padding: .4em .9em; border-radius: 8px; cursor: pointer;
   font-family: var(--zt-sans); font-size: 1em; font-weight: 700; line-height: 1.2; text-transform: none;
-  border: 2px solid var(--zt-pen); background: var(--zt-paper); color: var(--zt-pen); box-shadow: none;
+  border: 1px solid var(--line-strong, #D4D4D8); background: transparent; color: var(--zt-ink); box-shadow: none;
 }
-.zt-root .zt-btn:hover { background: var(--zt-pen-tint); }
-.zt-root .zt-btn.primary { background: var(--zt-pen-dark); color: #fff; }
-.zt-root .zt-btn.primary:hover { background: var(--zt-pen-dark); border-color: var(--zt-pen-dark); }
+.zt-root .zt-btn:hover { background: var(--paper-3, #F4F4F5); }
+.zt-root .zt-btn.primary { background: var(--cta, #0A0A0B); border-color: transparent; color: var(--on-cta, #FFFFFF); }
+.zt-root .zt-btn.primary:hover { background: var(--cta-hover, #27272A); border-color: transparent; }
 .zt-root .zt-btn:disabled { opacity: .35; cursor: default; }
 .zt-root .zt-btn.zt-exit { border-color: var(--zt-line); color: var(--zt-soft); }
 .zt-root .zt-retry { font-size: 1em; }
