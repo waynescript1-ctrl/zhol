@@ -21,8 +21,8 @@
   "kaggle_url": null,
   "release_quant": null,
   "tests_total": {
-    "raw": 2354,
-    "text": "2354",
+    "raw": 2367,
+    "text": "2367",
     "source": {
       "command": "pytest --collect-only -q",
       "date": "2026-12-09"
