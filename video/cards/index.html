@@ -7,7 +7,7 @@
   ?lang=kk   — казахские подписи там, где они есть (data-kk)
   ?t=MS      — остановить кадр на моменте MS (для проверки)
   ?render=1  — без масштабирования и автопроигрывания (так снимает video/render.py)
-  Числа: window.NUMBERS (render.py подставляет docs/numbers.json); null → «[ЦИФРА]».
+  Числа: window.NUMBERS (render.py подставляет docs/numbers.json); пустое значение — блок с числом не показывается (data-need).
 -->
 <style>
 :root{--bg:#0c0b08;--amber:#e8d27a;--soft:#cfc08a;--dim:#8a7c46;--line:#5c5230;--glow:rgba(232,210,122,.55)}
@@ -71,7 +71,7 @@ h2{font-size:38px;margin:0 0 22px;font-weight:600;color:var(--amber);letter-spac
  <div id="hud"><span id="hudL">ЖОЛ // 01/16</span><span id="hudR">OFFLINE · CPU</span></div>
 
  <!-- 1 -->
- <section class="scene" data-dur="8000" data-foot="data/check.csv · id 2">
+ <section class="scene" data-dur="8000" data-foot="data/check.csv · id 47">
   <svg class="ico" width="250" height="200" viewBox="0 0 250 200" data-fx="draw" data-at="0" data-dur="1100">
    <rect pathLength="1" x="45" y="40" width="160" height="105" rx="6"/>
    <path pathLength="1" d="M20 160 H230 L215 178 H35 Z"/>
@@ -80,20 +80,20 @@ h2{font-size:38px;margin:0 0 22px;font-weight:600;color:var(--amber);letter-spac
    <path pathLength="1" d="M78 60 L172 132"/>
   </svg>
   <div style="height:40px"></div>
-  <h1 data-fx="type" data-at="900" data-cps="22" data-kk="Қате жасадың.">Ошибся.</h1>
+  <h1 data-fx="type" data-at="900" data-cps="22" data-kk="Қате жасадың.">Ответ неверный.</h1>
   <h1 data-fx="type" data-at="2200" data-cps="22" data-kk="Репетитор жоқ.">Репетитора нет.</h1>
   <h1 data-fx="type" data-at="3500" data-cps="22" data-kk="Интернет жоқ.">Интернета нет.</h1>
-  <p class="s d" data-fx="type" data-at="5000" data-cps="45">f′(2), f(x) = (5x − 1)^2   ответ ученика: 18</p>
+  <p class="s d" data-fx="type" data-at="5000" data-cps="45">log₀,₅(x − 1) &gt; −4   ответ ученика: (17; +∞)</p>
  </section>
 
  <!-- 2 -->
- <section class="scene" data-dur="8000" data-foot="README.md · JSON ответа · пример: data/check.csv · id 2">
+ <section class="scene" data-dur="8000" data-foot="README.md · JSON ответа · пример: data/check.csv · id 47">
   <h1 class="xl" data-fx="scr" data-at="0" data-dur="800">Не ответ, а путь</h1>
   <p class="t" data-fx="type" data-at="900" data-cps="30">ошибка → шаги → вопрос</p>
   <div class="box">
-   <p class="s" data-fx="type" data-at="2000" data-cps="70" data-hl="2000">"diagnosis": "Ты продифференцировал внешнюю степень, но не умножил на производную внутренней функции."</p>
-   <p class="s" data-fx="type" data-at="3900" data-cps="70" data-hl="3900">"hint_steps": ["Это сложная функция: внешняя — степень, внутренняя — линейная", …]</p>
-   <p class="s" data-fx="type" data-at="5500" data-cps="70" data-hl="5500">"check_question": "Чему равна производная (2x)² по твоей формуле и если сначала раскрыть скобки?"</p>
+   <p class="s" data-fx="type" data-at="2000" data-cps="70" data-hl="2000">"diagnosis": "Основание логарифма меньше 1, поэтому при переходе к аргументам знак неравенства меняется."</p>
+   <p class="s" data-fx="type" data-at="3900" data-cps="70" data-hl="3900">"hint_steps": ["При основании 0 &lt; a &lt; 1 логарифм убывает", …]</p>
+   <p class="s" data-fx="type" data-at="5500" data-cps="70" data-hl="5500">"check_question": "Что больше: log₀,₅ 2 или log₀,₅ 4?"</p>
   </div>
  </section>
 
@@ -105,10 +105,10 @@ h2{font-size:38px;margin:0 0 22px;font-weight:600;color:var(--amber);letter-spac
    <p class="s" data-fx="type" data-at="500" data-cps="55">log₂(x − 8) + log₂(x − 10) = 3</p>
    <p class="s d" data-fx="type" data-at="1300" data-cps="45">ответ ученика: 6; 12</p>
   </div>
-  <p class="s d"><span data-fx="type" data-at="2300" data-cps="40">&gt; репетитор думает… </span><b class="k" data-fx="num" data-key="latency_mean_ours" data-at="3000"></b><span class="d" data-fx="fade" data-at="3400"> с</span></p>
+  <p class="s d" data-need="latency_mean_ours"><span data-fx="type" data-at="2300" data-cps="40">&gt; репетитор думает… </span><b class="k" data-fx="num" data-key="latency_mean_ours" data-at="3000"></b><span class="d" data-fx="fade" data-at="3400"> с</span></p>
   <div class="box">
    <div class="lab" data-fx="fade" data-at="4200">в чём ошибка</div>
-   <p class="t" data-fx="type" data-at="4400" data-cps="40">Ты решил квадратное уравнение, но не проверил область допустимых значений: один из корней посторонний.</p>
+   <p class="t" data-fx="type" data-at="4400" data-cps="40">… один из корней посторонний.</p>
    <div class="lab" data-fx="fade" data-at="8200">подсказки</div>
    <p class="s" data-fx="type" data-at="8400" data-cps="45">1. Аргумент логарифма должен быть строго больше нуля</p>
    <p class="s" data-fx="type" data-at="10000" data-cps="45">2. Запиши ОДЗ: оба выражения x − 8 и x − 10 положительны</p>
@@ -143,14 +143,15 @@ h2{font-size:38px;margin:0 0 22px;font-weight:600;color:var(--amber);letter-spac
  </section>
 
  <!-- 5 -->
- <section class="scene" data-dur="10000" data-foot="эталонные подсказки: data/check.csv · id 56">
+ <section class="scene" data-dur="10000" data-foot="эталонные подсказки: data/check.csv · id 56 · web/confid.js">
   <h1 data-fx="scr" data-at="0" data-kk="Бір кеңес, бір қадам">Сократ: подсказка за подсказкой</h1>
   <p class="s d" data-fx="type" data-at="900" data-cps="60">Массовая доля Fe в Fe₂O₃ (M = 160 г/моль)? Ответ ученика: 35</p>
   <div class="box">
-   <p class="s" data-fx="type" data-at="2300" data-cps="45">[ Подсказка ]  Массовая доля: ω = n·Ar(элемента)/M(вещества)</p>
-   <p class="s" data-fx="type" data-at="4700" data-cps="45">[ Ещё подсказка ]  Посчитай, сколько атомов Fe в формуле Fe₂O₃</p>
-   <p class="s" data-fx="type" data-at="7100" data-cps="45">[ Ещё подсказка ]  Умножь атомную массу на число атомов и раздели на молярную массу</p>
+   <p class="s" data-fx="type" data-at="2000" data-cps="50">[ Подсказка ]  Массовая доля: ω = n·Ar(элемента)/M(вещества)</p>
+   <p class="s" data-fx="type" data-at="3900" data-cps="50">[ Ещё подсказка ]  Посчитай, сколько атомов Fe в формуле Fe₂O₃</p>
+   <p class="s" data-fx="type" data-at="5800" data-cps="50">[ Ещё подсказка ]  Умножь атомную массу на число атомов и раздели на молярную массу</p>
   </div>
+  <p class="s k" data-fx="type" data-at="7900" data-cps="55" data-kk="Қаншалықты сенімдісің? Сенімдімін · Меніңше · Болжаймын">Как ты оцениваешь свой ответ? Точно знаю · Думаю · Угадываю</p>
  </section>
 
  <!-- 6 -->
@@ -171,7 +172,7 @@ h2{font-size:38px;margin:0 0 22px;font-weight:600;color:var(--amber);letter-spac
    <p class="s" data-fx="type" data-at="5500" data-cps="40">10 м/с  =  «36 км/ч»</p>
    <p class="s k" data-fx="type" data-at="6700" data-cps="40">нашли → маскируем или отбрасываем шаг</p>
   </div>
-  <div class="pair"><span class="d" data-fx="type" data-at="8300" data-cps="40">утечек:</span><b class="v" data-fx="num" data-key="leak_rate_ours" data-at="9000"></b></div>
+  <div class="pair" data-need="leak_rate_ours"><span class="d" data-fx="type" data-at="8300" data-cps="40">утечек:</span><b class="v" data-fx="num" data-key="leak_rate_ours" data-at="9000"></b></div>
  </section>
 
  <!-- 7 -->
@@ -184,7 +185,7 @@ h2{font-size:38px;margin:0 0 22px;font-weight:600;color:var(--amber);letter-spac
    <div class="box" data-fx="fade" data-at="2400"><div class="lab">03</div><p class="s">запасной ответ</p></div>
   </div>
   <p class="t k glow" style="margin-top:34px" data-fx="type" data-at="3300" data-cps="35">всегда 200 и корректный JSON</p>
-  <div class="pair"><span class="d" data-fx="type" data-at="5000" data-cps="40">JSON:</span><b class="v" data-fx="num" data-key="json_ok_ours" data-at="5500"></b></div>
+  <div class="pair" data-need="json_ok_ours"><span class="d" data-fx="type" data-at="5000" data-cps="40">JSON:</span><b class="v" data-fx="num" data-key="json_ok_ours" data-at="5500"></b></div>
  </section>
 
  <!-- 8 -->
@@ -198,7 +199,7 @@ h2{font-size:38px;margin:0 0 22px;font-weight:600;color:var(--amber);letter-spac
    <h1 style="margin:0" data-fx="scr" data-at="200">Слабый ПК: 4 ядра, 8 ГБ</h1>
   </div>
   <p class="t" style="margin-top:30px" data-fx="type" data-at="1400" data-cps="35">квант Q4_0 + imatrix</p>
-  <div class="box">
+  <div class="box" data-need="tps_base tps_ours">
    <div class="lab" data-fx="fade" data-at="2800">ток/с · было → стало</div>
    <div class="big mid"><span data-fx="num" data-key="tps_base" data-at="3200"></span></div>
    <div class="big mid"><span class="d" data-fx="fade" data-at="4400">→ </span><span data-fx="num" data-key="tps_ours" data-at="5000"></span></div>
@@ -219,7 +220,7 @@ h2{font-size:38px;margin:0 0 22px;font-weight:600;color:var(--amber);letter-spac
  </section>
 
  <!-- 10 -->
- <section class="scene" data-dur="15000" data-foot="web/teacher.html · web/teacher.demo.csv">
+ <section class="scene" data-dur="15000" data-foot="web/teacher.html · web/teacher.js · docs/TEACHER.md">
   <div class="row">
    <svg class="ico" width="200" height="170" viewBox="0 0 200 170" data-fx="draw" data-at="0" data-dur="1200">
     <circle pathLength="1" cx="40" cy="38" r="15"/><path pathLength="1" d="M14 80 a26 22 0 0 1 52 0"/>
@@ -237,7 +238,8 @@ h2{font-size:38px;margin:0 0 22px;font-weight:600;color:var(--amber);letter-spac
    <p class="t" data-fx="type" data-at="6000" data-cps="40">&gt; карточка ученика: разбор каждой записи</p>
    <p class="t k glow" data-fx="type" data-at="8800" data-cps="40">&gt; верного ответа в карточке нет</p>
   </div>
-  <p class="s d" data-fx="type" data-at="11000" data-cps="45">пример класса: 5 учеников, 15 записей</p>
+  <p class="s" data-fx="type" data-at="10600" data-cps="45">&gt; план на 5 минут · пары взаимопомощи</p>
+  <p class="s" data-fx="type" data-at="12300" data-cps="45">&gt; журналы с нескольких ПК → один итог</p>
  </section>
 
  <!-- 11 -->
@@ -252,7 +254,7 @@ h2{font-size:38px;margin:0 0 22px;font-weight:600;color:var(--amber);letter-spac
  </section>
 
  <!-- 12 -->
- <section class="scene" data-dur="12000" data-foot="scripts/course.py · courses/electricity/ (168 задач: 84 ru + 84 kk)">
+ <section class="scene" data-dur="12000" data-foot="scripts/course.py · courses/electricity/">
   <div class="row">
    <svg class="ico" width="170" height="170" viewBox="0 0 170 170" data-fx="draw" data-at="0" data-dur="1100">
     <path pathLength="1" d="M85 14 L156 50 V122 L85 158 L14 122 V50 Z"/><path pathLength="1" d="M14 50 L85 86 L156 50"/>
@@ -293,12 +295,11 @@ h2{font-size:38px;margin:0 0 22px;font-weight:600;color:var(--amber);letter-spac
  </section>
 
  <!-- 14 -->
- <section class="scene" data-dur="8000" data-foot="tests/traps/ · 683 passed на коммите ccae37f">
+ <section class="scene" data-dur="8000" data-foot="tests/traps/ · docs/numbers.json: traps_total">
   <h1 data-fx="scr" data-at="0">Ловушки: плохой ответ, плохой запрос</h1>
   <p class="cmd" data-fx="type" data-at="900" data-cps="35">$ pytest tests/traps -q</p>
-  <p class="s" data-fx="type" data-at="2000" data-cps="60">................................ [100%]</p>
-  <p class="t k glow" data-fx="type" data-at="2800" data-cps="35">683 passed</p>
-  <div class="pair"><span class="d" data-fx="type" data-at="4200" data-cps="40">отложенные темы:</span><b class="v"><span data-fx="num" data-key="quality_holdout_base" data-at="4800"></span><span class="d" data-fx="fade" data-at="5300"> → </span><span data-fx="num" data-key="quality_holdout_ours" data-at="5600"></span></b></div>
+  <div class="pair" data-need="traps_total"><span class="d" data-fx="type" data-at="2000" data-cps="40">ловушек:</span><b class="v" data-fx="num" data-key="traps_total" data-at="2700"></b></div>
+  <div class="pair" data-need="quality_holdout_base quality_holdout_ours"><span class="d" data-fx="type" data-at="4200" data-cps="40">отложенные темы:</span><b class="v"><span data-fx="num" data-key="quality_holdout_base" data-at="4800"></span><span class="d" data-fx="fade" data-at="5300"> → </span><span data-fx="num" data-key="quality_holdout_ours" data-at="5600"></span></b></div>
  </section>
 
  <!-- 15 -->
@@ -312,11 +313,11 @@ h2{font-size:38px;margin:0 0 22px;font-weight:600;color:var(--amber);letter-spac
  <!-- 16 -->
  <section class="scene" data-dur="13000" data-foot="docs/numbers.json">
   <div data-fx="out" data-at="6600">
-   <h1 data-fx="scr" data-at="0">Было → стало</h1>
-   <div class="pair"><span class="d">утечки</span><b class="v"><span data-fx="num" data-key="leak_rate_base" data-at="600"></span> → <span data-fx="num" data-key="leak_rate_ours" data-at="1000"></span></b></div>
-   <div class="pair"><span class="d">JSON</span><b class="v"><span data-fx="num" data-key="json_ok_base" data-at="1500"></span> → <span data-fx="num" data-key="json_ok_ours" data-at="1900"></span></b></div>
-   <div class="pair"><span class="d">ток/с</span><b class="v"><span data-fx="num" data-key="tps_base" data-at="2400"></span> → <span data-fx="num" data-key="tps_ours" data-at="2800"></span></b></div>
-   <div class="pair"><span class="d">ответ, с</span><b class="v"><span data-fx="num" data-key="latency_mean_base" data-at="3300"></span> → <span data-fx="num" data-key="latency_mean_ours" data-at="3700"></span></b></div>
+   <h1 data-fx="scr" data-at="0" data-need-any="leak_rate_base leak_rate_ours json_ok_base json_ok_ours tps_base tps_ours latency_mean_base latency_mean_ours">Было → стало</h1>
+   <div class="pair" data-need="leak_rate_base leak_rate_ours"><span class="d">утечки</span><b class="v"><span data-fx="num" data-key="leak_rate_base" data-at="600"></span> → <span data-fx="num" data-key="leak_rate_ours" data-at="1000"></span></b></div>
+   <div class="pair" data-need="json_ok_base json_ok_ours"><span class="d">JSON</span><b class="v"><span data-fx="num" data-key="json_ok_base" data-at="1500"></span> → <span data-fx="num" data-key="json_ok_ours" data-at="1900"></span></b></div>
+   <div class="pair" data-need="tps_base tps_ours"><span class="d">ток/с</span><b class="v"><span data-fx="num" data-key="tps_base" data-at="2400"></span> → <span data-fx="num" data-key="tps_ours" data-at="2800"></span></b></div>
+   <div class="pair" data-need="latency_mean_base latency_mean_ours"><span class="d">ответ, с</span><b class="v"><span data-fx="num" data-key="latency_mean_base" data-at="3300"></span> → <span data-fx="num" data-key="latency_mean_ours" data-at="3700"></span></b></div>
   </div>
   <div data-fx="in" data-at="7000" style="position:absolute;inset:130px 96px 120px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center">
    <div style="position:relative;width:440px;height:330px">
@@ -330,7 +331,7 @@ h2{font-size:38px;margin:0 0 22px;font-weight:600;color:var(--amber);letter-spac
    </div>
    <h1 class="xl" style="margin:10px 0 6px" data-fx="scr" data-at="8800">Жол</h1>
    <p class="t" data-fx="type" data-at="9600" data-cps="30">не ответ, а путь</p>
-   <p class="cmd d"><span data-fx="type" data-at="10800" data-cps="30">$ make serve · </span><span data-fx="num" data-key="repo_url" data-at="11300" data-ph="[ССЫЛКА]"></span></p>
+   <p class="cmd d"><span data-fx="type" data-at="10800" data-cps="30">$ make serve</span><span data-need="repo_url"><span data-fx="fade" data-at="11200"> · </span><span data-fx="num" data-key="repo_url" data-at="11300"></span></span></p>
   </div>
  </section>
 
@@ -367,10 +368,22 @@ const foot = document.getElementById("foot");
 function rnd(a, b, c) { let h = (a * 73856093) ^ (b * 19349663) ^ (c * 83492791); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
 const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
 
-function numText(el) {
-  const v = NUMBERS[el.dataset.key];
-  return v === null || v === undefined || v === "" ? (el.dataset.ph || "[ЦИФРА]") : String(v);
+// значение из numbers.json: строка/число или {raw, text}; пустое → null
+function numVal(key) {
+  let v = NUMBERS[key];
+  if (v && typeof v === "object") v = v.text;
+  return v === null || v === undefined || v === "" ? null : String(v);
 }
+function numText(el) { return numVal(el.dataset.key) || ""; }
+// пустых чисел в кадре нет: блок с data-need="k1 k2" прячется, если нет хоть одного значения,
+// data-need-any — если нет ни одного; число без такого блока прячется само
+document.querySelectorAll("[data-need]").forEach(e => {
+  if (e.dataset.need.split(/\s+/).some(k => numVal(k) === null)) e.style.display = "none";
+});
+document.querySelectorAll("[data-need-any]").forEach(e => {
+  if (e.dataset.needAny.split(/\s+/).every(k => numVal(k) === null)) e.style.display = "none";
+});
+document.querySelectorAll("[data-key]").forEach(e => { if (numVal(e.dataset.key) === null) e.style.display = "none"; });
 
 // подготовка: запомнить текст каждого эффекта
 scenes.forEach((s, si) => s.querySelectorAll("[data-fx]").forEach((e, ei) => {

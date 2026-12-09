@@ -8,8 +8,9 @@ Playwright делает скриншот, ffmpeg собирает поток в 
     python video/render.py --lang kk          # казахские подписи → video/out/kk/
     python video/render.py --scenes 3 16      # только выбранные кадры
     python video/render.py --fps 30 --jobs 2
+    python video/render.py --out /private/tmp/claude-501/video/cards   # другой каталог
 
-Числа берутся из docs/numbers.json; пустые значения остаются меткой «[ЦИФРА]».
+Числа берутся из docs/numbers.json; блок с пустым значением в кадре не показывается.
 Нужны: playwright (python -m playwright install chromium) и ffmpeg в PATH.
 """
 from __future__ import annotations
@@ -95,10 +96,11 @@ def main() -> int:
     ap.add_argument("--scenes", type=int, nargs="*", help="номера кадров 1..16 (по умолчанию все)")
     ap.add_argument("--fps", type=int, default=24)
     ap.add_argument("--jobs", type=int, default=4)
+    ap.add_argument("--out", type=Path, help="каталог для клипов (по умолчанию video/out, для kk — video/out/kk)")
     ap.add_argument("--no-full", action="store_true", help="не склеивать full.mp4 и не делать sheet.jpg")
     a = ap.parse_args()
 
-    out_dir = ROOT / "video" / "out" / ("" if a.lang == "ru" else a.lang)
+    out_dir = (a.out.resolve() if a.out else ROOT / "video" / "out") / ("" if a.lang == "ru" else a.lang)
     out_dir.mkdir(parents=True, exist_ok=True)
     from playwright.sync_api import sync_playwright
     with sync_playwright() as pw:
@@ -109,12 +111,12 @@ def main() -> int:
     jobs = [(n, a.lang, a.fps, str(out_dir)) for n in scenes]
     with ProcessPoolExecutor(max_workers=max(1, a.jobs)) as ex:
         for path in ex.map(render_scene, jobs):
-            print("готово", Path(path).relative_to(ROOT))
+            print("готово", path)
     if not a.no_full and not a.scenes:
         clips = [out_dir / f"{n:02d}.mp4" for n in range(1, count + 1)]
         concat(clips, out_dir / "full.mp4")
         sheet(clips, out_dir / "sheet.jpg", out_dir / "frames")
-        print("готово", (out_dir / "full.mp4").relative_to(ROOT), (out_dir / "sheet.jpg").relative_to(ROOT))
+        print("готово", out_dir / "full.mp4", out_dir / "sheet.jpg")
     return 0
 
 
