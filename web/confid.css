@@ -7,8 +7,7 @@
 .conf-seg { display: flex; gap: 0; }
 .conf-seg button {
   flex: 1 1 0; min-width: 0; min-height: 44px; margin: 0; padding: .3rem .5rem;
-  font: inherit; font-size: .8rem; font-weight: 500; line-height: 1.2; white-space: nowrap;
-  overflow: hidden; text-overflow: ellipsis;
+  font: inherit; font-size: .8rem; font-weight: 500; line-height: 1.2; white-space: normal; overflow-wrap: break-word;
   color: var(--ink-soft, var(--strong, inherit)); background: var(--paper, var(--field, transparent));
   border: 1px solid var(--line); border-radius: 0; cursor: pointer; box-shadow: none;
 }
@@ -48,5 +47,8 @@
   .conf-ask { font-size: .75rem; line-height: 1.1; }
   .conf-seg button { min-height: 30px; padding: .15rem .5rem; }
 }
+
+/* проектор: шрифт крупнее, кнопки уже — подпись целиком (поля меньше, при нехватке места — перенос) */
+:root.projector .conf-seg button { padding-left: .25rem; padding-right: .25rem; font-size: .74rem; line-height: 1.15; }
 
 @media print { .conf { display: none; } }

@@ -68,3 +68,13 @@ def _last_font_size(name: str, selector: str) -> str:
 ])
 def test_small_labels_are_at_least_12px_on_every_width(name, selector, parent_px):
     assert _px(_last_font_size(name, selector), parent_px) >= 12
+
+
+def test_confidence_labels_wrap_instead_of_ellipsis():
+    """Кнопки уверенности (web/confid.css): подпись не обрезается многоточием, в проекторе — уже поля."""
+    css = _css("confid.css")
+    rules = dict((sel, body) for sel, body in _top_level_rules(css))
+    body = rules[".conf-seg button"]
+    assert "ellipsis" not in body and "nowrap" not in body
+    assert "white-space: normal" in body
+    assert ":root.projector .conf-seg button" in rules
