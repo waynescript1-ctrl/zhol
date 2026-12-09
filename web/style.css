@@ -300,13 +300,7 @@ input[type=text]:disabled, select:disabled, textarea:disabled { background: #F3F
   background: linear-gradient(var(--marker), var(--marker)) no-repeat 0 0 / 100% 100%;
 }
 
-/* штамп на полях: «✓ 3,1 с · офлайн» (разметку ставит flow) */
-.stamp {
-  display: inline-block; padding: .1rem .5rem; border: 2px solid var(--ok); border-radius: 4px;
-  color: var(--ok); background: rgba(255, 255, 255, .9);
-  font: 700 1rem var(--serif); line-height: 1.3; white-space: nowrap; font-variant-numeric: tabular-nums;
-  transform: rotate(-4deg);
-}
+/* штамп времени ответа — в flow.css */
 
 .check .body { padding: .55rem .9rem .7rem; background: var(--pen-tint); border-radius: 8px; }
 .check .model { font-style: italic; }

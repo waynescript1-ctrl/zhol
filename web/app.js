@@ -536,12 +536,11 @@
     }
   }
 
-  function fmtSec(ms) {
-    const s = (ms / 1000).toFixed(ms < 10000 ? 2 : 1);
-    return s.replace(".", ",") + " " + t("sec");
-  }
-  /* 3,1 с; меньше секунды — с сотыми (0,04 с), чтобы не писать «0,0 с». */
-  const fmtSec1 = (ms, lang) => (ms / 1000).toFixed(ms > 0 && ms < 1000 ? 2 : 1).replace(".", ",") + " " + UI[lang].sec;
+  /* Время везде одним форматом: 3,1 с; быстрее 0,05 с — «< 0,1 с» (а не «0,0 с»). */
+  const fmtSec1 = (ms, lang) => (ms < 50 ? "< 0,1" : (ms / 1000).toFixed(1).replace(".", ",")) + " " + UI[lang || state.ui].sec;
+  const fmtSec = (ms) => fmtSec1(ms);
+  /* Счётчик ожидания идёт с нуля: 0,0 с, 0,1 с, … */
+  const fmtTick = (ms, lang) => (ms / 1000).toFixed(1).replace(".", ",") + " " + UI[lang].sec;
 
   /* Технический блок (эндпоинты, бэкенд) — только с ?debug=1. */
   function renderMetrics() {
@@ -882,7 +881,9 @@
     sheet.turn = r;
     sheet.revealed = 0;
     sheet.replied = false;
-    let stamp = r.ms != null ? el("span", { class: "stamp", lang }, `✓ ${fmtSec1(r.ms, lang)} · ${L.offline}`) : null;
+    // зелёный штамп с «✓» — только у верного ответа; у разбора ошибки — синий, без галочки
+    let stamp = r.ms != null ? el("span", { class: "stamp" + (r.correct ? " ok" : ""), lang },
+      `${r.correct ? "✓ " : ""}${fmtSec1(r.ms, lang)} · ${L.offline}`) : null;
     if (!r.correct && sheet.ansNode) sheet.ansNode.classList.add("ans-wrong");
     const takeStamp = () => { const s = stamp; stamp = null; return s; };
     if (r.correct) {
@@ -1135,13 +1136,13 @@
     if (!on || !sheet) return;
     const lang = sheet.x.language, L = UI[lang];
     const t0 = performance.now();
-    const sec = el("span", { class: "think-sec" }, fmtSec1(0, lang));
+    const sec = el("span", { class: "think-sec" }, fmtTick(0, lang));
     dialog.append(el("div", { class: "entry waiting tail", id: "waiting", role: "status" },
       el("span", { class: "mark", "aria-hidden": "true" }),
       el("div", { class: "body" },
         el("span", { class: "dots", "aria-hidden": "true" }, el("i"), el("i"), el("i")),
         el("span", { class: "think", lang }, L.thinking, " ", sec))));
-    waitTimer = setInterval(() => { sec.textContent = fmtSec1(performance.now() - t0, lang); }, 100);
+    waitTimer = setInterval(() => { sec.textContent = fmtTick(performance.now() - t0, lang); }, 100);
   }
 
   function submitAnswer(ev) {
