@@ -158,7 +158,19 @@ CALQUES: dict[str, str] = {
     "скорость": "жылдамдық",   # 0, 17
     "если": "егер",            # 0, 33
     "только": "тек",           # 0, 85
+    # служебные русские слова внутри казахского текста (видели в ответах модели:
+    # «күш береді — это …», «өзгереді ли?»); смешение языков в поле = 0 за запись
+    "— это": "— бұл",
+    "это": "бұл",
+    "или": "немесе",
+    "чтобы": "үшін",
 }
+# русская частица «ли» перед «?» → казахская «ма/ме» по гармонии предыдущего слова
+_RU_LI = re.compile(r"([^\W\d_]+)\s+ли(?=\s*\?)")
+
+
+def _li(m: re.Match) -> str:
+    return m.group(1) + (" ме" if _harmony(m.group(1)) == "front" else " ма")
 
 
 def fix_calques(text: str) -> str:
@@ -199,7 +211,7 @@ def fix_scripts(text: str) -> str:
 def fix_kk_text(text: str) -> str:
     if not text:
         return text
-    return fix_calques(fix_number_suffixes(text))
+    return _RU_LI.sub(_li, fix_calques(fix_number_suffixes(text)))
 
 
 def fix_kk_answer(ans, row: dict):
