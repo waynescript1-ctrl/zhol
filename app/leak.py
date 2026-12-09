@@ -70,3 +70,23 @@ def leaks_answer(output_text: str, correct_answer: str, task: str = "") -> bool:
     if len(ans) < 2:
         return False
     return re.search(rf"(?<!\w){re.escape(ans)}(?!\w)", normalize(output_text)) is not None
+
+
+def mask_answer(output_text: str, correct_answer: str, task: str = "", mask: str = "…") -> str:
+    """Заменяет в тексте верный ответ (и его десятичное приближение) на многоточие."""
+    if not leaks_answer(output_text, correct_answer, task):
+        return output_text
+    correct_num = _as_number(correct_answer)
+    if correct_num is not None:
+        def repl(m: re.Match) -> str:
+            val = _as_number(m.group(0))
+            if val is None:
+                return m.group(0)
+            if val == correct_num or (correct_num.denominator != 1 and val.denominator != 1
+                                      and correct_num != 0
+                                      and abs(val - correct_num) / abs(correct_num) < Fraction(1, 200)):
+                return mask
+            return m.group(0)
+        return _NUM_RE.sub(repl, output_text.replace("−", "-"))
+    pattern = re.compile(rf"(?<!\w){re.escape(str(correct_answer).strip())}(?!\w)", re.I)
+    return pattern.sub(mask, output_text)

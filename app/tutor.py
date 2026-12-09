@@ -18,7 +18,7 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from app.leak import is_same_answer, leaks_answer
+from app.leak import is_same_answer, leaks_answer, mask_answer
 
 ROOT = Path(__file__).resolve().parent.parent
 SYSTEM_PROMPT = (ROOT / "prompts" / "system.txt").read_text(encoding="utf-8")
@@ -38,6 +38,16 @@ class TutorAnswer:
     def text(self) -> str:
         return " ".join([self.diagnosis, *self.hint_steps, self.check_question])
 
+
+ANSWER_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "diagnosis": {"type": "string"},
+        "hint_steps": {"type": "array", "items": {"type": "string"}, "minItems": 2, "maxItems": 4},
+        "check_question": {"type": "string"},
+    },
+    "required": ["diagnosis", "hint_steps", "check_question"],
+}
 
 # ---------------------------------------------------------------- промпт
 
@@ -106,15 +116,41 @@ def parse_answer(raw: str) -> TutorAnswer | None:
                        str(data.get("check_question", "")).strip())
 
 
+FALLBACK = {
+    "ru": {"diagnosis": "В одном из шагов решения есть ошибка: сравни свой ход решения с условием задачи.",
+           "hints": ["Перечитай условие и выпиши, что дано и что нужно найти",
+                     "Вспомни правило или формулу для этой темы и проверь, как ты её применил",
+                     "Пересчитай каждый шаг отдельно и сравни промежуточные результаты"],
+           "check": "Совпадёт ли результат, если решить задачу другим способом или проверить подстановкой?"},
+    "kk": {"diagnosis": "Шешудің бір қадамында қате бар: шешу жолыңды есептің шартымен салыстыр.",
+           "hints": ["Шартты қайта оқып, не берілгенін және нені табу керектігін жаз",
+                     "Осы тақырыптың ережесін немесе формуласын еске түсіріп, оны қалай қолданғаныңды тексер",
+                     "Әр қадамды жеке қайта есептеп, аралық нәтижелерді салыстыр"],
+           "check": "Есепті басқа тәсілмен шығарсаң немесе қойып тексерсең, нәтиже сәйкес келе ме?"},
+}
+
+
 def remove_leaks(ans: TutorAnswer, row: dict) -> TutorAnswer:
-    """Страховка: выкидываем подсказки, где модель всё-таки назвала ответ."""
+    """Страховка: маскируем верный ответ, если модель его всё-таки назвала,
+    и дополняем ответ до формата ТЗ (диагноз, 2–4 шага, вопрос)."""
+    lang = "kk" if row.get("language") == "kk" else "ru"
+    fb = FALLBACK[lang]
     if is_same_answer(row["student_answer"], row["correct_answer"]):
-        return ans
-    correct, task = row["correct_answer"], row["task"]
-    hints = [h for h in ans.hint_steps if not leaks_answer(h, correct, task)]
-    diagnosis = ans.diagnosis if not leaks_answer(ans.diagnosis, correct, task) else ""
-    check = ans.check_question if not leaks_answer(ans.check_question, correct, task) else ""
-    return TutorAnswer(diagnosis, hints, check)
+        hints = ans.hint_steps[:4]
+    else:
+        correct, task = row["correct_answer"], row["task"]
+        fix = lambda t: mask_answer(t, correct, task)  # noqa: E731
+        ans = TutorAnswer(fix(ans.diagnosis), [fix(h) for h in ans.hint_steps], fix(ans.check_question))
+        hints = [h for h in ans.hint_steps if not leaks_answer(h, correct, task)][:4]
+        if leaks_answer(ans.diagnosis, correct, task):
+            ans.diagnosis = ""
+        if leaks_answer(ans.check_question, correct, task):
+            ans.check_question = ""
+    for h in fb["hints"]:
+        if len(hints) >= 2:
+            break
+        hints.append(h)
+    return TutorAnswer(ans.diagnosis or fb["diagnosis"], hints, ans.check_question or fb["check"])
 
 
 # ---------------------------------------------------------------- бэкенды
@@ -186,9 +222,12 @@ class LlamaCppBackend:
         self.requests = requests
         self.url = os.getenv("LLAMA_URL", "http://127.0.0.1:8081") + "/v1/chat/completions"
         self.max_tokens = int(os.getenv("MAX_NEW_TOKENS", "256"))
+        self.timeout = float(os.getenv("LLAMA_TIMEOUT", "25"))
 
     def generate(self, row: dict, fewshot: list[dict]) -> str:
-        resp = self.requests.post(self.url, timeout=60, json={
+        resp = self.requests.post(self.url, timeout=self.timeout, json={
+            # грамматика llama.cpp: ответ всегда валидный JSON нужной формы
+            "response_format": {"type": "json_schema", "json_schema": {"schema": ANSWER_SCHEMA}},
             "messages": build_messages(row, fewshot),
             "temperature": 0, "max_tokens": self.max_tokens,
             # Qwen3.5 по умолчанию «думает» перед ответом; репетитору это не нужно
@@ -210,8 +249,13 @@ class Tutor:
 
     def answer(self, row: dict) -> tuple[TutorAnswer | None, str]:
         """Возвращает (разобранный ответ или None, сырой текст модели)."""
-        raw = self.backend.generate(row, self.fewshot)
+        try:
+            raw = self.backend.generate(row, self.fewshot)
+        except Exception as exc:  # таймаут или сбой llama-server
+            raw = f"backend error: {exc}"
         parsed = parse_answer(raw)
+        if parsed is None:
+            parsed = TutorAnswer("", [], "")
         if parsed is not None:
             parsed = remove_leaks(parsed, row)
         return parsed, raw
