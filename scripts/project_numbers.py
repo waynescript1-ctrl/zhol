@@ -101,7 +101,7 @@ def collect(args, root: Path) -> None:
 
 
 def _files(root: Path) -> list[Path]:
-    return [p for p in [root / "README.md", *sorted((root / "docs").glob("*.md"))] if p.exists()]
+    return [p for p in [root / "README.md", *sorted((root / "docs").glob("*.md")), *sorted((root / "docs" / "pitch").glob("*.md")), *sorted((root / "docs" / "pitch").glob("*.html"))] if p.exists()]
 
 
 def _texts(root: Path) -> dict:
