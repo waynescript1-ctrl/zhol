@@ -54,7 +54,7 @@
       no_courses: 'Учебных пакетов нет: добавь папку в courses/ (см. docs/COURSES.md).',
       offline: 'Сервер репетитора недоступен. Запусти сервис и обнови страницу.',
       failed: 'Не получилось: {msg}',
-      tasks_n: 'задач: {n}',
+      tasks_count: '{n} {w}',
       footer: 'Жол · тренажёр по учебным пакетам · работает без интернета',
       nav_back: '← К репетитору',
     },
@@ -106,7 +106,7 @@
       no_courses: 'Оқу пакеттері жоқ: courses/ ішіне бума қос (docs/COURSES.md файлын қара).',
       offline: 'Репетитор сервері қолжетімсіз. Сервисті іске қосып, бетті жаңарт.',
       failed: 'Болмады: {msg}',
-      tasks_n: '{n} есеп',
+      tasks_count: '{n} есеп',
       footer: 'Жол · оқу пакеттері бойынша жаттықтырғыш · интернетсіз жұмыс істейді',
       nav_back: '← Репетиторға',
     },
@@ -253,7 +253,7 @@
       const o = document.createElement('option');
       o.value = c.name;
       const n = (c.tasks_by_language && c.tasks_by_language[state.lang]) || 0;
-      o.textContent = (state.lang === 'kk' ? c.title_kk : c.title) + ' · ' + t('tasks_n', { n });
+      o.textContent = (state.lang === 'kk' ? c.title_kk : c.title) + ' · ' + t('tasks_count', { n, w: ruPlural(n, 'задача', 'задачи', 'задач') });
       sel.appendChild(o);
     }
     sel.value = state.course;
