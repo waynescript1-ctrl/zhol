@@ -187,7 +187,9 @@ _RU_LI = re.compile(r"([^\W\d_]+)\s+ли(?=\s*\?)")
 
 
 def _li(m: re.Match) -> str:
-    return m.group(1) + (" ме" if _harmony(m.group(1)) == "front" else " ма")
+    # вариант частицы по последнему звуку (жоқ па, бар ма, кең бе); не читается — ма/ме по гармонии
+    right = particle_for(m.group(1))
+    return m.group(1) + " " + (right or ("ме" if _harmony(m.group(1)) == "front" else "ма"))
 
 
 def fix_calques(text: str) -> str:
@@ -244,10 +246,118 @@ def _cmp(m: re.Match) -> str:
     return f"{m.group(2)}-{suffix} {word}"
 
 
+# ---------------------------------------------------------------- казахская фонетика для частиц
+KK_LETTERS = "а-яёәғқңөұүһі"
+_W = rf"[{KK_LETTERS}]"
+
+BACK_K = set("аоұыяё")
+FRONT_K = set("әеөүіэи")
+VOICELESS_K = set("кқпстфхцчшщ")
+NASAL_K = set("мнң")
+# после них сонорные/звонкие: л р й у ж з
+SONOR_MA = set("лрйу")
+ZH_Z = set("жз")
+DEVOICED = set("бвгд")  # в заимствованиях на конце читаются глухо: «клуб па», «секундқа»
+
+
+def harmony(word: str) -> str | None:
+    """'back'/'front' по последней гласной; 'у' после гласной — согласный. None — гласных нет."""
+    w = word.lower()
+    for i in range(len(w) - 1, -1, -1):
+        ch = w[i]
+        if ch == "ь" and i == len(w) - 1:
+            return None  # «моль», «диагональ»: в эталонах и так и так
+        if ch == "и":
+            return None  # и = ый/ій или заимствование (цифрды, кельвинге): не берёмся
+        if ch in BACK_K:
+            return "back"
+        if ch in FRONT_K:
+            return "front"
+        if ch == "у" and i < len(w) - 1 and (i == 0 or w[i - 1] not in "аеәоөұүыі"):
+            return "back"  # «секунд», «радиус»: у — гласная заимствования
+    return None
+
+
+# ---------------------------------------------------------------- вопросительная частица
+# Правило: после гласной, л р й у — ма/ме; после м н ң ж з — ба/бе; после глухих и б в г д —
+# па/пе; а/е по последней гласной слова. Слова с последней гласной «и» и на «ь» не трогаем.
+# Частица — отдельное слово перед «?» или «,». На kk-полях train.csv и check.csv правка
+# не меняет ни одного символа (tests/test_kk_checks.py).
+
+def particle_for(word: str) -> str | None:
+    """Правильная частица после слова или None, если слово не берёмся читать."""
+    w = word.lower()
+    if len(w) < 2 or not re.fullmatch(rf"{_W}+", w):
+        return None
+    h = harmony(w)
+    if h is None:
+        return None
+    last = w[-1]
+    if last in BACK_K | FRONT_K or last in SONOR_MA or last == "ю":
+        c = "м"
+    elif last in NASAL_K or last in ZH_Z:
+        c = "б"
+    elif last in VOICELESS_K or last in DEVOICED:
+        c = "п"
+    else:
+        return None  # ь, ъ, ё и прочее
+    return c + ("а" if h == "back" else "е")
+
+
+# частица — отдельное слово перед «?» или «,» (дальше «әлде …»); слово перед ней — из казахских букв
+_PARTICLE = re.compile(rf"(?<![\w-])({_W}{{2,}})(\s+)(ма|ме|ба|бе|па|пе)(?=\s*[?,])", re.I)
+
+
+def wrong_particles(text: str) -> list[tuple[str, str, str]]:
+    """[(слово, стоит, надо)] для всех неверных частиц."""
+    out = []
+    for m in _PARTICLE.finditer(str(text)):
+        right = particle_for(m.group(1))
+        if right and right != m.group(3).lower():
+            out.append((m.group(1), m.group(3), right))
+    return out
+
+
+def fix_particles(text: str) -> str:
+    def repl(m: re.Match) -> str:
+        right = particle_for(m.group(1))
+        if not right or right == m.group(3).lower():
+            return m.group(0)
+        if m.group(3)[0].isupper():
+            right = right.capitalize()
+        return m.group(1) + m.group(2) + right
+    return _PARTICLE.sub(repl, str(text)) if text else text
+
+
+
+# Неверные словоформы из ответов модели (замер reports/image_f1, разбор scripts/kk_review.py) ->
+# норма. Только пары, где неверная форма не встречается ни в одном kk-поле train.csv, check.csv и
+# data/synth, а норма встречается в эталонах; слово целиком. (неверная: 0, норма в kk-текстах)
+KK_FORMS: dict[str, str] = {
+    "яғені": "яғни",                   # 0, 44
+    "газның": "газдың",                # 0, 4
+    "концентрацияды": "концентрацияны",  # 0, 39
+    "периоді": "периоды",              # 0, 91
+    "санны": "санды",                  # 0, 33
+    "секундтен": "секундтан",          # 0, 1
+}
+# «Дұрыс: ты …» — русское «ты» сразу после «Дұрыс:» (в эталонах всегда «Дұрыс: сен …»)
+_DURYS_TY = re.compile(r"^(\s*Дұрыс:\s+)ты(?=\s)")
+
+
+def fix_forms(text: str) -> str:
+    text = _DURYS_TY.sub(r"\1сен", text)
+    for bad, good in KK_FORMS.items():
+        text = re.sub(rf"(?<![\w-]){bad}(?![\w-])", good, text)
+        text = re.sub(rf"(?<![\w-]){bad.capitalize()}(?![\w-])", good.capitalize(), text)
+    return text
+
+
 def fix_kk_text(text: str) -> str:
     if not text:
         return text
-    return _RU_LI.sub(_li, fix_calques(_RU_CMP.sub(_cmp, fix_number_suffixes(text))))
+    text = _RU_LI.sub(_li, fix_calques(_RU_CMP.sub(_cmp, fix_number_suffixes(text))))
+    return fix_particles(fix_forms(text))
 
 
 # Английские вставки (видели в ответах модели) -> термин или оборот, однозначный в любом
