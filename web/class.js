@@ -1,0 +1,379 @@
+/* Итог класса: журнал занятий, которые прошли на этом компьютере.
+   Урок в классе: ученики по очереди садятся за один компьютер. Когда ученик заканчивает
+   занятие («Новое занятие» или смена имени в профиле), app.js вызывает JolClass.save(lesson),
+   и итог его занятия записывается в localStorage (ключ tutor.class) — только на этом устройстве,
+   никуда не отправляется. Занятие без задач не записывается.
+   Экран «Итог класса» — для учителя: только счёт фактов (сколько задач, с каким исходом),
+   никаких оценок, процентов и долей.
+   Не путать с «Проверкой всего класса» (POST /class/check, docs/CLASS_MODE.md): там учитель
+   загружает таблицу ответов, здесь — живые занятия учеников. */
+(function () {
+  "use strict";
+
+  const KEY = "tutor.class";
+  const MAX_ENTRIES = 300;
+  // порядок статусов — как в «Итоге занятия»
+  const STATUSES = ["solvedFirst", "solvedNoHints", "solvedAfter", "solvedRepeat", "unsolved", "skipped", "interrupted"];
+  const ALWAYS = ["solvedFirst", "solvedAfter", "unsolved", "skipped"];
+  const HARD = ["solvedAfter", "unsolved"];
+
+  const $ = (id) => document.getElementById(id);
+  const lang = () => (document.documentElement.lang === "ru" ? "ru" : "kk");
+  const t = (key) => UI[lang()][key];
+
+  /* ------------------------------------------------------------ журнал */
+
+  function load() {
+    try {
+      const v = JSON.parse(localStorage.getItem(KEY) || "null");
+      return v && v.v === 1 && Array.isArray(v.entries) ? v : { v: 1, entries: [] };
+    } catch (e) { return { v: 1, entries: [] }; }
+  }
+  function store(j) {
+    try { localStorage.setItem(KEY, JSON.stringify(j)); return true; } catch (e) { return false; }
+  }
+
+  function lastAt(x) {
+    const e = x.log && x.log[x.log.length - 1];
+    return Math.max(x.started || 0, x.ended || 0, e && e.at ? e.at : 0);
+  }
+
+  /* Итог занятия → запись журнала. Берём только то, что было в занятии. */
+  function save(lesson) {
+    if (!lesson || !Array.isArray(lesson.tasks) || !lesson.tasks.length) return;
+    const who = lesson.student || {};
+    const entry = {
+      student: { name: String(who.name || "").trim(), group: String(who.group || "").trim() },
+      started: lesson.started || Date.now(),
+      ended: Math.max(...lesson.tasks.map(lastAt)),
+      tasks: lesson.tasks.map((x) => ({
+        subject: x.subject || "", topic: x.topic || "", language: x.language || "",
+        task: String(x.task || ""),
+        // незаконченная задача (ученик нажал «Новое занятие» посреди разбора) — «прервана»
+        status: STATUSES.includes(x.status) ? x.status : "interrupted",
+        answers: (x.log || []).filter((e) => e.k === "ans").map((e) => ({ t: String(e.text), ex: !!e.example })),
+        takeaway: x.takeaway || "", unclear: x.unclear || "",
+      })),
+    };
+    const j = load();
+    // то же занятие второй раз не записываем
+    j.entries = j.entries.filter((e) => !(e.started === entry.started && e.student.name === entry.student.name));
+    j.entries.push(entry);
+    j.entries.sort((a, b) => a.started - b.started);
+    j.entries = j.entries.slice(-MAX_ENTRIES);
+    store(j);
+    if (isOpen()) render();
+  }
+
+  /* ------------------------------------------------------------ счёт */
+
+  const pad = (n) => String(n).padStart(2, "0");
+  const fmtDate = (ts) => { const d = new Date(ts); return `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()}`; };
+  const fmtTime = (ts) => { const d = new Date(ts); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+  const fmtSpan = (a, b) => (fmtDate(a) === fmtDate(b)
+    ? `${fmtDate(a)}, ${fmtTime(a)}–${fmtTime(b)}` : `${fmtDate(a)} ${fmtTime(a)} – ${fmtDate(b)} ${fmtTime(b)}`);
+  const oneLine = (s) => String(s || "").replace(/\s+/g, " ").trim();
+  const shorten = (s, n) => (s.length > n ? s.slice(0, n - 1).trimEnd() + "…" : s);
+
+  const nameOf = (e) => e.student.name || t("classNoName");
+  const whoKey = (e) => (e.student.name.toLowerCase() + "|" + e.student.group.toLowerCase());
+  function topicOf(x) {
+    const subj = (t("subjects") || {})[x.subject] || x.subject || "";
+    const topic = !x.topic ? t("customTask") : (lang() === "kk" ? (window.TOPIC_KK || {})[x.topic] || x.topic : x.topic);
+    return subj ? `${subj}: ${topic}` : topic;
+  }
+  const answersText = (x) => x.answers.map((a) => a.t + (a.ex ? ` (${t("exampleTag")})` : "")).join(" → ");
+  const countSt = (tasks, st) => tasks.filter((x) => x.status === st).length;
+
+  function summarize(entries) {
+    const tasks = entries.flatMap((e) => e.tasks);
+    const students = new Set(entries.map(whoKey)).size;
+    const cols = STATUSES.filter((st) => ALWAYS.includes(st) || countSt(tasks, st) > 0);
+    // темы, где задачи решены после подсказок или не решены — просто счёт задач
+    const hard = new Map();
+    entries.forEach((e) => e.tasks.forEach((x) => {
+      if (!HARD.includes(x.status)) return;
+      const k = topicOf(x);
+      const h = hard.get(k) || { topic: k, n: 0, by: {}, who: new Set() };
+      h.n++;
+      h.by[x.status] = (h.by[x.status] || 0) + 1;
+      h.who.add(whoKey(e));
+      hard.set(k, h);
+    }));
+    const hardList = [...hard.values()].sort((a, b) => b.n - a.n || b.who.size - a.who.size || a.topic.localeCompare(b.topic));
+    const from = entries.length ? Math.min(...entries.map((e) => e.started)) : 0;
+    const to = entries.length ? Math.max(...entries.map((e) => e.ended || e.started)) : 0;
+    return { tasks, students, cols, hardList, from, to };
+  }
+
+  /* ------------------------------------------------------------ экран */
+
+  function el(tag, attrs, ...children) {
+    const node = document.createElement(tag);
+    if (attrs) for (const [k, v] of Object.entries(attrs)) {
+      if (v === null || v === undefined || v === false) continue;
+      if (k === "class") node.className = v;
+      else if (k.startsWith("on")) node.addEventListener(k.slice(2), v);
+      else node.setAttribute(k, v === true ? "" : v);
+    }
+    for (const c of children) {
+      if (c === null || c === undefined || c === "" || c === false) continue;
+      node.append(c instanceof Node ? c : document.createTextNode(String(c)));
+    }
+    return node;
+  }
+
+  const view = el("section", { class: "lesson class-view", id: "classView", hidden: true, "aria-labelledby": "classTitle" });
+  view.innerHTML = `
+    <div class="lesson-sheet class-sheet">
+      <div class="lesson-head">
+        <h2 id="classTitle" data-i18n="classTitle"></h2>
+        <div class="lesson-actions class-actions">
+          <button type="button" class="ghost" id="classBack"></button>
+          <button type="button" class="primary small" id="classCopy" data-i18n="copy"></button>
+          <button type="button" class="ghost" id="classPrint" data-i18n="print"></button>
+          <button type="button" class="ghost danger" id="classClear" data-i18n="classClear"></button>
+        </div>
+      </div>
+      <p class="lesson-lead" data-i18n="classLead"></p>
+      <p class="class-local" data-i18n="classLocal"></p>
+      <p class="copy-status" id="classStatus" role="status"></p>
+      <div id="classBody"></div>
+    </div>`;
+  ($("lessonView") || document.body.lastElementChild).after(view);
+
+  // кнопка рядом с «Итогом занятия» и ссылка в профиле
+  const lessonBtn = el("button", { type: "button", class: "ghost", id: "classOpenLesson", "data-i18n": "classBtn", onclick: open });
+  const newLesson = $("newLessonBtn");
+  if (newLesson) newLesson.before(lessonBtn);
+  const profileBtn = el("button", { type: "button", class: "link class-ob-link", id: "classOpenProfile", "data-i18n": "classFromProfile", onclick: openFromProfile });
+  const obActions = document.querySelector("#obForm .ob-actions");
+  if (obActions) obActions.before(profileBtn);
+
+  const isOpen = () => !view.hidden;
+
+  function texts() {
+    view.querySelectorAll("[data-i18n]").forEach((n) => { n.textContent = t(n.dataset.i18n); });
+    lessonBtn.textContent = t("classBtn");
+    profileBtn.textContent = t("classFromProfile");
+    $("classBack").textContent = "← " + t("classBack");
+  }
+
+  function render() {
+    texts();
+    const body = $("classBody");
+    body.replaceChildren();
+    const entries = load().entries;
+    const empty = !entries.length;
+    $("classCopy").disabled = empty;
+    $("classPrint").disabled = empty;
+    $("classClear").disabled = empty;
+    if (empty) {
+      body.append(el("div", { class: "class-empty" },
+        el("p", { class: "lesson-empty" }, t("classEmpty")),
+        el("p", null, t("classEmptyHow"))));
+      return;
+    }
+    const s = summarize(entries);
+
+    const dl = el("dl", { class: "facts" });
+    const fact = (k, v) => dl.append(el("div", null, el("dt", null, k), el("dd", null, v)));
+    fact(t("classStudents"), String(s.students));
+    if (entries.length !== s.students) fact(t("classSessions"), String(entries.length));
+    fact(t("classTasks"), String(s.tasks.length));
+    fact(t("classPeriod"), fmtSpan(s.from, s.to));
+    body.append(dl);
+
+    const stat = el("ul", { class: "status-row" });
+    s.cols.forEach((st) => stat.append(el("li", { class: "st-" + st }, el("b", null, String(countSt(s.tasks, st))), " ", t("status")[st])));
+    body.append(stat);
+
+    const section = (title, ...kids) => el("section", { class: "lesson-sec" }, el("h3", null, title), ...kids);
+
+    // таблица по ученикам; на телефоне строки становятся карточками
+    const table = el("table", { class: "class-table" });
+    const head = el("tr", null,
+      el("th", { scope: "col" }, t("classColStudent")),
+      el("th", { scope: "col", class: "num" }, t("classColTasks")),
+      ...s.cols.map((st) => el("th", { scope: "col", class: "num st-" + st }, t("classCols")[st])),
+      el("th", { scope: "col" }, t("classColTopics")),
+      el("th", { scope: "col", class: "toggle-col" }, el("span", { class: "visually-hidden" }, t("classShow"))));
+    table.append(el("thead", null, head));
+    const tbody = el("tbody");
+    entries.forEach((e, i) => {
+      const topics = [...new Set(e.tasks.map(topicOf))];
+      const detailId = "classDetail" + i;
+      const btn = el("button", { type: "button", class: "link class-toggle", "aria-expanded": "false", "aria-controls": detailId }, t("classShow"));
+      const detail = el("tr", { class: "class-detail", id: detailId, hidden: true },
+        el("td", { colspan: String(s.cols.length + 4) }, taskList(e)));
+      btn.addEventListener("click", () => {
+        const on = btn.getAttribute("aria-expanded") !== "true";
+        btn.setAttribute("aria-expanded", String(on));
+        detail.hidden = !on;
+      });
+      tbody.append(el("tr", { class: "class-row" },
+        el("th", { scope: "row", class: "who" },
+          el("span", { class: "who-name" }, nameOf(e)),
+          e.student.group ? el("span", { class: "who-group" }, e.student.group) : null,
+          el("span", { class: "who-time" }, fmtSpan(e.started, e.ended || e.started))),
+        el("td", { class: "num", "data-label": t("classColTasks") }, String(e.tasks.length)),
+        ...s.cols.map((st) => {
+          const n = countSt(e.tasks, st);
+          return el("td", { class: "num st-" + st + (n ? "" : " zero"), "data-label": t("classCols")[st] }, String(n));
+        }),
+        el("td", { class: "topics", "data-label": t("classColTopics") }, topics.join("; ")),
+        el("td", { class: "toggle-col" }, btn)));
+      tbody.append(detail);
+    });
+    table.append(tbody);
+    body.append(section(t("classTable"), el("div", { class: "class-table-wrap" }, table)));
+
+    const hard = s.hardList.length
+      ? el("ol", { class: "class-hard" }, ...s.hardList.map((h) => el("li", null,
+        el("span", { class: "hard-topic" }, h.topic),
+        el("span", { class: "hard-n" }, t("classHardItem")(h.n, h.who.size)),
+        el("span", { class: "muted hard-by" }, HARD.filter((st) => h.by[st]).map((st) => `${t("status")[st]}: ${h.by[st]}`).join(", ")))))
+      : el("p", { class: "muted" }, t("classHardNone"));
+    body.append(section(t("classHard"), el("p", { class: "class-sub" }, t("classHardLead")), hard));
+    body.append(el("p", { class: "legend" }, t("sumLegend")));
+  }
+
+  function taskList(e) {
+    const ol = el("ol", { class: "class-tasks" });
+    e.tasks.forEach((x) => {
+      ol.append(el("li", { class: "st-" + x.status },
+        el("div", { class: "ct-meta" }, topicOf(x), el("span", { class: "badge" }, t("status")[x.status])),
+        el("div", { class: "ct-task", lang: x.language || null }, shorten(oneLine(x.task), 160)),
+        x.answers.length ? el("div", { class: "ct-row" }, el("b", null, t("sumAnswersOf") + ": "), el("span", { lang: x.language || null }, answersText(x))) : null,
+        x.takeaway ? el("div", { class: "ct-row" }, el("b", null, t("takeawayLabel") + ": "), el("q", { lang: x.language || null }, x.takeaway)) : null,
+        x.unclear ? el("div", { class: "ct-row" }, el("b", null, t("unclearLabel") + ": "), el("q", { lang: x.language || null }, x.unclear)) : null));
+    });
+    return ol;
+  }
+
+  function reportText() {
+    const entries = load().entries;
+    const s = summarize(entries);
+    const lines = [t("classHead"), ""];
+    lines.push(`${t("classStudents")}: ${s.students}`);
+    if (entries.length !== s.students) lines.push(`${t("classSessions")}: ${entries.length}`);
+    lines.push(`${t("classTasks")}: ${s.tasks.length}`);
+    lines.push(`${t("classPeriod")}: ${fmtSpan(s.from, s.to)}`);
+    s.cols.forEach((st) => lines.push(`  · ${t("status")[st]}: ${countSt(s.tasks, st)}`));
+    lines.push("", `${t("classHard")}:`);
+    if (!s.hardList.length) lines.push(`  · ${t("classHardNone")}`);
+    s.hardList.forEach((h) => lines.push(`  · ${h.topic} — ${t("classHardItem")(h.n, h.who.size)}`));
+    lines.push("", `${t("classTable")}:`);
+    entries.forEach((e, i) => {
+      lines.push("", `${i + 1}. ${nameOf(e)}${e.student.group ? ", " + e.student.group : ""} — ${fmtSpan(e.started, e.ended || e.started)}`);
+      lines.push("   " + s.cols.map((st) => `${t("classCols")[st]}: ${countSt(e.tasks, st)}`).join("; "));
+      e.tasks.forEach((x, j) => {
+        lines.push(`   ${i + 1}.${j + 1}. ${topicOf(x)} — ${t("status")[x.status]}`);
+        lines.push(`        ${shorten(oneLine(x.task), 160)}`);
+        if (x.answers.length) lines.push(`        ${t("sumAnswersOf")}: ${answersText(x)}`);
+        if (x.takeaway) lines.push(`        ${t("takeawayLabel")}: «${oneLine(x.takeaway)}»`);
+        if (x.unclear) lines.push(`        ${t("unclearLabel")}: «${oneLine(x.unclear)}»`);
+      });
+    });
+    lines.push("", t("sumLegend"), t("classLocal"));
+    return lines.join("\n");
+  }
+
+  async function copyText(text) {
+    try {
+      if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(text); return true; }
+    } catch (e) { /* ниже — запасной способ */ }
+    const ta = el("textarea", { class: "visually-hidden", readonly: true });
+    ta.value = text;
+    document.body.append(ta);
+    ta.select();
+    let ok = false;
+    try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+    ta.remove();
+    return ok;
+  }
+
+  /* Подтверждение — тот же диалог сайта на языке интерфейса (как «Новое занятие»). */
+  function ask(text, yes) {
+    const dlg = $("askDlg");
+    if (!dlg || typeof dlg.showModal !== "function") return Promise.resolve(window.confirm(text));
+    $("askText").textContent = text;
+    $("askYes").textContent = yes;
+    $("askNo").textContent = t("askNo");
+    dlg.returnValue = "";
+    return new Promise((resolve) => {
+      dlg.addEventListener("close", () => resolve(dlg.returnValue === "yes"), { once: true });
+      dlg.showModal();
+      $("askNo").focus();
+    });
+  }
+
+  function status(text, ok) {
+    $("classStatus").textContent = text;
+    $("classStatus").className = "copy-status " + (ok ? "ok" : "fail");
+  }
+
+  $("classCopy").addEventListener("click", async () => {
+    const ok = await copyText(reportText());
+    status(ok ? t("copied") : t("copyFail"), ok);
+  });
+  $("classPrint").addEventListener("click", () => window.print());
+  $("classClear").addEventListener("click", async () => {
+    if (!(await ask(t("classClearAsk"), t("classClearYes")))) return;
+    try { localStorage.removeItem(KEY); } catch (e) { /* приватный режим */ }
+    render();
+    status(t("classCleared"), true);
+  });
+
+  /* ------------------------------------------------------------ переходы */
+
+  function show(on) {
+    view.hidden = !on;
+    document.body.classList.toggle("class-open", on);
+    if (on) {
+      render();
+      $("classStatus").textContent = "";
+      window.scrollTo(0, 0);
+      view.scrollTop = 0;
+      $("classTitle").setAttribute("tabindex", "-1");
+      $("classTitle").focus({ preventScroll: true });
+    } else {
+      // профиль ещё не заполнен (учитель открыл итог из первого окна) — вернуть знакомство
+      const ob = $("onboarding");
+      let profile = null;
+      try { profile = JSON.parse(localStorage.getItem("tutor.profile") || "null"); } catch (e) { profile = null; }
+      if (!profile && ob && !ob.open && typeof ob.showModal === "function") ob.showModal();
+    }
+  }
+  function open() {
+    if (isOpen()) return;
+    history.pushState({ view: "class" }, "", "#class");
+    show(true);
+  }
+  function openFromProfile() {
+    const ob = $("onboarding");
+    if (ob && ob.open) ob.close();
+    open();
+  }
+  function close() {
+    if (history.state && history.state.view === "class") history.back();
+    else { history.replaceState({ view: "work" }, "", location.pathname + location.search); show(false); }
+  }
+  $("classBack").addEventListener("click", close);
+  window.addEventListener("popstate", (e) => show(!!(e.state && e.state.view === "class")));
+
+  // язык переключили — перерисовать (app.js уже поменял <html lang>)
+  document.addEventListener("click", (e) => {
+    if (e.target.closest && e.target.closest(".lang-switch button")) { texts(); if (isOpen()) render(); }
+  });
+
+  texts();
+  if (location.hash === "#class") {
+    history.replaceState({ view: "class" }, "", location.href);
+    const ob = $("onboarding");
+    if (ob && ob.open) ob.close();
+    show(true);
+  }
+
+  window.JolClass = { save, open };
+})();

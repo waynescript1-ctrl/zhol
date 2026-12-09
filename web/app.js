@@ -420,6 +420,7 @@
 
   function resetLesson() {
     if (state.busy) return;
+    if (window.JolClass) window.JolClass.save(lesson); // итог ученика — в журнал класса (web/class.js)
     lesson = newLesson();
     saveLesson();
     clearSheet();
