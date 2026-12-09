@@ -70,3 +70,11 @@ def test_references_unchanged():
                     if fix_kk_text(row[key]) != row[key]:
                         changed.append((name, row["id"], key))
     assert changed == []
+
+
+def test_russian_function_words_inside_kazakh_are_replaced():
+    from app.kk_fix import fix_kk_text
+    assert fix_kk_text("Күш береді — это импульс.") == "Күш береді — бұл импульс."
+    assert fix_kk_text("Оның мәні өзгереді ли?") == "Оның мәні өзгереді ме?"
+    assert fix_kk_text("Жауап дұрыс па ли?").endswith("ма?")
+    assert fix_kk_text("Бұл ережені тексер немесе қайта шығар.") == "Бұл ережені тексер немесе қайта шығар."

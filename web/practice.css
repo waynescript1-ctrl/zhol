@@ -1,0 +1,202 @@
+/* Тренажёр ученика. Цвета, кнопки, карточки и полосы прогресса — из teacher.css
+   (подключается раньше); здесь только то, чего в кабинете учителя нет. */
+.practice-hero {
+  min-height: 190px;
+}
+.practice-hero .substance-2 {
+  opacity: 0.7;
+}
+
+/* ---------- Поля ---------- */
+.setup-grid {
+  display: grid;
+  grid-template-columns: 1.2fr 1.6fr 1fr;
+  gap: 14px;
+}
+.field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.field select,
+.field input,
+.answer-row input {
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--field);
+  color: var(--text);
+  font: inherit;
+  font-size: 15px;
+}
+.field select:focus,
+.field input:focus,
+.answer-row input:focus {
+  outline: none;
+  border-color: var(--accent-line);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.field select {
+  text-overflow: ellipsis;
+}
+
+/* ---------- Задача ---------- */
+.task-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+}
+.task-count {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.task-text {
+  margin: 10px 0 16px;
+  font-size: 18px;
+  line-height: 1.5;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.answer-row {
+  display: flex;
+  gap: 10px;
+}
+.answer-row input {
+  flex: 1;
+}
+.answer-row button {
+  flex: none;
+}
+
+.feedback {
+  margin-top: 18px;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--cover);
+}
+.feedback.is-ok {
+  border-color: rgba(52, 211, 153, 0.35);
+}
+.feedback.is-wrong {
+  border-color: rgba(251, 191, 36, 0.3);
+}
+.verdict {
+  margin: 0 0 8px;
+}
+.diagnosis {
+  margin: 0 0 10px;
+  font-weight: 600;
+  color: var(--text);
+}
+.hints {
+  margin: 0;
+  padding-left: 22px;
+  display: grid;
+  gap: 6px;
+  color: var(--strong);
+}
+.hints li {
+  animation: hint-in 0.25s ease-out;
+}
+.hints li::marker {
+  color: var(--accent);
+  font-weight: 700;
+}
+@keyframes hint-in {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+}
+.check-q {
+  margin: 12px 0 0;
+  padding: 10px 14px;
+  border-left: 3px solid var(--accent);
+  border-radius: 0 10px 10px 0;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: 14px;
+}
+.feedback-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+}
+.link-btn {
+  min-height: 36px;
+  margin-top: 12px;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.link-btn:hover:not(:disabled) {
+  color: var(--accent);
+}
+
+/* ---------- Прогресс и отчёт ---------- */
+#progress-list .bar-head span:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.report-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.btn-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 8px 15px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--strong);
+  font-weight: 500;
+}
+.btn-link:hover {
+  border-color: var(--line-strong);
+  color: var(--text);
+  text-decoration: none;
+}
+
+/* ---------- Телефон: 360 px ---------- */
+@media (max-width: 720px) {
+  .practice-hero {
+    min-height: 150px;
+  }
+  .setup-grid {
+    grid-template-columns: 1fr;
+  }
+  .task-text {
+    font-size: 16.5px;
+  }
+  .answer-row {
+    flex-wrap: wrap;
+  }
+  .answer-row input {
+    flex-basis: 100%;
+  }
+  .answer-row button,
+  .feedback-actions button,
+  .report-actions > * {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+  .feedback {
+    padding: 14px;
+  }
+}

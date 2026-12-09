@@ -218,10 +218,10 @@ def check_rows(records: list, tutor, normalize_row) -> list[dict]:
         try:
             parsed, _ = tutor.answer(row)
             if parsed is None or not parsed.diagnosis or len(parsed.hint_steps) < 2:
-                parsed = fallback_answer(row["language"], right)
+                parsed = fallback_answer(row["language"], right, row.get("subject", ""))
         except Exception:  # noqa: BLE001 — сбой одной записи не роняет проверку класса
             log.exception("class check: row %s failed, fallback answer", n)
-            parsed = fallback_answer(row["language"], right)
+            parsed = fallback_answer(row["language"], right, row.get("subject", ""))
         item.update(status="checked", correct=right, answer=parsed.to_dict())
         out.append(item)
     return out

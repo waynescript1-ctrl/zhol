@@ -6,6 +6,7 @@ import json
 import jsonschema
 import pytest
 
+from app.tutor import SUBJECT_HINTS  # noqa: E402
 from app.tutor import (ANSWER_SCHEMA, FALLBACK, FALLBACK_CORRECT, Tutor, TutorAnswer, clean_answer,
                        fallback_answer, fix_question, force_language, is_fallback, is_weak, looks_kazakh,
                        remove_leaks)
@@ -135,7 +136,7 @@ def test_remove_leaks_applies_validator_and_pads():
     out = remove_leaks(ans, RU_WRONG)
     assert out.hint_steps[0] == "Умножь единицы" and len(out.hint_steps) == 2
     assert len({h.lower().strip(".") for h in out.hint_steps}) == 2
-    assert out.check_question == FALLBACK["ru"]["check"]
+    assert out.check_question in {FALLBACK["ru"]["check"], *(v["ru"][1] for v in SUBJECT_HINTS.values())}
     out = remove_leaks(TutorAnswer("Верно.", ["Шаг", "Шаг"], "Почему так"), RU_RIGHT)
     assert out.check_question == "Почему так?"
     assert out.hint_steps[0] == "Шаг" and out.hint_steps[1] == FALLBACK_CORRECT["ru"]["hints"][0]

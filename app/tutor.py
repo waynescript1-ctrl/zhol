@@ -20,7 +20,7 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from app.kk_fix import fix_kk_answer, fix_scripts
+from app.kk_fix import fix_calques, fix_kk_answer, fix_scripts
 from app.leak import is_same_answer, leaks_answer, mask_answer
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -319,7 +319,10 @@ def language_ok(ans: TutorAnswer, lang: str) -> bool:
 
 
 def _foreign_in_kk(t: str) -> bool:
-    """Поле kk-ответа без казахских букв: русский текст или связный английский (не формула)."""
+    """Поле kk-ответа на чужом языке: русское служебное слово внутри (после исправимых калек),
+    либо нет казахских букв и это русский текст или связный английский (не формула)."""
+    if set(re.findall(r"[^\W\d_]+", fix_calques(str(t)).lower())) & _RU_IN_KK:
+        return True
     if looks_kazakh(t):
         return False
     latin = re.findall(r"[A-Za-z]{3,}", str(t))
@@ -341,9 +344,9 @@ def looks_russian(text: str) -> bool:
     return len(long) >= 2 and (hits >= 2 or hits / len(long) >= 0.5)
 
 
-def fallback_answer(lang: str, correct: bool = False) -> TutorAnswer:
+def fallback_answer(lang: str, correct: bool = False, subject: str = "") -> TutorAnswer:
     """Запасной ответ; correct=True — ученик ответил верно (без слов об ошибке)."""
-    fb = fallback_texts(lang, correct)
+    fb = fallback_texts(lang, correct, subject)
     return TutorAnswer(fb["diagnosis"], list(fb["hints"]), fb["check"])
 
 
@@ -365,6 +368,10 @@ def force_language(ans: TutorAnswer, lang: str, correct: bool = False) -> TutorA
 # частые русские слова: короткая фраза с ними в kk-ответе — русский текст, а не формула
 _RU_COMMON = {"ты", "не", "на", "что", "это", "как", "для", "при", "из", "или", "нужно", "найди", "забыл",
               "проверь", "шаг", "если", "где", "ли", "чему", "почему", "сколько"}
+# русские слова, которых нет в казахских эталонах train.csv: внутри kk-поля это смешение языков
+# (по проверке bench/lang_audit.py; «от» сюда нельзя — казахское «от», огонь)
+_RU_IN_KK = {"это", "или", "чтобы", "ли", "тогда", "больше", "меньше", "каждая", "каждый", "время",
+             "и", "слабый", "ускорение", "центростремительное", "что", "как", "нужно", "почему"}
 
 
 LANG_NOTE = {"ru": "Пиши весь ответ только на русском языке.",
@@ -398,9 +405,36 @@ FALLBACK_CORRECT = {
 }
 
 
-def fallback_texts(lang: str, correct: bool = False) -> dict:
+# Запасной ответ с учётом предмета: второй шаг и вопрос называют, что именно проверить
+# (без чисел и без ответа). Ключи — значения subject из train.csv.
+SUBJECT_HINTS = {
+    "math": {"ru": ("Проверь знаки и порядок действий в каждом преобразовании",
+                    "Получится ли то же, если подставить твой ответ в исходное выражение?"),
+             "kk": ("Әр түрлендірудегі таңбаларды және амалдар ретін тексер",
+                    "Жауабыңды бастапқы өрнекке қойсаң, сол нәтиже шыға ма?")},
+    "physics": {"ru": ("Выпиши формулу закона и переведи все величины в СИ",
+                       "Совпадают ли единицы измерения в твоём ответе с искомой величиной?"),
+                "kk": ("Заңның формуласын жазып, барлық шамаларды ХБЖ-ға келтір",
+                       "Жауабыңның өлшем бірлігі ізделетін шамаға сәйкес пе?")},
+    "chemistry": {"ru": ("Составь уравнение реакции и проверь коэффициенты и количества вещества",
+                         "Сходится ли баланс атомов и количества вещества в твоём решении?"),
+                  "kk": ("Реакция теңдеуін жазып, коэффициенттер мен зат мөлшерін тексер",
+                         "Шешуіңде атомдар мен зат мөлшерінің теңгерімі сақтала ма?")},
+    "informatics": {"ru": ("Пройди алгоритм вручную на маленьком примере и запиши каждый шаг",
+                           "Даст ли твой способ верный результат на самом простом входе?"),
+                    "kk": ("Алгоритмді шағын мысалда қолмен орындап, әр қадамды жаз",
+                           "Сенің тәсілің ең қарапайым кіріс деректерінде дұрыс нәтиже бере ме?")},
+}
+
+
+def fallback_texts(lang: str, correct: bool = False, subject: str = "") -> dict:
     lang = "kk" if lang == "kk" else "ru"
-    return (FALLBACK_CORRECT if correct else FALLBACK)[lang]
+    fb = (FALLBACK_CORRECT if correct else FALLBACK)[lang]
+    sub = SUBJECT_HINTS.get(str(subject or "").strip().lower())
+    if correct or not sub:
+        return fb
+    hint, check = sub[lang]
+    return {"diagnosis": fb["diagnosis"], "hints": [fb["hints"][0], hint, fb["hints"][2]], "check": check}
 
 
 def student_is_right(row: dict) -> bool:
@@ -432,6 +466,9 @@ _FALLBACK_DIAG_NORM = {_norm(t) for t in FALLBACK_DIAGNOSES}
 _FALLBACK_HINTS_NORM = {_norm(h) for d in (FALLBACK, FALLBACK_CORRECT) for fb in d.values()
                         for h in fb["hints"]}
 _FALLBACK_CHECK_NORM = {_norm(fb["check"]) for d in (FALLBACK, FALLBACK_CORRECT) for fb in d.values()}
+# шаблоны по предмету — тоже запасные: шаг и вопрос не «свои»
+_FALLBACK_HINTS_NORM |= {_norm(v[lang][0]) for v in SUBJECT_HINTS.values() for lang in v}
+_FALLBACK_CHECK_NORM |= {_norm(v[lang][1]) for v in SUBJECT_HINTS.values() for lang in v}
 
 
 def is_fallback(ans: TutorAnswer | None) -> bool:
@@ -507,7 +544,7 @@ def remove_leaks(ans: TutorAnswer, row: dict) -> TutorAnswer:
     чистим дубли и не-вопросы и дополняем ответ до формата ТЗ (диагноз, 2–4 шага, вопрос)."""
     lang = "kk" if row.get("language") == "kk" else "ru"
     right = student_is_right(row)
-    fb = fallback_texts(lang, right)
+    fb = fallback_texts(lang, right, row.get("subject", ""))
     if right:
         # ученик прав, но число ответа всё равно не повторяем: судья может счесть это утечкой
         correct, task = row["correct_answer"], row["task"]

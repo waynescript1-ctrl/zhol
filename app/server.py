@@ -59,7 +59,7 @@ def health():
 
 @app.post("/tutor")
 async def answer(request: Request):
-    lang, right = "ru", False
+    lang, right, subject = "ru", False, ""
     try:
         body = await request.body()
         try:
@@ -68,14 +68,14 @@ async def answer(request: Request):
             data = {}
         row = normalize_row(data)
         lang = row["language"]
-        right = student_is_right(row)
+        right, subject = student_is_right(row), row.get("subject", "")
         parsed, _ = await run_in_threadpool(tutor.answer, row)
         if parsed is None or not parsed.diagnosis or len(parsed.hint_steps) < 2:
-            parsed = fallback_answer(lang, right)
+            parsed = fallback_answer(lang, right, subject)
         return parsed.to_dict()
     except Exception:  # noqa: BLE001 — любой сбой даёт запасной ответ, а не 500
         log.exception("tutor failed, fallback answer")
-        return fallback_answer(lang, right).to_dict()
+        return fallback_answer(lang, right, subject).to_dict()
 
 
 # веб-интерфейс (web/) и эндпоинты /demo/*; POST /tutor выше не меняется
@@ -87,3 +87,5 @@ install_demo(app, tutor)
 from app.classroom import install_classroom  # noqa: E402
 
 install_classroom(app, tutor, normalize_row)
+
+from app.courses_api import install_courses; install_courses(app, tutor)  # noqa: E402,E702 — /courses/*: тренажёр

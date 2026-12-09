@@ -3,7 +3,7 @@ PY ?= python3
 # базовый образ только linux/amd64: на Apple Silicon и ARM-Linux сборка и запуск идут через эмуляцию
 DOCKER_PLATFORM ?= linux/amd64
 
-.PHONY: preflight numbers install bench speed serve run-native docker-build docker-run docker-bench check check-image gguf verify
+.PHONY: preflight numbers install bench speed serve run-native docker-build docker-run docker-bench check check-image gguf verify release-check course course-check lang-audit
 
 install:            ## зависимости сервиса
 	$(PY) -m pip install -r requirements.txt
@@ -32,6 +32,12 @@ docker-bench:       ## прогнать бенч против запущенно
 check:              ## быстрая проверка, что всё на месте
 	$(PY) -m bench.run_bench --limit 5 --examples 1
 
+RESULTS ?= bench_results.json
+LANG_CSV ?= data/check.csv
+
+lang-audit:         ## смешение языков по словам: калибровка на эталонах + RESULTS (bench_results.json) против LANG_CSV
+	$(PY) -m bench.lang_audit --calibrate --fix-kk $(wildcard $(RESULTS)) --csv $(LANG_CSV) --csv data/synth/holdout_topics.csv
+
 numbers:            ## проверить, что цифры в README и docs совпадают с docs/numbers.json
 	$(PY) scripts/project_numbers.py --check
 
@@ -43,6 +49,13 @@ preflight:          ## перед показом: /health, /tutor ru и kk, /cla
 check-image:        ## перед сдачей: сборка с нуля, лимиты, evalnet, /health, полный бенч и скорость (LIMIT=10 для отладки)
 	bash scripts/check_image.sh
 
+REPO ?=
+TAG ?=
+KAGGLE ?=
+
+release-check:     ## перед отправкой: локальные и публичные пункты, итог ✓/✗/⚠ (REPO=owner/name TAG=v1.0 KAGGLE=user/slug; без них только локальные, OFFLINE=1 — без сети)
+	$(PY) scripts/release_check.py $(if $(REPO),--repo $(REPO)) $(if $(TAG),--tag $(TAG)) $(if $(KAGGLE),--kaggle $(KAGGLE)) $(if $(OFFLINE),--offline)
+
 MERGED ?= merged
 LLAMA_CPP ?= llama.cpp
 LLAMA_BIN_DIR ?= .
@@ -53,3 +66,13 @@ gguf:               ## HF merged -> f16 -> imatrix (data/train.csv) -> Q4_0, IQ4
 
 verify:             ## без модели и Docker: тесты, цифры, ссылки в docs, бенч rule на 5 записях, секреты, запреты ТЗ
 	PY=$(PY) bash scripts/verify.sh
+
+COURSE ?= courses/electricity
+COURSE_ARGS ?=
+
+course:             ## учебный пакет -> обновлённый репетитор: эталоны, обучение, кванты, проверка, REPORT.md (COURSE=courses/<имя>, COURSE_ARGS="--url ... --model ...")
+	$(PY) scripts/course.py build $(COURSE) --run $(COURSE_ARGS)
+
+course-check:       ## без модели и GPU: валидатор пакета, план сборки и прогон до обучения на заглушке учителя
+	$(PY) scripts/course.py validate $(COURSE)
+	$(PY) scripts/course.py build $(COURSE) --run --teacher stub --stop-before train --fresh

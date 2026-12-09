@@ -18,10 +18,35 @@
   * процент как доля и обратно (0,7 ↔ 70 %), если в ответе или условии есть «%»/«процент»/«пайыз»;
   * дробь в записи «16:3» и дробь, округлённая до целого («примерно 3413» при 10240/3);
   * голые концы интервала в одном предложении («корни −4 и 28», «получится −4 и 28»).
+
+Ответ в других единицах той же величины — тоже утечка («36 км/ч» при ответе 10 м/с, «500 мА» при 0,5 А).
+  * Единица ответа берётся из самого ответа («10 м/с», «0,5 А», «300 K»), иначе из условия: «Ответ … в м/с»,
+    «в амперах», «в километрах в час», «Сколько Кбайт», kk «Жауабын вольтпен / кДж-мен / м/с-пен», «неше Кбайт».
+    Одна заглавная буква после «в» («из A в F», «из пункта А в В») единицей не считается. Нет единицы — нет и
+    перевода.
+  * Ответ переводится во все единицы той же величины, и ищутся числа, за которыми стоит такая единица
+    (через пробел или вплотную, kk-окончание через дефис можно: «36 км/сағ-қа»). Число без единицы
+    по-прежнему ловится только как само число ответа. Сравнение — с допуском _close для дроби: точно,
+    десятичное приближение (отклонение < 0,5 %) или округление до показанных знаков (7,668 → 7,67 / 7,7).
+  * Величины (ru и kk обозначения и слова): скорость м/с, км/ч (км/сағ), км/с, см/с; длина нм…км; масса
+    мкг…т; время мкс, мс, с, мин, ч (сағ), сут (тәулік); ток мкА, мА, А, кА; напряжение мкВ…МВ;
+    сопротивление мОм, Ом, кОм, МОм; мощность мкВт…ГВт; энергия мкДж…ГДж, Вт·ч, кВт·ч (3,6·10⁶ Дж), эВ, кэВ,
+    МэВ; давление Па, гПа, кПа, МПа, бар, атм (101 325 Па), мм рт. ст. (101 325/760 Па); объём мм³, мл, см³,
+    л, дм³, м³; температура K ↔ °C (+273,15 и школьное +273); количество вещества мкмоль, ммоль, моль, кмоль;
+    частота Гц…ГГц; ёмкость пФ, нФ, мкФ, мФ, Ф; индуктивность мкГн, мГн, Гн; информация бит, байт, Кбит,
+    Кбайт, Мбит, Мбайт, Гбайт, Тбайт (байт = 8 бит, приставка = 1024); угол градусы ↔ радианы, в том числе
+    π-запись (90° ↔ π/2, ответ π/3 ↔ 60°).
+  * Обозначения сверяются с учётом регистра (мВт ≠ МВт, «В» — вольт, «в» — предлог); после обозначения не
+    должно идти буквы, цифры, «/», степени или «·» (м/с², г/моль, кВт·ч, мин⁻¹ — другие единицы).
+    Одиночные латинские буквы (A, V, F…) единицами не считаются, кроме K.
+  * Если то же значение в той же единице есть в условии («36 км/ч» в условии, ответ 10 м/с), это данное
+    задачи: утечка только в итоговом контексте, как для чисел из условия («Ответ: 36 км/ч», «… 36 км/ч?»).
+  * Маскировка (mask_answer) заменяет число, единица остаётся: «Скорость … км/ч».
 """
 
 from __future__ import annotations
 
+import math
 import re
 from decimal import Decimal, InvalidOperation
 from fractions import Fraction
@@ -554,6 +579,346 @@ def _expr_spans(text: str, correct: Fraction, question: bool) -> list[tuple[int,
     return spans
 
 
+# ---------------------------------------------------------------- ответ в других единицах
+
+
+class _Unit:
+    """Единица величины: множитель к основной единице величины и (для температуры) сдвиг."""
+
+    __slots__ = ("qty", "name", "factor", "offsets")
+
+    def __init__(self, qty: str, name: str, factor, offsets=(0,)):
+        self.qty, self.name, self.factor, self.offsets = qty, name, Fraction(factor), tuple(map(Fraction, offsets))
+
+
+_PI = Fraction(math.pi)
+_EV = Fraction("1.602176634e-19")
+_KIB = 1024
+# (величина, имя, множитель, обозначения — регулярные выражения с учётом регистра, основы слов — нижний регистр)
+_UNIT_TABLE = [
+    ("speed", "м/с", 1, [r"м/с", r"m/s", r"метр\w*\s+в\s+секунду"], []),
+    ("speed", "км/ч", Fraction(5, 18), [r"км/ч", r"км/сағ", r"км/час", r"km/h", r"километр\w*\s+в\s+час"], []),
+    ("speed", "км/с", 1000, [r"км/с", r"km/s"], []),
+    ("speed", "см/с", Fraction(1, 100), [r"см/с"], []),
+    ("length", "нм", Fraction(1, 10 ** 9), [r"нм", r"nm"], ["нанометр"]),
+    ("length", "мкм", Fraction(1, 10 ** 6), [r"мкм", r"µm", r"μm"], ["микрометр", "микрон"]),
+    ("length", "мм", Fraction(1, 1000), [r"мм", r"mm"], ["миллиметр"]),
+    ("length", "см", Fraction(1, 100), [r"см", r"cm"], ["сантиметр"]),
+    ("length", "дм", Fraction(1, 10), [r"дм"], ["дециметр"]),
+    ("length", "м", 1, [r"м"], ["метр"]),
+    ("length", "км", 1000, [r"км", r"km"], ["километр"]),
+    ("mass", "мкг", Fraction(1, 10 ** 9), [r"мкг"], ["микрограмм"]),
+    ("mass", "мг", Fraction(1, 10 ** 6), [r"мг", r"mg"], ["миллиграмм", "миллиграм"]),
+    ("mass", "г", Fraction(1, 1000), [r"г"], ["грамм", "грам"]),
+    ("mass", "кг", 1, [r"кг", r"kg"], ["килограмм", "килограм"]),
+    ("mass", "т", 1000, [r"т"], ["тонн", "тонна"]),
+    ("time", "мкс", Fraction(1, 10 ** 6), [r"мкс", r"µs", r"μs"], ["микросекунд"]),
+    ("time", "мс", Fraction(1, 1000), [r"мс", r"ms"], ["миллисекунд"]),
+    ("time", "с", 1, [r"с", r"сек"], ["секунд", "секунда"]),
+    ("time", "мин", 60, [r"мин", r"min"], ["минут", "минута"]),
+    ("time", "ч", 3600, [r"ч", r"час", r"сағ"], ["час", "сағат"]),
+    ("time", "сут", 86400, [r"сут"], ["сутк", "суток", "тәулік"]),
+    ("current", "мкА", Fraction(1, 10 ** 6), [r"мкА", r"µA", r"μA"], ["микроампер"]),
+    ("current", "мА", Fraction(1, 1000), [r"мА", r"mA"], ["миллиампер"]),
+    ("current", "А", 1, [r"А"], ["ампер"]),
+    ("current", "кА", 1000, [r"кА", r"kA"], ["килоампер"]),
+    ("voltage", "мкВ", Fraction(1, 10 ** 6), [r"мкВ", r"µV", r"μV"], ["микровольт"]),
+    ("voltage", "мВ", Fraction(1, 1000), [r"мВ", r"mV"], ["милливольт"]),
+    ("voltage", "В", 1, [r"В"], ["вольт"]),
+    ("voltage", "кВ", 1000, [r"кВ", r"kV"], ["киловольт"]),
+    ("voltage", "МВ", 10 ** 6, [r"МВ", r"MV"], ["мегавольт"]),
+    ("resistance", "мОм", Fraction(1, 1000), [r"мОм", r"mΩ"], ["миллиом"]),
+    ("resistance", "Ом", 1, [r"Ом", r"Ω", r"ом"], ["ом"]),
+    ("resistance", "кОм", 1000, [r"кОм", r"kΩ", r"ком"], ["килоом"]),
+    ("resistance", "МОм", 10 ** 6, [r"МОм", r"MΩ"], ["мегаом"]),
+    ("power", "мкВт", Fraction(1, 10 ** 6), [r"мкВт", r"µW", r"μW"], ["микроватт"]),
+    ("power", "мВт", Fraction(1, 1000), [r"мВт", r"mW"], ["милливатт"]),
+    ("power", "Вт", 1, [r"Вт"], ["ватт"]),
+    ("power", "кВт", 1000, [r"кВт", r"kW"], ["киловатт"]),
+    ("power", "МВт", 10 ** 6, [r"МВт", r"MW"], ["мегаватт"]),
+    ("power", "ГВт", 10 ** 9, [r"ГВт", r"GW"], ["гигаватт"]),
+    ("energy", "мкДж", Fraction(1, 10 ** 6), [r"мкДж", r"µJ", r"μJ"], ["микроджоул"]),
+    ("energy", "мДж", Fraction(1, 1000), [r"мДж", r"mJ"], ["миллиджоул"]),
+    ("energy", "Дж", 1, [r"Дж"], ["джоул"]),
+    ("energy", "кДж", 1000, [r"кДж", r"kJ"], ["килоджоул"]),
+    ("energy", "МДж", 10 ** 6, [r"МДж", r"MJ"], ["мегаджоул"]),
+    ("energy", "ГДж", 10 ** 9, [r"ГДж", r"GJ"], ["гигаджоул"]),
+    ("energy", "Вт·ч", 3600, [r"Вт\s*[·*⋅]\s*(?:ч|сағ)", r"Втч", r"Wh"], []),
+    ("energy", "кВт·ч", 3600 * 1000, [r"кВт\s*[·*⋅]\s*(?:ч|сағ)", r"кВтч", r"kWh"], []),
+    ("energy", "эВ", _EV, [r"эВ", r"eV"], ["электронвольт"]),
+    ("energy", "кэВ", _EV * 1000, [r"кэВ", r"keV"], ["килоэлектронвольт"]),
+    ("energy", "МэВ", _EV * 10 ** 6, [r"МэВ", r"MeV"], ["мегаэлектронвольт"]),
+    ("pressure", "Па", 1, [r"Па", r"Pa"], ["паскал"]),
+    ("pressure", "гПа", 100, [r"гПа", r"hPa"], ["гектопаскал"]),
+    ("pressure", "кПа", 1000, [r"кПа", r"kPa"], ["килопаскал"]),
+    ("pressure", "МПа", 10 ** 6, [r"МПа", r"MPa"], ["мегапаскал"]),
+    ("pressure", "бар", 10 ** 5, [r"бар", r"bar"], []),
+    ("pressure", "атм", 101325, [r"атм", r"atm"], ["атмосфер"]),
+    ("pressure", "мм рт. ст.", Fraction(101325, 760),
+     [r"мм\s*рт\.?\s*ст\.?", r"мм\s+сынап\s+бағанасы\w*", r"mmHg"], []),
+    ("volume", "мм³", Fraction(1, 10 ** 9), [r"мм³", r"мм\^3"], []),
+    ("volume", "мл", Fraction(1, 10 ** 6), [r"мл", r"ml", r"mL"], ["миллилитр"]),
+    ("volume", "см³", Fraction(1, 10 ** 6), [r"см³", r"см\^3"], []),
+    ("volume", "л", Fraction(1, 1000), [r"л"], ["литр"]),
+    ("volume", "дм³", Fraction(1, 1000), [r"дм³", r"дм\^3"], []),
+    ("volume", "м³", 1, [r"м³", r"м\^3", r"m³"], []),
+    ("amount", "мкмоль", Fraction(1, 10 ** 6), [r"мкмоль"], []),
+    ("amount", "ммоль", Fraction(1, 1000), [r"ммоль", r"mmol"], ["миллимол"]),
+    ("amount", "моль", 1, [r"моль", r"mol"], ["мол", "моль"]),
+    ("amount", "кмоль", 1000, [r"кмоль", r"kmol"], ["киломол"]),
+    ("frequency", "Гц", 1, [r"Гц", r"Hz"], ["герц"]),
+    ("frequency", "кГц", 1000, [r"кГц", r"kHz"], ["килогерц"]),
+    ("frequency", "МГц", 10 ** 6, [r"МГц", r"MHz"], ["мегагерц"]),
+    ("frequency", "ГГц", 10 ** 9, [r"ГГц", r"GHz"], ["гигагерц"]),
+    ("capacitance", "пФ", Fraction(1, 10 ** 12), [r"пФ", r"pF"], ["пикофарад"]),
+    ("capacitance", "нФ", Fraction(1, 10 ** 9), [r"нФ", r"nF"], ["нанофарад"]),
+    ("capacitance", "мкФ", Fraction(1, 10 ** 6), [r"мкФ", r"µF", r"μF"], ["микрофарад"]),
+    ("capacitance", "мФ", Fraction(1, 1000), [r"мФ", r"mF"], ["миллифарад"]),
+    ("capacitance", "Ф", 1, [r"Ф"], ["фарад"]),
+    ("inductance", "мкГн", Fraction(1, 10 ** 6), [r"мкГн", r"µH", r"μH"], []),
+    ("inductance", "мГн", Fraction(1, 1000), [r"мГн", r"mH"], []),
+    ("inductance", "Гн", 1, [r"Гн"], ["генри"]),
+    ("info", "бит", 1, [r"бит", r"bit"], ["бит"]),
+    ("info", "байт", 8, [r"байт", r"byte"], ["байт"]),
+    ("info", "Кбит", _KIB, [r"Кбит", r"кбит", r"Kbit"], ["килобит"]),
+    ("info", "Кбайт", 8 * _KIB, [r"Кбайт", r"кбайт", r"КБ", r"KB", r"KiB"], ["килобайт"]),
+    ("info", "Мбит", _KIB ** 2, [r"Мбит", r"Mbit"], ["мегабит"]),
+    ("info", "Мбайт", 8 * _KIB ** 2, [r"Мбайт", r"мбайт", r"МБ", r"MB", r"MiB"], ["мегабайт"]),
+    ("info", "Гбайт", 8 * _KIB ** 3, [r"Гбайт", r"гбайт", r"ГБ", r"GB", r"GiB"], ["гигабайт"]),
+    ("info", "Тбайт", 8 * _KIB ** 4, [r"Тбайт", r"ТБ", r"TB"], ["терабайт"]),
+    ("angle", "°", _PI / 180, [r"°(?![CС])", r"град"], ["градус"]),
+    ("angle", "рад", 1, [r"рад", r"rad"], ["радиан"]),
+]
+# температура: основа — кельвин; °C = K − 273,15 (и школьное K − 273)
+_TEMP_TABLE = [
+    ("temperature", "K", 1, (0,), [r"К", r"K"], ["кельвин"]),
+    ("temperature", "°C", 1, (Fraction("273.15"), 273),
+     [r"°\s*[CС]", r"℃", r"градус\w*\s+(?:по\s+)?цельси\w*", r"°", r"град"], ["градус"]),
+]
+# после обозначения не должно идти букв, цифр, «/», степени, «·» (м/с², г/моль, кВт·ч, мин⁻¹, A₁₆);
+# окончание через дефис можно: «кДж-мен», «К-ге», «Ом-нан»
+_SYM_END = r"(?![^\W\d_]|[\d/²³⁰¹⁴-⁹⁻^·*⋅₀-₉'′])"
+# окончания слов-единиц: ru (метра, метров, вольтах) и kk (вольтпен, оммен, метрмен, тәуліктен)
+_UNIT_ENDINGS = set(
+    "а у е ом ой ы и ов ам ами ах ях я ей ю ь ьми ям ями иях "
+    "мен пен бен ен ға ге қа ке да де та те ның нің дың дің тың тің ны ні ды ді ты ті "
+    "нан нен дан ден тан тен".split()) | {""}
+
+
+def _build_units():
+    units = []
+    for qty, name, factor, syms, stems in _UNIT_TABLE:
+        units.append((_Unit(qty, name, factor), syms, stems))
+    for qty, name, factor, offs, syms, stems in _TEMP_TABLE:
+        units.append((_Unit(qty, name, factor, offs), syms, stems))
+    # обозначения по первому символу: на каждой позиции проверяем только подходящие
+    by_first: dict[str, list] = {}
+    for u, syms, _ in units:
+        groups: dict[str, list[str]] = {}
+        for sym in syms:
+            groups.setdefault(sym[0], []).append(sym)
+        for ch, alts in groups.items():
+            by_first.setdefault(ch, []).append((u, re.compile(rf"(?:{'|'.join(alts)}){_SYM_END}")))
+    stems = [(s, u) for u, _, ss in units for s in ss]
+    return [u for u, _, _ in units], by_first, stems
+
+
+_ALL_UNITS, _UNIT_SYMS, _UNIT_STEMS = _build_units()
+_UNIT_WORD = re.compile(r"[^\W\d_]+")
+
+
+def _units_at(text: str, pos: int) -> tuple[list[_Unit], int]:
+    """Единицы, записанные с позиции pos (самое длинное совпадение; при равной длине — все), и их конец."""
+    best: list[_Unit] = []
+    best_end = pos
+    if pos >= len(text):
+        return best, best_end
+    for u, rx in _UNIT_SYMS.get(text[pos], ()):
+        m = rx.match(text, pos)
+        if m and m.end() > pos:
+            if m.end() > best_end:
+                best, best_end = [u], m.end()
+            elif m.end() == best_end and u not in best:
+                best.append(u)
+    w = _UNIT_WORD.match(text, pos)
+    if w:
+        word = w.group(0).lower()
+        for stem, u in _UNIT_STEMS:
+            if word.startswith(stem) and word[len(stem):] in _UNIT_ENDINGS:
+                if w.end() > best_end:
+                    best, best_end = [u], w.end()
+                elif w.end() == best_end and u not in best:
+                    best.append(u)
+    return best, best_end
+
+
+_UNIT_GAP = re.compile(r"[ \t]{0,2}")
+
+
+def _unit_after(text: str, end: int, qty: str) -> _Unit | None:
+    """Единица величины qty сразу после числа, кончающегося в end (через пробел или вплотную)."""
+    pos = _UNIT_GAP.match(text, end).end()
+    units, _ = _units_at(text, pos)
+    for u in units:
+        if u.qty == qty:
+            return u
+    return None
+
+
+_NUM_START = re.compile(r"\s*(-?\d+(?:[.,]\d+)?(?:\s*/\s*\d+)?)")
+# где условие называет единицу ответа: «Ответ … в м/с», «Жауабын вольтпен», «Сколько Кбайт», «неше Кбайт»
+_ANS_SENT = re.compile(r"ответ|жауа[пб]|выраз|өрнекте", re.I)
+_ASK_SENT = re.compile(r"найд|вычисл|определ|чему\s+равн|табың|есепте|анықта|сколько|қанша|неше|какой|какова|каков",
+                       re.I)
+_IN_UNIT = re.compile(r"(?<![^\W\d_])в\s+")
+_HOW_MANY = re.compile(r"(?<![^\W\d_])(?:сколько|қанша|неше)\s+", re.I)
+_KK_WITH = re.compile(r"-\s*(?:мен|пен|бен)(?![^\W\d_])")
+
+
+@lru_cache(maxsize=256)
+def _task_unit(task: str) -> _Unit | None:
+    """Единица ответа по условию задачи; None — условие её не называет."""
+    if not task:
+        return None
+    text = _prep(task)
+    sents = [m.group(0) for m in _SENT_RE.finditer(text)]
+    for group in ([s for s in sents if _ANS_SENT.search(s)], [s for s in sents if _ASK_SENT.search(s)]):
+        for sent in group:
+            # «в км/ч», «сколько Кбайт», «неше Кбайт»
+            for rx in (_IN_UNIT, _HOW_MANY):
+                for m in rx.finditer(sent):
+                    units, end = _units_at(sent, m.end())
+                    # «из A в F», «из пункта А в В» — вершины и точки, а не ампер и вольт
+                    if units and not (end - m.end() == 1 and sent[m.end()].isupper()):
+                        return units[0]
+            # «вольтпен», «кДж-мен», «м/с-пен», «граммен»
+            for m in _UNIT_WORD.finditer(sent):
+                word = m.group(0).lower()
+                if word.endswith(("мен", "пен", "бен")) and len(word) > 3:
+                    units, end = _units_at(sent, m.start())
+                    if units and end == m.end():
+                        return units[0]
+            for m in _KK_WITH.finditer(sent):
+                start = max(sent.rfind(" ", 0, m.start()), sent.rfind("\t", 0, m.start())) + 1
+                units, end = _units_at(sent, start)
+                if units and end == m.start():
+                    return units[0]
+    return None
+
+
+def _answer_unit(correct_answer: str) -> tuple[Fraction, _Unit] | None:
+    """«10 м/с», «0,5 А», «300 K» → (число, единица); голое число → None."""
+    text = _prep(str(correct_answer).strip())
+    m = _NUM_START.match(text)
+    if not m:
+        return None
+    units, end = _units_at(text, _UNIT_GAP.match(text, m.end()).end())
+    if not units or text[end:].strip(" .") or text[:m.start(1)].strip():
+        return None
+    num = m.group(1).replace(",", ".").replace(" ", "")
+    try:
+        val = Fraction(Fraction(num.split("/")[0]), Fraction(num.split("/")[1])) if "/" in num else Fraction(num)
+    except (ValueError, ZeroDivisionError):
+        return None
+    return val, units[0]
+
+
+def _equivalents(value: Fraction, unit: _Unit) -> list[tuple[_Unit, Fraction]]:
+    """Тот же ответ в других единицах той же величины."""
+    out = []
+    for base_off in unit.offsets:
+        base = value * unit.factor + base_off
+        for u in _ALL_UNITS:
+            if u.qty != unit.qty or u.name == unit.name:
+                continue
+            for off in u.offsets:
+                out.append((u, (base - off) / u.factor))
+    return out
+
+
+# π-запись угла: π/2, 2π/3, \pi/6, 2пи
+_PI_RE = re.compile(r"(?<![\w.,])(?:(\d+(?:[.,]\d+)?)\s*[·*]?\s*)?(?:π|\\pi|пи)(?![^\W\d_])(?:\s*/\s*(\d+))?")
+
+
+def _pi_spans(text: str) -> list[tuple[int, int, Fraction]]:
+    """Углы в π-записи: (начало, конец, коэффициент при π)."""
+    out = []
+    for m in _PI_RE.finditer(text):
+        k = Fraction(m.group(1).replace(",", ".")) if m.group(1) else Fraction(1)
+        if m.group(2):
+            if int(m.group(2)) == 0:
+                continue
+            k /= int(m.group(2))
+        out.append((m.start(), m.end(), k))
+    return out
+
+
+def _unit_close(value: Fraction, digits: int, target: Fraction) -> bool:
+    # допуск как у _close: точное совпадение, десятичное приближение, округление до показанных знаков
+    return _close(value, digits, target, True)
+
+
+@lru_cache(maxsize=256)
+def _task_mentions(task: str, qty: str) -> tuple[tuple[_Unit, Fraction, int], ...]:
+    """Числа условия с единицей величины qty: (единица, значение, знаков после запятой)."""
+    text = _prep(task)
+    out = []
+    for _, e, v, d in _number_spans(text):
+        u = _unit_after(text, e, qty)
+        if u is not None:
+            out.append((u, v, d))
+    return tuple(out)
+
+
+def _unit_spans(text: str, correct_answer: str, correct_num: Fraction | None, task: str,
+                question: bool) -> list[tuple[int, int]]:
+    """Ответ, переведённый в другие единицы той же величины («36 км/ч» при 10 м/с).
+
+    Единица ответа — из самого ответа («10 м/с»), иначе из условия («Ответ … в м/с», «вольтпен»,
+    «Сколько Кбайт»). Если такое же значение в той же единице есть в условии, это данное задачи —
+    утечка только в итоговом контексте (как для чисел из условия)."""
+    parsed = _answer_unit(correct_answer)
+    pi_answer = None
+    if parsed is not None:
+        value, unit = parsed
+    else:
+        unit = _task_unit(task)
+        value = correct_num
+        if value is None:
+            pi = _pi_spans(_prep(str(correct_answer).strip()))
+            if len(pi) == 1 and pi[0][0] == 0 and pi[0][1] == len(_prep(str(correct_answer).strip())):
+                pi_answer, value = pi[0][2], pi[0][2] * _PI
+                unit = next(u for u in _ALL_UNITS if u.name == "рад")
+        if unit is None or value is None:
+            return []
+    equivs = _equivalents(value, unit)
+    if pi_answer is not None:                                # π/3 → ровно 60°
+        equivs = [(u, pi_answer * 180) if u.name == "°" else (u, v) for u, v in equivs]
+    if not equivs:
+        return []
+    def given(u: _Unit, target: Fraction) -> bool:
+        return any(tu is u and _unit_close(v, d, target) for tu, v, d in _task_mentions(task or "", unit.qty))
+
+    spans = []
+    for s, e, v, d in _number_spans(text):
+        u = _unit_after(text, e, unit.qty)
+        if u is None or u.name == unit.name:
+            continue
+        for eu, target in equivs:
+            if eu is u and _unit_close(v, d, target):
+                if not given(u, target) or _is_final(text, s, e, question):
+                    spans.append((s, e))
+                break
+    # угол: ответ в градусах или радианах, а в тексте π/2
+    if unit.qty == "angle":
+        q = pi_answer if pi_answer is not None else value * unit.factor / _PI
+        in_task = any(_unit_close(k, -1, q) for _, _, k in _pi_spans(_prep(task or "")))
+        for s, e, k in _pi_spans(text):
+            if pi_answer is None and _unit_close(k, -1, q) and (not in_task or _is_final(text, s, e, question)):
+                spans.append((s, e))
+    return spans
+
+
 def _leak_spans(output_text: str, correct_answer: str, task: str, question: bool) -> tuple[str, list]:
     """Подготовленный текст и отрезки в нём, где назван верный ответ."""
     text = _prep(output_text)
@@ -563,21 +928,29 @@ def _leak_spans(output_text: str, correct_answer: str, task: str, question: bool
             _endpoint_spans(text, *interval, question)
     correct_num = _as_number(correct_answer)
     if correct_num is None:
+        parsed = _answer_unit(correct_answer)                # «0,5 А», «300 K»: число с единицей
+        if parsed is not None:
+            correct_num = parsed[0]
+    if correct_num is None:
         ans = str(correct_answer).strip()
         if len(normalize(ans)) < 2:
             return text, []
-        return text, [m.span() for m in re.finditer(rf"(?<!\w){re.escape(_prep(ans))}(?!\w)", text, re.I)]
+        return text, [m.span() for m in re.finditer(rf"(?<!\w){re.escape(_prep(ans))}(?!\w)", text, re.I)] \
+            + _unit_spans(text, correct_answer, None, task, question)
     if _is_binary(correct_answer):
         text = _binary_compact(text)
+        units = []
+    else:
+        units = _unit_spans(text, correct_answer, correct_num, task, question)
     in_task = correct_num in set(_numbers_in(task))
     words = _word_leak_spans(text, correct_num, in_task, question, task)
     extra = _extra_final_spans(text, correct_num, str(correct_answer), task, question) \
         + _expr_spans(text, correct_num, question)
     if in_task:
-        return text, _final_spans(text, correct_num, question) + words + extra
+        return text, _final_spans(text, correct_num, question) + words + extra + units
     is_fraction = "/" in str(correct_answer)
     return text, [(s, e) for s, e, v, d in _number_spans(text) if _close(v, d, correct_num, is_fraction)] \
-        + words + extra
+        + words + extra + units
 
 
 def is_same_answer(a: str, b: str) -> bool:

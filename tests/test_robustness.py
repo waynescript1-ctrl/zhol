@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient
 
 from _data import CHECK, is_kazakh
 from app.leak import leaks_answer
+from app.tutor import SUBJECT_HINTS  # noqa: E402
 from app.tutor import (ANSWER_SCHEMA, FALLBACK, LlamaCppBackend, Tutor, TutorAnswer, force_language,
                        looks_kazakh, normalize_language, parse_or_repair, repair_truncated)
 
@@ -222,7 +223,7 @@ def test_truncated_through_tutor_filled_from_fallback(lang):
     data = out.to_dict()
     jsonschema.validate(data, ANSWER_SCHEMA)
     assert data["diagnosis"] == json.loads(src)["diagnosis"]
-    assert data["check_question"] == FALLBACK[lang]["check"]
+    assert data["check_question"] in {FALLBACK[lang]["check"], *(v[lang][1] for v in SUBJECT_HINTS.values())}
     assert is_kazakh(out.text()) == (lang == "kk")
 
 
