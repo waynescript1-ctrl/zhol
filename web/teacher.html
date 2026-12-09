@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="ru" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Кабинет учителя · Жол</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/web/teacher.css">
+</head>
+<body>
+  <a class="skip" href="#main" data-i18n="skip">К содержанию</a>
+
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="Жол">
+      <span class="brand-drop" aria-hidden="true"></span>
+      <span class="brand-name">Жол</span>
+    </a>
+    <nav class="nav" aria-label="Разделы" data-i18n-aria="nav_aria">
+      <a href="#summary" data-i18n="nav_summary">Сводка</a>
+      <a href="#students" data-i18n="nav_students">Ученики</a>
+      <a href="#rating" data-i18n="nav_rating">Рейтинг</a>
+      <a href="#errors" data-i18n="nav_errors">Частые ошибки</a>
+      <a href="#journal" data-i18n="nav_journal">Журнал</a>
+    </nav>
+    <div class="lang" role="group" aria-label="Язык интерфейса" data-i18n-aria="lang_aria">
+      <button type="button" data-lang="ru" aria-pressed="true">Рус</button>
+      <button type="button" data-lang="kk" aria-pressed="false">Қаз</button>
+    </div>
+  </header>
+
+  <main id="main" class="page" tabindex="-1">
+    <section class="page-hero liquid-window" aria-labelledby="hero-title">
+      <span class="substance" aria-hidden="true"></span>
+      <span class="substance substance-2" aria-hidden="true"></span>
+      <span class="grain" aria-hidden="true"></span>
+      <div class="page-hero-body">
+        <span class="eyebrow" data-i18n="eyebrow">кабинет учителя</span>
+        <h1 id="hero-title" data-i18n="title">Кабинет учителя</h1>
+        <p class="page-hero-sub" data-i18n="sub"></p>
+        <div class="page-hero-actions no-print">
+          <button type="button" class="primary" id="pick" data-i18n="upload">Загрузить CSV</button>
+          <button type="button" id="demo" data-i18n="demo">Пример класса</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="card no-print" aria-labelledby="load-title">
+      <span class="eyebrow" data-i18n="load_eyebrow">загрузка</span>
+      <h2 id="load-title" data-i18n="load_title">Ответы класса</h2>
+      <label class="drop" id="drop" for="file">
+        <input type="file" id="file" accept=".csv,text/csv" class="visually-hidden">
+        <span class="drop-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="28" height="28"><path d="M12 16V4m0 0-5 5m5-5 5 5M5 20h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </span>
+        <span class="drop-title" data-i18n="drop_title">Перетащите CSV-файл сюда</span>
+        <span class="drop-hint" data-i18n="drop_hint"></span>
+      </label>
+      <p class="status" id="status" role="status" aria-live="polite"></p>
+      <div class="loader" id="loader" hidden aria-hidden="true"><i></i><i></i><i></i></div>
+    </section>
+
+    <p class="empty card" id="empty" data-i18n="empty"></p>
+
+    <div id="report" hidden>
+      <div class="toolbar no-print">
+        <span class="file-name" id="file-name"></span>
+        <div class="toolbar-actions">
+          <button type="button" class="primary" id="export" data-i18n="export">Скачать отчёт CSV</button>
+          <button type="button" id="print" data-i18n="print">Печать</button>
+        </div>
+      </div>
+
+      <section class="card" id="summary" aria-labelledby="summary-title" tabindex="-1">
+        <span class="eyebrow" data-i18n="sum_eyebrow">сводка</span>
+        <h2 id="summary-title" data-i18n="sum_title">Сводка по классу</h2>
+        <div class="summary-grid">
+          <figure class="donut" id="donut"></figure>
+          <dl class="kpis" id="kpis"></dl>
+        </div>
+        <div class="bars-grid">
+          <div>
+            <h3 data-i18n="by_subject">По предметам</h3>
+            <ul class="bars" id="by-subject"></ul>
+          </div>
+          <div>
+            <h3 data-i18n="by_language">По языку</h3>
+            <ul class="bars" id="by-language"></ul>
+          </div>
+          <div class="wide">
+            <h3 data-i18n="by_topic">Темы, где труднее всего</h3>
+            <ul class="bars" id="by-topic"></ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="card" id="errors" aria-labelledby="errors-title" tabindex="-1">
+        <span class="eyebrow" data-i18n="err_eyebrow">ошибки</span>
+        <h2 id="errors-title" data-i18n="errors_title">Три частые ошибки</h2>
+        <p class="muted" id="errors-note"></p>
+        <ol class="top-errors" id="top-errors"></ol>
+      </section>
+
+      <section class="card" id="rating" aria-labelledby="rating-title" tabindex="-1">
+        <span class="eyebrow" data-i18n="rating_eyebrow">рейтинг</span>
+        <h2 id="rating-title" data-i18n="rating_title">Рейтинг класса</h2>
+        <p class="muted" data-i18n="rating_note"></p>
+        <ol class="top-strip" id="podium"></ol>
+        <ol class="rank-list" id="rank-list"></ol>
+      </section>
+
+      <section class="card" id="students" aria-labelledby="students-title" tabindex="-1">
+        <span class="eyebrow" data-i18n="students_eyebrow">ученики</span>
+        <h2 id="students-title" data-i18n="students_title">Ученики</h2>
+        <div class="table-wrap">
+          <table class="students-table">
+            <caption class="visually-hidden" data-i18n="students_caption"></caption>
+            <thead>
+              <tr>
+                <th scope="col" data-i18n="col_student">Ученик</th>
+                <th scope="col" data-i18n="col_result">Верно</th>
+                <th scope="col" data-i18n="col_share">Доля</th>
+                <th scope="col" data-i18n="col_status">Состояние</th>
+                <th scope="col" data-i18n="col_weak">Слабые предметы</th>
+                <th scope="col" class="no-print"><span class="visually-hidden" data-i18n="col_open">Записи</span></th>
+              </tr>
+            </thead>
+            <tbody id="students-body"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card student-card" id="student-card" aria-labelledby="student-title" tabindex="-1" hidden>
+        <div class="student-head">
+          <div>
+            <span class="eyebrow" data-i18n="card_eyebrow">ученик</span>
+            <h2 id="student-title"></h2>
+            <p class="muted" id="student-meta"></p>
+          </div>
+          <button type="button" id="close-student" class="no-print" data-i18n="close">Закрыть</button>
+        </div>
+        <p class="note" data-i18n="hidden_note"></p>
+        <ol class="records" id="records"></ol>
+      </section>
+
+      <section class="card" id="journal" aria-labelledby="journal-title" tabindex="-1">
+        <span class="eyebrow" data-i18n="journal_eyebrow">журнал</span>
+        <h2 id="journal-title" data-i18n="journal_title">Журнал действий</h2>
+        <ol class="journal" id="journal-list"></ol>
+      </section>
+    </div>
+  </main>
+
+  <footer class="footer" data-i18n="footer"></footer>
+
+  <script src="/web/teacher.js"></script>
+</body>
+</html>
