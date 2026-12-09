@@ -1,0 +1,90 @@
+/* Общая оболочка трёх страниц «Жол»: главная (.top, web/style.css), кабинет учителя и тренажёр
+   (.topbar, web/teacher.css). Подключается последней. Одна верхняя панель: та же высота, отступы,
+   кнопки проектора/темы/языка одного размера, ссылки на другие страницы одним стилем.
+   На телефоне — нижняя граница для пальца: всё нажимаемое не меньше 44×44 px, текст не мельче 12 px. */
+
+/* ---------- верхняя панель: одинаковая на всех страницах ---------- */
+.top, .topbar {
+  box-sizing: border-box; min-height: 60px; padding: 10px 24px; gap: 12px 16px;
+  display: flex; align-items: center;
+}
+.top .brand-name, .topbar .brand-name { font-size: 19px; font-weight: 800; letter-spacing: -.5px; line-height: 1; }
+.top .theme-btn, .topbar .theme-btn,
+.top .proj-btn, .topbar .proj-btn {
+  box-sizing: border-box; height: 36px; min-height: 36px; border-radius: 10px;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.top .theme-btn, .topbar .theme-btn { width: 36px; min-width: 36px; padding: 0; border: 1px solid var(--line-strong); background: transparent; }
+.top .proj-btn, .topbar .proj-btn { padding: 0 .75rem; font-size: 14px; }
+.top .lang-switch, .topbar .lang {
+  box-sizing: border-box; display: inline-grid; grid-template-columns: 1fr 1fr; height: 36px; padding: 3px;
+  border: 1px solid var(--line-strong); border-radius: 10px; background: transparent;
+}
+.top .lang-switch button, .topbar .lang button {
+  height: 100%; min-height: 0; min-width: 2.6rem; padding: 0 .55rem; border: 0; border-radius: 7px;
+  font-size: 14px; line-height: 1;
+}
+
+/* ссылки на другие страницы: пилюли одного вида */
+.site-nav { display: inline-flex; align-items: center; gap: 4px; order: -1; }
+.top .site-nav .teacher-link {
+  display: inline-flex; align-items: center; height: 36px; min-height: 36px; padding: 0 10px;
+  border-radius: 8px; font-size: 14px; font-weight: 500; white-space: nowrap; text-decoration: none;
+}
+/* кабинет и тренажёр: ссылки на другие страницы — в начале строки разделов, тем же шрифтом;
+   после них — тонкий разделитель */
+.topbar .nav .back-link, .topbar .site-link { display: inline-flex; }
+.topbar .nav a.site-link-last { overflow: visible; margin-right: 8px; }
+.topbar .nav a.site-link-last::before {
+  content: ""; position: absolute; right: -11px; top: 50%; height: 16px; margin-top: -8px; width: 1px; background: var(--line-strong);
+}
+/* счётчик «Итог занятия»: место занято заранее, шапка не прыгает, когда он появляется */
+.top .lesson-btn .count[hidden] { display: inline-grid; visibility: hidden; }
+
+/* кабинет на 1280–1366: разделы плотнее, чтобы последний пункт помещался и на казахском */
+@media (min-width: 721px) and (max-width: 1500px) {
+  .topbar .nav { gap: 14px; }
+  .topbar .nav a { font-size: 14px; }
+}
+/* ссылки в прокручиваемой строке не сжимаются и не наезжают друг на друга */
+.topbar .nav a { flex: none; }
+/* кабинет: пока разделы не помещаются, у проектора — только значок */
+@media (max-width: 1500px) {
+  .topbar .proj-btn .proj-label { display: none; }
+  .topbar .proj-btn { width: 36px; padding: 0; }
+}
+
+/* ---------- телефон ---------- */
+@media (max-width: 800px) {
+  .top, .topbar { padding: 8px 14px; gap: 8px; }
+  .top .theme-btn, .topbar .theme-btn,
+  .top .proj-btn, .topbar .proj-btn { width: 44px; min-width: 44px; height: 44px; min-height: 44px; padding: 0; }
+  .top .lang-switch, .lang-switch, .topbar .lang { box-sizing: border-box; height: 44px; padding: 0; min-width: 96px; }
+  .top .lang-switch button, .lang-switch button, .topbar .lang button { min-width: 46px !important; height: 42px; min-height: 42px !important; position: relative; }
+  .lang-switch button::after, .topbar .lang button::after { content: ""; position: absolute; inset: -1px 0; }
+  /* главная: ссылки на тренажёр и кабинет — своей строкой под учеником */
+  .top .site-nav { order: 6; flex-basis: 100%; display: flex; gap: 4px; margin: 0 -6px; overflow-x: auto; scrollbar-width: none; }
+  .top .site-nav .teacher-link { display: inline-flex; height: 44px; min-height: 44px; padding: 0 10px; }
+}
+@media (max-width: 720px) {
+  /* в кабинете и тренажёре разделы всегда в одну строку под панелью */
+  .topbar .theme-btn { margin-left: 0; }
+  .topbar .proj-btn { margin-left: auto; }
+  .topbar .nav { order: 3; flex: 0 0 calc(100% + 28px); box-sizing: border-box; margin: 0 -14px; padding: 0 10px; }
+}
+
+/* нижняя граница для пальца: 44 px (важнее отдельных правил страниц, поэтому !important) */
+@media (max-width: 800px) {
+  button, select, textarea, summary, [role="tab"],
+  input:not([type="radio"]):not([type="checkbox"]):not([type="range"]):not([type="hidden"]) { min-height: 44px !important; }
+  button, [role="tab"], summary, .nav a, .site-nav a, a.btn-link, .brand { min-width: 44px; }
+  .nav a, a.btn-link { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; }
+  .brand { display: inline-flex; align-items: center; min-height: 44px; }
+  summary { display: flex; align-items: center; }
+  button.link, .link-btn { display: inline-flex; align-items: center; }
+  label.think-setting { display: flex; align-items: center; min-height: 44px; }
+
+  /* мелкие подписи — не меньше 12 px */
+  small, dt, .count, .badge, .stamp, .legend, .tl-meta, .hint-line, .backend-note,
+  .em-subj, .place, .err-n, .site-foot p, .footer p { font-size: 12px !important; }
+}
