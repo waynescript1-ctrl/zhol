@@ -69,8 +69,8 @@ def test_audit_answer_fields(vocab):
            "check_question": "Нәтиже өзгереді ли?"}
     hits = audit_answer(ans, "kk", vocab)
     assert [(h["field"], h["words"]) for h in hits] == [("hint2", ["Каждая"]), ("check_question", ["ли"])]
-    # fix_kk_text убирает «ли»
-    assert [h["field"] for h in audit_answer(fix_answer_kk(ans), "kk", vocab)] == ["hint2"]
+    # fix_kk_text убирает «ли» и «каждая» (CALQUES)
+    assert [h["field"] for h in audit_answer(fix_answer_kk(ans), "kk", vocab)] == []
 
 
 def test_calibration_refs_clean(vocab):

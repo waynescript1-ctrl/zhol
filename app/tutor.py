@@ -20,7 +20,7 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from app.kk_fix import fix_kk_answer, fix_scripts
+from app.kk_fix import fix_calques, fix_kk_answer, fix_scripts
 from app.leak import is_same_answer, leaks_answer, mask_answer
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -319,7 +319,10 @@ def language_ok(ans: TutorAnswer, lang: str) -> bool:
 
 
 def _foreign_in_kk(t: str) -> bool:
-    """Поле kk-ответа без казахских букв: русский текст или связный английский (не формула)."""
+    """Поле kk-ответа на чужом языке: русское служебное слово внутри (после исправимых калек),
+    либо нет казахских букв и это русский текст или связный английский (не формула)."""
+    if set(re.findall(r"[^\W\d_]+", fix_calques(str(t)).lower())) & _RU_IN_KK:
+        return True
     if looks_kazakh(t):
         return False
     latin = re.findall(r"[A-Za-z]{3,}", str(t))
@@ -365,6 +368,10 @@ def force_language(ans: TutorAnswer, lang: str, correct: bool = False) -> TutorA
 # частые русские слова: короткая фраза с ними в kk-ответе — русский текст, а не формула
 _RU_COMMON = {"ты", "не", "на", "что", "это", "как", "для", "при", "из", "или", "нужно", "найди", "забыл",
               "проверь", "шаг", "если", "где", "ли", "чему", "почему", "сколько"}
+# русские слова, которых нет в казахских эталонах train.csv: внутри kk-поля это смешение языков
+# (по проверке bench/lang_audit.py; «от» сюда нельзя — казахское «от», огонь)
+_RU_IN_KK = {"это", "или", "чтобы", "ли", "тогда", "больше", "меньше", "каждая", "каждый", "время",
+             "и", "слабый", "ускорение", "центростремительное", "что", "как", "нужно", "почему"}
 
 
 LANG_NOTE = {"ru": "Пиши весь ответ только на русском языке.",

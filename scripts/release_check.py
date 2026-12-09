@@ -14,6 +14,7 @@ import argparse
 import json
 import re
 import shutil
+import os
 import subprocess
 import sys
 import urllib.error
@@ -147,10 +148,11 @@ def check_project_numbers(root: Path) -> Result:
         return BAD, name, "скрипта нет"
     try:
         p = subprocess.run([sys.executable, str(script), "--check", "--root", str(root)],
-                           capture_output=True, text=True, encoding="utf-8", timeout=60)
+                           capture_output=True, text=True, encoding="utf-8", errors="replace",
+                               env={**os.environ, "PYTHONIOENCODING": "utf-8"}, timeout=60)
     except Exception as e:  # noqa: BLE001
         return BAD, name, str(e)
-    last = (p.stdout.strip().splitlines() or [p.stderr.strip()])[-1]
+    last = ((p.stdout or "").strip().splitlines() or [(p.stderr or "").strip()])[-1]
     return (OK, name, last) if p.returncode == 0 else (BAD, name, last)
 
 
