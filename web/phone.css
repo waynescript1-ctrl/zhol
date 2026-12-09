@@ -1,0 +1,54 @@
+/* Телефон (до 800 px): общие правила для главной, тренажёра и кабинета учителя.
+   Подключается последним, после web/shell.css. На широком экране ничего не меняет,
+   кроме вырезов экрана (safe-area): там они равны нулю. */
+
+/* ---------- вырезы экрана: viewport-fit=cover в <meta viewport> ---------- */
+body {
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.zt-root { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
+
+@media screen and (max-width: 800px) {
+  /* поля ввода не мельче 16 px: iOS не увеличивает страницу при вводе */
+  input:not([type="radio"]):not([type="checkbox"]):not([type="range"]):not([type="hidden"]),
+  select, textarea { font-size: max(16px, 1em) !important; }
+
+  /* длинные казахские слова переносятся, а не вылезают за край */
+  h1, h2, h3, p, li, dd, label, legend, summary, .say, .lead { overflow-wrap: break-word; }
+  h1, h2, h3 { hyphens: auto; }
+
+  /* мелкие подписи на листе разбора — не меньше 12 px */
+  .h-rep, #page .soc-count, .soc-count { font-size: 12px; }
+
+  /* «Чтобы ты успел подумать сам» не прилипает к кнопке «Подумай…» */
+  .entry p.think-why { margin-top: 8px; }
+
+  /* главная: «Разобрать» всегда под большим пальцем, пока видна панель задачи */
+  #runBtn.primary {
+    position: sticky; bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 3;
+    box-shadow: 0 0 0 10px var(--paper);
+  }
+
+  /* тренажёр и кабинет: заголовок страницы помещается в карточку и на казахском */
+  .page-hero { padding: 28px 20px; }
+  .page-hero h1 { font-size: clamp(26px, 7.6vw, 36px); }
+
+  /* показ (/?tour=1): последняя кнопка «Сабақты бастау · Начать заниматься» — одной строкой текста */
+  .zt-root .zt-begin { display: block; width: 100%; text-wrap: balance; }
+}
+
+@media screen and (max-width: 720px) {
+  /* строка разделов в кабинете листается: края гаснут — видно, что дальше есть ещё */
+  .topbar .nav {
+    -webkit-mask-image: linear-gradient(to right, transparent 0, #000 10px, #000 calc(100% - 28px), transparent 100%);
+    mask-image: linear-gradient(to right, transparent 0, #000 10px, #000 calc(100% - 28px), transparent 100%);
+    scroll-padding-inline: 24px;
+  }
+  /* тренажёр: на телефоне страница — одна колонка, ссылки «Задача / Прогресс / Отчёт» не нужны;
+     остаются переходы на главную и в кабинет, строка помещается целиком */
+  .topbar .nav:has(a[href="#task-card"]) a[href^="#"] { display: none; }
+  .topbar .nav:has(a[href="#task-card"]) a.site-link-last::before { content: none; }
+  .topbar .nav:has(a[href="#task-card"]) { -webkit-mask-image: none; mask-image: none; }
+}

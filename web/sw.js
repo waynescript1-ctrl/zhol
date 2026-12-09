@@ -1,7 +1,7 @@
 /* Service worker «Жол». Scope /web/. Кэширует только статику кабинета учителя и тренажёра.
    Всё остальное (запросы к серверу) он не перехватывает: они идут напрямую в сеть, а при
    её отсутствии страница сама показывает ошибку на ru/kk. Ответы здесь не подделываются. */
-const CACHE = 'zhol-static-v14';
+const CACHE = 'zhol-static-v15';
 const ASSETS = [
   '/web/teacher.html',
   '/web/practice.html',
@@ -30,6 +30,7 @@ const ASSETS = [
   '/web/motion.css',
   '/web/compact.css',
   '/web/shell.css',
+  '/web/phone.css',
   '/web/manifest.webmanifest',
   '/web/icons/icon-192.png',
   '/web/icons/icon-512.png'
