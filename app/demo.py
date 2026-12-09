@@ -12,6 +12,7 @@ POST /tutor не меняется. Здесь только то, что нужн
 from __future__ import annotations
 
 import os
+import re
 from pathlib import Path
 
 from fastapi import APIRouter, FastAPI, HTTPException
@@ -37,6 +38,39 @@ SAMPLES = [
     {'id': '57', 'subject': 'informatics', 'language': 'ru', 'level': 'старшая школа', 'topic': 'перевод из шестнадцатеричной системы', 'task': 'Переведите шестнадцатеричное число FFDB₁₆ в десятичную систему счисления.', 'correct_answer': '65499', 'student_answer': '65499'},
     {'id': '41', 'subject': 'math', 'language': 'kk', 'level': 'старшая школа', 'topic': 'сумма геометрической прогрессии', 'task': 'Геометриялық прогрессияның бірінші мүшесі 6, еселігі 4. Алғашқы 7 мүшенің қосындысын табыңыз.', 'correct_answer': '32766', 'student_answer': '32766'},
 ]
+
+
+# Как ученики на самом деле пишут ответ: «f'(2)=90», «Ответ: 90», «жауабы 125»,
+# «125 ядро», «6 узлов», «0,61 с», «11100111₂». Перед сравнением оставляем само значение.
+_ANSWER_WORD = re.compile(r"^\s*(?:ответ|жауабы|жауап)\s*[:：=\-–—]?\s*", re.IGNORECASE)
+_TRAILING_BASE = re.compile(r"[₀₁₂₃₄₅₆₇₈₉]+\s*$")
+# слова отделены пробелом («2x» не трогаем); вплотную к числу — только %, °, точка
+_NUMBER_THEN_WORDS = re.compile(r"^([-−+]?\d+(?:[.,]\d+)?(?:\s*/\s*\d+)?)(?:\s+[^\d\s][^\d]*|\s*[%°‰.][^\d]*)$")
+
+
+def clean_answer(text: str) -> str:
+    """Убирает подпись перед ответом и слова/единицы после числа; само значение не меняет."""
+    t = str(text).strip()
+    t = _TRAILING_BASE.sub("", t)  # основание системы счисления: 11100111₂ → 11100111
+    t = t.translate(str.maketrans("₀₁₂₃₄₅₆₇₈₉", "0123456789"))
+    t = _ANSWER_WORD.sub("", t)
+    if "=" in t:  # x = 13, f'(2)=90
+        t = t.rsplit("=", 1)[1]
+    t = t.strip().lstrip(":：").strip()
+    m = _NUMBER_THEN_WORDS.match(t)
+    if m:  # 125 ядро, 6 узлов, 0,61 секунд, 70 %
+        t = m.group(1)
+    return t.strip()
+
+
+def same_answer(student: str, correct: str) -> bool:
+    """Совпадает ли ответ ученика с верным: сначала как есть, потом после очистки."""
+    if not student.strip():
+        return False
+    if is_same_answer(student, correct):
+        return True
+    a, b = clean_answer(student), clean_answer(correct)
+    return bool(a) and is_same_answer(a, b)
 
 
 class SampleTutorRequest(BaseModel):
@@ -91,8 +125,7 @@ def install_demo(app: FastAPI, tutor) -> None:
             correct = req.correct_answer
         else:
             raise HTTPException(422, "sample_id or correct_answer required")
-        answer = req.student_answer.strip()
-        return {"correct": bool(answer) and is_same_answer(answer, correct)}
+        return {"correct": same_answer(req.student_answer, correct)}
 
     app.include_router(router)
 
