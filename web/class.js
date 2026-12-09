@@ -313,6 +313,7 @@
         el("span", { class: "muted hard-by" }, HARD.filter((st) => h.by[st]).map((st) => `${t("status")[st]}: ${h.by[st]}`).join(", ")))))
       : el("p", { class: "muted" }, t("classHardNone"));
     body.append(section(t("classHard"), el("p", { class: "class-sub" }, t("classHardLead")), hard));
+    if (window.ErrMap) body.append(window.ErrMap.lessons(entries)); // карта ошибок: web/errmap.js
     body.append(el("p", { class: "legend" }, t("sumLegend"), " ", t("classLegendClosed")));
   }
 

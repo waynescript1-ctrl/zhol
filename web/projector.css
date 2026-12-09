@@ -1,0 +1,78 @@
+/* Режим проектора (web/projector.js): класс .projector на <html>.
+   Крупнее шрифт (≈1,3×), толще линии, выше контраст, второстепенное скрыто, колонка шире.
+   Только на экране: печать не меняется. Цвета — переменные страницы, без новых значений. */
+
+/* кнопка в верхней панели — на обеих страницах */
+.proj-btn {
+  display: inline-flex; align-items: center; gap: .4rem; min-height: 38px; padding: .3rem .7rem;
+  border: 1px solid var(--line-strong, var(--line)); border-radius: var(--radius-ctl, var(--radius, 10px));
+  background: transparent; color: var(--ink-soft, var(--strong)); font: inherit; font-size: .82rem; font-weight: 500;
+  white-space: nowrap; cursor: pointer;
+}
+.proj-btn svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.proj-btn[aria-pressed="true"] {
+  background: var(--pen, var(--accent)); border-color: var(--pen, var(--accent)); color: var(--on-pen, #fff);
+}
+.proj-btn:focus-visible { outline: 3px solid var(--pen-line, var(--accent)); outline-offset: 2px; }
+/* кабинет учителя: кнопка темы прижата вправо (margin-left: auto) — проектор встаёт перед ней */
+.topbar .proj-btn { margin-left: auto; font-size: 14px; }
+.topbar .proj-btn + .theme-btn { margin-left: 0; }
+@media (max-width: 800px) {
+  .proj-btn .proj-label { display: none; }
+  .proj-btn { padding: .3rem .5rem; }
+}
+
+@media screen {
+  /* ---------- общее: контраст и линии ---------- */
+  :root.projector {
+    --muted: var(--ink-soft, var(--strong));
+    --hero-muted: var(--hero-soft, var(--muted));
+    --line: var(--line-strong);
+    --edge: var(--line-strong);
+    --field: var(--ink-soft, var(--field));
+  }
+  :root.projector :focus-visible { outline-width: 4px !important; outline-offset: 3px; }
+
+  /* ---------- репетитор, итог занятия, итог класса (rem-вёрстка): крупнее корень ---------- */
+  :root.projector:has(body > .top) { font-size: 20px; }   /* телефон: чуть крупнее, без тесноты */
+  @media (min-width: 801px) { :root.projector:has(body > .top) { font-size: 23px; } }   /* ≈1,28× */
+  :root.projector .layout { max-width: none; }
+  @media (min-width: 801px) and (min-height: 600px) {
+    :root.projector .layout { grid-template-columns: minmax(380px, 34%) 1fr; }
+  }
+  :root.projector .lesson-sheet { max-width: min(96vw, 80rem); }
+  :root.projector .entry .body { max-width: none; }
+  :root.projector .panel, :root.projector .lesson-sheet, :root.projector .card { border-width: 2px; }
+  :root.projector .top { border-bottom-width: 2px; }
+  /* второстепенное: подсказки по клавишам и мелкие подписи */
+  :root.projector .retry .primary::after { content: none !important; }
+  :root.projector .brand-sub,
+  :root.projector .hint-line,
+  :root.projector .backend-note,
+  :root.projector .site-foot,
+  :root.projector .mode-switch small,
+  :root.projector .class-local,
+  :root.projector .who-time { display: none !important; }
+
+  /* ---------- кабинет учителя (px-вёрстка): масштаб содержимого, колонка шире ---------- */
+  :root.projector .topbar ~ .page,
+  :root.projector .topbar ~ .footer { zoom: 1.28; }
+  :root.projector .topbar ~ .page { max-width: none; padding-left: 24px; padding-right: 24px; }
+  :root.projector .nav a { font-size: 16px; }
+  @media (min-width: 1100px) {
+    /* боковое меню 232px не масштабируется — отступ содержимого делим на коэффициент */
+    :root.projector .topbar ~ .page, :root.projector .topbar ~ .footer { margin-left: calc(232px / 1.28); }
+  }
+  :root.projector .card { border-width: 2px; }
+  :root.projector .nav-foot,
+  :root.projector .footer,
+  :root.projector .drop-hint,
+  :root.projector .page-hero-sub,
+  :root.projector .path-line { display: none !important; }
+
+  /* карта ошибок — толще линии сетки */
+  :root.projector .em-wrap { border-width: 2px; }
+  :root.projector .em-grid th, :root.projector .em-grid td { border-bottom-width: 2px; }
+  :root.projector .em-grid td + td, :root.projector .em-grid th + td, :root.projector .em-grid th + th { border-left-width: 2px; }
+  :root.projector .em-note { display: none; }
+}

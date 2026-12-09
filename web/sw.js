@@ -12,6 +12,10 @@ const ASSETS = [
   '/web/practice.css',
   '/web/teacher.demo.csv',
   '/web/pwa.js',
+  '/web/errmap.js',
+  '/web/errmap.css',
+  '/web/projector.js',
+  '/web/projector.css',
   '/web/manifest.webmanifest',
   '/web/icons/icon-192.png',
   '/web/icons/icon-512.png'

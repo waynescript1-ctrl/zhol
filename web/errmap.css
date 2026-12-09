@@ -1,0 +1,127 @@
+/* Карта ошибок (web/errmap.js). Цвета — только из переменных страницы: на сайте репетитора
+   (--pen, --ink, --paper, --line), в кабинете учителя (--accent, --text, --card, --line).
+   Одна акцентная шкала, 4 ступени; число в клетке видно всегда. */
+.errmap {
+  --em-acc: var(--pen, var(--accent));
+  --em-ink: var(--ink, var(--text));
+  --em-on: var(--on-pen, #fff);
+  --em-bg: var(--paper, var(--card));
+  --em-line: var(--line);
+  --em-line-2: var(--line-strong, var(--line));
+  --em-muted: var(--muted);
+  --em-focus: var(--pen-line, var(--accent));
+  margin: 1.25rem 0 0;
+}
+.errmap .em-title { margin: 0 0 .35rem; }
+.em-lead { margin: 0 0 .75rem; color: var(--em-muted); line-height: 1.5; max-width: 62em; }
+.em-wrap { overflow-x: auto; border: 1px solid var(--em-line); border-radius: var(--radius, 10px); }
+.em-grid { width: 100%; border-collapse: separate; border-spacing: 0; font-variant-numeric: tabular-nums; }
+.em-cap { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.em-grid th, .em-grid td { border-bottom: 1px solid var(--em-line); padding: 0; text-align: left; vertical-align: middle; }
+.em-grid tbody tr:last-child > * { border-bottom: 0; }
+.em-grid thead th {
+  padding: .55rem .6rem; font-size: .85em; font-weight: 600; color: var(--em-muted);
+  background: var(--em-bg); hyphens: manual;
+}
+.em-grid thead th.em-hard { color: var(--em-ink); }
+.em-grid .em-col { text-align: center; min-width: 4.6em; }
+.em-grid .em-topic-h { min-width: 12em; }
+.em-grid td + td, .em-grid th + td, .em-grid th + th { border-left: 1px solid var(--em-line); }
+
+.em-row-btn {
+  display: flex; flex-direction: column; align-items: flex-start; gap: .1rem; width: 100%; min-height: 2.75rem;
+  margin: 0; padding: .45rem .6rem; border: 0; border-radius: 0; background: transparent; color: var(--em-ink);
+  font: inherit; text-align: left; cursor: pointer; transform: none !important;
+}
+.em-subj { font-size: .78em; color: var(--em-muted); }
+.em-topic { font-weight: 600; line-height: 1.3; }
+.em-row-btn:hover { background: color-mix(in srgb, var(--em-acc) 6%, transparent); }
+
+.em-cell { text-align: center; }
+.em-cell .em-n {
+  display: flex; align-items: center; justify-content: center; width: 100%; min-height: 2.75rem; min-width: 2.75rem;
+  margin: 0; padding: .3rem; border: 0; border-radius: 0; background: transparent; color: inherit;
+  font: inherit; font-weight: 650; font-size: 1.05em; cursor: default; transform: none !important;
+}
+.em-cell button.em-n { cursor: pointer; }
+.em-cell button.em-n:hover { text-decoration: underline; text-underline-offset: .18em; background: transparent; }
+.em-zero .em-n { color: var(--em-muted); font-weight: 400; }
+.em-sum { background: color-mix(in srgb, var(--em-ink) 3%, transparent); }
+.em-sum .em-n { font-weight: 600; }
+
+/* шкала: светлее — меньше, темнее — больше. Тёмная ступень — белое число на акценте. */
+.em-l1 { background: color-mix(in srgb, var(--em-acc) 12%, var(--em-bg)); color: var(--em-ink); }
+.em-l2 { background: color-mix(in srgb, var(--em-acc) 26%, var(--em-bg)); color: var(--em-ink); }
+.em-l3 { background: color-mix(in srgb, var(--em-acc) 44%, var(--em-bg)); color: var(--em-ink); }
+.em-l4 { background: var(--em-acc); color: var(--em-on); }
+.em-l4 button.em-n:hover { background: transparent; color: var(--em-on); }
+
+.em-row-btn:focus-visible, .em-n:focus-visible, .em-close:focus-visible {
+  outline: 3px solid var(--em-focus); outline-offset: -3px; position: relative; z-index: 1;
+}
+.em-l4 .em-n:focus-visible { outline-color: var(--em-on); }
+.em-on { box-shadow: inset 0 0 0 3px var(--em-ink); }
+.em-l4 .em-on { box-shadow: inset 0 0 0 3px var(--em-on); }
+
+.em-foot { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.25rem; margin-top: .6rem; }
+.em-legend { display: inline-flex; align-items: center; gap: .3rem; font-size: .8em; color: var(--em-muted); }
+.em-legend i { display: inline-block; width: 1.4em; height: .9em; border-radius: 3px; border: 1px solid var(--em-line); }
+.em-note { margin: 0; font-size: .85em; color: var(--em-muted); }
+
+.em-detail { margin-top: .9rem; padding: .9rem 1rem; border: 1px solid var(--em-line-2); border-radius: var(--radius, 10px); background: var(--em-bg); }
+.em-detail-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .5rem 1rem; }
+.em-detail-head h4 { margin: 0; font-size: 1em; }
+.em-close {
+  min-height: 2.5rem; padding: .35rem .8rem; border: 1px solid var(--em-line-2); border-radius: var(--radius-ctl, var(--radius, 10px));
+  background: transparent; color: var(--em-ink); font: inherit; font-size: .9em; cursor: pointer;
+}
+.em-close:hover { background: color-mix(in srgb, var(--em-ink) 5%, transparent); }
+.em-items { margin: .6rem 0 0; padding-left: 1.4rem; display: grid; gap: .6rem; }
+.em-items li { line-height: 1.45; }
+.em-meta { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .5rem; }
+.em-badge {
+  display: inline-block; padding: .05rem .5rem; border-radius: 999px; font-size: .8em;
+  background: color-mix(in srgb, var(--em-acc) 10%, var(--em-bg)); color: var(--em-ink); border: 1px solid var(--em-line);
+}
+.em-task { margin-top: .15rem; }
+.em-ans { font-size: .92em; }
+.em-muted { color: var(--em-muted); }
+
+.em-empty { padding: 1rem 1.1rem; border: 1px dashed var(--em-line-2); border-radius: var(--radius, 10px); color: var(--em-muted); }
+.em-empty p { margin: 0; }
+.em-empty .em-empty-title { color: var(--em-ink); font-weight: 600; margin-bottom: .3rem; }
+
+/* кабинет учителя: раздел с картами */
+#errmap .errmap:first-child { margin-top: .5rem; }
+#errmap .errmap + .errmap { margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid var(--line); }
+
+/* телефон: каждая тема — карточка, исходы — плитки с подписью над числом */
+@media (max-width: 600px) {
+  .em-wrap { border: 0; overflow: visible; }
+  .em-grid, .em-grid tbody { display: block; }
+  .em-grid thead { display: none; }
+  .em-grid tr {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(6.2rem, 1fr)); margin-bottom: .75rem;
+    border: 1px solid var(--em-line); border-radius: var(--radius, 10px); overflow: hidden;
+  }
+  .em-grid tbody tr:last-child > * { border-bottom: 1px solid var(--em-line); }
+  .em-grid th[scope="row"] { grid-column: 1 / -1; border-bottom: 1px solid var(--em-line); }
+  .em-grid td, .em-grid td + td, .em-grid th + td { border-left: 0; border-bottom: 1px solid var(--em-line); }
+  .em-cell { display: flex; flex-direction: column; justify-content: flex-end; }
+  .em-cell::before {
+    content: attr(data-label); display: block; padding: .35rem .4rem 0; font-size: .72em; line-height: 1.2; color: inherit; opacity: .85;
+  }
+  .em-cell .em-n { min-height: 2.4rem; }
+}
+
+@media print {
+  /* тёмная тема в style.css/teacher.css — только на экране, поэтому здесь светлые переменные */
+  .errmap { break-inside: auto; }
+  .em-wrap { overflow: visible; border-color: var(--em-line-2); }
+  .em-grid th, .em-grid td { border-color: var(--em-line-2) !important; }
+  .em-grid, .em-grid * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .em-row-btn, .em-cell .em-n { min-height: 0; }
+  .em-grid tr { break-inside: avoid; }
+  .em-detail, .em-close { display: none !important; }
+  .em-on, .em-l4 .em-on { box-shadow: none !important; }
+}
