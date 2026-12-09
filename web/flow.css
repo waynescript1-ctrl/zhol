@@ -216,3 +216,6 @@ input[type=text]:disabled, select:disabled, textarea:disabled { border-style: da
     background-color: transparent; color: var(--muted);
   }
 }
+
+/* «Что я понял» / «Что осталось непонятным?» — без плашки, по той же левой колонке, что и весь разбор */
+.takeaway-entry .body, .takeaway-entry.unclear-entry .body { padding: 0; background: none; border-radius: 0; }
