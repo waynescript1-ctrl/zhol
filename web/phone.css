@@ -53,3 +53,10 @@ body {
   .topbar .nav:has(a[href="#task-card"]) a.site-link-last::before { content: none; }
   .topbar .nav:has(a[href="#task-card"]) { -webkit-mask-image: none; mask-image: none; }
 }
+
+@media screen and (max-width: 420px) {
+  /* лист разбора: «Новый ответ» — поле на всю ширину, «Проверить» под ним, зазор 8 px, обе по 44 px */
+  #page form.retry { flex-wrap: wrap; gap: 8px; max-width: none; }
+  #page form.retry input { flex: 1 1 100%; width: 100%; }
+  #page form.retry .primary { flex: 1 1 100%; width: 100%; }
+}
