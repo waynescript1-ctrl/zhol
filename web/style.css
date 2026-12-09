@@ -986,3 +986,39 @@ input[type=text]:focus, select:focus, textarea:focus { border-color: var(--pen);
   .task-list > li { border-color: #BBB; break-inside: avoid; }
   .lesson-sec h3 { color: #000; break-after: avoid; }
 }
+
+/* ---------- левая панель v2: сегменты в общей дорожке, задача — тихая карточка, ровный ритм */
+.task-panel { gap: 1.1rem; padding: 1.25rem; }
+.source-switch, .mode-switch {
+  gap: 2px; padding: 3px; background: var(--paper-2); border: 1px solid var(--line); border-radius: calc(var(--radius-ctl) + 3px);
+}
+.source-switch button, .mode-switch button {
+  height: calc(var(--ctl) - 8px); min-height: calc(var(--ctl) - 8px); border-radius: var(--radius-ctl);
+  transition: background-color .15s ease, color .15s ease, box-shadow .15s ease;
+}
+.source-switch button[aria-selected="true"], .mode-switch button[aria-checked="true"] {
+  background: var(--paper-3); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+@media (hover: hover) {
+  .source-switch button:not([aria-selected="true"]):hover, .mode-switch button:not([aria-checked="true"]):hover { background: transparent; color: var(--ink); }
+}
+#sampleBox { display: flex; flex-direction: column; gap: .6rem; }
+.task-text:not(:empty) {
+  padding: .7rem .85rem; background: var(--paper-2); border: 1px solid var(--line); border-left: 2px solid var(--pen-line);
+  border-radius: var(--radius-ctl); font-size: .86rem; line-height: 1.55; color: var(--ink);
+}
+.task-text:empty { display: none; }
+.answer-field input::placeholder { color: var(--muted); opacity: .75; }
+.example-btn {
+  display: inline-flex; align-items: center; gap: .4rem; margin-top: .1rem;
+  color: var(--muted); text-decoration: underline dotted; text-underline-offset: 3px; text-decoration-color: var(--line-strong);
+}
+.example-btn::before {
+  content: ""; width: .8rem; height: .8rem; flex: none; background: currentColor; opacity: .8;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http%3A//www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8a5 5 0 1 0 1.5-3.5M3 2.5V5h2.5' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http%3A//www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8a5 5 0 1 0 1.5-3.5M3 2.5V5h2.5' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.example-btn:hover { color: var(--ink); text-decoration-color: currentColor; }
+#runBtn { margin-top: .15rem; }
+.backend-note { margin-top: -.35rem; text-align: center; justify-content: center; }
+@media print { .task-text:not(:empty) { border: 0; padding: 0; background: none; } }
