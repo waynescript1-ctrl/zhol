@@ -304,13 +304,10 @@
     </dialog>`;
   ($("lessonView") || document.body.lastElementChild).after(view);
 
-  // кнопка рядом с «Итогом занятия» и ссылка в профиле
+  // кнопка рядом с «Итогом занятия» (в знакомстве ученика ссылки на итог класса нет: учителю — шапка, «Кабинет учителя»)
   const lessonBtn = el("button", { type: "button", class: "ghost", id: "classOpenLesson", "data-i18n": "classBtn", onclick: open });
   const newLesson = $("newLessonBtn");
   if (newLesson) newLesson.before(lessonBtn);
-  const profileBtn = el("button", { type: "button", class: "link class-ob-link", id: "classOpenProfile", "data-i18n": "classFromProfile", onclick: openFromProfile });
-  const obActions = document.querySelector("#obForm .ob-actions");
-  if (obActions) obActions.before(profileBtn);
 
   const isOpen = () => !view.hidden;
 
@@ -324,7 +321,6 @@
   function texts() {
     view.querySelectorAll("[data-i18n]").forEach((n) => { n.textContent = t(n.dataset.i18n); });
     lessonBtn.textContent = t("classBtn");
-    profileBtn.textContent = t("classFromProfile");
     $("classBack").textContent = "← " + t("classBack");
     $("classTeacher").textContent = TEACHER[lang()].open;
     const link = $("teacherLink");
@@ -572,11 +568,6 @@
     if (isOpen()) return;
     history.pushState({ view: "class" }, "", "#class");
     show(true);
-  }
-  function openFromProfile() {
-    const ob = $("onboarding");
-    if (ob && ob.open) ob.close();
-    open();
   }
   function close() {
     if (history.state && history.state.view === "class") history.back();

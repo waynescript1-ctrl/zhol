@@ -32,7 +32,7 @@
   const state = {
     ui: store.get("tutor.ui", "kk") === "ru" ? "ru" : "kk",
     profile: store.get("tutor.profile", null),
-    mode: store.get("tutor.mode", "socrates"),
+    mode: store.get("tutor.mode", "explain"), // по умолчанию — «Объяснить»: сразу ошибка и путь
     source: "sample",
     samples: [],
     picked: false,       // ученик сам выбрал задачу в списке
@@ -1733,7 +1733,7 @@
   window.matchMedia("(orientation: portrait)").addEventListener("change", () => setTimeout(showLast, 250));
 
   async function init() {
-    setMode(state.mode === "explain" ? "explain" : "socrates");
+    setMode(state.mode === "socrates" ? "socrates" : "explain");
     $("srcSample").tabIndex = 0;
     $("srcCustom").tabIndex = -1;
     if ("scrollRestoration" in history) history.scrollRestoration = "manual"; // место на листе возвращаем сами
