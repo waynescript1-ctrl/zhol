@@ -489,12 +489,12 @@
   });
 
   /* Подтверждение — свой небольшой диалог на языке интерфейса (а не window.confirm). */
-  function ask(text, yes) {
+  function ask(text, yes, no) {
     const dlg = $("askDlg");
     if (typeof dlg.showModal !== "function") return Promise.resolve(window.confirm(text));
     $("askText").textContent = text;
     $("askYes").textContent = yes;
-    $("askNo").textContent = t("askNo");
+    $("askNo").textContent = no || t("askNo");
     dlg.returnValue = "";
     return new Promise((resolve) => {
       dlg.addEventListener("close", () => resolve(dlg.returnValue === "yes"), { once: true });
@@ -902,8 +902,22 @@
     else if (!$("cTask").value.trim()) $("cLang").value = state.ui;
     syncForm();
   }
-  $("srcSample").addEventListener("click", () => setSource("sample"));
-  $("srcCustom").addEventListener("click", () => setSource("custom"));
+  /* Вкладка во время разбора не заперта: спрашиваем, закончить ли текущую задачу (она станет «прервана»,
+     как при «Новой задаче»), и переключаем. */
+  async function switchSource(src) {
+    if (src === state.source || state.busy) return;
+    if (sheet && isOpen(sheet.x)) {
+      if (!(await ask(t("switchAsk"), t("switchYes"), t("switchNo")))) {
+        $(state.source === "sample" ? "srcSample" : "srcCustom").focus();
+        return;
+      }
+      if (state.busy) return;
+      if (sheet && isOpen(sheet.x)) interruptTask();
+    }
+    setSource(src);
+  }
+  $("srcSample").addEventListener("click", () => switchSource("sample"));
+  $("srcCustom").addEventListener("click", () => switchSource("custom"));
 
   function setMode(mode) {
     state.mode = mode;
@@ -949,7 +963,7 @@
       activate(next);
     });
   }
-  arrowNav(document.querySelector(".source-switch"), "[role=tab]", (b) => setSource(b.dataset.src));
+  arrowNav(document.querySelector(".source-switch"), "[role=tab]", (b) => switchSource(b.dataset.src));
   arrowNav(document.querySelector(".mode-switch"), "[role=radio]", (b) => setMode(b.dataset.mode));
 
   /* Пока задача не закончена, верхняя форма закрыта: нельзя подменить задачу или вписать
@@ -957,8 +971,10 @@
   function syncForm() {
     const active = !!(sheet && isOpen(sheet.x));
     const customShown = !!(sheet && !sheet.x.sampleId);
-    ["sampleSelect", "studentAnswer", "exampleBtn", "randomBtn", "srcSample", "srcCustom", "cSubject", "cLang", "cTask", "cCorrect", "cCorrectShow"]
+    ["sampleSelect", "studentAnswer", "exampleBtn", "randomBtn", "cSubject", "cLang", "cTask", "cCorrect", "cCorrectShow"]
       .forEach((id) => { $(id).disabled = active || state.busy; });
+    // вкладки во время разбора открыты: нажатие спросит, закончить ли текущую задачу (switchSource)
+    ["srcSample", "srcCustom"].forEach((id) => { $(id).disabled = state.busy; });
     if (topConf) topConf.disable(active || state.busy);
     // «пример ошибки» — только во вкладке «Из списка» (у задачи учителя нет «типичной ошибки» из набора),
     // только если ответ из набора действительно неверный и только пока задача не в работе
@@ -1611,6 +1627,15 @@
     }
   }
 
+  /* Прервать текущую задачу: в итоге она «прервана», лист и верхнее поле ответа — чистые. */
+  function interruptTask() {
+    finish(sheet.x, "interrupted");
+    clearSheet();
+    $("studentAnswer").value = "";
+    resetTopConf();
+    state.exampleFilled = null;
+  }
+
   $("runBtn").addEventListener("click", async () => {
     $("formError").textContent = "";
     if (state.busy) return;
@@ -1618,11 +1643,7 @@
     if (sheet && isOpen(sheet.x)) {
       if (!(await ask(t("interruptAsk"), t("askInterrupt")))) return;
       if (!sheet || !isOpen(sheet.x)) return;
-      finish(sheet.x, "interrupted");
-      clearSheet();
-      $("studentAnswer").value = "";
-      resetTopConf();
-      state.exampleFilled = null;
+      interruptTask();
       (state.source === "sample" ? $("studentAnswer") : $("cTask")).focus();
       return;
     }
