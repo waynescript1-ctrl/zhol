@@ -638,7 +638,7 @@
     $('students-body').innerHTML = students
       .map((st, i) => {
         const weak = (st.weak_subjects || []).length
-          ? st.weak_subjects.map((k) => '<span class="subj">' + esc(subjectName(k)) + '</span>').join('')
+          ? st.weak_subjects.map((k) => '<span class="subj">' + esc(subjectName(k)) + '</span>').join('<span class="visually-hidden">, </span>')
           : '<span class="muted">' + esc(t('no_weak')) + '</span>';
         const active = state.student === st.key ? ' class="active"' : '';
         return '<tr' + active + '><td class="name">' + esc(personName(st.key)) + '</td>' +

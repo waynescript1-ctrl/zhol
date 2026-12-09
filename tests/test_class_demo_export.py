@@ -230,4 +230,40 @@ def test_report_single_record_topics_not_first(client):
     first_single = totals.index(1)
     assert all(t >= 2 for t in totals[:first_single]) and all(t == 1 for t in totals[first_single:])
     shares = [line[3] for line in _block(table, "По темам")[:first_single]]
-    assert shares[0] == "0%"
+    assert re.fullmatch(r"0 из \d+", shares[0])
+
+
+def test_of_total_matches_cabinet_wording():
+    from app.classroom import of_total
+    assert of_total(2, 3, "ru") == "2 из 3"
+    assert of_total(2, 3, "kk") == "3 ішінен 2"
+
+
+@pytest.mark.parametrize("ui", ["ru", "kk"])
+def test_report_shares_as_counts_not_percent(client, ui):
+    """Доля верных в CSV — счётом «N из M» / «M ішінен N», как в кабинете, без процентов."""
+    L = LABELS[ui]
+    r = post(client, DEMO.read_bytes(), format="csv", ui_lang=ui, sep="semicolon")
+    assert r.status_code == 200
+    table = list(csv.reader(io.StringIO(r.content.decode("utf-8-sig")), delimiter=";"))
+    summary = table[table.index([L["summary"]]):]  # в условиях задач «%» бывает, в сводке — нет
+    assert not any(c.endswith("%") for line in summary for c in line)
+    pat = r"(\d+) из (\d+)" if ui == "ru" else r"(\d+) ішінен (\d+)"
+
+    def counts(cell):
+        m = re.fullmatch(pat, cell)
+        assert m, cell
+        a, b = int(m.group(1)), int(m.group(2))
+        return (a, b) if ui == "ru" else (b, a)
+
+    total = next(line for line in table if line and line[0] == L["share"])
+    correct = next(line for line in table if line and line[0] == L["correct_count"])
+    checked = next(line for line in table if line and line[0] == L["checked"])
+    assert counts(total[1]) == (int(correct[1]), int(checked[1]))
+    for title in (L["by_subject"], L["by_topic"], L["by_language"]):
+        for line in _block(table, title):
+            assert counts(line[3]) == (int(line[2]), int(line[1]))
+    students = _block(table, L["students"])
+    assert students
+    for line in students:
+        assert counts(line[3]) == (int(line[2]), int(line[1]))
