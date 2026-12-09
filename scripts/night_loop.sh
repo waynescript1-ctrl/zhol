@@ -121,7 +121,10 @@ start_teacher() {   # та же команда, что днём; процесс 
   local args out err pid
   out="${S}/teacher_server_night.out"; err="${S}/teacher_server_night.log"
   args="$(printf "'%s'," "-m" "${TEACHER_GGUF}" "${TEACHER_ARGS[@]}")"; args="${args%,}"
-  pid="$(powershell.exe -NoProfile -Command "(Start-Process -FilePath '${LLAMA_SERVER}' -ArgumentList ${args} -WindowStyle Hidden -RedirectStandardOutput '${out}' -RedirectStandardError '${err}' -PassThru).Id" | tr -d '\r')"
+  # powershell в подстановке ждёт закрытия канала дочерним процессом — PID пишем в файл и не ждём
+  powershell.exe -NoProfile -Command "(Start-Process -FilePath '${LLAMA_SERVER}' -ArgumentList ${args} -WindowStyle Hidden -RedirectStandardOutput '${out}' -RedirectStandardError '${err}' -PassThru).Id" > "${S}/teacher_pid.txt" 2>/dev/null &
+  for _ in $(seq 1 20); do [ -s "${S}/teacher_pid.txt" ] && break; sleep 1; done
+  pid="$(tr -d '\r\n ' < "${S}/teacher_pid.txt" 2>/dev/null)"
   log "учитель запущен (Start-Process ${pid}): ${LLAMA_SERVER} -m ${TEACHER_GGUF} ${TEACHER_ARGS[*]} (лог ${err})"
   # PID из Start-Process не всегда совпадает с живым процессом — жив ли учитель, смотрим по командной строке
   for i in $(seq 1 600); do
@@ -280,6 +283,7 @@ if "${PY}" data/synth/audit_synth.py --synth "${SYNTH}" --write-clean "${NIGHT}/
   SYNTH="${NIGHT}/synth_clean.csv"; log "синтетика очищена: ${SYNTH}, строк $(( $(wc -l < "${SYNTH}") - 1 ))"
 else log "чистка синтетики не удалась (см. ${NIGHT}/audit.log), беру неочищенный набор"; fi
 
+if [ "${FROM_JUDGE:-0}" != 1 ]; then
 STEP="sets"
 run_logged "${NIGHT}/sets.log" "${PY}" scripts/rubric_compare.py make-set --out "${SET_MAIN}" --holdout-n 60 --seed "${SEED}"
 log "$(tail -1 "${NIGHT}/sets.log" | tr -d '\r')"
@@ -330,6 +334,7 @@ else
 fi
 TEACHER_STOPPED=0
 
+fi  # FROM_JUDGE
 STEP="judge"
 if [ "${REPL}" = 1 ]; then
   judge "${SET_HO40}" "base=${NIGHT}/ans_ho40/base/bench_results.json" "ho1=${NIGHT}/ans_ho40/ho1/bench_results.json" \

@@ -107,7 +107,10 @@ start_teacher() {
   local args out err_f pid i
   out="${S}/teacher_server_night.out"; err_f="${S}/teacher_server_night.log"
   args="$(printf "'%s'," "-m" "${TEACHER_GGUF}" "${TEACHER_ARGS[@]}")"; args="${args%,}"
-  pid="$(powershell.exe -NoProfile -Command "(Start-Process -FilePath '${LLAMA_SERVER}' -ArgumentList ${args} -WindowStyle Hidden -RedirectStandardOutput '${out}' -RedirectStandardError '${err_f}' -PassThru).Id" | tr -d '\r')"
+  # powershell в подстановке ждёт закрытия канала дочерним процессом — PID пишем в файл и не ждём
+  powershell.exe -NoProfile -Command "(Start-Process -FilePath '${LLAMA_SERVER}' -ArgumentList ${args} -WindowStyle Hidden -RedirectStandardOutput '${out}' -RedirectStandardError '${err_f}' -PassThru).Id" > "${S}/teacher_pid.txt" 2>/dev/null &
+  for _ in $(seq 1 20); do [ -s "${S}/teacher_pid.txt" ] && break; sleep 1; done
+  pid="$(tr -d '\r\n ' < "${S}/teacher_pid.txt" 2>/dev/null)"
   log "учитель запущен (Start-Process ${pid}): ${LLAMA_SERVER} -m ${TEACHER_GGUF} ${TEACHER_ARGS[*]} (лог ${err_f})"
   for i in $(seq 1 600); do
     health_ok "http://127.0.0.1:${TEACHER_PORT}/health" && { log "учитель отвечает на /health"; return 0; }
