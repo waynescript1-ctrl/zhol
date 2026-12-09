@@ -198,7 +198,7 @@ input[type=text]:disabled, select:disabled, textarea:disabled { background: #F3F
 
 .history-list { list-style: none; margin: .5rem 0 0; padding: 0; display: flex; flex-direction: column; gap: .4rem; }
 .h-item { overflow-wrap: anywhere; padding: .45rem .55rem; border-radius: 8px; background: #F7F9FC; border-left: 3px solid var(--line); }
-.h-item.st-solvedFirst, .h-item.st-solvedAfter { border-left-color: var(--ok); }
+.h-item[class*="st-solved"] { border-left-color: var(--ok); }
 .h-item.st-unsolved { border-left-color: var(--margin); }
 .h-item.st-skipped { border-left-color: #A2ABBB; }
 .h-item.st-active { border-left-color: var(--pen); }
@@ -209,7 +209,7 @@ input[type=text]:disabled, select:disabled, textarea:disabled { background: #F3F
   margin-left: auto; padding: .05rem .5rem; border-radius: 999px; font-size: .74rem; font-weight: 700;
   background: var(--desk); color: var(--ink-soft); white-space: nowrap;
 }
-.st-solvedFirst .badge, .st-solvedAfter .badge { background: var(--ok-tint); color: var(--ok); }
+[class*="st-solved"] .badge { background: var(--ok-tint); color: var(--ok); }
 .st-unsolved .badge { background: #FCE9EA; color: var(--margin); }
 .st-active .badge { background: var(--pen-tint); color: var(--pen-dark); }
 .h-task { margin-top: .15rem; color: var(--ink); line-height: 1.35; }
@@ -380,7 +380,7 @@ input[type=text]:disabled, select:disabled, textarea:disabled { background: #F3F
 .status-row { list-style: none; display: flex; flex-wrap: wrap; gap: .45rem; margin: .8rem 0 0; padding: 0; }
 .status-row li { padding: .3rem .7rem; border-radius: 999px; background: var(--desk); font-size: .92rem; color: var(--ink-soft); }
 .status-row li b { color: var(--ink); font-variant-numeric: tabular-nums; }
-.status-row li.st-solvedFirst, .status-row li.st-solvedAfter { background: var(--ok-tint); color: var(--ok); }
+.status-row li[class*="st-solved"] { background: var(--ok-tint); color: var(--ok); }
 .status-row li.st-unsolved { background: #FCE9EA; color: var(--margin); }
 .status-row li.st-active { background: var(--pen-tint); color: var(--pen-dark); }
 
@@ -392,7 +392,7 @@ input[type=text]:disabled, select:disabled, textarea:disabled { background: #F3F
 .takeaways q { font-style: italic; }
 .task-list { margin: 0; padding-left: 1.4rem; display: flex; flex-direction: column; gap: .6rem; }
 .task-list > li { overflow-wrap: anywhere; padding: .5rem .7rem; border-radius: 8px; background: #F7F9FC; border-left: 3px solid var(--line); }
-.task-list > li.st-solvedFirst, .task-list > li.st-solvedAfter { border-left-color: var(--ok); }
+.task-list > li[class*="st-solved"] { border-left-color: var(--ok); }
 .task-list > li.st-unsolved { border-left-color: var(--margin); }
 .task-list > li::marker { font-weight: 700; color: var(--muted); }
 .tl-meta { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; font-size: .82rem; font-weight: 600; color: var(--muted); }

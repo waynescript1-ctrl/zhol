@@ -93,7 +93,7 @@
   const answersOf = (x) => x.log.filter((e) => e.k === "ans");
   const ownAnswers = (x) => answersOf(x).filter((e) => !e.example);
   const isOpen = (x) => x && x.status === "active";
-  const isSolved = (x) => x.status === "solvedFirst" || x.status === "solvedAfter";
+  const isSolved = (x) => /^solved/.test(x.status || "");
 
   /* Последний ответ, на который ещё нет ответа репетитора (запрос шёл или упал). */
   function pending(x) {
@@ -120,6 +120,15 @@
     x.ended = Date.now();
     saveLesson();
     renderHistory();
+  }
+  /* Чем кончилась решённая задача. «Сократ» без единой открытой подсказки — «после вопроса,
+     без подсказок»; в «Объяснить» путь показан сразу — «после подсказок». */
+  function solvedStatus(x) {
+    const all = answersOf(x);
+    if (all.length === 1 && !all[0].example) return "solvedFirst";
+    const turns = x.log.filter((e) => e.k === "res" && !e.correct && e.data);
+    if (turns.every((r) => r.mode === "socrates") && !x.log.some((e) => e.k === "hint")) return "solvedNoHints";
+    return "solvedAfter";
   }
   /* Пропуск: если после первого ответа были новые — «не решена», иначе — «пропущена». */
   const skipStatus = (x) => (answersOf(x).length > 1 ? "unsolved" : "skipped");
@@ -242,9 +251,9 @@
       facts.push([t("sumDate"), `${fmtDate(lesson.started)}, ${fmtTime(lesson.started)}–${fmtTime(end)}`]);
     }
     facts.push([t("sumTasks"), String(tasks.length)]);
-    const statuses = ["solvedFirst", "solvedAfter", "unsolved", "skipped", "interrupted", "active"]
+    const statuses = ["solvedFirst", "solvedRepeat", "solvedNoHints", "solvedAfter", "unsolved", "skipped", "interrupted", "active"]
       .map((st) => [t("status")[st], tasks.filter((x) => x.status === st).length, st])
-      .filter((r) => r[1] > 0 || (r[2] !== "active" && r[2] !== "interrupted"));
+      .filter((r) => r[1] > 0 || ["solvedFirst", "solvedAfter", "unsolved", "skipped"].includes(r[2]));
     facts.push([t("sumAnswers"), String(tasks.reduce((a, x) => a + ownAnswers(x).length, 0))]);
     const examples = tasks.reduce((a, x) => a + answersOf(x).filter((e) => e.example).length, 0);
     if (examples) facts.push([t("sumExamples"), String(examples)]);
@@ -978,9 +987,22 @@
     const total = hintTotal(r);
     const complete = r.mode !== "socrates" || sheet.revealed >= total;
     if (!complete) socControls(total);
+    // новый ответ и «Пропустить» — сразу после вопроса, до подсказок; поле нового ответа
+    // стоит выше необязательного ответа на проверочный вопрос
+    retryBox();
     if (complete && r.data.check_question && !sheet.replied) replyBox();
-    // поле нового ответа — после первой подсказки; со 2-го ответа — сразу
-    if (complete || sheet.revealed >= 1 || sheet.answers >= 2) retryBox();
+  }
+
+  /* Куда поставить курсор после нового события: следующая подсказка, иначе — новый ответ.
+     На сенсорном экране в текстовые поля не прыгаем: клавиатура закрыла бы только что
+     появившийся разбор. */
+  function focusTail() {
+    const b = dialog.querySelector(".tail .next")
+      || dialog.querySelector(".tail.retry-entry textarea") || dialog.querySelector(".tail.retry-entry input")
+      || dialog.querySelector(".tail textarea") || dialog.querySelector(".tail .next-task");
+    if (!b) return;
+    if (b.matches("input, textarea") && window.matchMedia("(pointer: coarse)").matches) return;
+    b.focus({ preventScroll: true });
   }
 
   function fieldError(id) { return el("p", { class: "field-error", role: "alert", id }); }
@@ -998,14 +1020,14 @@
     nextBtn.addEventListener("click", () => {
       if (state.busy) return;
       addEvent({ k: "hint" });
-      const b = dialog.querySelector(".tail .next");
-      (b || dialog.querySelector(".tail input") || document.body).focus({ preventScroll: true });
+      focusTail(); // после последней подсказки — в поле «Новый ответ»
     });
     form.addEventListener("submit", (e) => {
       e.preventDefault();
       const v = oneLine(thought.value);
       if (!v) { thought.focus(); return; }
       addEvent({ k: "thought", text: v });
+      focusTail();
     });
   }
 
@@ -1057,6 +1079,7 @@
       const v = oneLine(input.value);
       if (!v) { input.focus(); return; }
       addEvent({ k: "reply", text: v });
+      focusTail();
     });
   }
 
@@ -1174,15 +1197,10 @@
       const ok = !!check.correct;
       const data = answer && answer.diagnosis
         ? { diagnosis: answer.diagnosis, hint_steps: answer.hint_steps || [], check_question: answer.check_question || "" } : null;
-      if (ok) {
-        const all = answersOf(x);
-        finish(x, all.length === 1 && !all[0].example ? "solvedFirst" : "solvedAfter");
-      }
+      if (ok) finish(x, solvedStatus(x));
       addEvent({ k: "res", correct: ok, mode: state.mode, ms, data });
       syncForm();
-      const b = dialog.querySelector(".tail .next") || dialog.querySelector(".tail.retry-entry input")
-        || dialog.querySelector(".tail textarea") || dialog.querySelector(".tail .next-task");
-      if (b) b.focus({ preventScroll: true });
+      focusTail();
     } catch (e) {
       busy(false);
       if (sheet !== s) return;
