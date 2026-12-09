@@ -76,11 +76,14 @@
           <span data-i18n="taskText"></span>
           <textarea id="cTask" rows="3"></textarea>
         </label>
-        <label class="field">
-          <span data-i18n="correctAnswer"></span>
-          <input id="cCorrect" type="text" autocomplete="off" maxlength="60">
+        <div class="field">
+          <label for="cCorrect" data-i18n="correctAnswer"></label>
+          <div class="secret" id="cCorrectBox">
+            <input id="cCorrect" class="is-masked" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="60">
+            <button type="button" class="ghost secret-toggle" id="cCorrectShow" aria-controls="cCorrect" aria-pressed="false"></button>
+          </div>
           <span class="masked" id="cCorrectMask" hidden>••••</span>
-        </label>
+        </div>
       </div>
 
       <div class="field answer-field">
@@ -179,6 +182,16 @@
         <button type="button" data-lang="ru">РУС</button>
       </div>
       <button type="submit" class="primary" id="obSubmit"></button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="askDlg" class="ask" aria-labelledby="askText">
+  <form method="dialog" class="ask-form">
+    <p id="askText"></p>
+    <div class="ask-actions">
+      <button type="submit" value="no" class="ghost" id="askNo"></button>
+      <button type="submit" value="yes" class="primary" id="askYes"></button>
     </div>
   </form>
 </dialog>
