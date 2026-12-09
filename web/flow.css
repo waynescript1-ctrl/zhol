@@ -164,3 +164,39 @@ dialog.ask { width: min(28rem, calc(100vw - 1.5rem)); }
 /* предмет без значения по умолчанию: «Выберите предмет» должно помещаться целиком */
 #customBox .row { grid-template-columns: minmax(0, 5fr) minmax(0, 3fr); }
 #customBox select { padding-left: .55rem; }
+
+/* ---------- лист разбора проще: одна левая колонка, без рамок и заливок.
+   Номера шагов — серые моноцифры; текущий шаг — синяя цифра и тонкая полоска слева.
+   Всё, у чего есть линия слева (текущий шаг, «Проверь себя»), рисует её по краю колонки,
+   а текст — на одном отступе от неё. */
+.page { -webkit-mask-image: none !important; mask-image: none !important; }   /* верх карточки задачи — ровный край */
+.entry[hidden] { display: none; }
+.steps.reveal { display: flex; flex-direction: column; gap: .15rem; }
+.steps.reveal li, .steps.reveal li + li, .steps.reveal li.fresh {
+  margin: 0; padding: .3rem 0 .3rem 2.6rem; background: none; box-shadow: none; border-radius: 0;
+}
+.steps.reveal li::before, .steps.reveal li.fresh::before {
+  left: .85rem; top: .5rem; width: auto; height: auto; display: block;
+  border: 0; border-radius: 0; background: none; color: var(--muted); font-size: .72rem; line-height: 1.6;
+}
+.steps.reveal li.fresh::before { color: var(--pen-text); font-weight: 650; }
+.steps.reveal li.fresh::after {   /* тонкая полоска слева у текущего шага */
+  content: ""; position: absolute; left: 0; top: .35rem; bottom: .35rem; width: 2px; border-radius: 1px; background: var(--pen);
+}
+.check .body {
+  padding: .1rem 0 .15rem .85rem; background: none; border-left: 2px solid var(--line-strong); border-radius: 0;
+}
+/* новый ответ: обычная рамка, тонкий фокус, одна высота с кнопкой «Проверить» */
+.retry { align-items: stretch; }
+.retry input, .retry .primary { height: 2.75rem; min-height: 0; box-sizing: border-box; }
+.retry input { padding-top: 0; padding-bottom: 0; font-size: 1.05rem; border-color: var(--line-strong); }
+.retry input:focus { border-color: var(--pen); box-shadow: 0 0 0 1px var(--pen); }
+.retry input[aria-invalid="true"] { border-color: var(--margin); box-shadow: none; }
+.retry .primary::after { content: none !important; }
+/* «Пропустить задачу» и «Ответить на вопрос» — в одну строку, тихими ссылками */
+.quiet-links { display: flex; flex-wrap: wrap; align-items: baseline; gap: .2rem 1.4rem; margin-top: .45rem; }
+.quiet-links .link, .retry-entry .quiet-links .link { margin: 0; padding: .2rem 0; }
+.quiet-links .link[hidden] { display: none; }
+/* штамп времени — мельче и тише */
+.stamp { padding: 0 .1rem; background: none; font-size: .6rem; letter-spacing: .03em; opacity: .75; }
+.stamp.ok { background: none; }

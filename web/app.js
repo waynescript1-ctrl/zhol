@@ -1185,7 +1185,7 @@
     tail("✎", "retry-entry",
       p.retry ? el("p", { class: "lead", lang }, p.retry) : null,
       needThought ? el("p", { class: "aside need-thought-lead", lang }, L.thoughtNeed) : null,
-      thought, thoughtErr, form, err, skip);
+      thought, thoughtErr, form, err, el("div", { class: "quiet-links" }, skip));
     const clearErr = (n, box) => { box.textContent = ""; n.removeAttribute("aria-invalid"); };
     input.addEventListener("input", () => clearErr(input, err));
     if (thought) thought.addEventListener("input", () => clearErr(thought, thoughtErr));
@@ -1220,10 +1220,15 @@
       "aria-controls": formId }, L.replyOpen);
     form.hidden = !sheet.replyOpen;
     open.hidden = !!sheet.replyOpen;
-    tail("", "reply-entry", open, form);
+    // ссылка — в одной строке с «Пропустить задачу»; само поле — отдельной записью ниже
+    const links = dialog.querySelector(".tail.retry-entry .quiet-links");
+    if (links) links.append(open);
+    const box = tail("", "reply-entry", links ? null : open, form);
+    if (links) box.hidden = !sheet.replyOpen;
     open.addEventListener("click", () => {
       sheet.replyOpen = true;
       open.hidden = true;
+      box.hidden = false;
       open.setAttribute("aria-expanded", "true");
       form.hidden = false;
       input.focus();
