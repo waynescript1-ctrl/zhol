@@ -25,8 +25,9 @@ body {
   /* «Чтобы ты успел подумать сам» не прилипает к кнопке «Подумай…» */
   .entry p.think-why { margin-top: 8px; }
 
-  /* главная: «Разобрать» всегда под большим пальцем, пока видна панель задачи */
-  #runBtn.primary {
+  /* главная: «Разобрать» под большим пальцем, пока видна панель задачи, — но только после того,
+     как ученик увидел выбор режима «Объяснить / Сократ» (класс dock ставит web/app.js) */
+  #runBtn.primary.dock {
     position: sticky; bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 3;
     box-shadow: 0 0 0 10px var(--paper);
   }
