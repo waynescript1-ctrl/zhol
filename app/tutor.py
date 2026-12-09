@@ -16,6 +16,7 @@ import json
 import os
 import inspect
 import re
+import threading
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -766,9 +767,11 @@ def quality(ans: TutorAnswer) -> int:
     return 2 * own_diag + min(_own_steps(ans), 2) + own_check
 
 
-def remove_leaks(ans: TutorAnswer, row: dict) -> TutorAnswer:
+def remove_leaks(ans: TutorAnswer, row: dict, stats: dict | None = None) -> TutorAnswer:
     """Страховка: маскируем верный ответ, если модель его всё-таки назвала,
-    чистим дубли и не-вопросы и дополняем ответ до формата ТЗ (диагноз, 2–4 шага, вопрос)."""
+    чистим дубли и не-вопросы и дополняем ответ до формата ТЗ (диагноз, 2–4 шага, вопрос).
+    stats — служебный счётчик: stats["masked_fields"] += число полей, которые изменила маскировка
+    (на ответ не влияет)."""
     lang = "kk" if row.get("language") == "kk" else "ru"
     right = student_is_right(row)
     fb = fallback_texts(lang, right, row.get("subject", ""), row_topic(row))
@@ -777,6 +780,8 @@ def remove_leaks(ans: TutorAnswer, row: dict) -> TutorAnswer:
     def fix(t: str, question: bool = False) -> str:
         # маскируем; обрубок после маскировки («Ответ ….», «x=…») считаем пустым полем
         masked = mask_answer(t, correct, task, question=question)
+        if stats is not None and masked != t:
+            stats["masked_fields"] = stats.get("masked_fields", 0) + 1
         return "" if _hollow(t, masked) else masked
 
     if right:
@@ -802,6 +807,87 @@ def remove_leaks(ans: TutorAnswer, row: dict) -> TutorAnswer:
         if _norm(h) not in {_norm(x) for x in hints}:
             hints.append(h)
     return TutorAnswer(ans.diagnosis or fb["diagnosis"], hints, ans.check_question or fb["check"])
+
+
+# ---------------------------------------------------------------- служебные счётчики
+
+def _fields(ans: TutorAnswer | None) -> list[str]:
+    if ans is None:
+        return []
+    return [ans.diagnosis, *ans.hint_steps, ans.check_question]
+
+
+def _changed_fields(before: TutorAnswer | None, after: TutorAnswer | None) -> int:
+    """Сколько полей отличается (по позиции: диагноз, шаги, вопрос; лишние и недостающие шаги — тоже)."""
+    if before is None or after is None:
+        return 0
+    n = int(before.diagnosis != after.diagnosis) + int(before.check_question != after.check_question)
+    a, b = before.hint_steps, after.hint_steps
+    n += sum(x != y for x, y in zip(a, b)) + abs(len(a) - len(b))
+    return n
+
+
+def _schema_ok(ans: TutorAnswer | None) -> bool:
+    """Ответ модели нужной формы: непустой диагноз, 2–4 непустых шага, непустой вопрос."""
+    return (ans is not None and bool(ans.diagnosis.strip()) and 2 <= len(ans.hint_steps) <= 4
+            and bool(ans.check_question.strip()))
+
+
+def _raw_info(raw: str, raw_parsed: TutorAnswer | None, row: dict) -> dict:
+    """Ответ модели до любых правок сервиса: формат, утечки, язык."""
+    lang = "kk" if row.get("language") == "kk" else "ru"
+    strict = parse_answer(raw)
+    leak_fields = 0
+    if raw_parsed is not None and not student_is_right(row):
+        correct, task = row["correct_answer"], row["task"]
+        leak_fields = sum(bool(t) and leaks_answer(t, correct, task)
+                          for t in (raw_parsed.diagnosis, *raw_parsed.hint_steps))
+        leak_fields += bool(raw_parsed.check_question) and leaks_answer(
+            raw_parsed.check_question, correct, task, question=True)
+    return {
+        "json_ok": _schema_ok(strict),
+        "json_repaired": strict is None and raw_parsed is not None,
+        "parsed": raw_parsed is not None,
+        "leak_fields": int(leak_fields),
+        "lang_fail": raw_parsed is not None and any(_fields(raw_parsed))
+        and not language_ok(raw_parsed, lang),
+    }
+
+
+def raw_stats(trace: dict, ans: TutorAnswer | None, out: TutorAnswer | None) -> dict:
+    """Служебные счётчики одного ответа (Tutor.last_stats). «Сырые» — по первой попытке модели,
+    до любых правок сервиса; «исправления» — по тому, что ушло в ответ.
+
+      raw_json_ok        первая попытка — JSON нужной формы без ремонта (диагноз, 2–4 шага, вопрос)
+      raw_json_repaired  JSON первой попытки разобран только достройкой обрезанного текста
+      raw_leak_fields    поля первой попытки, где назван верный ответ (только при неверном ответе ученика)
+      lang_fail_raw      первая попытка не на языке записи (проверка language_ok)
+      retried            была вторая генерация; retry_reason — weak (слабый ответ) или language
+      used_retry         в ответ ушла вторая генерация
+      masked_fields      поля выбранной попытки, которые изменила маскировка ответа
+      replaced_fields    поля итогового ответа из запасного шаблона
+      lang_fixed_fields  поля, исправленные force_language или fix_kk_answer
+    """
+    attempts = trace.get("attempts") or [{}]
+    first = attempts[0]
+    chosen = attempts[min(trace.get("chosen", 0), len(attempts) - 1)]
+    replaced = 0
+    if out is not None:
+        replaced = (int(is_fallback(out)) + sum(_norm(h) in _FALLBACK_HINTS_NORM for h in out.hint_steps)
+                    + int(_norm(out.check_question) in _FALLBACK_CHECK_NORM))
+    return {
+        "raw_json_ok": bool(first.get("json_ok", False)),
+        "raw_json_repaired": bool(first.get("json_repaired", False)),
+        "raw_leak_fields": int(first.get("leak_fields", 0)),
+        "lang_fail_raw": bool(first.get("lang_fail", False)),
+        "retried": len(attempts) > 1,
+        "retry_reason": trace.get("retry_reason") if len(attempts) > 1 else None,
+        "used_retry": trace.get("chosen", 0) == 1,
+        "masked_fields": int(chosen.get("masked_fields", 0)),
+        "replaced_fields": int(replaced),
+        "lang_fixed_fields": int(trace.get("forced_changed", 0)) + _changed_fields(ans, out),
+        "lang_forced": bool(trace.get("forced", False)),
+    }
 
 
 # ---------------------------------------------------------------- бэкенды
@@ -912,6 +998,19 @@ class Tutor:
         self.clock = time.monotonic
         # повтор слабого ответа — с чуть большей температурой (если бэкенд её принимает)
         self.retry_temperature = float(os.getenv("TUTOR_RETRY_TEMPERATURE", "0.4"))
+        # служебные счётчики последнего ответа (свои в каждом потоке); в ответ по ТЗ не попадают
+        self._tls = threading.local()
+
+    @property
+    def last_stats(self) -> dict | None:
+        """Что модель сделала сама и что исправил сервис в последнем answer() этого потока
+        (см. raw_stats). Только для бенча и отчётов: JSON ответа от этого не меняется."""
+        tls = getattr(self, "_tls", None)
+        return getattr(tls, "stats", None) if tls is not None else None
+
+    def _trace(self) -> dict | None:
+        tls = getattr(self, "_tls", None)
+        return getattr(tls, "trace", None) if tls is not None else None
 
     def _generate(self, row: dict, shots: list[dict], timeout: float | None,
                   temperature: float | None = None) -> str:
@@ -930,14 +1029,24 @@ class Tutor:
             raw = self._generate(row, shots, timeout, temperature)
         except Exception as exc:  # таймаут или сбой llama-server
             raw = f"backend error: {exc}"
-        parsed = parse_or_repair(raw) or TutorAnswer("", [], "")
+        raw_parsed = parse_or_repair(raw)
+        parsed = raw_parsed or TutorAnswer("", [], "")
         # чужие алфавиты чистим до проверок: опустевшие поля потом заменятся запасными
         parsed = TutorAnswer(fix_scripts(strip_injection(_plain_field(parsed.diagnosis))),
                              [t for t in (fix_scripts(strip_injection(_plain_field(h, step=True)))
                                           for h in parsed.hint_steps) if t],
                              fix_scripts(strip_injection(_plain_field(parsed.check_question))))
+        trace = self._trace()
+        info = None
+        if trace is not None:
+            info = {"masked_fields": 0}
+            try:
+                info.update(_raw_info(raw, raw_parsed, row))
+            except Exception:  # noqa: BLE001 — счётчик не должен ломать ответ
+                pass
+            trace["attempts"].append(info)
         # язык проверяется на ответе до kk-правок: правки заменяют русские слова казахскими
-        return remove_leaks(parsed, row), raw
+        return remove_leaks(parsed, row, stats=info), raw
 
     def _can_retry(self, spent: float) -> bool:
         # повтор займёт примерно столько же, сколько первая генерация
@@ -950,8 +1059,20 @@ class Tutor:
 
     def answer(self, row: dict) -> tuple[TutorAnswer | None, str]:
         row = clip_row(row)
+        tls = getattr(self, "_tls", None)
+        if tls is not None:
+            tls.trace = {"attempts": [], "retry_reason": None, "chosen": 0, "forced": False,
+                         "forced_changed": 0}
+            tls.stats = None
         ans, raw = self._answer(row)
-        return fix_kk_answer(ans, row), raw
+        out = fix_kk_answer(ans, row)
+        if tls is not None:
+            try:
+                tls.stats = raw_stats(tls.trace, ans, out)
+            except Exception:  # noqa: BLE001 — счётчик не должен ломать ответ
+                tls.stats = None
+            tls.trace = None
+        return out, raw
 
     def _answer(self, row: dict) -> tuple[TutorAnswer | None, str]:
         """Возвращает (ответ, сырой текст модели). Ответ всегда на языке записи: при другом
@@ -962,16 +1083,24 @@ class Tutor:
         started = self.clock()
         parsed, raw = self._attempt(row)
         spent = self.clock() - started
+        trace = self._trace()
+        trace = trace if trace is not None else {}
         if language_ok(parsed, lang):
             if is_weak(parsed) and self._retry_useful() and self._can_retry(spent):
+                trace["retry_reason"] = "weak"
                 retry, raw2 = self._attempt(row, timeout=self.budget - spent,
                                             temperature=self.retry_temperature)
                 if language_ok(retry, lang) and quality(retry) > quality(parsed):
+                    trace["chosen"] = 1
                     return retry, raw2
             return parsed, raw
         if self._can_retry(spent):
+            trace["retry_reason"] = "language"
             retry, raw2 = self._attempt(dict(row, _lang_note=LANG_NOTE[lang]), timeout=self.budget - spent)
             if language_ok(retry, lang):
+                trace["chosen"] = 1
                 return retry, raw2
-        return (force_language(parsed, lang, student_is_right(row), row.get("subject", ""), row_topic(row)),
-                raw)
+        forced = force_language(parsed, lang, student_is_right(row), row.get("subject", ""), row_topic(row))
+        trace["forced"] = True
+        trace["forced_changed"] = _changed_fields(parsed, forced)
+        return forced, raw
