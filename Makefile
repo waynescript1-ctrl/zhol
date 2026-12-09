@@ -3,7 +3,7 @@ PY ?= python3
 # базовый образ только linux/amd64: на Apple Silicon и ARM-Linux сборка и запуск идут через эмуляцию
 DOCKER_PLATFORM ?= linux/amd64
 
-.PHONY: preflight numbers install bench speed serve run-native docker-build docker-run docker-bench check check-image gguf verify release-check course course-check
+.PHONY: preflight numbers install bench speed serve run-native docker-build docker-run docker-bench check check-image gguf verify release-check course course-check lang-audit
 
 install:            ## зависимости сервиса
 	$(PY) -m pip install -r requirements.txt
@@ -31,6 +31,12 @@ docker-bench:       ## прогнать бенч против запущенно
 
 check:              ## быстрая проверка, что всё на месте
 	$(PY) -m bench.run_bench --limit 5 --examples 1
+
+RESULTS ?= bench_results.json
+LANG_CSV ?= data/check.csv
+
+lang-audit:         ## смешение языков по словам: калибровка на эталонах + RESULTS (bench_results.json) против LANG_CSV
+	$(PY) -m bench.lang_audit --calibrate --fix-kk $(wildcard $(RESULTS)) --csv $(LANG_CSV) --csv data/synth/holdout_topics.csv
 
 numbers:            ## проверить, что цифры в README и docs совпадают с docs/numbers.json
 	$(PY) scripts/project_numbers.py --check
