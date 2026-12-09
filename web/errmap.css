@@ -123,5 +123,5 @@
   .em-row-btn, .em-cell .em-n { min-height: 0; }
   .em-grid tr { break-inside: avoid; }
   .em-detail, .em-close { display: none !important; }
-  .em-on { box-shadow: none; }
+  .em-on, .em-l4 .em-on { box-shadow: none !important; }
 }
