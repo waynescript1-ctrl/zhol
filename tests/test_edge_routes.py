@@ -181,3 +181,32 @@ def test_ten_thousand_records_rejected_fast(ctype, make):
     assert r.status_code == 413
     assert "200" in r.json()["message"]
     assert took < 2.0, took
+
+
+@pytest.mark.parametrize("field", ["student", "topic", "error_type"])
+@pytest.mark.parametrize("bad", [["a"], {"a": 1}])
+def test_class_check_non_text_field_skips_row_with_reason(field, bad):
+    rows = [{"task": "2+2", "correct_answer": "4", "student_answer": "4", field: bad},
+            {"task": "2+2", "correct_answer": "4", "student_answer": "4", "student": "Аян"}]
+    r = client.post("/class/check", json=rows)
+    assert r.status_code == 200
+    got = r.json()["rows"]
+    assert got[0]["status"] == "skipped" and got[0]["reason"] == "not_text" and got[0]["reason_text"]
+    assert got[1]["status"] == "checked" and got[1]["student"] == "Аян"
+
+
+def test_csv_round_trip_keeps_formula_like_name():
+    import csv
+    import io
+    name = "=cmd|' /C calc'!A0"
+    rep = client.post("/courses/electricity/report", json={"student": name, "attempts": [
+        {"id": "70001", "student_answer": "5"}]})
+    assert rep.status_code == 200
+    assert "'" + name in rep.content.decode("utf-8-sig")
+    r = client.post("/class/check", content=rep.content, headers={"content-type": "text/csv"})
+    assert r.status_code == 200
+    assert r.json()["rows"][0]["student"] == name
+    again = client.post("/class/check?format=csv", content=rep.content,
+                        headers={"content-type": "text/csv"})
+    cells = [c for row in csv.reader(io.StringIO(again.content.decode("utf-8-sig"))) for c in row]
+    assert "'" + name in cells and name not in cells

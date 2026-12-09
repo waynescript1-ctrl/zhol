@@ -81,6 +81,7 @@ LABELS = {
         "err_unreadable": "Не удалось прочитать таблицу.",
         "reason_empty": "пустое условие или верный ответ",
         "reason_not_object": "запись не является объектом",
+        "reason_not_text": "ученик, тема или тип ошибки — не текст",
     },
     "kk": {
         "n": "№", "id": "id", "student": "Оқушы", "subject": "Пән", "topic": "Тақырып",
@@ -102,6 +103,7 @@ LABELS = {
         "err_unreadable": "Кестені оқу мүмкін болмады.",
         "reason_empty": "есеп немесе дұрыс жауап бос",
         "reason_not_object": "жазба объект емес",
+        "reason_not_text": "оқушы, тақырып немесе қате түрі — мәтін емес",
     },
 }
 
@@ -159,6 +161,13 @@ def header_key(name) -> str:
     return re.sub(r"\s+", "_", str(name or "").strip().lower())
 
 
+def unsafe_cell(value: str) -> str:
+    """Обратное к safe_cell: снимает ровно тот апостроф, что он добавляет перед = + - @ tab CR."""
+    if value[:1] == "'" and value[1:2] in ("=", "+", "-", "@", "\t", "\r"):
+        return value[1:]
+    return value
+
+
 def parse_csv(text: str) -> list[dict]:
     lines = text.lstrip("﻿").splitlines()
     if not any(line.strip() for line in lines):
@@ -179,7 +188,7 @@ def parse_csv(text: str) -> list[dict]:
         for key, value in rec.items():
             if key is None:  # лишние ячейки в строке
                 continue
-            row[header_key(key)] = value if value is not None else ""
+            row[header_key(key)] = unsafe_cell(value) if value is not None else ""
         if any(str(v).strip() for v in row.values()):
             rows.append(row)
     return rows
@@ -274,6 +283,9 @@ def check_rows(records: list, tutor, normalize_row) -> list[dict]:
     for n, rec in enumerate(records, start=1):
         if not isinstance(rec, dict):
             out.append({"n": n, "status": "skipped", "reason": "not_object"})
+            continue
+        if any(isinstance(rec.get(k), (list, dict)) for k in ("student", "topic", "error_type")):
+            out.append({"n": n, "status": "skipped", "reason": "not_text"})
             continue
         rec = fill_answer({header_key(k): v for k, v in rec.items()})
         row = normalize_row(rec)
