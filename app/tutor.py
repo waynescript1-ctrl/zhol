@@ -719,7 +719,7 @@ class Tutor:
     def __init__(self, backend: str | None = None, fewshot_k: int | None = None):
         name = backend or os.getenv("TUTOR_BACKEND", "rule")
         self.backend = BACKENDS[name]()
-        k = int(os.getenv("FEWSHOT_K", "2")) if fewshot_k is None else fewshot_k
+        k = int(os.getenv("FEWSHOT_K", "0")) if fewshot_k is None else fewshot_k
         # FEWSHOT_MODE=retrieve — k похожих задач из train.csv вместо фиксированных примеров
         src = os.getenv("FEWSHOT_CSV")  # другой источник примеров, например для проверки на отложенных темах
         src = Path(src) if src else None
