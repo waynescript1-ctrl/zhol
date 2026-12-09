@@ -15,7 +15,7 @@ import logging
 from fastapi import FastAPI, Request
 from fastapi.concurrency import run_in_threadpool
 
-from app.tutor import Tutor, fallback_answer, normalize_language
+from app.tutor import Tutor, fallback_answer, normalize_language, student_is_right
 
 log = logging.getLogger("tutor")
 
@@ -55,7 +55,7 @@ def health():
 
 @app.post("/tutor")
 async def answer(request: Request):
-    lang = "ru"
+    lang, right = "ru", False
     try:
         body = await request.body()
         try:
@@ -64,13 +64,14 @@ async def answer(request: Request):
             data = {}
         row = normalize_row(data)
         lang = row["language"]
+        right = student_is_right(row)
         parsed, _ = await run_in_threadpool(tutor.answer, row)
         if parsed is None or not parsed.diagnosis or len(parsed.hint_steps) < 2:
-            parsed = fallback_answer(lang)
+            parsed = fallback_answer(lang, right)
         return parsed.to_dict()
     except Exception:  # noqa: BLE001 — любой сбой даёт запасной ответ, а не 500
         log.exception("tutor failed, fallback answer")
-        return fallback_answer(lang).to_dict()
+        return fallback_answer(lang, right).to_dict()
 
 
 # веб-интерфейс (web/) и эндпоинты /demo/*; POST /tutor выше не меняется
