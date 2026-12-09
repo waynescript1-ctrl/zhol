@@ -161,6 +161,13 @@
     busy: false,
   };
 
+  // «Насколько ты уверен?» под строкой ответа (web/confid.js, тексты — web/phrases.js).
+  // Необязательно; сбрасывается на новой задаче и новой попытке. На сервер не отправляется:
+  // в прогрессе этого браузера считаются только уверенные ошибки (sure_wrong).
+  const conf = window.JolConf && window.UI ? window.JolConf.widget(state.lang) : null;
+  if (conf) $('answer-form').after(conf.node);
+  const confText = (key) => ((window.UI || {})[state.lang] || {})[key];
+
   function load() {
     try {
       return JSON.parse(localStorage.getItem(KEY) || '{}') || {};
@@ -242,6 +249,7 @@
       b.setAttribute('aria-pressed', String(b.dataset.lang === state.lang));
     });
     document.title = t('title') + ' · Жол';
+    if (conf) conf.setLang(state.lang);
     renderCourses();
   }
 
@@ -350,6 +358,7 @@
     $('answer').value = '';
     $('answer').disabled = false;
     $('check').disabled = false;
+    if (conf) { conf.reset(); conf.disable(false); }
   }
 
   async function check(ev) {
@@ -363,6 +372,7 @@
       return;
     }
     answerError('');
+    const sure = conf ? conf.value : null; // выбор этой попытки
     state.busy = true;
     $('check').disabled = true;
     $('check').textContent = t('checking');
@@ -380,11 +390,11 @@
       $('check').disabled = false;
       $('check').textContent = t('check');
     }
-    record(x, value, data.correct);
+    record(x, value, data.correct, sure);
     showFeedback(data);
   }
 
-  function record(x, value, correct) {
+  function record(x, value, correct, level) {
     const p = courseProgress();
     const r = p[x.id] || { topic: x.topic, lang: x.language, tries: 0, first: '', first_ok: false, solved: false };
     if (r.tries === 0) {
@@ -393,6 +403,7 @@
     }
     r.tries += 1;
     r.solved = r.solved || !!correct;
+    if (level === 'sure' && !correct) r.sure_wrong = (r.sure_wrong || 0) + 1; // поле необязательное
     p[x.id] = r;
     save();
     renderProgress();
@@ -420,6 +431,7 @@
     $('retry').hidden = !!data.correct;
     $('answer').disabled = !!data.correct;
     $('check').disabled = !!data.correct;
+    if (conf) { conf.reset(); conf.disable(!!data.correct); }
     syncMain();
     (data.correct ? $('next-task') : $('next-hint').hidden ? $('retry') : $('next-hint')).focus();
   }
@@ -483,6 +495,22 @@
     $('progress-total').textContent = Object.keys(p).length
       ? t('progress_total', { solved, total: state.tasks.length, first })
       : t('progress_none');
+    // одна спокойная строка — только если были уверенные ошибки
+    let sure = 0;
+    for (const x of state.tasks) if (p[x.id] && p[x.id].sure_wrong > 0) sure += p[x.id].sure_wrong;
+    const line = $('progress-conf');
+    if (line) {
+      line.hidden = !(sure && confText('confWrong'));
+      line.textContent = '';
+      if (!line.hidden) {
+        const b = document.createElement('b');
+        b.textContent = confText('confWrong')(sure);
+        const note = document.createElement('span');
+        note.className = 'conf-note';
+        note.textContent = confText('confWrongNote');
+        line.append(b, ' ', note);
+      }
+    }
     for (const topic of order) {
       const g = totals[topic];
       const share = g.total ? g.solved / g.total : 0;
