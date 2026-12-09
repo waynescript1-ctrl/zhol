@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Жол — живой разбор</title>
+<!--
+  Живой разбор для показа на экране: слева запись, справа ответ POST /tutor.
+  Открыть: make serve → http://localhost:8000/web/live.html
+  ?ex=N — сразу подставить пример N (1..6) и запустить разбор.
+-->
+<link rel="stylesheet" href="live.css">
+</head><body>
+<div id="screen">
+ <i class="br a"></i><i class="br b"></i><i class="br c"></i><i class="br d"></i>
+ <header id="hud">
+  <span id="hudL">ЖОЛ // ЖИВОЙ РАЗБОР</span>
+  <span id="hudR"><span id="backend">сервер: …</span> · OFFLINE · CPU</span>
+ </header>
+
+ <main id="grid">
+  <!-- ввод -->
+  <section id="input" class="panel" aria-label="Запись ученика">
+   <div class="lab">готовые примеры · data/check.csv</div>
+   <div id="examples" class="ex"></div>
+
+   <form id="form" autocomplete="off">
+    <div class="two">
+     <label>предмет
+      <select id="subject">
+       <option value="math">математика</option>
+       <option value="physics">физика</option>
+       <option value="chemistry">химия</option>
+       <option value="informatics">информатика</option>
+      </select>
+     </label>
+     <label>язык
+      <select id="language">
+       <option value="ru">ru · русский</option>
+       <option value="kk">kk · қазақша</option>
+      </select>
+     </label>
+    </div>
+    <label>задача
+     <textarea id="task" rows="4" required></textarea>
+    </label>
+    <div class="two">
+     <label>верный ответ
+      <span class="secret">
+       <input id="correct" type="password" required spellcheck="false">
+       <button type="button" id="reveal" class="mini" aria-pressed="false">показать</button>
+      </span>
+     </label>
+     <label>ответ ученика
+      <input id="student" type="text" required spellcheck="false">
+     </label>
+    </div>
+    <input id="topic" type="hidden">
+    <button id="go" type="submit" class="go">&gt; разобрать</button>
+   </form>
+  </section>
+
+  <!-- терминал -->
+  <section id="term" class="panel" aria-label="Ответ репетитора" aria-live="polite">
+   <div id="meter">
+    <span class="lab">запрос POST /tutor</span>
+    <span id="ms" class="ms">— мс</span>
+   </div>
+   <div id="badges" class="badges" hidden>
+    <span id="bJson" class="badge"></span>
+    <span id="bLeak" class="badge"></span>
+    <span id="bLang" class="badge"></span>
+   </div>
+   <div id="note" class="note" hidden>значки считает браузер: JSON разобран и поля на месте; верный ответ не встречается в тексте как отдельное значение; язык — по казахским буквам ә ғ қ ң ө ұ ү һ і.</div>
+   <div id="out" class="out">
+    <p class="idle">Выберите пример слева или впишите свою задачу и нажмите «разобрать».<span class="cur"></span></p>
+   </div>
+  </section>
+ </main>
+</div>
+<div id="scan" aria-hidden="true"></div>
+<div id="vig" aria-hidden="true"></div>
+<script src="live.js"></script>
+</body></html>
