@@ -296,7 +296,17 @@ input[type=text]:disabled, select:disabled, textarea:disabled { background: #F3F
 .steps li::marker { color: var(--pen); font-weight: 700; }
 .steps.reveal { list-style: none; padding-left: 0; }
 .step-lead { font-size: .88rem; font-weight: 800; color: var(--pen); letter-spacing: .01em; }
-.steps li.fresh { background: var(--marker); }
+.steps li.fresh {   /* новая подсказка выделена маркером; без анимации — сразу целиком */
+  background: linear-gradient(var(--marker), var(--marker)) no-repeat 0 0 / 100% 100%;
+}
+
+/* штамп на полях: «✓ 3,1 с · офлайн» (разметку ставит flow) */
+.stamp {
+  display: inline-block; padding: .1rem .5rem; border: 2px solid var(--ok); border-radius: 4px;
+  color: var(--ok); background: rgba(255, 255, 255, .9);
+  font: 700 1rem var(--serif); line-height: 1.3; white-space: nowrap; font-variant-numeric: tabular-nums;
+  transform: rotate(-4deg);
+}
 
 .check .body { padding: .55rem .9rem .7rem; background: var(--pen-tint); border-radius: 8px; }
 .check .model { font-style: italic; }
@@ -343,8 +353,10 @@ input[type=text]:disabled, select:disabled, textarea:disabled { background: #F3F
   .waiting .dots i:nth-child(2) { animation-delay: .15s; }
   .waiting .dots i:nth-child(3) { animation-delay: .3s; }
   @keyframes blink { 0%, 100% { opacity: .3; transform: translateY(0); } 50% { opacity: 1; transform: translateY(-4px); } }
-  .steps li.fresh { animation: mark-in .5s ease-out; }
-  @keyframes mark-in { from { background-color: transparent; } to { background-color: var(--marker); } }
+  .steps li.fresh { background-size: 0% 100%; animation: sweep .45s ease-out forwards; }
+  @keyframes sweep { to { background-size: 100% 100%; } }
+  .stamp { animation: stamp-in .3s cubic-bezier(.2, .9, .3, 1.2) both; }
+  @keyframes stamp-in { from { opacity: 0; transform: rotate(-4deg) scale(1.5); } to { opacity: 1; transform: rotate(-4deg) scale(1); } }
   .entry { animation: rise .25s ease-out; }
   @keyframes rise { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 }
