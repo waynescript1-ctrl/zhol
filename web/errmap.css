@@ -98,24 +98,37 @@
 #errmap .errmap:first-child { margin-top: .5rem; }
 #errmap .errmap + .errmap { margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid var(--line); }
 
-/* телефон: каждая тема — карточка, исходы — плитки с подписью над числом */
+/* телефон: каждая тема — карточка. До 4 клеток — одна строка равных плиток: подпись сверху,
+   число снизу, числа всех плиток (и «Всего») на одной линии. Больше 4 — список «исход … число»,
+   числа в одном столбце справа. Рамки только внутри карточки, без обрывов. */
 @media (max-width: 600px) {
   .em-wrap { border: 0; overflow: visible; }
   .em-grid, .em-grid tbody { display: block; }
   .em-grid thead { display: none; }
   .em-grid tr {
-    display: grid; grid-template-columns: repeat(auto-fill, minmax(6.2rem, 1fr)); margin-bottom: .75rem;
+    display: grid; grid-template-columns: repeat(var(--em-cells, 3), minmax(0, 1fr)); margin-bottom: .75rem;
     border: 1px solid var(--em-line); border-radius: var(--radius, 10px); overflow: hidden;
   }
-  .em-grid tbody tr:last-child > * { border-bottom: 1px solid var(--em-line); }
-  .em-grid th[scope="row"] { grid-column: 1 / -1; border-bottom: 1px solid var(--em-line); }
-  .em-grid td, .em-grid td + td, .em-grid th + td { border-left: 0; border-bottom: 1px solid var(--em-line); }
-  .em-cell { display: flex; flex-direction: column; justify-content: flex-end; }
-  .em-cell::before {
-    content: attr(data-label); display: block; padding: .35rem .4rem 0; font-size: .72em; line-height: 1.2; color: inherit; opacity: .85;
-  }
   .em-grid th, .em-grid td { height: auto; }
-  .em-cell .em-n { min-height: 2.5rem; }
+  .em-grid th[scope="row"] { grid-column: 1 / -1; border-bottom: 1px solid var(--em-line) !important; border-left: 0; }
+  .em-grid td, .em-grid td + td, .em-grid th + td, .em-grid tbody tr:last-child > td { border-bottom: 0; border-left: 1px solid var(--em-line); }
+  .em-grid th[scope="row"] + td { border-left: 0; }
+  .em-cell { display: flex; flex-direction: column; justify-content: space-between; min-width: 0; }
+  .em-cell::before {
+    content: attr(data-label); display: block; padding: .4rem .45rem 0; font-size: max(12px, .72em); line-height: 1.25;
+    color: inherit; opacity: .85; overflow-wrap: anywhere;
+  }
+  .em-sum::before { font-weight: 600; }
+  .em-cell .em-n { min-height: 2.75rem; height: auto; }
+
+  /* больше 4 исходов: список */
+  .em-grid.em-many tr { grid-template-columns: minmax(0, 1fr); }
+  .em-many td, .em-many td + td, .em-many th + td, .em-many tbody tr:last-child > td { border-left: 0; border-top: 1px solid var(--em-line); }
+  .em-many th[scope="row"] + td { border-top: 0; }
+  .em-many .em-cell { flex-direction: row; align-items: center; justify-content: space-between; min-height: 2.75rem; }
+  .em-many .em-cell::before { padding: 0 .75rem; font-size: max(12px, .8em); }
+  .em-many .em-cell .em-n { width: 3.5rem; flex: none; min-height: 2.75rem; }
+  .em-many .em-sum { background: color-mix(in srgb, var(--em-ink) 3%, transparent); }
 }
 
 @media print {
