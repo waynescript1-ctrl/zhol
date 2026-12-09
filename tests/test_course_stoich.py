@@ -152,7 +152,7 @@ def s_amount(t, lang):
         m = fr(m)
         return R(m / M(f), 2), {"swapped_m_M": R(M(f) / m, 2), "m_times_M": R(m * M(f), 2),
                                 "atomic_mass_instead_of_molar": R(m / first_ar(f), 2)}
-    n, f = pat(t, lang, r"Какова масса ([0-9,]+) моль (\S+)\?", r"^([0-9,]+) моль (\S+) заттың массасы")
+    n, f = pat(t, lang, r"Какова масса ([0-9,]+) моль (\S+)\?", r"^([0-9,]+) моль (\S+) затының массасы")
     n = fr(n)
     return R(n * M(f), 1), {"divided_instead_of_multiplied": R(n / M(f), 1),
                             "atomic_mass_instead_of_molar": R(n * first_ar(f), 1)}
@@ -163,13 +163,13 @@ def s_particles(t, lang):
         if lang == "ru":
             el, m, f = pat(t, lang, r"Сколько атомов (\S+) содержится в ([0-9,]+) г (\S+)\?", "")
         else:
-            m, f, el = pat(t, lang, "", r"^([0-9,]+) г (\S+) құрамында неше (\S+) атомы бар")
+            m, f, el = pat(t, lang, "", r"^([0-9,]+) г (\S+) затының құрамында неше (\S+) атомы бар")
         m = fr(m)
         k = atoms(f).count(el)
         n = m / M(f)
         return R(n * k * NA, 2), {"molecules_not_atoms": R(n * NA, 2), "forgot_avogadro": R(n * k, 2),
                                   "swapped_m_M": R(M(f) / m * k * NA, 2)}
-    m, f = pat(t, lang, r"содержится в ([0-9,]+) г (\S+)\?", r"^([0-9,]+) г (\S+) құрамында неше молекула")
+    m, f = pat(t, lang, r"содержится в ([0-9,]+) г (\S+)\?", r"^([0-9,]+) г (\S+) затының құрамында неше молекула")
     m = fr(m)
     n = m / M(f)
     return R(n * NA, 2), {"forgot_avogadro": R(n, 2), "mass_instead_of_amount": R(m * NA, 2),
@@ -216,7 +216,7 @@ def s_mass_fraction(t, lang):
 
 
 def s_solution(t, lang):
-    if "растворили" in t or "ерітті" in t:
+    if "растворили" in t or "ерітілді" in t:
         w, s = [fr(x) for x in pat(t, lang, r"В ([0-9,]+) г воды растворили ([0-9,]+) г", r"^([0-9,]+) г суда ([0-9,]+) г")]
         return R(s / (s + w) * 100, 1), {"ratio_to_water": R(s / w * 100, 1), "percent_not_multiplied": R(s / (s + w), 3),
                                          "water_share_taken": R(w / (s + w) * 100, 1)}
@@ -230,7 +230,7 @@ def s_solution(t, lang):
     if lang == "ru":
         mp, wp = [fr(x) for x in pat(t, lang, r"содержится в ([0-9,]+) г раствора с массовой долей ([0-9,]+) %", "")]
     else:
-        wp, mp = [fr(x) for x in pat(t, lang, "", r"^Массалық үлесі ([0-9,]+) % ([0-9,]+) г ерітіндіде")]
+        wp, mp = [fr(x) for x in pat(t, lang, "", r"^Массалық үлесі ([0-9,]+) % болатын ([0-9,]+) г ерітіндіде")]
     ans = mp * wp / 100
     return R(ans, 1), {"percent_not_divided": R(mp * wp, 1), "water_mass_taken": R(mp - ans, 1),
                        "percent_as_grams": R(wp, 1)}
@@ -456,7 +456,7 @@ def test_task_variety_inside_topics():
         "число частиц": [("атомов", "атомы"), ("молекул", "молекула")],
         "объём газа при нормальных условиях": [("Сосуд", "Ыдыста"), ("Какую массу", "массасы қандай"),
                                                ("занимают", "көлем алады")],
-        "массовая доля вещества в растворе": [("растворили", "ерітті"), ("воды нужно добавить", "су қосу керек"),
+        "массовая доля вещества в растворе": [("растворили", "ерітілді"), ("воды нужно добавить", "су қосу керек"),
                                               ("раствора с массовой", "ерітіндіде")],
         "объём газа по уравнению реакции": [("Какой объём газа", "қанша литр"), ("потребуется", "қажет")],
         "избыток и недостаток": [("избытке, останется", "артық алынған"), ("образуется", "түзіледі")],

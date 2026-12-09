@@ -20,7 +20,7 @@ NUMSYS = ROOT / "courses" / "numsys"
 ELEC = ROOT / "courses" / "electricity"
 BASES = {"₂": 2, "₈": 8, "₁₀": 10, "₁₆": 16}
 KK_TERMS = ("санау жүйесі", "екілік", "сегіздік", "он алтылық", "бит", "байт",
-            "ақпарат көлемі", "ақиқат кестесі")
+            "ақпараттық көлемі", "ақиқат кестесі")
 
 
 def rows_of(folder: Path = NUMSYS) -> list[dict]:

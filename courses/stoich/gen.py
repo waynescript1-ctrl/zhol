@@ -231,7 +231,7 @@ def t_amount(rng):
                    Fraction(5, 2), Fraction(3), Fraction(4), Fraction(5)])
     return dict(
         ru=f"Какова масса {num(n)} моль {f}? {ar_note([f], 'ru')} Ответ в граммах, округлите до десятых.",
-        kk=f"{num(n)} моль {f} заттың массасы қандай? {ar_note([f], 'kk')} Жауабын граммен, ондыққа дейін дөңгелектеңіз.",
+        kk=f"{num(n)} моль {f} затының массасы қандай? {ar_note([f], 'kk')} Жауабын граммен, ондыққа дейін дөңгелектеңіз.",
         ans=rnd(n * M),
         errors={"divided_instead_of_multiplied": rnd(n / M), "atomic_mass_instead_of_molar": rnd(n * first_ar(f))})
 
@@ -246,7 +246,7 @@ def t_particles(rng):
         n = m / M
         return dict(
             ru=f"Сколько молекул (формульных единиц) содержится в {num(m)} г {f}? {ar_note([f], 'ru')} {note}",
-            kk=f"{num(m)} г {f} құрамында неше молекула (формулалық бірлік) бар? {ar_note([f], 'kk')} {note_kk}",
+            kk=f"{num(m)} г {f} затының құрамында неше молекула (формулалық бірлік) бар? {ar_note([f], 'kk')} {note_kk}",
             ans=rnd(n * NA, 2),
             errors={"forgot_avogadro": rnd(n, 2), "mass_instead_of_amount": rnd(m * NA, 2),
                     "swapped_m_M": rnd(M / m * NA, 2),
@@ -259,7 +259,7 @@ def t_particles(rng):
     n = m / M
     return dict(
         ru=f"Сколько атомов {el} содержится в {num(m)} г {f}? {ar_note([f], 'ru')} {note}",
-        kk=f"{num(m)} г {f} құрамында неше {el} атомы бар? {ar_note([f], 'kk')} {note_kk}",
+        kk=f"{num(m)} г {f} затының құрамында неше {el} атомы бар? {ar_note([f], 'kk')} {note_kk}",
         ans=rnd(n * k * NA, 2),
         errors={"molecules_not_atoms": rnd(n * NA, 2), "forgot_avogadro": rnd(n * k, 2),
                 "swapped_m_M": rnd(M / m * k * NA, 2)})
@@ -328,7 +328,7 @@ def t_solution(rng):
         w = Fraction(pick(rng, [40, 60, 80, 90, 100, 120, 150, 180, 200, 250, 300, 450]))
         return dict(
             ru=f"В {num(w)} г воды растворили {num(s)} г {f}. Вычислите массовую долю вещества в растворе (в процентах). Ответ округлите до десятых.",
-            kk=f"{num(w)} г суда {num(s)} г {f} ерітті. Ерітіндідегі заттың массалық үлесін (%) есептеңіз. Жауабын ондыққа дейін дөңгелектеңіз.",
+            kk=f"{num(w)} г суда {num(s)} г {f} ерітілді. Ерітіндідегі заттың массалық үлесін (%) есептеңіз. Жауабын ондыққа дейін дөңгелектеңіз.",
             ans=rnd(s / (s + w) * 100),
             errors={"ratio_to_water": rnd(s / w * 100), "percent_not_multiplied": rnd(s / (s + w), 3),
                     "water_share_taken": rnd(w / (s + w) * 100)})
@@ -338,7 +338,7 @@ def t_solution(rng):
         ans = mp * wp / 100
         return dict(
             ru=f"Сколько граммов {f} содержится в {num(mp)} г раствора с массовой долей {num(wp)} %? Ответ округлите до десятых.",
-            kk=f"Массалық үлесі {num(wp)} % {num(mp)} г ерітіндіде неше грамм {f} бар? Жауабын ондыққа дейін дөңгелектеңіз.",
+            kk=f"Массалық үлесі {num(wp)} % болатын {num(mp)} г ерітіндіде неше грамм {f} бар? Жауабын ондыққа дейін дөңгелектеңіз.",
             ans=rnd(ans),
             errors={"percent_not_divided": rnd(mp * wp), "water_mass_taken": rnd(mp - ans),
                     "percent_as_grams": rnd(wp)})
@@ -347,7 +347,7 @@ def t_solution(rng):
     mp = s * 100 / wp
     return dict(
         ru=f"Сколько граммов воды нужно добавить к {num(s)} г {f}, чтобы получить раствор с массовой долей {num(wp)} %? Ответ округлите до десятых.",
-        kk=f"{num(s)} г {f} затынан массалық үлесі {num(wp)} % ерітінді дайындау үшін неше грамм су қосу керек? Жауабын ондыққа дейін дөңгелектеңіз.",
+        kk=f"{num(s)} г {f} затынан массалық үлесі {num(wp)} % болатын ерітінді дайындау үшін неше грамм су қосу керек? Жауабын ондыққа дейін дөңгелектеңіз.",
         ans=rnd(mp - s),
         errors={"solution_mass_not_water": rnd(mp), "percent_misused": rnd(s * (100 - wp) / 100)})
 
@@ -444,7 +444,7 @@ def t_excess(rng):
     consumed = nlim / clim * cx * molar(fx)
     return dict(
         ru=f"{eq_note(eq, 'ru')} Для реакции взяли {num(mA)} г {fa} и {num(mB)} г {fb}. Сколько граммов вещества, взятого в избытке, останется после реакции? Ответ в граммах, округлите до десятых.",
-        kk=f"{eq_note(eq, 'kk')} Реакцияға {num(mA)} г {fa} және {num(mB)} г {fb} алынды. Реакциядан кейін артық алынған заттың неше грамы қалады? Жауабын граммен, ондыққа дейін дөңгелектеңіз.",
+        kk=f"{eq_note(eq, 'kk')} Реакцияға {num(mA)} г {fa} және {num(mB)} г {fb} алынды. Реакциядан кейін артық алынған заттың неше граммы қалады? Жауабын граммен, ондыққа дейін дөңгелектеңіз.",
         ans=rnd(mx - consumed),
         errors={"consumed_not_left": rnd(consumed), "initial_mass_of_excess": rnd(mx),
                 "coefficient_ignored": rnd(mx - nlim * molar(fx))})
@@ -464,7 +464,7 @@ def t_yield(rng):
         p = Fraction(math.floor(theor * eta / 100 * 10 + Fraction(1, 2)), 10)
         return dict(
             ru=f"{eq_note(eq, 'ru')} Из {num(m)} г {fa} получили {num(p)} г {fb}. Каков выход продукта {fb} (в процентах от теоретически возможного)? Ответ округлите до десятых.",
-            kk=f"{eq_note(eq, 'kk')} {num(m)} г {fa} затынан {num(p)} г {fb} алынды. {fb} өнімінің шығымы (теория жүзінде мүмкін болғанның %-ы) қандай? Жауабын ондыққа дейін дөңгелектеңіз.",
+            kk=f"{eq_note(eq, 'kk')} {num(m)} г {fa} затынан {num(p)} г {fb} алынды. {fb} өнімінің шығымы теориялық мүмкін болатын массаның неше пайызын құрайды? Жауабын ондыққа дейін дөңгелектеңіз.",
             ans=rnd(p / theor * 100),
             errors={"percent_not_multiplied": rnd(p / theor, 3), "yield_inverted": rnd(theor / p * 100),
                     "coefficient_ignored": rnd(p / (nA * molar(fb)) * 100)})
