@@ -31,12 +31,12 @@ body.class-open #workView, body.class-open #lessonView, body.class-open #lessonB
 .class-table .who { min-width: 9rem; }
 .who-name { display: block; font-weight: 700; color: var(--ink); overflow-wrap: anywhere; }
 .who-group { display: inline-block; margin-right: .4rem; font-size: .85rem; color: var(--ink-soft); font-weight: 600; }
-.who-time { display: inline-block; font-size: .8rem; color: var(--muted); font-weight: 400; }
+.who-time { display: inline-block; white-space: nowrap; font-size: .8rem; color: var(--muted); font-weight: 400; }
 .class-table .topics { color: var(--ink-soft); min-width: 12rem; overflow-wrap: anywhere; }
 .class-table .toggle-col { text-align: right; white-space: nowrap; }
 .class-toggle { padding: 0; }
-.class-toggle::after { content: " ▾"; text-decoration: none; display: inline-block; }
-.class-toggle[aria-expanded="true"]::after { content: " ▴"; }
+.class-toggle::after { content: "▾"; margin-left: .3rem; text-decoration: none; display: inline-block; }
+.class-toggle[aria-expanded="true"]::after { content: "▴"; }
 .class-detail > td { background: #FBFCFE; padding-top: .2rem; }
 
 .class-tasks { margin: 0; padding: 0; list-style: none; display: grid; gap: .45rem; }
