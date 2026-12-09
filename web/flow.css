@@ -220,3 +220,15 @@ input[type=text]:disabled, select:disabled, textarea:disabled { border-style: da
 
 /* «Что я понял» / «Что осталось непонятным?» — без плашки, по той же левой колонке, что и весь разбор */
 .takeaway-entry .body, .takeaway-entry.unclear-entry .body { padding: 0; background: none; border-radius: 0; }
+
+/* телефон: после «верно» — «Сохранить», «Закрепить: похожая задача», «Следующая задача» одной ширины,
+   друг под другом, на всю ширину листа */
+@media screen and (max-width: 800px) {
+  .takeaway-entry .takeaway .primary, .takeaway-entry .takeaway .ghost { align-self: stretch; width: 100%; }
+  .next-row { flex-direction: column; gap: .5rem; }
+  .next-row > .next-task { width: 100%; min-height: var(--ctl, 2.8rem); padding-top: 0; padding-bottom: 0; }
+  /* «Итог занятия» и «Итог класса»: кнопки сеткой 2×2 */
+  .lesson-head .lesson-actions { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; width: 100%; }
+  .lesson-head .lesson-actions > * { width: 100%; min-width: 0; margin: 0; justify-content: center; text-align: center; }
+  .lesson-head .lesson-actions > :last-child:nth-child(odd) { grid-column: span 2; }
+}
