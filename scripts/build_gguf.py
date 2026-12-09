@@ -10,7 +10,9 @@
   2. convert_hf_to_gguf.py -> OUT/model-f16.gguf (временный, удаляется без --keep-f16);
   3. калибровочный текст OUT/calib.txt: записи из CSV в том виде, в каком их видит модель в
      сервисе (системный промпт и сообщение пользователя из app/tutor.py build_messages, чат-шаблон
-     модели без «размышлений»), плюс эталонный JSON-ответ; поровну ru и kk, выбор по --seed;
+     модели без «размышлений»), плюс эталонный ответ в формате вывода модели (--format: json
+     или compact; по умолчанию — из MERGED_DIR/model.format, нет файла — json);
+     поровну ru и kk, выбор по --seed;
   4. llama-imatrix -> OUT/imatrix.dat;
   5. llama-quantize -> OUT/model-<тип>.gguf для каждого --types (imatrix для 4-битных типов);
   6. OUT/build_gguf.json: размеры и sha256 файлов, параметры сборки.
@@ -100,28 +102,50 @@ def calib_rows(csv_path: Path, n: int, seed: int) -> list[dict]:
     return picked
 
 
-def write_calib(merged: Path, csv_path: Path, n: int, seed: int, out: Path) -> dict:
-    from transformers import AutoTokenizer
+def calib_format(merged: Path, fmt: str = "auto") -> str:
+    """Формат цели калибровки: явный --format или model.format рядом со слитыми весами
+    (его пишет train/train_lora.py); нет файла — json."""
+    from app.tutor import OUTPUT_MODES
 
-    from app.tutor import build_messages, reference_json
+    if fmt != "auto":
+        if fmt not in OUTPUT_MODES:
+            fail(f"--format {fmt!r}: нужен auto или один из {OUTPUT_MODES}")
+        return fmt
+    try:
+        value = (merged / "model.format").read_text(encoding="utf-8").strip().lower()
+    except OSError:
+        return "json"
+    return value if value in OUTPUT_MODES else "json"
 
-    tok = AutoTokenizer.from_pretrained(str(merged))
+
+def calib_text(rows: list[dict], tok, fmt: str = "json") -> str:
+    """Промпт сервиса в режиме fmt (без примеров) и цель обучения в том же формате
+    (train/targets.py): imatrix должна видеть те же токены, что модель генерирует в сервисе."""
+    from train.targets import prompt_messages, target_text
+
     end = "<|im_end|>\n" if "<|im_end|>" in (tok.chat_template or "") else (tok.eos_token or "") + "\n"
-    rows = calib_rows(csv_path, n, seed)
     parts = []
     for row in rows:
-        prompt = tok.apply_chat_template(build_messages(row, []), tokenize=False,
+        prompt = tok.apply_chat_template(prompt_messages(row, fmt), tokenize=False,
                                          add_generation_prompt=True, enable_thinking=False)
-        parts.append(prompt + reference_json(row) + end)
-    text = "".join(parts)
+        parts.append(prompt + target_text(row, fmt) + end)
+    return "".join(parts)
+
+
+def write_calib(merged: Path, csv_path: Path, n: int, seed: int, out: Path, fmt: str = "json") -> dict:
+    from transformers import AutoTokenizer
+
+    tok = AutoTokenizer.from_pretrained(str(merged))
+    rows = calib_rows(csv_path, n, seed)
+    text = calib_text(rows, tok, fmt)
     out.write_text(text, encoding="utf-8")
     n_tok = len(tok(text, add_special_tokens=False)["input_ids"])
     langs = {}
     for r in rows:
         langs[r["language"]] = langs.get(r["language"], 0) + 1
-    info = {"csv": str(csv_path), "rows": len(rows), "by_language": langs, "seed": seed,
+    info = {"csv": str(csv_path), "format": fmt, "rows": len(rows), "by_language": langs, "seed": seed,
             "tokens": n_tok, "sha256": hashlib.sha256(text.encode("utf-8")).hexdigest()}
-    print(f"калибровка: {len(rows)} записей {langs}, {n_tok} токенов -> {out}", flush=True)
+    print(f"калибровка ({fmt}): {len(rows)} записей {langs}, {n_tok} токенов -> {out}", flush=True)
     return info
 
 
@@ -149,6 +173,8 @@ def main() -> None:
     ap.add_argument("--threads", type=int, default=4)
     ap.add_argument("--imatrix-ctx", type=int, default=512)
     ap.add_argument("--keep-f16", action="store_true")
+    ap.add_argument("--format", default="auto",
+                    help="формат цели в калибровке imatrix: json, compact или auto (MERGED_DIR/model.format)")
     args = ap.parse_args()
 
     merged = args.merged.resolve()
@@ -168,7 +194,8 @@ def main() -> None:
         env={**os.environ, "HF_HUB_OFFLINE": "1"})
 
     calib = out / "calib.txt"
-    calib_info = write_calib(merged, args.calib_csv, args.calib_n, args.seed, calib)
+    calib_info = write_calib(merged, args.calib_csv, args.calib_n, args.seed, calib,
+                             calib_format(merged, args.format))
 
     imat = out / "imatrix.dat"
     if any(t in IMATRIX_TYPES for t in types):
