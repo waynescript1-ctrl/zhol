@@ -88,7 +88,8 @@
   const newLesson = () => ({ v: 2, started: null, tasks: [], shown: null });
   let lesson = sstore.get(LESSON_KEY, null);
   if (!lesson || lesson.v !== 2 || !Array.isArray(lesson.tasks)) lesson = newLesson();
-  const saveLesson = () => sstore.set(LESSON_KEY, lesson);
+  // черновик занятия — сразу и в журнал класса (web/class.js): вкладку могут закрыть без «Нового занятия»
+  const saveLesson = () => { sstore.set(LESSON_KEY, lesson); if (window.JolClass) window.JolClass.draft(lesson); };
 
   const answersOf = (x) => x.log.filter((e) => e.k === "ans");
   const ownAnswers = (x) => answersOf(x).filter((e) => !e.example);
@@ -420,6 +421,7 @@
 
   function resetLesson() {
     if (state.busy) return;
+    if (window.JolClass) window.JolClass.save(lesson); // итог ученика — в журнал класса (web/class.js)
     lesson = newLesson();
     saveLesson();
     clearSheet();
@@ -482,6 +484,25 @@
 
   /* ------------------------------------------------------------ язык интерфейса */
 
+  /* Тема: выбор кнопкой хранится в localStorage; без выбора — как в системе (prefers-color-scheme).
+     Атрибут data-theme ставит ещё скрипт в <head>, до отрисовки. */
+  const darkQuery = window.matchMedia("(prefers-color-scheme: dark)");
+  const isDark = () => (document.documentElement.dataset.theme || (darkQuery.matches ? "dark" : "light")) === "dark";
+  function syncTheme() {
+    const b = $("themeBtn");
+    const label = isDark() ? t("themeLight") : t("themeDark");
+    b.setAttribute("aria-label", label);
+    b.title = label;
+    b.setAttribute("aria-pressed", String(isDark()));
+  }
+  $("themeBtn").addEventListener("click", () => {
+    const next = isDark() ? "light" : "dark";
+    document.documentElement.dataset.theme = next;
+    try { localStorage.setItem("tutor.theme", next); } catch (e) { /* приватный режим */ }
+    syncTheme();
+  });
+  darkQuery.addEventListener("change", syncTheme);
+
   function applyUi() {
     document.documentElement.lang = state.ui;
     document.querySelectorAll("[data-i18n]").forEach((node) => {
@@ -495,6 +516,7 @@
     $("obSubmit").textContent = state.profile ? t("obUpdate") : t("obSave");
     $("profileChip").title = t("profileHint");
     $("profileChip").setAttribute("aria-label", t("profileHint"));
+    syncTheme();
     for (const opt of $("cSubject").options) opt.textContent = opt.value ? t("subjects")[opt.value] : t("pickSubject");
     for (const opt of $("cLang").options) opt.textContent = t("langNames")[opt.value];
     maskCorrect($("cCorrect").classList.contains("is-masked"));
@@ -816,9 +838,20 @@
       ? el("p", null, el("span", { class: "on-wide" }, t("emptyCustomWide")), el("span", { class: "on-narrow" }, t("emptyCustomNarrow")),
         " ", t("emptyCustomNote"))
       : el("p", null, t("emptyPage"));
-    dialog.replaceChildren(el("div", { class: "empty" },
-      el("p", { class: "empty-mark", "aria-hidden": "true" }, "?"), text));
+    // приветствие: тёмный баннер с синим пятном и тремя шагами пути (01 ошибка — 02 подсказки — 03 ответ),
+    // под ним заголовок и одна строка пояснения
+    const hero = el("div", { class: "hero" },
+      el("p", { class: "hero-name", "aria-hidden": "true" }, "Жол"),
+      el("p", { class: "hero-status" }, t("heroStatus")));
+    const steps = el("ol", { class: "hero-steps" });
+    (t("welcomeSteps") || []).forEach(([title, sub], i) => steps.append(el("li", null,
+      el("span", null, `0${i + 1} ${title}`), el("small", null, sub))));
+    hero.append(steps);
+    text.classList.add("welcome-lead");
+    dialog.replaceChildren(el("div", { class: "empty welcome" },
+      hero, el("p", { class: "welcome-title" }, t("welcomeTitle")), text));
   }
+
 
   const ph = (lang) => TONE[lang][toneOf()];
 

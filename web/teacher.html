@@ -1,9 +1,10 @@
 <!doctype html>
-<html lang="ru" data-theme="dark">
+<html lang="ru">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="dark">
+  <meta name="color-scheme" content="light dark">
+  <script>try{var jt=localStorage.getItem("tutor.theme");if(jt==="dark"||jt==="light")document.documentElement.dataset.theme=jt;}catch(e){}</script>
   <title>Кабинет учителя · Жол</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/web/teacher.css">
@@ -14,17 +15,23 @@
   <a class="skip" href="#main" data-i18n="skip">К содержанию</a>
 
   <header class="topbar">
-    <a class="brand" href="/" aria-label="Жол">
-      <span class="brand-drop" aria-hidden="true"></span>
+    <a class="brand" href="/" aria-label="Жол — к репетитору" data-i18n-aria="brand_aria">
+      <span class="brand-mark" aria-hidden="true">Ж</span>
       <span class="brand-name">Жол</span>
     </a>
+    <a class="back-link" href="/" data-i18n="back">← К репетитору</a>
     <nav class="nav" aria-label="Разделы" data-i18n-aria="nav_aria">
       <a href="#summary" data-i18n="nav_summary">Сводка</a>
       <a href="#students" data-i18n="nav_students">Ученики</a>
       <a href="#rating" data-i18n="nav_rating">Рейтинг</a>
       <a href="#errors" data-i18n="nav_errors">Частые ошибки</a>
+      <a href="#lessons" data-i18n="nav_lessons">Занятия</a>
       <a href="#journal" data-i18n="nav_journal">Журнал</a>
     </nav>
+    <button type="button" class="theme-btn" id="themeBtn" aria-pressed="false">
+      <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>
+      <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg>
+    </button>
     <div class="lang" role="group" aria-label="Язык интерфейса" data-i18n-aria="lang_aria">
       <button type="button" data-lang="ru" aria-pressed="true">Рус</button>
       <button type="button" data-lang="kk" aria-pressed="false">Қаз</button>
@@ -32,10 +39,7 @@
   </header>
 
   <main id="main" class="page" tabindex="-1">
-    <section class="page-hero liquid-window" aria-labelledby="hero-title">
-      <span class="substance" aria-hidden="true"></span>
-      <span class="substance substance-2" aria-hidden="true"></span>
-      <span class="grain" aria-hidden="true"></span>
+    <section class="page-hero" aria-labelledby="hero-title">
       <div class="page-hero-body">
         <span class="eyebrow" data-i18n="eyebrow">кабинет учителя</span>
         <h1 id="hero-title" data-i18n="title">Кабинет учителя</h1>
@@ -43,6 +47,7 @@
         <div class="page-hero-actions no-print">
           <button type="button" class="primary" id="pick" data-i18n="upload">Загрузить CSV</button>
           <button type="button" id="demo" data-i18n="demo">Пример класса</button>
+          <button type="button" id="local" data-i18n="local">Занятия на этом компьютере</button>
         </div>
       </div>
     </section>
@@ -145,6 +150,21 @@
         <ol class="records" id="records"></ol>
       </section>
 
+    </div>
+
+    <section class="card" id="lessons" aria-labelledby="lessons-title" tabindex="-1" hidden>
+      <div class="lessons-head">
+        <div>
+          <span class="eyebrow" data-i18n="lessons_eyebrow">занятия</span>
+          <h2 id="lessons-title" data-i18n="lessons_title">Занятия на этом компьютере</h2>
+        </div>
+        <span class="local-pill" data-i18n="lessons_local">хранится только здесь</span>
+      </div>
+      <p class="muted" data-i18n="lessons_note"></p>
+      <div id="lessons-body"></div>
+    </section>
+
+    <div id="journal-wrap">
       <section class="card" id="journal" aria-labelledby="journal-title" tabindex="-1">
         <span class="eyebrow" data-i18n="journal_eyebrow">журнал</span>
         <h2 id="journal-title" data-i18n="journal_title">Журнал действий</h2>
@@ -155,6 +175,28 @@
 
   <footer class="footer" data-i18n="footer"></footer>
 
+  <script src="/web/phrases.js"></script>
   <script src="/web/teacher.js"></script>
+  <script>
+    (function () {
+      var root = document.documentElement, btn = document.getElementById("themeBtn");
+      var q = window.matchMedia("(prefers-color-scheme: dark)");
+      var LABEL = { ru: ["Тёмная тема", "Светлая тема"], kk: ["Қараңғы тақырып", "Жарық тақырып"] }; // kk: проверить носителем
+      function dark() { return (root.dataset.theme || (q.matches ? "dark" : "light")) === "dark"; }
+      function sync() {
+        var l = LABEL[root.lang] || LABEL.ru, label = dark() ? l[1] : l[0];
+        btn.setAttribute("aria-label", label); btn.title = label; btn.setAttribute("aria-pressed", String(dark()));
+        root.dataset.theme = dark() ? "dark" : "light";
+      }
+      btn.addEventListener("click", function () {
+        root.dataset.theme = dark() ? "light" : "dark";
+        try { localStorage.setItem("tutor.theme", root.dataset.theme); } catch (e) {}
+        sync();
+      });
+      q.addEventListener("change", sync);
+      new MutationObserver(sync).observe(root, { attributes: true, attributeFilter: ["lang"] });
+      sync();
+    })();
+  </script>
 </body>
 </html>
