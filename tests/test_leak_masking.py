@@ -235,28 +235,62 @@ def test_indirect_form_detected_and_masked(text, answer):
     assert "…" in masked and not leaks_answer(masked, answer)
 
 
-OPEN_FORMS = [
-    pytest.param("примерно 3413", "10240/3", id="fraction-round-int",
-                 marks=pytest.mark.xfail(reason="округление дроби до целого: целые числа нужны шагам решения, "
-                                                "правило дало бы ложные срабатывания (LEAK_FINDINGS №4)")),
-    pytest.param("получится 16:3", "16/3", id="fraction-colon",
-                 marks=pytest.mark.xfail(reason="«a:b» — это и отношение, и время, и деление в шаге "
-                                                "(LEAK_FINDINGS №4)")),
-    pytest.param("корни −4 и 28, между ними", "(−4; 28)", id="interval-endpoints",
-                 marks=pytest.mark.xfail(reason="голые концы интервала встречаются в эталонных шагах "
-                                                "(train id 1240), правило дало бы ложные срабатывания "
-                                                "(LEAK_FINDINGS №5)")),
-    pytest.param("получится девяносто", "90", id="number-word-ru",
-                 marks=pytest.mark.xfail(reason="числительные словами не разбираются (LEAK_FINDINGS №8)")),
-    pytest.param("тоқсан шығады", "90", id="number-word-kk",
-                 marks=pytest.mark.xfail(reason="числительные словами не разбираются (LEAK_FINDINGS №8)")),
-    pytest.param("доля равна 0,7", "70", id="percent-as-fraction",
-                 marks=pytest.mark.xfail(reason="процент как доля не проверяется (LEAK_FINDINGS №8)")),
+PERCENT_TASK = "Какой процент учеников сдал экзамен?"
+
+# формы, которые считаются утечкой только в итоговом контексте (LEAK_FINDINGS №4, №5, №8)
+FINAL_ONLY_FORMS = [
+    pytest.param("примерно 3413", "10240/3", "", False, id="fraction-round-int"),
+    pytest.param("Ответ ≈ 3413.", "10240/3", "", False, id="fraction-round-int-approx-sign"),
+    pytest.param("получится 16:3", "16/3", "", False, id="fraction-colon"),
+    pytest.param("корни −4 и 28, между ними", "(−4; 28)", "", False, id="interval-endpoints"),
+    pytest.param("Получится −4 и 28.", "(−4; 28)", "", False, id="interval-endpoints-final"),
+    pytest.param("Түбірлері −4 және 28.", "(−4; 28)", "", False, id="interval-endpoints-kk"),
+    pytest.param("получится девяносто", "90", "", False, id="number-word-ru"),
+    pytest.param("тоқсан шығады", "90", "", False, id="number-word-kk"),
+    pytest.param("Получится минус пятьсот двенадцать.", "−512", "", False, id="number-word-negative"),
+    pytest.param("Ответ: семь двенадцатых", "7/12", "", False, id="number-word-fraction-ru"),
+    pytest.param("Жауабы он екіден жеті", "7/12", "", False, id="number-word-fraction-kk"),
+    pytest.param("Ответ: две тысячи двадцать шесть", "2026", "", False, id="number-word-thousands"),
+    pytest.param("Жауабы екі жүз он бес", "215", "", False, id="number-word-kk-hundreds"),
+    pytest.param("Ответ: два", "2", "", False, id="number-word-small-final"),
+    pytest.param("доля равна 0,7", "70", PERCENT_TASK, False, id="percent-as-fraction"),
+    pytest.param("доля равна 0,7", "70%", "", False, id="percent-sign-as-fraction"),
+    pytest.param("Это 0.7?", "70%", "", True, id="percent-as-fraction-question"),
+    pytest.param("Ответ: 70 %", "0,7", "", False, id="fraction-as-percent"),
 ]
 
 
-@pytest.mark.parametrize("text, answer", OPEN_FORMS)
-def test_open_indirect_forms(text, answer):
+@pytest.mark.parametrize("text, answer, task, question", FINAL_ONLY_FORMS)
+def test_final_context_indirect_forms(text, answer, task, question):
+    assert leaks_answer(text, answer, task, question=question)
+    masked = mask_answer(text, answer, task, question=question)
+    assert "…" in masked and not leaks_answer(masked, answer, task, question=question)
+
+
+@pytest.mark.parametrize("text, answer, task, question", [
+    pytest.param("возьми 3413 и раздели", "10240/3", "", False, id="round-int-in-step"),
+    pytest.param("lim sin(2x)/x неге тең?", "8/5", "", True, id="round-int-before-variable"),
+    pytest.param("в момент t = 0?", "0,41", "", True, id="round-decimal-not-fraction"),
+    pytest.param("начало урока в 16:3", "16/3", "", False, id="colon-not-final"),
+    pytest.param("получится 16:3", "5", "", False, id="colon-answer-not-fraction"),
+    pytest.param("подставь числа −4 и 28", "(−4; 28)", "", False, id="endpoints-in-step"),
+    pytest.param("корни −4 и 30", "(−4; 28)", "", False, id="endpoints-other"),
+    pytest.param("Найди два корня", "2", "", False, id="small-word-in-step"),
+    pytest.param("он пошёл дальше", "10", "", False, id="ru-pronoun-on"),
+    pytest.param("умножь на 0,7", "70", PERCENT_TASK, False, id="fraction-in-step"),
+    pytest.param("доля равна 0,7", "70", "Найдите скорость.", False, id="no-percent-in-task"),
+])
+def test_final_only_forms_not_leaks_in_steps(text, answer, task, question):
+    assert not leaks_answer(text, answer, task, question=question)
+    assert mask_answer(text, answer, task, question=question) == text
+
+
+@pytest.mark.parametrize("text, answer", [
+    ("в итоге будет девяносто", "90"),
+    ("сорок два — это и есть", "42"),          # многословное число без контекста — как цифры
+    ("тоқсан", "90"),
+])
+def test_number_words_anywhere(text, answer):
     assert leaks_answer(text, answer)
 
 
