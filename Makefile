@@ -3,7 +3,7 @@ PY ?= python3
 # базовый образ только linux/amd64: на Apple Silicon и ARM-Linux сборка и запуск идут через эмуляцию
 DOCKER_PLATFORM ?= linux/amd64
 
-.PHONY: preflight numbers install bench speed serve run-native docker-build docker-run docker-bench check check-image gguf verify
+.PHONY: preflight numbers install bench speed serve run-native docker-build docker-run docker-bench check check-image gguf verify course course-check
 
 install:            ## зависимости сервиса
 	$(PY) -m pip install -r requirements.txt
@@ -53,3 +53,13 @@ gguf:               ## HF merged -> f16 -> imatrix (data/train.csv) -> Q4_0, IQ4
 
 verify:             ## без модели и Docker: тесты, цифры, ссылки в docs, бенч rule на 5 записях, секреты, запреты ТЗ
 	PY=$(PY) bash scripts/verify.sh
+
+COURSE ?= courses/electricity
+COURSE_ARGS ?=
+
+course:             ## учебный пакет -> обновлённый репетитор: эталоны, обучение, кванты, проверка, REPORT.md (COURSE=courses/<имя>, COURSE_ARGS="--url ... --model ...")
+	$(PY) scripts/course.py build $(COURSE) --run $(COURSE_ARGS)
+
+course-check:       ## без модели и GPU: валидатор пакета, план сборки и прогон до обучения на заглушке учителя
+	$(PY) scripts/course.py validate $(COURSE)
+	$(PY) scripts/course.py build $(COURSE) --run --teacher stub --stop-before train --fresh
