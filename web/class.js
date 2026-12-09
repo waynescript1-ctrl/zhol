@@ -1,8 +1,10 @@
 /* Итог класса: журнал занятий, которые прошли на этом компьютере.
-   Урок в классе: ученики по очереди садятся за один компьютер. Когда ученик заканчивает
-   занятие («Новое занятие» или смена имени в профиле), app.js вызывает JolClass.save(lesson),
-   и итог его занятия записывается в localStorage (ключ tutor.class) — только на этом устройстве,
-   никуда не отправляется. Занятие без задач не записывается.
+   Урок в классе: ученики по очереди садятся за один компьютер. Занятие пишется в журнал
+   (localStorage, ключ tutor.class) по ходу дела: app.js вызывает JolClass.draft(lesson) при каждом
+   изменении, а при закрытии вкладки черновик дописывается сразу. Когда ученик заканчивает занятие
+   («Новое занятие» или смена имени в профиле), JolClass.save(lesson) записывает итог окончательно.
+   Одно занятие — одна запись (по времени начала и имени). Только на этом устройстве, никуда не
+   отправляется. Занятие без задач не записывается.
    Экран «Итог класса» — для учителя: только счёт фактов (сколько задач, с каким исходом),
    никаких оценок, процентов и долей.
    Не путать с «Проверкой всего класса» (POST /class/check, docs/CLASS_MODE.md): там учитель
@@ -23,14 +25,58 @@
 
   /* ------------------------------------------------------------ журнал */
 
-  function load() {
-    try {
-      const v = JSON.parse(localStorage.getItem(KEY) || "null");
-      return v && v.v === 1 && Array.isArray(v.entries) ? v : { v: 1, entries: [] };
-    } catch (e) { return { v: 1, entries: [] }; }
+  // что случилось с журналом при последнем чтении/записи — показываем учителю на экране
+  const note = { broken: false, skipped: 0, trimmed: 0, full: false };
+
+  const num = (v) => (typeof v === "number" && isFinite(v) ? v : 0);
+  const str = (v) => (v === null || v === undefined ? "" : String(v));
+
+  /* Запись журнала из localStorage → проверенный вид; null, если прочитать нельзя. */
+  function clean(e) {
+    if (!e || typeof e !== "object" || !Array.isArray(e.tasks) || !e.tasks.length) return null;
+    const who = e.student && typeof e.student === "object" ? e.student : {};
+    const started = num(e.started);
+    if (!started) return null;
+    return {
+      student: { name: str(who.name).trim(), group: str(who.group).trim() },
+      started, ended: num(e.ended) || started, draft: !!e.draft,
+      tasks: e.tasks.filter((x) => x && typeof x === "object").map((x) => ({
+        subject: str(x.subject), topic: str(x.topic), language: str(x.language), task: str(x.task),
+        status: STATUSES.includes(x.status) ? x.status : "interrupted",
+        answers: (Array.isArray(x.answers) ? x.answers : []).filter((a) => a && typeof a === "object")
+          .map((a) => ({ t: str(a.t), ex: !!a.ex })),
+        takeaway: str(x.takeaway).trim(), unclear: str(x.unclear).trim(),
+      })),
+    };
   }
+
+  function load() {
+    note.broken = false; note.skipped = 0;
+    let raw = null;
+    try { raw = localStorage.getItem(KEY); } catch (e) { raw = null; }
+    if (!raw) return { v: 1, entries: [] };
+    let v = null;
+    try { v = JSON.parse(raw); } catch (e) { v = null; }
+    if (!v || v.v !== 1 || !Array.isArray(v.entries)) { note.broken = true; return { v: 1, entries: [] }; }
+    const entries = v.entries.map(clean).filter(Boolean);
+    note.skipped = v.entries.length - entries.length;
+    return { v: 1, entries, cleared: num(v.cleared) };
+  }
+
+  /* Записать журнал. Не хватило места — убираем самые старые занятия, пока не поместится. */
   function store(j) {
-    try { localStorage.setItem(KEY, JSON.stringify(j)); return true; } catch (e) { return false; }
+    let entries = j.entries;
+    for (;;) {
+      try {
+        localStorage.setItem(KEY, JSON.stringify({ v: 1, entries, cleared: j.cleared || undefined }));
+        note.trimmed += j.entries.length - entries.length;
+        note.full = false;
+        return true;
+      } catch (e) {
+        if (entries.length <= 1) { note.full = true; return false; }
+        entries = entries.slice(Math.ceil(entries.length / 4)); // минус четверть самых старых
+      }
+    }
   }
 
   function lastAt(x) {
@@ -38,32 +84,51 @@
     return Math.max(x.started || 0, x.ended || 0, e && e.at ? e.at : 0);
   }
 
-  /* Итог занятия → запись журнала. Берём только то, что было в занятии. */
-  function save(lesson) {
+  /* Итог занятия → запись журнала (upsert: одно занятие — одна запись). Берём только то,
+     что было в занятии. draft — занятие ещё идёт: запись обновится при следующем шаге ученика
+     и окончательно — по «Новому занятию». Незаконченная задача записывается как «прервана». */
+  function save(lesson, draft) {
     if (!lesson || !Array.isArray(lesson.tasks) || !lesson.tasks.length) return;
     const who = lesson.student || {};
-    const entry = {
-      student: { name: String(who.name || "").trim(), group: String(who.group || "").trim() },
-      started: lesson.started || Date.now(),
-      ended: Math.max(...lesson.tasks.map(lastAt)),
-      tasks: lesson.tasks.map((x) => ({
-        subject: x.subject || "", topic: x.topic || "", language: x.language || "",
-        task: String(x.task || ""),
-        // незаконченная задача (ученик нажал «Новое занятие» посреди разбора) — «прервана»
-        status: STATUSES.includes(x.status) ? x.status : "interrupted",
-        answers: (x.log || []).filter((e) => e.k === "ans").map((e) => ({ t: String(e.text), ex: !!e.example })),
-        takeaway: x.takeaway || "", unclear: x.unclear || "",
+    const ended = Math.max(...lesson.tasks.map(lastAt));
+    const entry = clean({
+      student: who, started: lesson.started || lesson.tasks[0].started || ended, ended, draft: !!draft,
+      tasks: lesson.tasks.map((x) => Object.assign({}, x, {
+        answers: (x.log || []).filter((e) => e.k === "ans").map((e) => ({ t: e.text, ex: !!e.example })),
       })),
-    };
+    });
+    if (!entry) return;
     const j = load();
-    // то же занятие второй раз не записываем
-    j.entries = j.entries.filter((e) => !(e.started === entry.started && e.student.name === entry.student.name));
+    // учитель очистил журнал, а с тех пор в этом занятии ничего не происходило — не возвращаем
+    if (j.cleared && ended <= j.cleared) return;
+    const same = (e) => e.started === entry.started && e.student.name === entry.student.name;
+    const prev = j.entries.find(same);
+    if (prev && JSON.stringify(prev) === JSON.stringify(entry)) return; // ничего не изменилось
+    j.entries = j.entries.filter((e) => !same(e));
     j.entries.push(entry);
     j.entries.sort((a, b) => a.started - b.started);
     j.entries = j.entries.slice(-MAX_ENTRIES);
     store(j);
     if (isOpen()) render();
   }
+
+  /* Черновик по ходу занятия: app.js сообщает о каждом изменении; пишем не чаще раза в 0,4 с
+     и сразу — когда вкладку закрывают или прячут (ученик мог не нажать «Новое занятие»). */
+  let pending = null, timer = 0;
+  function draft(lesson) {
+    pending = lesson;
+    clearTimeout(timer);
+    timer = setTimeout(flush, 400);
+  }
+  function flush() {
+    clearTimeout(timer);
+    let lesson = pending;
+    pending = null;
+    if (!lesson) { try { lesson = JSON.parse(sessionStorage.getItem("tutor.lesson") || "null"); } catch (e) { lesson = null; } }
+    if (lesson) save(lesson, true);
+  }
+  window.addEventListener("pagehide", flush);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flush(); });
 
   /* ------------------------------------------------------------ счёт */
 
@@ -138,6 +203,7 @@
       </div>
       <p class="lesson-lead" data-i18n="classLead"></p>
       <p class="class-local" data-i18n="classLocal"></p>
+      <div class="copy-status fail" id="classNotice" role="alert" hidden></div>
       <p class="copy-status" id="classStatus" role="status"></p>
       <div id="classBody"></div>
     </div>`;
@@ -178,7 +244,8 @@
     const empty = !entries.length;
     $("classCopy").disabled = empty;
     $("classPrint").disabled = empty;
-    $("classClear").disabled = empty;
+    $("classClear").disabled = empty && !note.broken;
+    notices();
     if (empty) {
       body.append(el("div", { class: "class-empty" },
         el("p", { class: "lesson-empty" }, t("classEmpty")),
@@ -207,8 +274,7 @@
       el("th", { scope: "col" }, t("classColStudent")),
       el("th", { scope: "col", class: "num" }, t("classColTasks")),
       ...s.cols.map((st) => el("th", { scope: "col", class: "num st-" + st }, t("classCols")[st])),
-      el("th", { scope: "col" }, t("classColTopics")),
-      el("th", { scope: "col", class: "toggle-col" }, el("span", { class: "visually-hidden" }, t("classShow"))));
+      el("th", { scope: "col" }, t("classColTopics")));
     table.append(el("thead", null, head));
     const tbody = el("tbody");
     entries.forEach((e, i) => {
@@ -216,7 +282,7 @@
       const detailId = "classDetail" + i;
       const btn = el("button", { type: "button", class: "link class-toggle", "aria-expanded": "false", "aria-controls": detailId }, t("classShow"));
       const detail = el("tr", { class: "class-detail", id: detailId, hidden: true },
-        el("td", { colspan: String(s.cols.length + 4) }, taskList(e)));
+        el("td", { colspan: String(s.cols.length + 3) }, taskList(e)));
       btn.addEventListener("click", () => {
         const on = btn.getAttribute("aria-expanded") !== "true";
         btn.setAttribute("aria-expanded", String(on));
@@ -232,8 +298,9 @@
           const n = countSt(e.tasks, st);
           return el("td", { class: "num st-" + st + (n ? "" : " zero"), "data-label": t("classCols")[st] }, String(n));
         }),
-        el("td", { class: "topics", "data-label": t("classColTopics") }, topics.join("; ")),
-        el("td", { class: "toggle-col" }, btn)));
+        // кнопка «Задачи и выводы» — под темами, а не отдельным столбцом: так таблица
+        // помещается в ширину листа и на 1280, и с длинными казахскими заголовками
+        el("td", { class: "topics", "data-label": t("classColTopics") }, topics.join("; "), el("div", { class: "toggle-col" }, btn))));
       tbody.append(detail);
     });
     table.append(tbody);
@@ -246,7 +313,19 @@
         el("span", { class: "muted hard-by" }, HARD.filter((st) => h.by[st]).map((st) => `${t("status")[st]}: ${h.by[st]}`).join(", ")))))
       : el("p", { class: "muted" }, t("classHardNone"));
     body.append(section(t("classHard"), el("p", { class: "class-sub" }, t("classHardLead")), hard));
-    body.append(el("p", { class: "legend" }, t("sumLegend")));
+    body.append(el("p", { class: "legend" }, t("sumLegend"), " ", t("classLegendClosed")));
+  }
+
+  /* Что случилось с самим журналом: не читается, часть записей пропущена, не хватило места. */
+  function notices() {
+    const box = $("classNotice");
+    const msgs = [];
+    if (note.broken) msgs.push(t("classBroken"));
+    if (note.skipped) msgs.push(t("classSkipped")(note.skipped));
+    if (note.trimmed) msgs.push(t("classTrimmed")(note.trimmed));
+    if (note.full) msgs.push(t("classFull"));
+    box.replaceChildren(...msgs.map((m) => el("p", null, m)));
+    box.hidden = !msgs.length;
   }
 
   function taskList(e) {
@@ -286,8 +365,8 @@
         if (x.unclear) lines.push(`        ${t("unclearLabel")}: «${oneLine(x.unclear)}»`);
       });
     });
-    lines.push("", t("sumLegend"), t("classLocal"));
-    return lines.join("\n");
+    lines.push("", t("sumLegend") + " " + t("classLegendClosed"), t("classLocal"));
+    return lines.join("\n").replace(/\u00AD/g, ""); // мягкие переносы из заголовков — не в текст
   }
 
   async function copyText(text) {
@@ -331,7 +410,11 @@
   $("classPrint").addEventListener("click", () => window.print());
   $("classClear").addEventListener("click", async () => {
     if (!(await ask(t("classClearAsk"), t("classClearYes")))) return;
-    try { localStorage.removeItem(KEY); } catch (e) { /* приватный режим */ }
+    clearTimeout(timer); pending = null;
+    // пометка «очищено» — чтобы черновик занятия, в котором с тех пор ничего не было, не вернулся
+    try { localStorage.setItem(KEY, JSON.stringify({ v: 1, entries: [], cleared: Date.now() })); }
+    catch (e) { try { localStorage.removeItem(KEY); } catch (e2) { /* приватный режим */ } }
+    note.trimmed = 0; note.full = false;
     render();
     status(t("classCleared"), true);
   });
@@ -372,10 +455,15 @@
   }
   $("classBack").addEventListener("click", close);
   window.addEventListener("popstate", (e) => show(!!(e.state && e.state.view === "class")));
+  // журнал обновили в другой вкладке этого компьютера — перерисовать открытый экран
+  window.addEventListener("storage", (e) => { if (e.key === KEY && isOpen()) render(); });
 
   // язык переключили — перерисовать (app.js уже поменял <html lang>)
   document.addEventListener("click", (e) => {
-    if (e.target.closest && e.target.closest(".lang-switch button")) { texts(); if (isOpen()) render(); }
+    if (e.target.closest && e.target.closest(".lang-switch button")) {
+      $("classStatus").textContent = ""; // сообщение на прежнем языке не оставляем
+      texts(); if (isOpen()) render();
+    }
   });
 
   texts();
@@ -386,5 +474,5 @@
     show(true);
   }
 
-  window.JolClass = { save, open };
+  window.JolClass = { save: (lesson) => { clearTimeout(timer); pending = null; save(lesson, false); }, draft, open };
 })();

@@ -88,7 +88,8 @@
   const newLesson = () => ({ v: 2, started: null, tasks: [], shown: null });
   let lesson = sstore.get(LESSON_KEY, null);
   if (!lesson || lesson.v !== 2 || !Array.isArray(lesson.tasks)) lesson = newLesson();
-  const saveLesson = () => sstore.set(LESSON_KEY, lesson);
+  // черновик занятия — сразу и в журнал класса (web/class.js): вкладку могут закрыть без «Нового занятия»
+  const saveLesson = () => { sstore.set(LESSON_KEY, lesson); if (window.JolClass) window.JolClass.draft(lesson); };
 
   const answersOf = (x) => x.log.filter((e) => e.k === "ans");
   const ownAnswers = (x) => answersOf(x).filter((e) => !e.example);
