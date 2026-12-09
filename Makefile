@@ -3,7 +3,7 @@ PY ?= $(shell command -v python3 >/dev/null 2>&1 && python3 -c "" 2>/dev/null &&
 # базовый образ только linux/amd64: на Apple Silicon и ARM-Linux сборка и запуск идут через эмуляцию
 DOCKER_PLATFORM ?= linux/amd64
 
-.PHONY: preflight numbers install bench speed serve run-native docker-build docker-run docker-run-offline docker-bench check check-image gguf verify release-check course course-check lang-audit final-recipe bench-all
+.PHONY: preflight numbers install bench speed serve run-native docker-build docker-run docker-run-offline docker-bench check check-image gguf verify release-check course course-check lang-audit final-recipe bench-all trim-vocab
 
 install:            ## зависимости сервиса
 	$(PY) -m pip install -r requirements.txt
@@ -91,3 +91,6 @@ FINAL_ARGS ?=
 
 final-recipe:       ## финальная сборка: merge (train.csv + синтетика) -> LoRA -> GGUF (LLAMA_CPP=..., LLAMA_BIN_DIR=...; WORK=build; FINAL_ARGS="--require-synth"); тот же скрипт запускает Kaggle-ноутбук
 	$(PY) scripts/final_recipe.py all --work $(WORK) --llama-cpp $(LLAMA_CPP) --bin $(LLAMA_BIN_DIR) $(FINAL_ARGS)
+
+trim-vocab:         ## срез словаря GGUF до нужных токенов (MODEL=in.gguf OUT=out.gguf; GGUF_PY=путь/к/llama.cpp/gguf-py, если нет пакета gguf); см. docs/VOCAB.md
+	$(PY) scripts/trim_vocab.py --model $(MODEL) --out $(OUT) $(if $(GGUF_PY),--gguf-py $(GGUF_PY))
