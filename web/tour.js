@@ -2,6 +2,10 @@
    Полноэкранный слой поверх страницы: живой разбор четырёх задач, листается клавишами,
    кликом или свайпом. Каждый ответ репетитора приходит от сервиса (POST /demo/tutor)
    в момент показа — заранее записанных ответов здесь нет. Верный ответ в браузер не попадает.
+   Запросы: до первого «дальше» ни одного /demo/tutor (грузится только список задач).
+   Запрос задачи уходит, когда открывается её слайд; когда ответ пришёл, заранее запрашивается
+   ровно одна следующая задача. В полёте — не больше текущей и следующей, остальные отменяются.
+   Пока ответа на текущую задачу нет, на <main> стоит aria-busy="true".
    Слой — собственный <dialog> в top layer, поэтому разметка основной страницы не важна.
    Без tour=1 в адресе скрипт ничего не делает. */
 (function () {
@@ -51,13 +55,14 @@
       ready: "готово",
       pending: "думает…",
       failed: "ошибка",
+      notRun: "ответ не показан",
       backendRule: "шаблоны, без модели",
       backendModel: "Qwen3.5-0.8B",
     },
     kk: {
       langName: "қазақша",
       task: (n, total) => `Есеп ${n} / ${total}`,
-      step: (i, n) => `қадам ${i} / ${n}`,
+      step: (i, n) => `${i} / ${n}`,                        // без «қадам»: в приложении это шаг-подсказка
       condition: "Есептің шарты",
       student: "Оқушының жауабы",
       hidden: "Дұрыс жауапты репетитор біледі, бірақ экранға шығармайды.",
@@ -66,11 +71,11 @@
       check: "Өзіңді тексер",
       thinking: "Репетитор ойланып жатыр…",                // kk: проверить носителем
       time: "Жауап уақыты",
-      slow: "Репетитор 30 секундтан ұзақ ойланып жатыр.",  // kk: проверить носителем
-      slowSub: "Күте тұруға болады — жауап келгенде өзі шығады. Немесе қайта сұраңыз.", // kk: проверить носителем
+      slow: "Репетитор 30 секундтан астам уақыт ойланып жатыр.", // kk: проверить носителем
+      slowSub: "Күте тұрыңыз — жауап дайын болғанда экранға өзі шығады. Немесе сұрауды қайталаңыз.", // kk: проверить носителем
       errNet: "Сервер жауап бермеді.",
-      errHttp: (c) => `Сервер қатемен жауап берді (HTTP ${c}).`, // kk: проверить носителем
-      errEmpty: "Модель жауапты керекті пішінде құрастыра алмады.",
+      errHttp: (c) => `Серверден қате келді (HTTP ${c}).`,  // kk: проверить носителем
+      errEmpty: "Репетитор жауапты қажетті пішімде бере алмады. Қайталап көріңіз.", // kk: проверить носителем
       errMissing: "Бұл есеп серверде табылмады.",           // kk: проверить носителем
       errSub: "Көрсетілім тоқтамайды: сұрауды қайталаңыз немесе келесі есепке өтіңіз.", // kk: проверить носителем
       retry: "Қайталау",                                    // kk: проверить носителем
@@ -78,21 +83,31 @@
       next: "Әрі қарай",
       prev: "Артқа",                                        // kk: проверить носителем
       exit: "Шығу",                                         // kk: проверить носителем
-      keys: [["→", "пробел"], "әрі қарай", ["←"], "артқа", ["R"], "қайталау", ["Esc"], "шығу"], // kk: проверить носителем
+      keys: [["→", "бос орын"], "әрі қарай", ["←"], "артқа", ["R"], "қайталау", ["Esc"], "шығу"], // kk: проверить носителем
       ready: "дайын",                                       // kk: проверить носителем
       pending: "ойланып жатыр…",                            // kk: проверить носителем
       failed: "қате",
+      notRun: "жауап көрсетілмеді",                         // kk: проверить носителем
       backendRule: "шаблондар, модельсіз",
       backendModel: "Qwen3.5-0.8B",
     },
   };
 
-  /* Обложка и последний слайд не относятся к одной задаче — подписи на двух языках. */
+  /* Обложка и последний слайд не относятся к одной задаче — подписи на двух языках.
+     К ученику — на «сен», к ведущему и залу — на «сіз». [x] — клавиша или кнопка. */
   const BOTH = {
+    title: "Жол — көрсетілім · режим показа",                                       // kk: проверить носителем
     tagline: { kk: "Жауапты айтпайды, жолды көрсетеді", ru: "Не говорит ответ, а показывает путь" },
-    lead: { kk: "Төрт есепті тікелей талдау", ru: "Живой разбор четырёх задач" },  // kk: проверить носителем
-    start: { kk: "бастау", ru: "начать" },
-    service: { kk: "Сервис", ru: "Сервис" },
+    lead: { kk: "Төрт есеп көз алдыңызда талданады", ru: "Живой разбор четырёх задач" }, // kk: проверить носителем
+    startKeys: {
+      kk: ["Бастау үшін ", ["бос орын"], " пернесін басыңыз"],                        // kk: проверить носителем
+      ru: ["Нажмите ", ["пробел"], ", чтобы начать"],
+    },
+    startTouch: {
+      kk: ["Бастау үшін ", ["Әрі қарай"], " батырмасын басыңыз"],                     // kk: проверить носителем
+      ru: ["Нажмите ", ["Дальше"], ", чтобы начать"],
+    },
+    service: { kk: "Қызмет", ru: "Сервис" },                                          // kk: проверить носителем
     done: { kk: "Көрсетілім аяқталды", ru: "Показ окончен" },                       // kk: проверить носителем
     avg: { kk: "Орташа жауап уақыты", ru: "Среднее время ответа" },               // kk: проверить носителем
   };
@@ -134,7 +149,7 @@
     return node;
   }
 
-  const root = el("dialog", { class: "zt-root", "aria-label": "Жол — режим показа", tabindex: "-1" });
+  const root = el("dialog", { class: "zt-root", "aria-label": BOTH.title, tabindex: "-1" });
   const top = el("header", { class: "zt-top" });
   const barFill = el("i");
   const bar = el("div", { class: "zt-bar", "aria-hidden": "true" }, barFill);
@@ -179,13 +194,21 @@
     };
   }
 
-  /* Живой запрос разбора. Время — от отправки до разобранного ответа. */
-  async function ask(task) {
+  function currentTask() {
+    return state.seg >= 1 && state.seg < END ? state.tasks[state.seg - 1] : null;
+  }
+
+  /* Живой запрос разбора. Время — от отправки этого запроса до разобранного ответа. */
+  function ask(task) {
     if (!active || !task.sample) return;
     if (task.ctrl) task.ctrl.abort();
     const ctrl = new AbortController();
     Object.assign(task, { status: "pending", started: performance.now(), ms: 0, data: null, error: null, ctrl, slow: false });
-    render();
+    run(task, ctrl);
+  }
+
+  async function run(task, ctrl) {
+    let result;
     try {
       const res = await fetch("/demo/tutor", {
         method: "POST",
@@ -198,24 +221,46 @@
       let raw;
       try { raw = await res.json(); } catch (err) { throw { kind: "empty" }; }
       const data = normalize(raw);
-      if (task.ctrl !== ctrl) return;
       if (!data.diagnosis) throw { kind: "empty" };
-      task.ms = performance.now() - task.started;
-      task.data = data;
-      task.status = "ok";
+      result = { status: "ok", data };
     } catch (e) {
-      if (task.ctrl !== ctrl) return;   // запрос заменён повтором или показ закрыт
-      task.ms = performance.now() - task.started;
-      task.status = "error";
-      task.error = e && e.kind ? e : { kind: "net" };
-    } finally {
-      if (task.ctrl === ctrl) task.ctrl = null;
+      result = { status: "error", error: e && e.kind ? e : { kind: "net" } };
     }
+    if (task.ctrl !== ctrl) return;   // запрос отменён, заменён повтором или показ закрыт
+    Object.assign(task, result, { ms: performance.now() - task.started, ctrl: null });
+    update();
+  }
+
+  function cancel(task) {
+    const c = task.ctrl;
+    Object.assign(task, { status: "idle", started: 0, ms: 0, data: null, error: null, ctrl: null, slow: false });
+    if (c) c.abort();
+  }
+
+  /* Какие разборы должны быть запрошены сейчас: текущая задача, а когда её ответ пришёл —
+     ещё одна следующая (страховка). Всё, что дальше, отменяется. Если ведущий заново открывает
+     задачу, на которой была ошибка, запрос повторяется сам. */
+  let syncedSeg = 0;
+  function syncRequests() {
+    if (!active || state.samplesStatus !== "ok") return;
+    const entered = state.seg !== syncedSeg;
+    syncedSeg = state.seg;
+    const c = state.seg - 1;
+    state.tasks.forEach((t, k) => { if (t.status === "pending" && k !== c && k !== c + 1) cancel(t); });
+    const cur = currentTask();
+    if (!cur || !cur.sample) return;
+    if (cur.status === "idle" || (entered && cur.status === "error")) ask(cur);
+    const nx = state.tasks[c + 1];
+    if (cur.status === "ok" && nx && nx.sample && nx.status === "idle") ask(nx);
+  }
+
+  function update() {
+    syncRequests();
     render();
   }
 
-  /* Прогрев: сразу после входа — задачи и все четыре разбора параллельно. */
-  async function loadAll() {
+  /* При входе — только служебное: бэкенд и список задач. Разборы не запрашиваются. */
+  async function loadSamples() {
     state.samplesStatus = "pending";
     state.samplesError = null;
     render();
@@ -237,26 +282,27 @@
     for (const task of state.tasks) {
       task.sample = byId.get(task.id) || null;
       if (!task.sample) Object.assign(task, { status: "error", error: { kind: "missing" } });
+      else if (task.status === "error" && task.error && task.error.kind === "missing") Object.assign(task, { status: "idle", error: null });
     }
-    state.tasks.filter((t) => t.sample && t.status !== "ok").forEach(ask);
-    render();
+    update();   // если ведущий уже листает задачи — запрос текущей уходит сейчас
   }
 
+  /* R — только текущая задача: на обложке и в конце разборы не запрашиваются. */
   function retry() {
-    if (state.samplesStatus === "error" || state.tasks.some((t) => !t.sample && t.status === "error")) {
-      if (state.samplesStatus !== "pending") loadAll();
+    const task = currentTask();
+    if (state.samplesStatus === "error" || (task && !task.sample && task.status === "error")) {
+      if (state.samplesStatus !== "pending") loadSamples();
       return;
     }
-    const inTask = state.seg >= 1 && state.seg < END;
-    const targets = inTask ? [state.tasks[state.seg - 1]] : state.tasks;
-    targets.filter((t) => t.sample && (t.status === "error" || (t.status === "pending" && t.slow))).forEach(ask);
+    if (!canRetry()) return;
+    ask(task);
+    update();
   }
 
   function canRetry() {
     if (state.samplesStatus === "error") return true;
-    const inTask = state.seg >= 1 && state.seg < END;
-    const targets = inTask ? [state.tasks[state.seg - 1]] : state.tasks;
-    return targets.some((t) => t.status === "error" || (t.status === "pending" && t.slow));
+    const task = currentTask();
+    return !!task && (task.status === "error" || (task.status === "pending" && task.slow));
   }
 
   /* ------------------------------------------------------------ слайды */
@@ -280,21 +326,21 @@
     const n = slidesOf(state.seg).length;
     if (state.i < n - 1) state.i += 1;
     else if (state.seg < END) { state.seg += 1; state.i = 0; }
-    else return;
-    render();
+    else return;   // последний слайд: дальше ничего — не зацикливаемся и не выходим
+    update();
   }
 
   function prev() {
     if (state.i > 0) state.i -= 1;
     else if (state.seg > 0) { state.seg -= 1; state.i = slidesOf(state.seg).length - 1; }
     else return;
-    render();
+    update();
   }
 
   function jump(seg) {
     state.seg = Math.max(0, Math.min(END, seg));
     state.i = 0;
-    render();
+    update();
   }
 
   function overallProgress() {
@@ -319,12 +365,12 @@
   function statusText(task, lang) {
     const t = T[lang];
     if (task.status === "ok") return el("span", { class: "zt-st ok" }, `${t.ready} · ${fmtSec(task.ms)}`);
-    if (task.status === "error") return el("span", { class: "zt-st err" }, t.failed, " · ", el("kbd", null, "R"));
+    if (task.status === "error") return el("span", { class: "zt-st err" }, t.failed);
     if (task.status === "pending") {
       return el("span", { class: "zt-st wait" }, `${t.pending} `,
         el("span", { "data-zt-elapsed": task.id }, elapsedLabel(task)));
     }
-    return el("span", { class: "zt-st wait" }, t.pending);
+    return el("span", { class: "zt-st wait" }, t.notRun);
   }
 
   function elapsedLabel(task) { return Math.floor(elapsedOf(task) / 1000) + " с"; }
@@ -346,7 +392,7 @@
       if (task.status === "ok") {
         chips.append(el("span", { class: "zt-chip ok" }, `${t.time}: `, el("b", null, fmtSec(task.ms))));
       } else if (task.status === "pending") {
-        chips.append(el("span", { class: "zt-chip" }, `${t.pending} `,
+        chips.append(el("span", { class: "zt-chip wait" }, `${t.pending} `,
           el("b", { "data-zt-elapsed": task.id }, elapsedLabel(task))));
       } else if (task.status === "error") {
         chips.append(el("span", { class: "zt-chip err" }, el("b", null, t.failed)));
@@ -419,7 +465,8 @@
     return thinking;
   }
 
-  function coverRows() {
+  /* На обложке — только список задач; статусы и время — на последнем слайде, после живых ответов. */
+  function coverRows(withStatus) {
     return el("ol", { class: "zt-rows" }, state.tasks.map((task, k) => {
       const l = langOf(task);
       const t = T[l];
@@ -427,7 +474,7 @@
       return el("li", { lang: l, class: "zt-row" },
         el("span", { class: "zt-row-n" }, String(k + 1)),
         el("span", { class: "zt-row-subj" }, subj),
-        statusText(task, l));
+        withStatus ? statusText(task, l) : null);
     }));
   }
 
@@ -452,13 +499,18 @@
           el("button", { type: "button", class: "zt-btn primary zt-retry", onclick: () => retry() },
             `${T.kk.retry} · ${T.ru.retry}`, el("kbd", null, "R")))));
     } else {
-      slide.append(coverRows());
+      slide.append(coverRows(false));
     }
+    const phrase = (parts, lang) => el("span", { lang }, parts.map((x) => (Array.isArray(x) ? el("kbd", null, x[0]) : x)));
+    slide.append(
+      el("p", { class: "zt-start zt-start-keys" }, phrase(BOTH.startKeys.kk, "kk"), phrase(BOTH.startKeys.ru, "ru")),
+      el("p", { class: "zt-start zt-start-touch" }, phrase(BOTH.startTouch.kk, "kk"), phrase(BOTH.startTouch.ru, "ru")));
     const be = state.backend;
-    slide.append(el("p", { class: "zt-cover-foot" },
-      be ? el("span", { class: "zt-chip zt-backend" }, `${BOTH.service.ru}: `,
-        el("b", null, be), ` · ${be === "rule" ? `${T.kk.backendRule} / ${T.ru.backendRule}` : T.ru.backendModel}`) : null,
-      el("span", { class: "zt-start" }, el("kbd", null, "→"), " / ", el("kbd", null, "пробел"), ` — ${BOTH.start.kk} · ${BOTH.start.ru}`)));
+    if (be) {
+      slide.append(el("p", { class: "zt-cover-foot" },
+        el("span", { class: "zt-chip zt-backend" }, `${BOTH.service.kk} · ${BOTH.service.ru}: `,
+          el("b", null, be), ` · ${be === "rule" ? `${T.kk.backendRule} / ${T.ru.backendRule}` : T.ru.backendModel}`)));
+    }
     return slide;
   }
 
@@ -467,13 +519,13 @@
     const slide = el("div", { class: "zt-slide zt-cover zt-end" },
       el("h1", { class: "zt-cover-title" }, el("span", { class: "zt-mark", "aria-hidden": "true" }, "Ж"), "Жол"),
       bilingual(BOTH.done, "zt-tag"),
-      coverRows());
+      coverRows(true));
     if (okTimes.length > 1) {
       const avg = okTimes.reduce((a, b) => a + b, 0) / okTimes.length;
       slide.append(el("p", { class: "zt-avg" }, `${BOTH.avg.kk} · ${BOTH.avg.ru}: `, el("b", null, fmtSec(avg))));
     }
-    slide.append(el("p", { class: "zt-cover-foot" },
-      el("span", { class: "zt-start" }, el("kbd", null, "Esc"), ` — ${T.kk.exit} · ${T.ru.exit}`)));
+    slide.append(el("p", { class: "zt-start" },
+      el("span", null, el("kbd", null, "Esc"), ` — ${T.kk.exit} · ${T.ru.exit}`)));
     return slide;
   }
 
@@ -526,8 +578,12 @@
     const slides = slidesOf(state.seg);
     if (state.i > slides.length - 1) state.i = slides.length - 1;
     const slide = slides[state.i];
-    const task = state.seg >= 1 && state.seg < END ? state.tasks[state.seg - 1] : null;
+    const task = currentTask();
     const lang = task ? langOf(task) : "both";
+    /* «Думает»: ответа на текущую задачу ещё нет. По этому атрибуту запись видео ждёт ответ. */
+    const busy = !!task && (task.status === "pending" || (!task.sample && state.samplesStatus === "pending"));
+    if (busy) stage.setAttribute("aria-busy", "true");
+    else stage.removeAttribute("aria-busy");
 
     renderTop(slide, task, lang);
     renderFoot(lang);
@@ -543,12 +599,13 @@
     if (!root.contains(document.activeElement)) root.focus({ preventScroll: true });
   }
 
-  /* Длинный ответ модели не должен вылезать за экран: уменьшаем шрифт слайда, пока не влезет. */
+  /* Короткий слайд крупнее (до +30 %), длинный ответ модели не вылезает за экран:
+     начинаем с 1,3 и уменьшаем шрифт слайда, пока не влезет. */
   function fit() {
-    let f = 1;
-    root.style.setProperty("--zt-fit", "1");
+    let f = 1.3;
+    root.style.setProperty("--zt-fit", String(f));
     while (stage.scrollHeight > stage.clientHeight + 1 && f > 0.6) {
-      f = Math.round((f - 0.06) * 100) / 100;
+      f = Math.round((f - 0.05) * 100) / 100;
       root.style.setProperty("--zt-fit", String(f));
     }
   }
@@ -569,6 +626,7 @@
   function onKey(e) {
     if (!active || e.metaKey || e.ctrlKey || e.altKey) return;
     const k = e.key;
+    if ((k === " " || k === "Spacebar") && e.target.closest?.("button")) return;   // пробел нажимает кнопку
     let handled = true;
     if (k === "ArrowRight" || k === " " || k === "Spacebar" || k === "PageDown") next();
     else if (k === "ArrowLeft" || k === "PageUp") prev();
@@ -645,7 +703,7 @@
   function start() {
     active = true;
     document.documentElement.classList.add("zt-on");
-    document.title = "Жол — режим показа";
+    document.title = BOTH.title;
     document.body.append(root);
     if (typeof root.showModal === "function") root.showModal();
     else root.setAttribute("open", "");
@@ -659,7 +717,7 @@
     observer.observe(document.body, { subtree: true, attributes: true, attributeFilter: ["open"] });
     timer = setInterval(tick, 250);
     render();
-    loadAll();
+    loadSamples();
   }
 
   if (document.body) start();

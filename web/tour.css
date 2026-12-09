@@ -3,20 +3,24 @@
 
 html.zt-on, html.zt-on body { overflow: hidden !important; }
 
+/* Цвета и шрифты — как на главной странице (web/style.css). Красный — только линия полей,
+   ошибки и волнистое подчёркивание неверного ответа; подписи и прогресс — синие. */
 html dialog.zt-root {
-  --zt-desk: #E9EEF2;
-  --zt-paper: #FCFDFB;
-  --zt-grid: #E4EAF1;
-  --zt-ink: #1B2A47;
-  --zt-soft: #4C5A73;
-  --zt-pen: #2B4BB0;
-  --zt-pen-dark: #1E3786;
-  --zt-margin: #C2363B;
-  --zt-ok: #1D7149;
-  --zt-marker: #FFF1A8;
-  --zt-line: #C9D3DE;
-  --zt-sans: "Segoe UI", system-ui, -apple-system, Roboto, "Noto Sans", Arial, sans-serif;
-  --zt-serif: Cambria, "Noto Serif", "PT Serif", Georgia, "Times New Roman", serif;
+  --zt-desk: #EDF1F5;
+  --zt-paper: #FFFFFF;
+  --zt-grid: #E7EDF4;
+  --zt-ink: #14203A;
+  --zt-soft: #3F4B63;
+  --zt-pen: #2847B0;
+  --zt-pen-dark: #1B3489;
+  --zt-pen-tint: #EEF2FF;
+  --zt-margin: #C4343A;
+  --zt-ok: #146B43;
+  --zt-ok-tint: #E6F4EC;
+  --zt-marker: #FFF0A3;
+  --zt-line: #D2DAE4;
+  --zt-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Helvetica Neue", Arial, sans-serif;
+  --zt-serif: "PT Serif", Cambria, "Noto Serif", Georgia, "Times New Roman", serif;
   --zt-fit: 1;
 
   position: fixed; inset: 0;
@@ -28,7 +32,7 @@ html dialog.zt-root {
   overflow: hidden; box-sizing: border-box;
 }
 html dialog.zt-root[open] { display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; }
-html dialog.zt-root::backdrop { background: #E9EEF2; }
+html dialog.zt-root::backdrop { background: #EDF1F5; }
 html dialog.zt-root:focus, html dialog.zt-root:focus-visible { outline: none; }
 
 .zt-root *, .zt-root *::before, .zt-root *::after { box-sizing: border-box; }
@@ -47,7 +51,7 @@ html dialog.zt-root:focus, html dialog.zt-root:focus-visible { outline: none; }
   display: flex; align-items: center; flex-wrap: wrap; gap: .4em clamp(10px, 1.4vw, 22px);
   padding: clamp(8px, 1vw, 14px) clamp(12px, 2.2vw, 32px);
   background: var(--zt-desk); border-bottom: 1px solid var(--zt-line);
-  font-size: clamp(13px, 1.25vw, 20px);
+  font-size: clamp(15px, 1.4vw, 22px);
 }
 .zt-brand { display: flex; align-items: center; gap: .45em; font-family: var(--zt-serif); font-weight: 700; font-size: 1.3em; line-height: 1; }
 .zt-mark {
@@ -60,20 +64,24 @@ html dialog.zt-root:focus, html dialog.zt-root:focus-visible { outline: none; }
 .zt-stepno { font-variant-numeric: tabular-nums; }
 .zt-subject { font-weight: 600; }
 .zt-dots { display: inline-flex; gap: .3em; }
-.zt-dots i { width: .55em; height: .55em; border-radius: 50%; background: var(--zt-line); }
+.zt-dots i { width: .55em; height: .55em; border-radius: 50%; background: #7E899D; }
 .zt-dots i.done { background: var(--zt-soft); }
-.zt-dots i.on { background: var(--zt-margin); }
+.zt-dots i.on { background: var(--zt-pen); box-shadow: 0 0 0 2px var(--zt-pen-tint); }
 .zt-chips { margin-left: auto; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .4em; }
 .zt-chip {
   display: inline-block; padding: .18em .7em; white-space: nowrap; font-variant-numeric: tabular-nums;
-  border: 1px solid var(--zt-line); border-radius: 999px; background: var(--zt-paper); color: var(--zt-soft); font-size: .9em;
+  border: 1px solid var(--zt-line); border-radius: 999px; background: var(--zt-paper); color: var(--zt-soft); font-size: 1em;
 }
 .zt-chip b { color: var(--zt-ink); }
-.zt-chip.ok b { color: var(--zt-ok); }
+/* Время ответа — честная живая цифра: заметная плашка. */
+.zt-chip.ok { background: var(--zt-ok-tint); border: 2px solid var(--zt-ok); color: var(--zt-ok); font-weight: 600; padding: .12em .8em; }
+.zt-chip.ok b { color: var(--zt-ok); font-size: 1.12em; }
+.zt-chip.wait { background: var(--zt-pen-tint); border-color: #C3CEF3; color: var(--zt-pen-dark); font-weight: 600; }
+.zt-chip.wait b { color: var(--zt-pen-dark); }
 .zt-chip.err b { color: var(--zt-margin); }
 
 .zt-bar { height: 4px; background: var(--zt-line); }
-.zt-bar i { display: block; height: 100%; width: 0; background: var(--zt-margin); }
+.zt-bar i { display: block; height: 100%; width: 0; background: var(--zt-pen); }
 
 /* ------------------------------------------------------------ лист */
 
@@ -88,16 +96,19 @@ html dialog.zt-root:focus, html dialog.zt-root:focus-visible { outline: none; }
   background-size: 100% 100%, 28px 28px, 28px 28px;
   background-attachment: local, local, local;
 }
+/* Все слайды — по центру листа и чуть выше середины (низ экрана в зале часто закрыт головами),
+   чтобы содержимое не прыгало между шагами. */
 .zt-slide {
-  display: flex; flex-direction: column; align-items: flex-start;
+  display: flex; flex-direction: column; align-items: flex-start; justify-content: center;
   gap: calc(var(--zt-fit) * clamp(10px, 2.4vh, 26px));
-  max-width: 1500px;
+  max-width: 1500px; min-height: 100%; padding-bottom: 6vh;
 }
 
 .zt-label {
   font-size: calc(var(--zt-fit) * clamp(14px, 1.5vw, 24px)); font-weight: 700;
-  color: var(--zt-margin); letter-spacing: .02em;
+  color: var(--zt-pen); letter-spacing: .02em;
 }
+.zt-k-task .zt-big, .zt-strip-task { font-family: var(--zt-serif); }
 .zt-label + .zt-big, .zt-label + .zt-model, .zt-label + .zt-steps { margin-top: calc(var(--zt-fit) * clamp(-14px, -1.2vh, -4px)); }
 .zt-big {
   font-size: calc(var(--zt-fit) * clamp(22px, 3.2vw, 52px)); line-height: 1.3; font-weight: 600; max-width: 30em;
@@ -134,7 +145,7 @@ html dialog.zt-root:focus, html dialog.zt-root:focus-visible { outline: none; }
 .zt-steps li {
   display: grid; grid-template-columns: 1.4em 1fr; gap: .35em; padding: .12em .35em; border-radius: 6px; color: var(--zt-soft);
 }
-.zt-steps .zt-n { font-weight: 700; color: var(--zt-margin); font-variant-numeric: tabular-nums; }
+.zt-steps .zt-n { font-weight: 700; color: var(--zt-pen); font-variant-numeric: tabular-nums; }
 .zt-steps li.cur { background: var(--zt-marker); color: var(--zt-ink); font-weight: 500; }
 
 /* ------------------------------------------------------------ ожидание и ошибки */
@@ -161,8 +172,6 @@ html dialog.zt-root:focus, html dialog.zt-root:focus-visible { outline: none; }
 /* ------------------------------------------------------------ обложка и конец */
 
 .zt-cover { gap: calc(var(--zt-fit) * clamp(12px, 2.6vh, 28px)); }
-/* Обложка и условие — чуть выше середины листа: низ экрана в зале часто закрыт головами. */
-.zt-slide.zt-cover, .zt-slide.zt-k-task { min-height: 100%; justify-content: center; padding-bottom: 6vh; }
 .zt-root .zt-cover-title {
   display: flex; align-items: center; gap: .3em;
   font-family: var(--zt-serif); font-weight: 700; line-height: 1;
@@ -181,7 +190,7 @@ html dialog.zt-root:focus, html dialog.zt-root:focus-visible { outline: none; }
   padding: .3em .5em; border-bottom: 1px dashed var(--zt-line); border-radius: 4px;
 }
 
-.zt-row-n { font-weight: 700; color: var(--zt-margin); font-variant-numeric: tabular-nums; }
+.zt-row-n { font-weight: 700; color: var(--zt-pen); font-variant-numeric: tabular-nums; }
 .zt-row-subj { font-weight: 600; }
 .zt-st { font-variant-numeric: tabular-nums; white-space: nowrap; font-size: .9em; }
 .zt-st.ok { color: var(--zt-ok); font-weight: 600; }
@@ -193,7 +202,13 @@ html dialog.zt-root:focus, html dialog.zt-root:focus-visible { outline: none; }
   display: flex; align-items: center; flex-wrap: wrap; gap: .6em 1.4em;
   font-size: calc(var(--zt-fit) * clamp(13px, 1.3vw, 21px)); color: var(--zt-soft);
 }
-.zt-start { font-weight: 600; color: var(--zt-ink); }
+.zt-start {
+  display: flex; flex-direction: column; gap: .15em;
+  font-size: calc(var(--zt-fit) * clamp(16px, 1.9vw, 30px)); font-weight: 600; color: var(--zt-ink);
+}
+.zt-start [lang="ru"] { color: var(--zt-soft); font-weight: 500; }
+.zt-start kbd { color: var(--zt-pen-dark); opacity: 1; }
+.zt-start-touch { display: none; }
 
 /* ------------------------------------------------------------ кнопки и нижняя строка */
 
@@ -204,13 +219,13 @@ html dialog.zt-root:focus, html dialog.zt-root:focus-visible { outline: none; }
   font-family: var(--zt-sans); font-size: 1em; font-weight: 700; line-height: 1.2; text-transform: none;
   border: 2px solid var(--zt-pen); background: var(--zt-paper); color: var(--zt-pen); box-shadow: none;
 }
-.zt-root .zt-btn:hover { background: #EEF2FC; }
+.zt-root .zt-btn:hover { background: var(--zt-pen-tint); }
 .zt-root .zt-btn.primary { background: var(--zt-pen); color: #fff; }
 .zt-root .zt-btn.primary:hover { background: var(--zt-pen-dark); border-color: var(--zt-pen-dark); }
 .zt-root .zt-btn:disabled { opacity: .35; cursor: default; }
 .zt-root .zt-btn.zt-exit { border-color: var(--zt-line); color: var(--zt-soft); }
 .zt-root .zt-retry { font-size: 1em; }
-.zt-root .zt-two { display: inline-flex; flex-direction: column; align-items: center; line-height: 1.1; font-size: .86em; }
+.zt-root .zt-two { display: inline-flex; flex-direction: column; align-items: center; line-height: 1.1; font-size: .95em; }
 
 .zt-foot {
   display: flex; align-items: center; gap: .6em;
@@ -241,7 +256,7 @@ html dialog.zt-root:focus, html dialog.zt-root:focus-visible { outline: none; }
 /* ------------------------------------------------------------ телефон */
 
 @media (max-width: 700px) {
-  .zt-top { font-size: 13px; padding: 8px 12px; }
+  .zt-top { font-size: 15px; padding: 8px 12px; }
   .zt-brand { font-size: 1.25em; }
   .zt-dots, .zt-backend { display: none; }
   .zt-chips { margin-left: 0; justify-content: flex-start; }
@@ -254,5 +269,6 @@ html dialog.zt-root:focus, html dialog.zt-root:focus-visible { outline: none; }
   .zt-root .zt-exit { flex: none; width: 48px; padding: 0; font-size: 1.3em; }
   .zt-row { grid-template-columns: 1.3em 1fr; }
   .zt-row .zt-st { grid-column: 2; }
-  .zt-cover-foot .zt-start { display: none; }
+  .zt-start-keys { display: none; }       /* на телефоне нет пробела — подсказка про кнопку */
+  .zt-start-touch { display: flex; }
 }
