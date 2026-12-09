@@ -20,6 +20,7 @@ import csv
 import io
 import json
 import logging
+import math
 import re
 from collections import Counter
 from functools import lru_cache
@@ -249,6 +250,22 @@ def fill_answer(rec: dict) -> dict:
     return {**rec, "correct_answer": found} if found else rec
 
 
+_SURROGATE = re.compile("[\ud800-\udfff]")
+
+
+def plain(value) -> str:
+    """Строка для отчёта: без одиночных половинок эмодзи («\\ud800» из JSON), которые нельзя
+    отдать в UTF-8 (иначе 500 при выдаче ответа)."""
+    return _SURROGATE.sub("", str(value or "")).strip()
+
+
+def row_id(value, n: int):
+    """id записи для отчёта; нет id или он не годится для JSON (NaN, 1e309) — номер строки."""
+    if value in (None, "") or (isinstance(value, float) and not math.isfinite(value)):
+        return n
+    return _SURROGATE.sub("", value) if isinstance(value, str) else value
+
+
 def check_rows(records: list, tutor, normalize_row) -> list[dict]:
     """Каждая запись — через tutor.answer, последовательно. Битые записи не останавливают класс."""
     from app.courses_api import has_leak  # здесь: courses_api импортирует classroom
@@ -260,17 +277,17 @@ def check_rows(records: list, tutor, normalize_row) -> list[dict]:
             continue
         rec = fill_answer({header_key(k): v for k, v in rec.items()})
         row = normalize_row(rec)
-        student = str(rec.get("student") or "").strip()[:MAX_NAME_CHARS]
+        student = plain(rec.get("student"))[:MAX_NAME_CHARS]
         item = {
             "n": n,
-            "id": row.get("id") if row.get("id") not in (None, "") else n,
+            "id": row_id(row.get("id"), n),
             "student": student,
             "subject": row["subject"].lower(),
-            "topic": str(rec.get("topic") or "").strip(),
+            "topic": plain(rec.get("topic")),
             "language": row["language"],
             "task": row["task"],
             "student_answer": row["student_answer"],
-            "error_type": str(rec.get("error_type") or "").strip(),
+            "error_type": plain(rec.get("error_type")),
         }
         if not row["task"] or not row["correct_answer"]:
             item.update(status="skipped", reason="empty")

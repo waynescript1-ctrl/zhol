@@ -15,8 +15,10 @@ import os
 import re
 from pathlib import Path
 
-from fastapi import APIRouter, FastAPI, HTTPException
-from fastapi.responses import FileResponse
+from fastapi import APIRouter, FastAPI, HTTPException, Request
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -87,9 +89,26 @@ class CheckRequest(BaseModel):
     correct_answer: str | None = None
 
 
+_SURROGATE = re.compile("[\ud800-\udfff]")
+
+
+async def validation_error(request: Request, exc: RequestValidationError):
+    """422 на неверное тело /demo/* и /courses/*. Обычный ответ FastAPI повторяет присланное
+    значение (input), а NaN, 1e309 и одиночные половинки эмодзи (\\ud800) нельзя отдать в JSON:
+    тогда тот же 422 без input, а не 500."""
+    try:
+        return await request_validation_exception_handler(request, exc)
+    except (ValueError, UnicodeError):
+        detail = [{"type": str(e.get("type", "")),
+                   "loc": [x if isinstance(x, int) else _SURROGATE.sub("", str(x)) for x in e.get("loc", ())],
+                   "msg": _SURROGATE.sub("", str(e.get("msg", "")))} for e in exc.errors()]
+        return JSONResponse({"detail": detail}, status_code=422)
+
+
 def install_demo(app: FastAPI, tutor) -> None:
     """Подключает эндпоинты /demo/* и отдаёт web/ по адресу /."""
     samples = {row["id"]: row for row in SAMPLES}
+    app.add_exception_handler(RequestValidationError, validation_error)
     router = APIRouter(prefix="/demo")
 
     @router.get("/info")
