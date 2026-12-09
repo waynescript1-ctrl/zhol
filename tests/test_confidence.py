@@ -78,7 +78,7 @@ def test_phrases_ru_kk():
         assert all(isinstance(v, str) and v for v in row.values() if not isinstance(v, dict))
         assert "2" in row["wrong"] and "%" not in row["wrong"]
     ru, kk = got
-    assert ru["conf"] == {"sure": "Уверен", "think": "Думаю", "guess": "Угадываю"}
+    assert ru["conf"] == {"sure": "Точно знаю", "think": "Думаю", "guess": "Угадываю"}
     assert "сен" in kk["ask"].lower()  # ученику — на «сен»
     assert re.search(r"[әғқңөұүһі]", kk["note"].lower())
 
