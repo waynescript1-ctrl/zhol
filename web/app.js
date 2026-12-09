@@ -820,7 +820,7 @@
 
   /* Показать новое: прокрутить так, чтобы был виден конец (поле ввода),
      но начало (first) не уезжало за верхний край. Если всё помещается — не двигать. */
-  function showSpan(first, last) {
+  function showSpan(first, last, instant) {
     if (!first || !last) return;
     const box = isPhone() ? null : $("page");
     const top = box ? box.getBoundingClientRect().top : 0;
@@ -828,7 +828,7 @@
     const toFirst = first.getBoundingClientRect().top - top - 14;
     const toLast = last.getBoundingClientRect().bottom - top - height + 18;
     const delta = Math.min(toFirst, toLast);
-    if (delta > 0) (box || window).scrollBy({ top: delta, behavior: smooth() });
+    if (delta > 0) (box || window).scrollBy({ top: delta, behavior: instant ? "auto" : smooth() });
   }
 
   function openSheet(x) {
@@ -1308,11 +1308,26 @@
       $("cTask").value = x.task;
       $("cCorrect").value = "";
     }
+    // идёт разбор — в закрытом верхнем поле первый ответ; задача закончена — поле пустое для новой
     const first = answersOf(x)[0];
-    $("studentAnswer").value = first ? first.text : "";
+    $("studentAnswer").value = isOpen(x) && first ? first.text : "";
     openSheet(x);
     if (isOpen(x) && pending(x)) runAttempt();
+    else requestAnimationFrame(showLast);
   }
+
+  /* Вернуться к последней записи разбора: после перезагрузки и после поворота телефона. */
+  function showLast() {
+    if (!sheet || state.view !== "work") return;
+    const entries = [...dialog.querySelectorAll(".entry:not(.tail)")];
+    const last = entries[entries.length - 1];
+    if (!last) return;
+    const box = isPhone() ? null : $("page");
+    if (box) box.scrollTop = 0;
+    else window.scrollTo(0, 0);
+    showSpan(last, dialog.lastElementChild, true);
+  }
+  window.matchMedia("(orientation: portrait)").addEventListener("change", () => setTimeout(showLast, 250));
 
   async function init() {
     setMode(state.mode === "explain" ? "explain" : "socrates");
