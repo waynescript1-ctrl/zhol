@@ -43,6 +43,7 @@
     scroll: null,        // где был ученик до перехода к итогу
     exampleWrong: {},    // id примера → его ответ из набора неверный (можно подставить как пример ошибки)
     exampleFilled: null, // значение, подставленное кнопкой «пример ошибки»
+    similar: null,       // {sampleId, of}: выбрана «похожая задача» к задаче №of
   };
 
   const t = (key) => UI[state.ui][key];
@@ -151,7 +152,10 @@
       topic: req.topic || "", task: req.task, correct: req.sampleId ? null : req.correct,
       status: "active", started: now, ended: null, takeaway: "", unclear: "",
       repeatOf: prev >= 0 ? prev + 1 : null, log: [],
+      // «Закрепить: похожая задача» (web/similar.js): номер задачи, к которой взята похожая
+      similarOf: state.similar && req.sampleId && state.similar.sampleId === req.sampleId ? state.similar.of : null,
     });
+    state.similar = null;
     lesson.shown = lesson.tasks.length - 1;
     saveLesson();
     renderHistory();
@@ -259,8 +263,9 @@
     const replies = x.log.filter((e) => e.k === "reply").map((e) => e.text);
     const answers = answersOf(x).map((a) => a.text + (a.example ? ` (${t("exampleTag")})` : ""));
     const modes = [...new Set(res.map((r) => r.mode))];
+    const hintNums = soc.length ? { opened: soc.reduce((a, c) => a + c.opened, 0), total: soc.reduce((a, c) => a + c.total, 0) } : null;
     return {
-      diags, hints: hints.join("; "), thoughts, replies, answers, modes, guess: guessPairs(x),
+      diags, hints: hints.join("; "), hintNums, thoughts, replies, answers, modes, guess: guessPairs(x),
       time: fmtDur((isOpen(x) ? Date.now() : (x.ended || lastActivity(x))) - x.started),
     };
   }
@@ -307,8 +312,10 @@
       return {
         n: i + 1, task: full(x), lang: x.language, st: x.status, status: t("status")[x.status],
         meta: `${t("subjects")[x.subject] || x.subject} · ${topicLabel(x)} · ${t("langs")[x.language] || x.language}`
-          + (x.repeatOf ? ` · ${t("sumRepeat")(x.repeatOf)}` : ""),
+          + (x.repeatOf ? ` · ${t("sumRepeat")(x.repeatOf)}` : "") + (x.similarOf ? ` · ${t("similarTag")(x.similarOf)}` : ""),
         d, takeaway: x.takeaway, unclear: x.unclear,
+        similar: tasks.map((y, j) => [y, j + 1]).filter(([y]) => y.similarOf === i + 1)
+          .map(([y, n]) => (isSolved(y) ? t("similarDone")(n) : t("similarOpen")(n, t("status")[y.status]))),
       };
     });
     return { facts, statuses, topics, afterHints, takeaways, unclear, list };
@@ -324,9 +331,40 @@
     x.d.replies.forEach((s) => rows.push([t("sumReplies"), `«${s}»`, "quote"]));
     if (x.takeaway) rows.push([t("takeawayLabel"), `«${x.takeaway}»`, "quote"]);
     if (x.unclear) rows.push([t("unclearLabel"), `«${x.unclear}»`, "quote"]);
+    x.similar.forEach((s) => rows.push([t("sumSimilar"), s, "similar"]));
     rows.push([t("sumTime"), x.d.time]);
     x.d.guess.forEach((p) => rows.push(["!", t("sumGuess")(p), "guess"]));
     return rows;
+  }
+
+  /* Данные для пути ученика и QR-кода: только факты занятия, без ответов.
+     Вывод ученика («Что я понял») чистим от всего, что может быть верным ответом: последний ответ
+     решённой задачи и верный ответ задачи учителя заменяются на «…». */
+  function scrubAnswers(text, secrets) {
+    let out = oneLine(text);
+    secrets.forEach((sec) => { if (sec) out = out.split(sec).join("…"); });
+    const nums = secrets.map(asNum).filter((v) => v !== null);
+    return out.replace(/[-−]?\d+(?:[.,]\d+)?/g, (m) => (nums.includes(asNum(m)) ? "…" : m));
+  }
+  function recap() {
+    const who = lesson.student || state.profile;
+    const secrets = [];
+    lesson.tasks.forEach((x) => {
+      if (x.correct) secrets.push(oneLine(x.correct));
+      const a = answersOf(x);
+      if (isSolved(x) && a.length) secrets.push(oneLine(a[a.length - 1].text));
+    });
+    return {
+      ui: state.ui,
+      name: who ? who.name : "",
+      group: who ? who.group || "" : "",
+      date: lesson.started ? fmtDate(lesson.started) : "",
+      tasks: lesson.tasks.map((x, i) => ({
+        n: i + 1, topic: topicLabel(x), subjectName: t("subjects")[x.subject] || x.subject,
+        status: x.status, attempts: ownAnswers(x).length, hints: taskDetails(x).hintNums,
+        takeaway: x.takeaway ? scrubAnswers(x.takeaway, secrets) : "", similarOf: x.similarOf || null,
+      })),
+    };
   }
 
   function renderLesson() {
@@ -339,6 +377,8 @@
     $("printBtn").disabled = empty;
     $("newLessonBtn").disabled = empty;
 
+    const rc = empty ? null : recap();
+    if (rc && window.JolPath) body.append(window.JolPath.render(rc)); // путь ученика (web/path.js)
     const dl = el("dl", { class: "facts" });
     r.facts.forEach(([k, v]) => dl.append(el("div", null, el("dt", null, k), el("dd", null, v))));
     body.append(dl);
@@ -347,6 +387,8 @@
     const stat = el("ul", { class: "status-row" });
     r.statuses.forEach(([label, n, st]) => stat.append(el("li", { class: "st-" + st }, el("b", null, String(n)), " ", label)));
     body.append(stat);
+    const qr = window.JolQR && window.JolQR.card(rc); // итог в QR-коде (web/qr.js)
+    if (qr) body.append(qr);
 
     const section = (title, ...kids) => el("section", { class: "lesson-sec" }, el("h3", null, title), ...kids);
     const simpleList = (items) => items.length
@@ -366,7 +408,7 @@
     r.list.forEach((x) => {
       const rows = el("dl", { class: "tl-rows" });
       detailRows(x).forEach(([k, v, kind]) => rows.append(el("div", { class: "tl-row" + (kind ? " is-" + kind : "") },
-        el("dt", null, kind === "guess" ? "" : k), el("dd", { lang: kind && kind !== "guess" ? x.lang : null }, v))));
+        el("dt", null, kind === "guess" ? "" : k), el("dd", { lang: kind && kind !== "guess" && kind !== "similar" ? x.lang : null }, v))));
       ol.append(el("li", { class: "st-" + x.st },
         el("div", { class: "tl-meta" }, x.meta, el("span", { class: "badge" }, x.status)),
         el("div", { class: "tl-task", lang: x.lang }, x.task),
@@ -1140,8 +1182,15 @@
     const nextBtn = el("button", { type: "button", class: "next", lang }, sheet.revealed ? p.next : p.hintBtn);
     const counter = el("span", { class: "soc-count", "aria-live": "polite" }, `${sheet.revealed} / ${total}`);
     tail("", "controls", el("div", { class: "soc-controls" }, nextBtn, counter));
+    // «Подумай» (web/think.js): перед 2-й и следующими подсказками — пауза от открытия прошлой;
+    // мысль, записанная после подсказки, паузу снимает
+    if (sheet.revealed && window.JolThink) {
+      let since = 0;
+      x.log.forEach((e) => { if (e.k === "hint") since = e.at || 0; else if (e.k === "thought" || e.k === "res") since = 0; });
+      window.JolThink.gate(nextBtn, since, lang);
+    }
     nextBtn.addEventListener("click", () => {
-      if (state.busy) return;
+      if (state.busy || (window.JolThink && window.JolThink.waiting(nextBtn))) return;
       addEvent({ k: "hint" });
       focusTail(); // после последней подсказки — в поле «Новый ответ»
     });
@@ -1279,16 +1328,26 @@
   function nextBox() {
     const x = sheet.x, L = UI[x.language];
     const main = !(isSolved(x) && !x.takeaway);
-    const btn = el("button", { type: "button", class: (main ? "primary" : "ghost") + " next-task" }, L.nextTask);
-    tail("", "next-entry", btn);
-    btn.addEventListener("click", goNext);
+    // после «верно» — «Закрепить: похожая задача» (web/similar.js), если в списке есть нерешённая той же темы/предмета
+    const sim = isSolved(x) && state.source === "sample" && window.JolSimilar ? window.JolSimilar.pick(x, lesson.tasks, state.samples) : null;
+    const simBtn = sim ? el("button", { type: "button", class: (main ? "primary" : "ghost") + " next-task similar-task", lang: x.language }, L.similarBtn) : null;
+    const btn = el("button", { type: "button", class: (main && !sim ? "primary" : "ghost") + " next-task" }, L.nextTask);
+    tail("", "next-entry", el("div", { class: "next-row" }, simBtn, btn));
+    btn.addEventListener("click", () => goNext());
+    if (simBtn) simBtn.addEventListener("click", () => goNext(sim, lesson.tasks.indexOf(x) + 1));
   }
 
-  /* Следующая задача: на том же языке, по кругу; лист очищается, курсор — в поле ответа. */
-  function goNext() {
+  /* Следующая задача: на том же языке, по кругу; лист очищается, курсор — в поле ответа.
+     similar — задача из списка, выбранная кнопкой «Закрепить: похожая задача» к задаче №of. */
+  function goNext(similar, of) {
     const lang = sheet ? sheet.x.language : state.ui;
     clearSheet();
-    if (state.source === "sample" && state.samples.length) {
+    state.similar = similar ? { sampleId: similar.id, of } : null;
+    if (similar) {
+      $("sampleSelect").value = similar.id;
+      state.picked = true;
+      showSample();
+    } else if (state.source === "sample" && state.samples.length) {
       const list = state.samples;
       const i = list.findIndex((s) => s.id === $("sampleSelect").value);
       let next = null;
