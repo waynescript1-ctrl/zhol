@@ -1,5 +1,5 @@
 IMAGE ?= ai-tutor:dev
-PY ?= python3
+PY ?= $(shell command -v python3 >/dev/null 2>&1 && python3 -c "" 2>/dev/null && echo python3 || echo python)
 # базовый образ только linux/amd64: на Apple Silicon и ARM-Linux сборка и запуск идут через эмуляцию
 DOCKER_PLATFORM ?= linux/amd64
 
