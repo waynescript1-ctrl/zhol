@@ -76,6 +76,9 @@
     return out.charAt(0).toUpperCase() + out.slice(1);
   }
 
+  /* Ответ — это число (или запись с цифрами: 0,61; 7/12; 11100111₂). Слова и эмодзи не отправляем. */
+  const hasDigit = (s) => /[0-9₀-₉]/.test(String(s));
+
   function shorten(s, n) { return s.length > n ? s.slice(0, n - 1).trimEnd() + "…" : s; }
   const oneLine = (s) => String(s || "").replace(/\s+/g, " ").trim();
 
@@ -629,6 +632,7 @@
   $("studentAnswer").addEventListener("input", () => {
     if ($("studentAnswer").value.trim() !== state.exampleFilled) state.exampleFilled = null;
     $("formError").textContent = "";
+    $("studentAnswer").removeAttribute("aria-invalid");
   });
 
   function setSource(src) {
@@ -1031,6 +1035,7 @@
       const th = thought ? oneLine(thought.value) : "";
       if (thought && !th) { err.textContent = L.thoughtNeed; thought.setAttribute("aria-invalid", "true"); thought.focus(); return; }
       if (!v) { err.textContent = L.errFillAnswer; input.setAttribute("aria-invalid", "true"); input.focus(); return; }
+      if (!hasDigit(v)) { err.textContent = L.errNumber; input.setAttribute("aria-invalid", "true"); input.focus(); return; }
       submitAnswer({ k: "ans", text: v, thought: th || undefined });
     });
     skip.addEventListener("click", () => {
@@ -1043,7 +1048,7 @@
 
   function replyBox() {
     const lang = sheet.x.language, L = UI[lang];
-    const input = el("input", { type: "text", maxlength: "200", lang, placeholder: L.checkReplyPh, "aria-label": L.checkReplyPh });
+    const input = el("input", { type: "text", maxlength: "200", lang, placeholder: L.checkReplyPh, "aria-label": L.checkReplyAria });
     const btn = el("button", { type: "submit", class: "ghost" }, L.takeawaySave);
     const form = el("form", { class: "thought reply-form" }, input, btn);
     tail("", "reply-entry", form);
@@ -1197,6 +1202,13 @@
       $("studentAnswer").value = "";
       state.exampleFilled = null;
       (state.source === "sample" ? $("studentAnswer") : $("cTask")).focus();
+      return;
+    }
+    const typed = $("studentAnswer").value.trim();
+    if (typed && !hasDigit(typed)) {
+      $("formError").textContent = t("errNumber");
+      $("studentAnswer").setAttribute("aria-invalid", "true");
+      $("studentAnswer").focus();
       return;
     }
     const req = buildRequest();
