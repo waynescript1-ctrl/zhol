@@ -41,15 +41,21 @@ fi
 # 2. цифры: метки в README/docs против docs/numbers.json
 step "2/7 цифры (scripts/project_numbers.py --check)"
 out=$("$PY" scripts/project_numbers.py --check 2>&1); rc=$?
-mismatch=$(echo "$out" | grep -c "в numbers.json «" || true)
-missing=$(echo "$out" | grep -c "нет значения в numbers.json" || true)
-echo "$out" | tail -3
-if [ "$rc" -eq 0 ]; then
-  record "✓" "цифры" "все метки совпадают с docs/numbers.json"
-elif [ "$mismatch" -gt 0 ]; then
-  record "✗" "цифры" "расхождений с numbers.json: ${mismatch}"
+# ИТОГ: счётных расхождений = ошибка; модельных без значения = ожидаемо до финального бенча
+counted=$(echo "$out" | sed -n 's/.*ИТОГ счётных расхождений: \([0-9]*\);.*/\1/p' | tail -1)
+pending=$(echo "$out" | sed -n 's/.*модельных без значения: \([0-9]*\).*/\1/p' | tail -1)
+noitog=${counted:+ok}; counted=${counted:-0}; pending=${pending:-0}
+echo "$out" | tail -4
+live=$("$PY" scripts/project_numbers.py --check-counts 2>&1); lrc=$?
+echo "$live" | tail -4
+if [ -z "$noitog" ]; then
+  record "✗" "цифры" "--check не отработал"
+elif [ "$counted" -gt 0 ] || [ "$lrc" -ne 0 ]; then
+  record "✗" "цифры" "счётные числа расходятся: меток ${counted}, numbers.json против репозитория $([ "$lrc" -ne 0 ] && echo "да" || echo "нет") (python scripts/project_numbers.py collect, затем apply)"
+elif [ "$pending" -gt 0 ]; then
+  record "⚠" "цифры" "счётные числа сходятся; модельных без значения: ${pending} (ожидаемо до финального бенча, не ошибка)"
 else
-  record "⚠" "цифры" "меток без значения: ${missing} (numbers.json ещё не заполнен после финальных замеров; не ошибка)"
+  record "✓" "цифры" "все метки совпадают с docs/numbers.json, счётные числа = репозиторий"
 fi
 
 # 3. ссылки на файлы в README и docs/**/*.md (и номера строк в #L<n>)
