@@ -1,9 +1,10 @@
 /* «Подумай» / «Ойлан»: в режиме «Сократ» следующая подсказка открывается после короткой паузы.
    Первая подсказка — без паузы. Пауза считается от времени, когда открыта прошлая подсказка
    (из журнала задачи), поэтому перерисовка листа и перезагрузка её не сбрасывают.
-   Длительность: 8 с; в режиме проектора (живой показ на сцене) — 3 с; в показе /?tour=1 — 2 с;
+   Длительность: 5 с; в режиме проектора (живой показ на сцене) — 3 с; в показе /?tour=1 — 2 с;
    выключена в профиле (галочка «Пауза „Подумай“») — 0.
-   Кнопка не блокирует ничего, кроме себя: поле «Новый ответ» доступно всё время.
+   Кнопка не блокирует ничего, кроме себя: поле «Новый ответ» доступно всё время. Под кнопкой —
+   строка «Чтобы ты успел подумать сам»; ученик начал печатать новый ответ или мысль — пауза снимается.
    Кнопка остаётся в фокусе (aria-disabled, а не disabled); экранный диктор слышит один раз
    «Подсказка будет доступна через N секунд» и «Подсказка доступна». prefers-reduced-motion —
    без кольца, только текст. */
@@ -17,8 +18,10 @@
     if (!enabled()) return 0;
     if (tour) return 2;
     if (document.documentElement.classList.contains("projector")) return 3;
-    return 8;
+    return 5;
   }
+  // поля, ввод в которые снимает паузу: «Новый ответ» и «Моя мысль» (web/app.js retryBox, thoughtBox)
+  const TYPING = "form.retry input, form.thought:not(.reply-form) input, textarea.need-thought";
 
   const NS = "http://www.w3.org/2000/svg";
   function ring(totalMs, passedMs) {
@@ -51,19 +54,37 @@
     btn.setAttribute("aria-disabled", "true");
     btn.replaceChildren(label, ring(total, Math.max(0, passed)));
     btn.after(live);
+    const why = document.createElement("p");
+    why.className = "think-why";
+    why.lang = lang;
+    why.textContent = L.thinkWhy;
+    const row = btn.parentElement && btn.parentElement.classList.contains("soc-controls") ? btn.parentElement : btn;
+    row.after(why);
     const left = () => Math.max(0, Math.ceil((total - (Date.now() - since)) / 1000));
     // живую область заполняем после вставки в DOM — иначе диктор может её не озвучить
     setTimeout(() => { if (btn.getAttribute("aria-disabled") === "true") live.textContent = L.thinkLive(left()); }, 60);
     label.textContent = L.thinkWait(left());
-    const timer = setInterval(() => {
-      if (!btn.isConnected) { clearInterval(timer); return; }
-      const n = left();
-      if (n > 0) { label.textContent = L.thinkWait(n); return; }
+    let timer = 0;
+    function open() {
       clearInterval(timer);
+      document.removeEventListener("input", onType, true);
+      why.remove();
+      if (!btn.isConnected) return;
       btn.classList.remove("think-wait");
       btn.removeAttribute("aria-disabled");
       btn.textContent = ready;
       live.textContent = L.thinkReady;
+    }
+    // ученик сам начал печатать ответ или мысль — значит, уже думает: подсказку не держим
+    function onType(e) {
+      if (e.target && e.target.matches && e.target.matches(TYPING) && String(e.target.value || "").trim()) open();
+    }
+    document.addEventListener("input", onType, true);
+    timer = setInterval(() => {
+      if (!btn.isConnected) { open(); return; }
+      const n = left();
+      if (n > 0) { label.textContent = L.thinkWait(n); return; }
+      open();
     }, 200);
   }
   const waiting = (btn) => btn.getAttribute("aria-disabled") === "true";
