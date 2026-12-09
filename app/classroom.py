@@ -22,6 +22,8 @@ import json
 import logging
 import re
 from collections import Counter
+from functools import lru_cache
+from pathlib import Path
 from email import policy
 from email.parser import BytesParser
 
@@ -32,6 +34,11 @@ from fastapi.responses import JSONResponse, Response
 from app.tutor import fallback_answer, student_is_right
 
 log = logging.getLogger("tutor.classroom")
+
+ROOT = Path(__file__).resolve().parent.parent
+# казахские названия тем: словарь интерфейса web/phrases.js (window.TOPIC_KK) и topics_kk пакетов
+PHRASES_JS = ROOT / "web" / "phrases.js"
+COURSES_DIR = ROOT / "courses"
 
 MAX_ROWS = 200
 MAX_BYTES = 2 * 1024 * 1024
@@ -76,7 +83,7 @@ LABELS = {
     },
     "kk": {
         "n": "№", "id": "id", "student": "Оқушы", "subject": "Пән", "topic": "Тақырып",
-        "language": "Тіл", "task": "Тапсырма", "student_answer": "Оқушының жауабы",
+        "language": "Тіл", "task": "Есеп", "student_answer": "Оқушының жауабы",
         "correct": "Дұрыс", "yes": "иә", "no": "жоқ", "diagnosis": "Диагноз",
         "hints": "Кеңестер", "check_question": "Тексеру сұрағы", "status": "Күйі",
         "skipped": "тексерілмеді", "summary": "Қорытынды", "checked": "Тексерілді",
@@ -92,10 +99,14 @@ LABELS = {
         "err_too_big": "Файл 2 МБ-тан үлкен.",
         "err_columns": "Кестеде бағандар жоқ: {cols}.",
         "err_unreadable": "Кестені оқу мүмкін болмады.",
-        "reason_empty": "тапсырма немесе дұрыс жауап бос",
+        "reason_empty": "есеп немесе дұрыс жауап бос",
         "reason_not_object": "жазба объект емес",
     },
 }
+
+
+# имя файла отчёта, как у кнопки «Отчёт CSV» кабинета (web/teacher.js)
+REPORT_NAME = {"ru": "otchet-klassa.csv", "kk": "synyp-qorytyndysy.csv"}
 
 
 class InputError(Exception):
@@ -335,8 +346,47 @@ def safe_cell(value) -> str:
     return text
 
 
+_JS_STR = r'"((?:[^"\\\n]|\\.)*)"'
+_TOPIC_PAIR = re.compile(r"^\s*" + _JS_STR + r"\s*:\s*" + _JS_STR + r"\s*,?\s*(?://.*)?$")
+
+
+@lru_cache(maxsize=1)
+def topic_names_kk() -> dict[str, str]:
+    """{тема по-русски: по-казахски} из того же словаря, что показывает кабинет (web/phrases.js,
+    window.TOPIC_KK), и topics_kk учебных пакетов courses/*/course.json. Без файлов — пусто."""
+    names: dict[str, str] = {}
+    try:
+        text = PHRASES_JS.read_text(encoding="utf-8")
+    except OSError:
+        text = ""
+    block = re.search(r"window\.TOPIC_KK\s*=\s*\{(.*?)\n\};", text, re.S)
+    for line in (block.group(1).splitlines() if block else []):
+        m = _TOPIC_PAIR.match(line)
+        if m:
+            try:
+                names[json.loads(f'"{m.group(1)}"')] = json.loads(f'"{m.group(2)}"')
+            except ValueError:
+                continue
+    for course in sorted(COURSES_DIR.glob("*/course.json")):
+        try:
+            extra = json.loads(course.read_text(encoding="utf-8")).get("topics_kk") or {}
+        except (OSError, ValueError, AttributeError):
+            continue
+        if isinstance(extra, dict):
+            names.update({str(k): str(v) for k, v in extra.items() if k and v})
+    return names
+
+
+def topic_label(topic: str, ui: str) -> str:
+    """Тема на языке отчёта: в kk — перевод из словаря, если он есть; иначе как пришла."""
+    return topic_names_kk().get(topic, topic) if ui == "kk" and topic else topic
+
+
 def report_csv(items: list[dict], summary: dict, ui: str, delimiter: str) -> bytes:
     L = LABELS[ui]
+
+    def topic(t) -> str:
+        return topic_label(str(t or ""), ui)
     buf = io.StringIO()
     w = csv.writer(buf, delimiter=delimiter, lineterminator="\r\n")
 
@@ -351,12 +401,12 @@ def report_csv(items: list[dict], summary: dict, ui: str, delimiter: str) -> byt
     for r in items:
         if r["status"] != "checked":
             row(r["n"], r.get("id", ""), r.get("student", ""), label(r.get("subject", "")),
-                r.get("topic", ""), label("lang_" + r["language"]) if r.get("language") else "",
+                topic(r.get("topic", "")), label("lang_" + r["language"]) if r.get("language") else "",
                 r.get("task", ""), r.get("student_answer", ""), L["skipped"],
                 label("reason_" + r["reason"]), "", "")
             continue
         a = r["answer"]
-        row(r["n"], r["id"], r["student"], label(r["subject"]), r["topic"], label("lang_" + r["language"]),
+        row(r["n"], r["id"], r["student"], label(r["subject"]), topic(r["topic"]), label("lang_" + r["language"]),
             r["task"], r["student_answer"], L["yes"] if r["correct"] else L["no"],
             a["diagnosis"], " | ".join(a["hint_steps"]), a["check_question"])
 
@@ -366,7 +416,7 @@ def report_csv(items: list[dict], summary: dict, ui: str, delimiter: str) -> byt
     row(L["checked"], summary["checked"])
     row(L["correct_count"], summary["correct"])
     row(L["share"], f"{round(summary['share'] * 100)}%")
-    for key, title, fmt in (("by_subject", L["subject"], label), ("by_topic", L["topic"], str),
+    for key, title, fmt in (("by_subject", L["subject"], label), ("by_topic", L["topic"], topic),
                             ("by_language", L["language"], lambda k: label("lang_" + k))):
         if not summary[key]:
             continue
@@ -419,7 +469,7 @@ def install_classroom(app: FastAPI, tutor, normalize_row) -> None:
         if format.strip().lower() == "csv":
             body = report_csv(items, summary, ui, ";" if sep.strip().lower() in ("semicolon", ";") else ",")
             return Response(body, media_type="text/csv; charset=utf-8", headers={
-                "Content-Disposition": 'attachment; filename="class_report.csv"'})
+                "Content-Disposition": f'attachment; filename="{REPORT_NAME[ui]}"'})
         for r in items:
             if r["status"] == "skipped":
                 r["reason_text"] = LABELS[ui]["reason_" + r["reason"]]

@@ -815,7 +815,7 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = (state.lang === 'kk' ? 'synyp-esebi' : 'otchet-klassa') + '.csv';
+      a.download = (state.lang === 'kk' ? 'synyp-qorytyndysy' : 'otchet-klassa') + '.csv';
       document.body.appendChild(a);
       a.click();
       a.remove();
