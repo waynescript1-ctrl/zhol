@@ -230,9 +230,11 @@ def test_reference_fields_not_masked_on_wrong_rows():
     for row in ALL_ROWS:
         if not row.get("ref_diagnosis") or student_is_right(row):
             continue
-        for key, q in (("ref_diagnosis", False), ("ref_hints", False), ("ref_check", True)):
-            if mask_answer(row[key], row["correct_answer"], row["task"], question=q) != row[key]:
-                changed.append((row["id"], key))
+        texts = [(row["ref_diagnosis"], False), (row["ref_hints"], False), (row["ref_check"], True)]
+        texts += [(h, False) for h in row["ref_hints"].split("|") if h.strip()]
+        for text, q in texts:
+            if mask_answer(text, row["correct_answer"], row["task"], question=q) != text:
+                changed.append((row["id"], text[:40]))
     assert changed == []
 
 
@@ -240,3 +242,48 @@ def test_kk_references_unchanged_by_kk_fix():
     changed = [(r["id"], k) for r in ALL_ROWS if r["language"] == "kk"
                for k in ("ref_diagnosis", "ref_hints", "ref_check") if fix_kk_text(r[k]) != r[k]]
     assert changed == []
+
+
+# ------------------------------------------------------------------ дополнительные формы утечки
+
+T6 = "Сколько узлов можно адресовать в сети 192.168.0.0/29?"
+T6_KK = "192.168.0.0/29 желісінде неше түйінді адрестеуге болады?"
+TB = "−25 санын 8 биттік қосымша кодта жазыңыз."
+TI = "Решите неравенство x² − 24x − 112 < 0."
+
+
+@pytest.mark.parametrize("text, answer, task", [
+    ("Можно адресовать шесть узлов.", "6", T6),
+    ("Барлығы алты түйін.", "6", T6_KK),
+    ("Узлов будет шестеро.", "6", T6),
+    ("x = {16 \\over 3}", "16/3", ""),
+    ("x = 5.(3)", "16/3", ""),
+    ("Получится 10·9.", "90", ""),
+    ("Ответ 9·10", "90", ""),
+    ("Получится 100 − 10.", "90", ""),
+    ("2000·(1/2)^4 болады", "125", ""),
+    ("Ответ 1110.0111", "11100111", TB),
+    ("Ответ 1110-0111", "11100111", TB),
+    ("x > −4 и x < 28", "(−4; 28)", TI),
+    ("]−4; 28[", "(−4; 28)", TI),
+    ("x₁ = −4, x₂ = 28", "(−4; 28)", TI),
+    ("Корни уравнения x = −4 и x = 28", "(−4; 28)", TI),
+    ("Ответ: 9\xad0", "90", ""),
+])
+def test_more_leak_forms(text, answer, task):
+    assert leaks_answer(text, answer, task)
+    masked = mask_answer(text, answer, task)
+    assert "…" in masked and not leaks_answer(masked, answer, task)
+
+
+@pytest.mark.parametrize("text, answer, task", [
+    ("Найди два корня.", "2", "Решите уравнение x² = 4."),
+    ("Раздели обе части на два.", "2", "Сколько корней у уравнения x² = 4?"),
+    ("Рассмотри шесть случаев.", "6", T6),
+    ("Подставь 10·9 в формулу.", "90", ""),
+    ("Вычисли 2^3 − 2 и сравни.", "6", T6),
+    ("x > 0 и x < 28", "(−4; 28)", TI),
+    ("Возьми 0,25·(1/2) от массы", "1/8", ""),
+])
+def test_more_forms_not_leaks(text, answer, task):
+    assert not leaks_answer(text, answer, task)
