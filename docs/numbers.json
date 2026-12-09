@@ -21,11 +21,11 @@
   "kaggle_url": null,
   "release_quant": null,
   "tests_total": {
-    "raw": 2461,
-    "text": "2461",
+    "raw": 2591,
+    "text": "2591",
     "source": {
       "command": "pytest --collect-only -q",
-      "date": "2026-12-09"
+      "date": "2026-12-10"
     }
   },
   "traps_total": {
@@ -34,7 +34,7 @@
     "source": {
       "command": "pytest --collect-only -q",
       "path": "tests/traps",
-      "date": "2026-12-09"
+      "date": "2026-12-10"
     }
   },
   "traps_format": {
@@ -43,7 +43,7 @@
     "source": {
       "command": "pytest --collect-only -q",
       "path": "tests/traps/test_trap_format.py",
-      "date": "2026-12-09"
+      "date": "2026-12-10"
     }
   },
   "traps_input": {
@@ -52,7 +52,7 @@
     "source": {
       "command": "pytest --collect-only -q",
       "path": "tests/traps/test_trap_input.py",
-      "date": "2026-12-09"
+      "date": "2026-12-10"
     }
   },
   "traps_language": {
@@ -61,7 +61,7 @@
     "source": {
       "command": "pytest --collect-only -q",
       "path": "tests/traps/test_trap_language.py",
-      "date": "2026-12-09"
+      "date": "2026-12-10"
     }
   },
   "traps_leak_units": {
@@ -70,7 +70,7 @@
     "source": {
       "command": "pytest --collect-only -q",
       "path": "tests/traps/test_trap_leak_units.py",
-      "date": "2026-12-09"
+      "date": "2026-12-10"
     }
   },
   "traps_leaks": {
@@ -79,7 +79,7 @@
     "source": {
       "command": "pytest --collect-only -q",
       "path": "tests/traps/test_trap_leaks.py",
-      "date": "2026-12-09"
+      "date": "2026-12-10"
     }
   },
   "traps_redteam": {
@@ -88,7 +88,7 @@
     "source": {
       "command": "pytest --collect-only -q",
       "path": "tests/traps/test_trap_redteam.py",
-      "date": "2026-12-09"
+      "date": "2026-12-10"
     }
   },
   "courses": {
@@ -96,7 +96,7 @@
     "text": "3",
     "source": {
       "path": "courses/*/course.json",
-      "date": "2026-12-09"
+      "date": "2026-12-10"
     }
   },
   "course_tasks_electricity": {
@@ -105,7 +105,7 @@
     "source": {
       "file": "courses/electricity/tasks.csv",
       "sha256": "1381ce75d0e0850722c9742b3c4ead3531f1ca9bfb14fcb258d5c8c27ddc7aff",
-      "date": "2026-12-09"
+      "date": "2026-12-10"
     }
   },
   "course_tasks_electricity_kk": {
@@ -114,7 +114,7 @@
     "source": {
       "file": "courses/electricity/tasks.csv",
       "sha256": "1381ce75d0e0850722c9742b3c4ead3531f1ca9bfb14fcb258d5c8c27ddc7aff",
-      "date": "2026-12-09"
+      "date": "2026-12-10"
     }
   },
   "course_tasks_electricity_ru": {
@@ -123,7 +123,7 @@
     "source": {
       "file": "courses/electricity/tasks.csv",
       "sha256": "1381ce75d0e0850722c9742b3c4ead3531f1ca9bfb14fcb258d5c8c27ddc7aff",
-      "date": "2026-12-09"
+      "date": "2026-12-10"
     }
   },
   "course_tasks_numsys": {
@@ -132,7 +132,7 @@
     "source": {
       "file": "courses/numsys/tasks.csv",
       "sha256": "31a6287ad42b2af09e299ba4c0c39814462430acfed5f9a8403c6b69bc0fb7ec",
-      "date": "2026-12-09"
+      "date": "2026-12-10"
     }
   },
   "course_tasks_numsys_kk": {
@@ -141,7 +141,7 @@
     "source": {
       "file": "courses/numsys/tasks.csv",
       "sha256": "31a6287ad42b2af09e299ba4c0c39814462430acfed5f9a8403c6b69bc0fb7ec",
-      "date": "2026-12-09"
+      "date": "2026-12-10"
     }
   },
   "course_tasks_numsys_ru": {
@@ -150,7 +150,7 @@
     "source": {
       "file": "courses/numsys/tasks.csv",
       "sha256": "31a6287ad42b2af09e299ba4c0c39814462430acfed5f9a8403c6b69bc0fb7ec",
-      "date": "2026-12-09"
+      "date": "2026-12-10"
     }
   },
   "course_tasks_stoich": {
@@ -159,7 +159,7 @@
     "source": {
       "file": "courses/stoich/tasks.csv",
       "sha256": "17ea9e9a8ea5134ef390a273c627abb65e70744d1caf64a95e04de1da889459c",
-      "date": "2026-12-09"
+      "date": "2026-12-10"
     }
   },
   "course_tasks_stoich_kk": {
@@ -168,7 +168,7 @@
     "source": {
       "file": "courses/stoich/tasks.csv",
       "sha256": "17ea9e9a8ea5134ef390a273c627abb65e70744d1caf64a95e04de1da889459c",
-      "date": "2026-12-09"
+      "date": "2026-12-10"
     }
   },
   "course_tasks_stoich_ru": {
@@ -177,7 +177,7 @@
     "source": {
       "file": "courses/stoich/tasks.csv",
       "sha256": "17ea9e9a8ea5134ef390a273c627abb65e70744d1caf64a95e04de1da889459c",
-      "date": "2026-12-09"
+      "date": "2026-12-10"
     }
   },
   "course_tasks_total": {
@@ -185,7 +185,7 @@
     "text": "440",
     "source": {
       "path": "courses/*/tasks.csv",
-      "date": "2026-12-09"
+      "date": "2026-12-10"
     }
   },
   "beyond_items": {
@@ -194,8 +194,8 @@
     "source": {
       "file": "docs/BEYOND.md",
       "rule": "строки «N. » в начале",
-      "sha256": "17822fb9a1608bcae50a67a2ffa9574fc8ea85f5d3cb42cdba228ce705612acd",
-      "date": "2026-12-09"
+      "sha256": "b93dbfcb255f14c6dd2db9724a2ac36b0e7d4c23a90f7b1ae4b0b1a5a8875047",
+      "date": "2026-12-10"
     }
   },
   "train_rows": {
@@ -205,7 +205,7 @@
       "file": "data/train.csv",
       "rule": "строки CSV без заголовка",
       "sha256": "8a2d85de67f5954613bdf43cd5cb3bafd3e779ef7bbb2a1f0f23cd6a4e8c9b4e",
-      "date": "2026-12-09"
+      "date": "2026-12-10"
     }
   },
   "check_rows": {
@@ -215,7 +215,7 @@
       "file": "data/check.csv",
       "rule": "строки CSV без заголовка",
       "sha256": "5ecefcbeddee0d0d1c3fe2a996ffec95b9861f2573033dd0220ccaf5c33270ba",
-      "date": "2026-12-09"
+      "date": "2026-12-10"
     }
   },
   "holdout_rows": {
@@ -225,7 +225,7 @@
       "file": "data/synth/holdout_topics.csv",
       "rule": "строки CSV без заголовка",
       "sha256": "55d31d2cd84297dc379de120fb827a9b4927cbcef09ffcffc0d9be5b4a19291d",
-      "date": "2026-12-09"
+      "date": "2026-12-10"
     }
   },
   "unseen_eval_rows": {
@@ -235,7 +235,7 @@
       "file": "data/eval/unseen_courses.csv",
       "rule": "строки CSV без заголовка",
       "sha256": "caf0c2deec679ab6e0e961c12201bbfb4b4d36f8910160fa6b207f9e71af9cbe",
-      "date": "2026-12-09"
+      "date": "2026-12-10"
     }
   },
   "raw_json_ok_ru_base": null,

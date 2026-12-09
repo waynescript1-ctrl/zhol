@@ -22,7 +22,7 @@ pip install -r requirements.txt && make serve     # http://localhost:8000/
 
 | Цифры проекта | |
 | --- | --- |
-| Тесты (`pytest`) | <!--n:tests_total-->2461<!--/n--> |
+| Тесты (`pytest`) | <!--n:tests_total-->2591<!--/n--> |
 | Ловушки на утечку, формат, язык и вход ([tests/traps/](tests/traps/README.md)) | <!--n:traps_total-->683<!--/n--> |
 | Учебные пакеты / задачи в них ([courses/](docs/COURSES.md)) | <!--n:courses-->3<!--/n--> / <!--n:course_tasks_total-->440<!--/n--> |
 | Записи отложенных тем, которых модель не видела при обучении | <!--n:holdout_rows-->354<!--/n--> |
