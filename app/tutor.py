@@ -20,6 +20,7 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from app.kk_fix import fix_kk_answer
 from app.leak import is_same_answer, leaks_answer, mask_answer
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -561,7 +562,7 @@ class Tutor:
         except Exception as exc:  # таймаут или сбой llama-server
             raw = f"backend error: {exc}"
         parsed = parse_or_repair(raw) or TutorAnswer("", [], "")
-        return remove_leaks(parsed, row), raw
+        return fix_kk_answer(remove_leaks(parsed, row), row), raw
 
     def _can_retry(self, spent: float) -> bool:
         # повтор займёт примерно столько же, сколько первая генерация
