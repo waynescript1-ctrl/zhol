@@ -27,7 +27,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
-from app.classroom import MAX_NAME_CHARS, MAX_ROWS, safe_cell
+from app.classroom import MAX_NAME_CHARS, MAX_ROWS, plain, safe_cell
 from app.demo import clean_answer, same_answer
 from app.leak import _answer_unit, _task_unit, leaks_answer
 from app.tutor import TutorAnswer, fallback_answer, is_same_answer
@@ -253,7 +253,7 @@ def install_courses(app: FastAPI, tutor) -> None:
     def report(name: str, req: ReportRequest):
         folder = course_dir(name)
         by_id = {r["id"]: r for r in load_tasks(folder)}
-        student = req.student.strip()[:MAX_NAME_CHARS]
+        student = plain(req.student)[:MAX_NAME_CHARS]  # без половинок эмодзи: иначе 500 в UTF-8
         buf = io.StringIO()
         w = csv.writer(buf, lineterminator="\r\n")
         w.writerow(REPORT_FIELDS)

@@ -65,3 +65,10 @@ def test_class_check_non_finite_id_falls_back_to_row_number(raw_id, fmt):
     assert r.status_code == 200
     if fmt == "json":
         assert r.json()["rows"][0]["id"] == 1
+
+
+def test_practice_report_lone_surrogate_in_student_name():
+    r = post("/courses/electricity/report", b'{"student": ' + LONE + b', "attempts": [{"id": "70001", '
+             b'"student_answer": "5"}]}')
+    assert r.status_code == 200
+    assert ",x," in r.content.decode("utf-8-sig").splitlines()[1]
