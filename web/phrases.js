@@ -93,6 +93,9 @@ window.UI = {
     sec: "с",
     subjects: { math: "Математика", physics: "Физика", chemistry: "Химия", informatics: "Информатика" },
     langs: { kk: "қазақша", ru: "орысша" },
+    langNames: { kk: "қазақша", ru: "орысша" },
+    showAnswer: "көрсету", // kk: проверить носителем
+    hideAnswer: "жасыру", // kk: проверить носителем
 
     /* занятие: история, вывод ученика, итог для учителя */
     lessonBtn: "Сабақ қорытындысы",
@@ -236,6 +239,9 @@ window.UI = {
     sec: "с",
     subjects: { math: "Математика", physics: "Физика", chemistry: "Химия", informatics: "Информатика" },
     langs: { kk: "каз", ru: "рус" },
+    langNames: { kk: "казахский", ru: "русский" },
+    showAnswer: "показать",
+    hideAnswer: "скрыть",
 
     lessonBtn: "Итог занятия",
     backToTask: "К задаче",

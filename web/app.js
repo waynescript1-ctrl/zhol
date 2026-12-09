@@ -470,6 +470,8 @@
     $("profileChip").title = t("profileHint");
     $("profileChip").setAttribute("aria-label", t("profileHint"));
     for (const opt of $("cSubject").options) opt.textContent = t("subjects")[opt.value];
+    for (const opt of $("cLang").options) opt.textContent = t("langNames")[opt.value];
+    maskCorrect($("cCorrect").classList.contains("is-masked"));
     if ($("obNameErr").textContent) $("obNameErr").textContent = t("errName");
     renderSamples();
     renderProfile();
@@ -661,6 +663,15 @@
     $("studentAnswer").removeAttribute("aria-invalid");
   });
 
+  /* Верный ответ учителя набирается под маской (ученик может стоять рядом); «показать» — проверить, что вписано. */
+  function maskCorrect(on) {
+    $("cCorrect").classList.toggle("is-masked", on);
+    $("cCorrectShow").setAttribute("aria-pressed", String(!on));
+    $("cCorrectShow").textContent = on ? t("showAnswer") : t("hideAnswer");
+  }
+  $("cCorrectShow").addEventListener("click", () => maskCorrect(!$("cCorrect").classList.contains("is-masked")));
+  ["cTask", "cCorrect"].forEach((id) => $(id).addEventListener("input", () => { $("formError").textContent = ""; }));
+
   function setSource(src) {
     if (sheet && isOpen(sheet.x)) return;
     if (src !== state.source && sheet) clearSheet();
@@ -716,9 +727,9 @@
   function syncForm() {
     const active = !!(sheet && isOpen(sheet.x));
     const customShown = !!(sheet && !sheet.x.sampleId);
-    ["sampleSelect", "studentAnswer", "exampleBtn", "srcSample", "srcCustom", "cSubject", "cLang", "cTask", "cCorrect"]
+    ["sampleSelect", "studentAnswer", "exampleBtn", "srcSample", "srcCustom", "cSubject", "cLang", "cTask", "cCorrect", "cCorrectShow"]
       .forEach((id) => { $(id).disabled = active || state.busy; });
-    $("cCorrect").hidden = customShown;
+    $("cCorrectBox").hidden = customShown;
     $("cCorrectMask").hidden = !customShown;
     const btn = $("runBtn");
     btn.disabled = state.busy;
@@ -1263,6 +1274,7 @@
     }
     const example = state.source === "sample" && state.exampleFilled !== null && req.student === state.exampleFilled;
     const x = startTask(req);
+    maskCorrect(true);
     openSheet(x);
     $("page").scrollTop = 0;
     if (isPhone()) scrollTo($("page"), "start");

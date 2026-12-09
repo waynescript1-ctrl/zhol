@@ -16,6 +16,12 @@
 .example-btn { align-self: flex-start; padding: .1rem 0; font-size: .84rem; }
 .example-btn:disabled { opacity: .5; cursor: not-allowed; }
 .custom-hint { margin-bottom: .1rem; }
+.field > label { font-weight: 600; }
+/* верный ответ учителя: маска при вводе и кнопка «показать» */
+.secret { display: flex; gap: .4rem; }
+.secret input { flex: 1; min-width: 0; }
+.secret input.is-masked { -webkit-text-security: disc; text-security: disc; }
+.secret-toggle { flex: none; min-height: 2.6rem; padding: .4rem .7rem; font-size: .88rem; }
 .masked {
   display: block; min-height: 2.6rem; padding: .5rem .7rem; font-size: 1rem; letter-spacing: .2em;
   color: var(--ink-soft); background: var(--desk); border: 1px dashed var(--line); border-radius: 8px;
