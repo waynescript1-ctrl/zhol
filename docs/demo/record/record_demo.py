@@ -9,10 +9,10 @@
   1. показ /?tour=1&n=2: обложка, две задачи, листаем пробелом; на экране «думает»
      (aria-busy="true") ждём ответ модели; после «Проверь себя» второй задачи — Esc;
   2. главная: химия №56, режим «Сократ», ответ 35 → «Разобрать» → подсказки по одной
-     → в «Новом ответе» 70 + Enter → «Верно» → «Мой вывод» → «Сохранить» → «Итог занятия».
+     → «Думаю» в «Как ты оцениваешь свой ответ?» → в «Новом ответе» 70 + Enter → «Верно» → «Мой вывод» → «Сохранить» → «Итог занятия».
 GIF (20–25 с) — отдельная короткая запись только части 2, с меньшими паузами.
 
-Профиль (вымышленное имя, язык РУС) заполняется до записи в отдельном окне без видео,
+Профиль (вымышленное имя, язык РУС, галочка «Пауза „Подумай“» снята) заполняется до записи в отдельном окне без видео,
 поэтому окна знакомства в ролике нет.
 
 Примеры:
@@ -262,7 +262,7 @@ def tour_part(a: Actor, base: str) -> None:
 
 
 def page_part(a: Actor, base: str, open_first: bool) -> None:
-    """Главная: задача, «Сократ», 35 → «Разобрать» → подсказки → 70 + Enter → «Мой вывод» → итог."""
+    """Главная: задача, «Сократ», 35 → «Разобрать» → подсказки → «Думаю» → 70 + Enter → «Мой вывод» → итог."""
     page, args = a.page, a.args
     if open_first:
         page.goto(base + "/", wait_until="load")
@@ -315,12 +315,23 @@ def page_part(a: Actor, base: str, open_first: bool) -> None:
         hints += 1
         a.mark(f"page:hint{hints}")
         a.park()
-        a.pause(args.pause_read)
+        # первая подсказка — полная пауза на чтение, следующие короче (с моделью их до 5)
+        a.pause(args.pause_read * (1.0 if hints == 1 else 0.75))
     log(f"  подсказок: {hints}")
+    if args.conf:
+        # «Как ты оцениваешь свой ответ?» (web/confid.js) — необязательный выбор под «Новым ответом»
+        conf = page.locator(f'.tail.retry-entry [data-conf="{args.conf}"]')
+        if conf.count():
+            a.click(conf.first)
+            a.mark("page:conf")
+            a.pause(args.pause_step * 0.5)
+            a.click(page.locator(".tail.retry-entry form.retry input").first)
+        else:
+            log("ВНИМАНИЕ: выбора уверенности под «Новым ответом» нет — пропускаю.")
     focused = page.evaluate("() => document.activeElement && document.activeElement.closest('.retry-entry') ? 1 : 0")
     if not focused:
         log("ВНИМАНИЕ: курсор не встал в «Новый ответ» сам — ставлю щелчком.")
-        a.click(page.locator(".tail.retry-entry input").first)
+        a.click(page.locator(".tail.retry-entry form.retry input").first)
     a.mark("page:retry")
     page.keyboard.type(args.retry, delay=190)
     a.pause(args.pause_step * 0.5)
@@ -351,7 +362,7 @@ def page_part(a: Actor, base: str, open_first: bool) -> None:
 # --------------------------------------------------------------------------- запись
 
 def make_profile(pw, base: str, args, state_path: Path) -> None:
-    """Окно знакомства — до записи, в отдельном окне без видео: имя, язык РУС."""
+    """Окно знакомства — до записи, в отдельном окне без видео: имя, язык РУС, пауза «Подумай» снята."""
     browser = pw.chromium.launch()
     ctx = browser.new_context(viewport={"width": VIEW_W, "height": VIEW_H}, locale="ru-RU")
     page = ctx.new_page()
@@ -360,6 +371,11 @@ def make_profile(pw, base: str, args, state_path: Path) -> None:
     dlg.wait_for(state="visible", timeout=10000)
     dlg.locator('.ob-lang [data-lang="ru"]').click()
     page.fill("#obName", args.name)
+    # «Пауза „Подумай“» (web/think.js, ключ tutor.think): как в сценарии выступления — снята,
+    # иначе каждая следующая подсказка ждёт 5 с (в показе — 2 с). --think оставляет её.
+    think = dlg.locator("#obThink")
+    if think.count():
+        think.set_checked(bool(args.think))
     page.click("#obSubmit")
     dlg.wait_for(state="hidden", timeout=5000)
     page.locator('.top [data-lang="ru"]').first.click()
@@ -501,13 +517,17 @@ def parse_args(argv=None):
     p.add_argument("--sample-id", default="56", help="задача на главной (по умолчанию %(default)s, химия)")
     p.add_argument("--answer", default="35", help="первый ответ ученика")
     p.add_argument("--retry", default="70", help="новый ответ после подсказок")
-    p.add_argument("--takeaway", default="Забыл про два атома", help="текст «Мой вывод»")
+    p.add_argument("--takeaway", default="Атомов Fe в формуле два", help="текст «Мой вывод»")
+    p.add_argument("--conf", default="think", choices=["sure", "think", "guess", ""],
+                   help="кнопка «Как ты оцениваешь свой ответ?» перед новым ответом (\"\" — не нажимать)")
     p.add_argument("--name", default="Айгерім", help="имя в профиле (вымышленное)")
+    p.add_argument("--think", action="store_true",
+                   help="оставить паузу «Подумай» перед следующей подсказкой (по умолчанию снята в профиле)")
     p.add_argument("--max-hints", type=int, default=6, help="не больше стольких щелчков «Подсказка»")
     p.add_argument("--pause-cover", type=float, default=3.0, help="обложка показа, с")
     p.add_argument("--pause-read", type=float, default=2.8, help="экран с текстом репетитора, с")
     p.add_argument("--pause-step", type=float, default=1.6, help="короткий шаг, с")
-    p.add_argument("--pause-end", type=float, default=4.0, help="итог занятия в конце, с")
+    p.add_argument("--pause-end", type=float, default=3.5, help="итог занятия в конце, с")
     p.add_argument("--gif-scale", type=float, default=0.45, help="множитель пауз для записи GIF")
     p.add_argument("--gif-len", type=float, default=23.0, help="длина GIF не больше, с (20–25)")
     p.add_argument("--timeout", type=float, default=30.0, help="сколько ждать ответ модели, с")
