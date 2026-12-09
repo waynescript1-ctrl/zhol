@@ -1,0 +1,68 @@
+/* «Путь ученика» (web/path.js): тонкая линия и кружки-узлы, как в значке «Жол». */
+.jpath { margin: 1.1rem 0 1.4rem; }
+.jpath-title { margin: 0 0 .7rem; font-size: .75rem; font-weight: 500; color: var(--muted); }
+.jpath-list { list-style: none; margin: 0; padding: 0; display: flex; }
+.jp-node {
+  position: relative; flex: 1 1 0; min-width: 0; max-width: 15rem;
+  display: flex; flex-direction: column; align-items: center; text-align: center;
+  padding: 0 .35rem .2rem; border-radius: var(--radius-sm); cursor: default;
+}
+.jp-node:focus-visible { outline: 2px solid var(--pen-line); outline-offset: 2px; }
+/* линия от прошлого узла к этому; к нерешённой — серый пунктир */
+.jp-node + .jp-node::before {
+  content: ""; position: absolute; top: 10px; left: calc(-50% + 14px); right: calc(50% + 14px);
+  border-top: 1.5px solid var(--ink-soft);
+}
+.jp-node.jp-miss + .jp-node::before, .jp-node + .jp-node.jp-miss::before { border-top: 1.5px dashed var(--muted); }
+.jp-dot {
+  width: 22px; height: 22px; flex: none; box-sizing: border-box; border-radius: 50%;
+  border: 1.5px solid var(--ink); background: var(--paper);
+}
+.jp-first .jp-dot { border-color: transparent; background: radial-gradient(circle, var(--pen) 0 6px, transparent 6.5px); }
+.jp-miss .jp-dot { border: 1.5px dashed var(--muted); }
+.jp-last .jp-dot { border-color: var(--pen-line); border-width: 2px; }
+.jp-first.jp-last .jp-dot { border-color: var(--pen-line); background: radial-gradient(circle, var(--pen) 0 5px, var(--paper) 5.5px); }
+.jp-text { display: flex; flex-direction: column; gap: .1rem; margin-top: .45rem; max-width: 100%; }
+.jp-topic {
+  font-size: .78rem; line-height: 1.3; color: var(--ink); overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.jp-miss .jp-topic { color: var(--muted); }
+.jp-att { font-size: .7rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+/* полная подпись: для диктора всегда, на экране — при наведении и фокусе */
+.jp-tip { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.jp-node:hover .jp-tip, .jp-node:focus .jp-tip {
+  clip: auto; width: max-content; height: auto; max-width: min(18rem, 80vw); white-space: normal; overflow: visible;
+  top: calc(100% + 4px); left: 50%; transform: translateX(-50%); z-index: 3;
+  padding: .45rem .65rem; border-radius: var(--radius-xs);
+  background: var(--ink); color: var(--paper); font-size: .75rem; line-height: 1.35; text-align: left;
+}
+.jp-node:first-child:hover .jp-tip, .jp-node:first-child:focus .jp-tip { left: 0; transform: none; }
+.jp-node:last-child:not(:first-child):hover .jp-tip, .jp-node:last-child:not(:first-child):focus .jp-tip { left: auto; right: 0; transform: none; }
+.jpath.is-dense .jp-topic { display: none; }
+
+/* телефон: путь сверху вниз, линия слева */
+@media (max-width: 600px) {
+  .jpath-list { flex-direction: column; }
+  .jp-node {
+    flex: none; max-width: none; display: grid; grid-template-columns: 22px 1fr; column-gap: .75rem;
+    align-items: start; text-align: left; padding: 0 0 .9rem;
+  }
+  .jp-node + .jp-node::before { display: none; }
+  .jp-node:not(:last-child)::after {
+    content: ""; position: absolute; left: 10.25px; top: 26px; bottom: 4px; border-left: 1.5px solid var(--ink-soft);
+  }
+  .jp-node.jp-miss:not(:last-child)::after, .jp-node:has(+ .jp-miss)::after { border-left: 1.5px dashed var(--muted); }
+  .jp-text { margin-top: .1rem; }
+  .jp-topic { -webkit-line-clamp: 3; }
+  .jpath.is-dense .jp-topic { display: -webkit-box; }
+  .jp-node:hover .jp-tip, .jp-node:focus .jp-tip,
+  .jp-node:first-child:hover .jp-tip, .jp-node:first-child:focus .jp-tip,
+  .jp-node:last-child:not(:first-child):hover .jp-tip, .jp-node:last-child:not(:first-child):focus .jp-tip {
+    left: 2rem; right: auto; transform: none; top: calc(100% - .7rem);
+  }
+}
+@media print {
+  .jp-tip { display: none; }
+  .jp-node + .jp-node::before { border-top-color: #000; }
+}
