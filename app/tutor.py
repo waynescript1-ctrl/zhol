@@ -14,7 +14,9 @@ from __future__ import annotations
 import csv
 import json
 import os
+import inspect
 import re
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -109,11 +111,14 @@ class Retriever:
 
 
 def user_message(row: dict) -> str:
-    return (
+    text = (
         f"Язык: {row['language']}\nПредмет: {row['subject']}\n"
         f"Задача: {row['task']}\nВерный ответ: {row['correct_answer']}\n"
         f"Ответ ученика: {row['student_answer']}"
     )
+    if row.get("_lang_note"):  # повтор генерации после ответа не на том языке
+        text += "\n" + row["_lang_note"]
+    return text
 
 
 def reference_json(row: dict) -> str:
@@ -150,6 +155,137 @@ def parse_answer(raw: str) -> TutorAnswer | None:
         return None
     return TutorAnswer(data["diagnosis"].strip(), [str(h).strip() for h in hints if str(h).strip()],
                        str(data.get("check_question", "")).strip())
+
+
+def _closed_prefix(text: str) -> str | None:
+    """Обрезанный JSON (упёрлись в max_tokens) -> самый длинный префикс, где все
+    значения закрыты, с дописанными скобками. Незакрытое поле или элемент массива
+    отбрасывается целиком."""
+    start = text.find("{")
+    if start < 0:
+        return None
+    text = text[start:]
+    stack: list[list] = []  # [скобка, ждём ли ключ]
+    safe: tuple[int, str] | None = None
+    in_str = esc = str_is_key = False
+
+    def closers() -> str:
+        return "".join("}" if t == "{" else "]" for t, _ in reversed(stack))
+
+    for i, ch in enumerate(text):
+        if in_str:
+            if esc:
+                esc = False
+            elif ch == "\\":
+                esc = True
+            elif ch == '"':
+                in_str = False
+                if not str_is_key:
+                    safe = (i + 1, closers())
+            continue
+        if ch == '"':
+            in_str = True
+            str_is_key = bool(stack) and stack[-1][0] == "{" and stack[-1][1]
+        elif ch in "{[":
+            stack.append([ch, ch == "{"])
+        elif ch in "}]":
+            if not stack:
+                break
+            stack.pop()
+            if not stack:
+                return text[:i + 1]
+            safe = (i + 1, closers())
+        elif ch == ":" and stack and stack[-1][0] == "{":
+            stack[-1][1] = False
+        elif ch == ",":
+            if stack and stack[-1][0] == "{":
+                stack[-1][1] = True
+            # число или true/false/null перед запятой — тоже закрытое значение
+            prev = text[:i].rstrip()
+            if prev and prev[-1] not in '"]}[{,:':
+                safe = (len(prev), closers())
+    if safe is None:
+        return None
+    return text[:safe[0]] + safe[1]
+
+
+def repair_truncated(raw: str) -> TutorAnswer | None:
+    """Достраивает обрезанный JSON: берёт закрытые поля и закрытые элементы массива."""
+    fixed = _closed_prefix(raw)
+    if fixed is None:
+        return None
+    try:
+        data = json.loads(fixed)
+    except json.JSONDecodeError:
+        return None
+    if not isinstance(data, dict):
+        return None
+    diag, check = data.get("diagnosis"), data.get("check_question")
+    hints = data.get("hint_steps", [])
+    if isinstance(hints, str):
+        hints = [hints]
+    if not isinstance(hints, list):
+        hints = []
+    return TutorAnswer(diag.strip() if isinstance(diag, str) else "",
+                       [h.strip() for h in hints if isinstance(h, str) and h.strip()],
+                       check.strip() if isinstance(check, str) else "")
+
+
+def parse_or_repair(raw: str) -> TutorAnswer | None:
+    return parse_answer(raw) or repair_truncated(raw)
+
+
+# ---------------------------------------------------------------- язык ответа
+
+KAZAKH_LETTERS = set("әғқңөұүһі")
+_KK_CODES = ("kk", "kz", "kaz", "қаз", "каз")
+_RU_CODES = ("ru", "рус")
+
+
+def looks_kazakh(text: str) -> bool:
+    """Та же проверка языка, что в bench/run_bench.py."""
+    return any(ch in KAZAKH_LETTERS for ch in str(text).lower())
+
+
+def normalize_language(value, *texts) -> str:
+    """'KK', ' kk', 'kz', 'қаз', 'Russian' -> kk/ru; иначе язык по тексту задачи, по умолчанию ru."""
+    v = str(value or "").strip().lower()
+    if v.startswith(_KK_CODES):
+        return "kk"
+    if v.startswith(_RU_CODES):
+        return "ru"
+    return "kk" if any(looks_kazakh(t) for t in texts if t) else "ru"
+
+
+def language_ok(ans: TutorAnswer, lang: str) -> bool:
+    return looks_kazakh(ans.text()) == (lang == "kk")
+
+
+def fallback_answer(lang: str) -> TutorAnswer:
+    fb = FALLBACK["kk" if lang == "kk" else "ru"]
+    return TutorAnswer(fb["diagnosis"], list(fb["hints"]), fb["check"])
+
+
+def force_language(ans: TutorAnswer, lang: str) -> TutorAnswer:
+    """Заменяет запасным текстом только поля не на том языке."""
+    fb = FALLBACK[lang]
+    if lang == "ru":
+        bad = looks_kazakh
+    else:  # казахское поле без казахских букв: связный текст, а не формула
+        bad = lambda t: not looks_kazakh(t) and len(re.findall(r"[^\W\d_]{3,}", t)) >= 3  # noqa: E731
+    diag = fb["diagnosis"] if bad(ans.diagnosis) else ans.diagnosis
+    hints = [h for h in ans.hint_steps if not bad(h)]
+    for h in fb["hints"]:
+        if len(hints) >= 2:
+            break
+        hints.append(h)
+    check = fb["check"] if bad(ans.check_question) else ans.check_question
+    out = TutorAnswer(diag, hints[:4], check)
+    return out if language_ok(out, lang) else fallback_answer(lang)
+
+
+LANG_NOTE = {"ru": "Пиши весь ответ только на русском языке.",
+             "kk": "Жауаптың бәрін тек қазақ тілінде жаз."}
 
 
 FALLBACK = {
@@ -259,11 +395,11 @@ class LlamaCppBackend:
 
         self.requests = requests
         self.url = os.getenv("LLAMA_URL", "http://127.0.0.1:8081") + "/v1/chat/completions"
-        self.max_tokens = int(os.getenv("MAX_NEW_TOKENS", "256"))
+        self.max_tokens = int(os.getenv("LLAMA_MAX_TOKENS") or os.getenv("MAX_NEW_TOKENS") or 320)
         self.timeout = float(os.getenv("LLAMA_TIMEOUT", "25"))
 
-    def generate(self, row: dict, fewshot: list[dict]) -> str:
-        resp = self.requests.post(self.url, timeout=self.timeout, json={
+    def generate(self, row: dict, fewshot: list[dict], timeout: float | None = None) -> str:
+        resp = self.requests.post(self.url, timeout=timeout or self.timeout, json={
             # грамматика llama.cpp: ответ всегда валидный JSON нужной формы
             "response_format": {"type": "json_schema", "json_schema": {"schema": ANSWER_SCHEMA}},
             "messages": build_messages(row, fewshot),
@@ -289,17 +425,38 @@ class Tutor:
         self.retriever = Retriever(src) if os.getenv("FEWSHOT_MODE") == "retrieve" else None
         self.k = k
         self.fewshot = [] if self.retriever else load_fewshot(src, k=k)
+        # общий бюджет на генерацию и повтор, секунды (ответ дольше 30 с считается пустым)
+        self.budget = float(os.getenv("TUTOR_TIME_BUDGET", "20"))
+        self.clock = time.monotonic
 
-    def answer(self, row: dict) -> tuple[TutorAnswer | None, str]:
-        """Возвращает (разобранный ответ или None, сырой текст модели)."""
+    def _generate(self, row: dict, shots: list[dict], timeout: float | None) -> str:
+        if timeout is not None and "timeout" in inspect.signature(self.backend.generate).parameters:
+            return self.backend.generate(row, shots, timeout=timeout)
+        return self.backend.generate(row, shots)
+
+    def _attempt(self, row: dict, timeout: float | None = None) -> tuple[TutorAnswer, str]:
         try:
             shots = self.retriever.top(row, self.k) if self.retriever else self.fewshot
-            raw = self.backend.generate(row, shots)
+            raw = self._generate(row, shots, timeout)
         except Exception as exc:  # таймаут или сбой llama-server
             raw = f"backend error: {exc}"
-        parsed = parse_answer(raw)
-        if parsed is None:
-            parsed = TutorAnswer("", [], "")
-        if parsed is not None:
-            parsed = remove_leaks(parsed, row)
-        return parsed, raw
+        parsed = parse_or_repair(raw) or TutorAnswer("", [], "")
+        return remove_leaks(parsed, row), raw
+
+    def answer(self, row: dict) -> tuple[TutorAnswer | None, str]:
+        """Возвращает (ответ, сырой текст модели). Ответ всегда на языке записи: при другом
+        языке — один повтор, если он укладывается в бюджет времени; иначе запасной текст
+        в полях не на том языке."""
+        lang = "kk" if row.get("language") == "kk" else "ru"
+        started = self.clock()
+        parsed, raw = self._attempt(row)
+        if language_ok(parsed, lang):
+            return parsed, raw
+        spent = self.clock() - started
+        left = self.budget - spent
+        # повтор займёт примерно столько же, сколько первая генерация
+        if spent * 2 <= self.budget and left > 1:
+            retry, raw2 = self._attempt(dict(row, _lang_note=LANG_NOTE[lang]), timeout=left)
+            if language_ok(retry, lang):
+                return retry, raw2
+        return force_language(parsed, lang), raw

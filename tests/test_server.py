@@ -47,10 +47,12 @@ def test_tutor_id_optional(client):
 
 
 @pytest.mark.parametrize("missing", ["subject", "language", "task", "correct_answer", "student_answer"])
-def test_tutor_missing_field_422(client, missing):
+def test_tutor_missing_field_still_200(client, missing):
     row = payload(CHECK[0])
     row.pop(missing)
-    assert client.post("/tutor", json=row).status_code == 422
+    r = client.post("/tutor", json=row)
+    assert r.status_code == 200
+    jsonschema.validate(r.json(), ANSWER_SCHEMA)
 
 
 def test_demo_info(client):
