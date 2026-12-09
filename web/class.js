@@ -222,7 +222,7 @@
   // Кабинет учителя (web/teacher.html) читает этот же журнал; подписи — здесь, чтобы не трогать phrases.js.
   const TEACHER = {
     ru: { open: "Открыть в кабинете учителя", link: "Кабинет учителя" },
-    kk: { open: "Мұғалім кабинетінде ашу", link: "Мұғалім кабинеті" }, // kk: проверить носителем
+    kk: { open: "Мұғалім кабинетінде ашу", link: "Мұғалім кабинеті" },
   };
   $("classTeacher").addEventListener("click", () => { location.href = "/web/teacher.html#lessons"; });
 
