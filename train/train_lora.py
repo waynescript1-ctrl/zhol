@@ -24,7 +24,7 @@ from transformers import AutoTokenizer, get_cosine_schedule_with_warmup
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from app.tutor import SYSTEM_PROMPT, reference_json, user_message  # noqa: E402
+from train.targets import prompt_messages, target_text  # noqa: E402
 
 
 def load_model(model_id: str, dtype):
@@ -41,12 +41,11 @@ def read_rows(path: Path) -> list[dict]:
         return [r for r in csv.DictReader(f) if r.get("ref_diagnosis")]
 
 
-def encode(tok, row: dict, max_len: int) -> dict:
-    messages = [{"role": "system", "content": SYSTEM_PROMPT},
-                {"role": "user", "content": user_message(row)}]
-    prompt = tok.apply_chat_template(messages, tokenize=False, add_generation_prompt=True,
-                                     enable_thinking=False)
-    answer = reference_json(row) + tok.eos_token
+def encode(tok, row: dict, max_len: int, fmt: str = "json") -> dict:
+    # fmt=compact: строки «диагноз / - шаг / ? вопрос» и вердикт кода в промпте (train/targets.py)
+    prompt = tok.apply_chat_template(prompt_messages(row, fmt), tokenize=False,
+                                     add_generation_prompt=True, enable_thinking=False)
+    answer = target_text(row, fmt) + tok.eos_token
     p_ids = tok(prompt, add_special_tokens=False)["input_ids"]
     a_ids = tok(answer, add_special_tokens=False)["input_ids"]
     ids = (p_ids + a_ids)[:max_len]
@@ -98,6 +97,8 @@ def main() -> None:
     ap.add_argument("--rank", type=int, default=32)
     ap.add_argument("--max-len", type=int, default=768)
     ap.add_argument("--seed", type=int, default=42)
+    ap.add_argument("--format", choices=["json", "compact"], default="json",
+                    help="формат ответа модели: json (как раньше) или compact (JSON собирает сервис)")
     # 18 из 24 слоёв Qwen3.5 — линейное внимание (Gated DeltaNet): его проекции называются
     # in_proj_qkv / in_proj_z / in_proj_a / in_proj_b / out_proj, без них эти слои не обучаются
     ap.add_argument("--targets", default="q_proj,k_proj,v_proj,o_proj,gate_proj,up_proj,down_proj,"
@@ -114,8 +115,9 @@ def main() -> None:
     rows = read_rows(Path(args.train))
     for extra in args.extra:
         rows += read_rows(Path(extra))
-    train_items = [encode(tok, r, args.max_len) for r in rows]
-    eval_items = [encode(tok, r, args.max_len) for r in read_rows(Path(args.eval))]
+    train_items = [encode(tok, r, args.max_len, args.format) for r in rows]
+    eval_items = [encode(tok, r, args.max_len, args.format) for r in read_rows(Path(args.eval))]
+    print(f"format {args.format}")
     print(f"train {len(train_items)}  eval {len(eval_items)}  "
           f"max tokens {max(len(x['input_ids']) for x in train_items)}")
 
@@ -170,6 +172,8 @@ def main() -> None:
     merged.config.use_cache = True
     merged.save_pretrained(args.out, safe_serialization=True)
     tok.save_pretrained(args.out)
+    # формат вывода рядом с весами: сервис (hf) и сборка GGUF берут режим отсюда
+    (Path(args.out) / "model.format").write_text(args.format + "\n", encoding="utf-8")
     # конвертеру GGUF нужны исходные конфиги (шаблон чата, препроцессор) — докладываем недостающие
     from huggingface_hub import snapshot_download
     src = Path(snapshot_download(args.model, allow_patterns=["*.json", "*.jinja", "*.txt"]))

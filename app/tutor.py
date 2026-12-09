@@ -112,12 +112,14 @@ class Retriever:
         return [r for _, r in scored[:k]]
 
 
-def user_message(row: dict) -> str:
+def user_message(row: dict, mode: str = "json") -> str:
     text = (
         f"Язык: {row['language']}\nПредмет: {row['subject']}\n"
         f"Задача: {row['task']}\nВерный ответ: {row['correct_answer']}\n"
         f"Ответ ученика: {row['student_answer']}"
     )
+    if mode == "compact":  # вердикт считает код (is_same_answer), модели не нужно сравнивать самой
+        text += "\n" + VERDICT_LINE[student_is_right(row)]
     if row.get("_lang_note"):  # повтор генерации после ответа не на том языке
         text += "\n" + row["_lang_note"]
     return text
@@ -131,13 +133,124 @@ def reference_json(row: dict) -> str:
     }, ensure_ascii=False)
 
 
-def build_messages(row: dict, fewshot: list[dict]) -> list[dict]:
-    messages = [{"role": "system", "content": SYSTEM_PROMPT}]
+def build_messages(row: dict, fewshot: list[dict], mode: str = "json") -> list[dict]:
+    compact = mode == "compact"
+    messages = [{"role": "system", "content": SYSTEM_PROMPT_COMPACT if compact else SYSTEM_PROMPT}]
     for ex in fewshot:
-        messages.append({"role": "user", "content": user_message(ex)})
-        messages.append({"role": "assistant", "content": reference_json(ex)})
-    messages.append({"role": "user", "content": user_message(row)})
+        messages.append({"role": "user", "content": user_message(ex, mode)})
+        messages.append({"role": "assistant",
+                         "content": reference_compact(ex) if compact else reference_json(ex)})
+    messages.append({"role": "user", "content": user_message(row, mode)})
     return messages
+
+
+# ---------------------------------------------------------------- компактный формат вывода
+#
+# TUTOR_OUTPUT=compact: модель пишет не JSON, а строки
+#     диагноз
+#     - шаг            (2–4 строки)
+#     ? проверочный вопрос
+# JSON ответа собирает код. Поля и все проверки те же, генерировать нужно меньше токенов.
+# Режим по умолчанию — json. Если TUTOR_OUTPUT не задан (или auto), режим берётся из файла
+# model.format рядом с моделью: так образ с compact-моделью не зависит от переменных окружения.
+
+OUTPUT_MODES = ("json", "compact")
+SYSTEM_PROMPT_COMPACT = (ROOT / "prompts" / "system_compact.txt").read_text(encoding="utf-8")
+VERDICT_LINE = {True: "Проверка: ответ ученика верный.", False: "Проверка: ответ ученика неверный."}
+
+# Пределы длины строк в символах для грамматики: p99 эталонов data/train.csv по языку
+# (python train/targets.py stats) с запасом ~25 %, вверх до десятков.
+#   ru p99: диагноз 116, шаг 88, вопрос 108;  kk p99: диагноз 124, шаг 92, вопрос 108
+COMPACT_LIMITS = {
+    "ru": {"diagnosis": 150, "step": 110, "check": 140},
+    "kk": {"diagnosis": 160, "step": 120, "check": 140},
+}
+
+_REF_SPLIT = re.compile(r"\s\|\s")  # «|x|» внутри шага — модуль, а не разделитель
+
+
+def ref_answer(row: dict) -> TutorAnswer:
+    """Эталон записи (ref_*) как TutorAnswer. Шаги делятся по « | » с пробелами, чтобы модуль |x|
+    не резал шаг на части."""
+    return TutorAnswer(_one_line(row["ref_diagnosis"]),
+                       [_one_line(s) for s in _REF_SPLIT.split(row["ref_hints"]) if s.strip()],
+                       _one_line(row["ref_check"]))
+
+
+def _one_line(text: str) -> str:
+    return " ".join(str(text or "").split())
+
+
+def to_compact(ans: TutorAnswer) -> str:
+    # диагноз не может начинаться с маркеров шага и вопроса — иначе строку не разобрать
+    diag = _one_line(ans.diagnosis).lstrip("-?{ ").strip()
+    lines = [diag] + [f"- {_one_line(h)}" for h in ans.hint_steps] + [f"? {_one_line(ans.check_question)}"]
+    return "\n".join(lines)
+
+
+def reference_compact(row: dict) -> str:
+    return to_compact(ref_answer(row))
+
+
+def parse_compact(raw: str) -> TutorAnswer | None:
+    """Компактный текст -> TutorAnswer. Первая строка без маркера — диагноз, строки «- » — шаги,
+    первая строка «? » — вопрос. Строка без маркера после диагноза дописывается к предыдущему
+    полю (диагнозу или последнему шагу); лишние вопросы и пустые строки отбрасываются.
+    Ничего не разобрано или текст похож на JSON — None."""
+    text = str(raw or "")
+    if text.lstrip().startswith("{"):
+        return None
+    diag, hints, check = "", [], ""
+    seen_check = False
+    for line in (s.strip() for s in text.replace("\r", "\n").split("\n")):
+        if not line:
+            continue
+        if line.startswith("?"):
+            if not seen_check:
+                check, seen_check = line[1:].strip(), True
+        elif line.startswith("-"):
+            if line[1:].strip():
+                hints.append(line[1:].strip())
+        elif seen_check:
+            continue
+        elif hints:
+            hints[-1] = f"{hints[-1]} {line}"
+        else:
+            diag = f"{diag} {line}".strip()
+    if not (diag or hints or check):
+        return None
+    return TutorAnswer(diag, hints, check)
+
+
+def compact_grammar(lang: str = "ru") -> str:
+    """GBNF для llama-server: диагноз, 2–4 шага «- », вопрос «? »; длина строк ограничена."""
+    lim = COMPACT_LIMITS["kk" if lang == "kk" else "ru"]
+    return (
+        'root ::= diag "\\n" step step step? step? check\n'
+        f'diag ::= [^\\x2D?{{ \\t\\r\\n] [^\\r\\n]{{1,{lim["diagnosis"] - 1}}}\n'
+        f'step ::= "- " [^\\r\\n]{{2,{lim["step"]}}} "\\n"\n'
+        f'check ::= "? " [^\\r\\n]{{2,{lim["check"]}}}\n'
+    )
+
+
+def _model_format_file(backend: str | None = None) -> Path:
+    if backend == "hf" and os.getenv("MODEL_ID") and Path(os.environ["MODEL_ID"]).is_dir():
+        return Path(os.environ["MODEL_ID"]) / "model.format"
+    path = os.getenv("MODEL_PATH")
+    return (Path(path).parent if path else ROOT / "models") / "model.format"
+
+
+def detect_output_mode(backend: str | None = None) -> str:
+    """TUTOR_OUTPUT=json|compact задаёт режим явно; иначе — содержимое model.format рядом
+    с моделью (MODEL_PATH, без него models/; для hf — папка MODEL_ID); иначе json."""
+    env = (os.getenv("TUTOR_OUTPUT") or "").strip().lower()
+    if env in OUTPUT_MODES:
+        return env
+    try:
+        value = _model_format_file(backend).read_text(encoding="utf-8").strip().lower()
+    except OSError:
+        return "json"
+    return value if value in OUTPUT_MODES else "json"
 
 
 # ---------------------------------------------------------------- разбор ответа
@@ -289,6 +402,15 @@ def repair_truncated(raw: str) -> TutorAnswer | None:
 
 def parse_or_repair(raw: str) -> TutorAnswer | None:
     return parse_answer(raw) or repair_truncated(raw)
+
+
+def parse_output(raw: str, mode: str = "json") -> TutorAnswer | None:
+    """Разбор ответа модели в режиме вывода; в compact JSON тоже принимается."""
+    if mode == "compact":
+        ans = parse_compact(raw)
+        if ans is not None:
+            return ans
+    return parse_or_repair(raw)
 
 
 # ---------------------------------------------------------------- язык ответа
@@ -833,10 +955,10 @@ def _schema_ok(ans: TutorAnswer | None) -> bool:
             and bool(ans.check_question.strip()))
 
 
-def _raw_info(raw: str, raw_parsed: TutorAnswer | None, row: dict) -> dict:
+def _raw_info(raw: str, raw_parsed: TutorAnswer | None, row: dict, mode: str = "json") -> dict:
     """Ответ модели до любых правок сервиса: формат, утечки, язык."""
     lang = "kk" if row.get("language") == "kk" else "ru"
-    strict = parse_answer(raw)
+    strict = (parse_compact(raw) if mode == "compact" else None) or parse_answer(raw)
     leak_fields = 0
     if raw_parsed is not None and not student_is_right(row):
         correct, task = row["correct_answer"], row["task"]
@@ -944,7 +1066,8 @@ class HFBackend:
         import torch
 
         prompt = self.tokenizer.apply_chat_template(
-            build_messages(row, fewshot), tokenize=False, add_generation_prompt=True,
+            build_messages(row, fewshot, getattr(self, "output", "json")), tokenize=False,
+            add_generation_prompt=True,
             enable_thinking=False)
         inputs = self.tokenizer(prompt, return_tensors="pt").to(self.device)
         with torch.no_grad():
@@ -967,14 +1090,20 @@ class LlamaCppBackend:
 
     def generate(self, row: dict, fewshot: list[dict], timeout: float | None = None,
                  temperature: float | None = None) -> str:
-        resp = self.requests.post(self.url, timeout=timeout or self.timeout, json={
-            # грамматика llama.cpp: ответ всегда валидный JSON нужной формы
-            "response_format": {"type": "json_schema", "json_schema": {"schema": ANSWER_SCHEMA}},
-            "messages": build_messages(row, fewshot),
+        mode = getattr(self, "output", "json")
+        payload = {
+            "messages": build_messages(row, fewshot, mode),
             "temperature": temperature or 0, "max_tokens": self.max_tokens,
             # Qwen3.5 по умолчанию «думает» перед ответом; репетитору это не нужно
             "chat_template_kwargs": {"enable_thinking": False},
-        })
+        }
+        if mode == "compact":
+            # GBNF: диагноз, 2–4 шага, вопрос; JSON соберёт сервис
+            payload["grammar"] = compact_grammar(row.get("language", "ru"))
+        else:
+            # грамматика llama.cpp: ответ всегда валидный JSON нужной формы
+            payload["response_format"] = {"type": "json_schema", "json_schema": {"schema": ANSWER_SCHEMA}}
+        resp = self.requests.post(self.url, timeout=timeout or self.timeout, json=payload)
         resp.raise_for_status()
         return resp.json()["choices"][0]["message"]["content"]
 
@@ -986,6 +1115,12 @@ class Tutor:
     def __init__(self, backend: str | None = None, fewshot_k: int | None = None):
         name = backend or os.getenv("TUTOR_BACKEND", "rule")
         self.backend = BACKENDS[name]()
+        # формат вывода модели: json (по умолчанию) или compact — см. detect_output_mode
+        self.output = detect_output_mode(name)
+        try:
+            self.backend.output = self.output
+        except AttributeError:  # бэкенд без атрибутов (заглушка в тестах) — остаётся json
+            pass
         k = int(os.getenv("FEWSHOT_K", "0")) if fewshot_k is None else fewshot_k
         # FEWSHOT_MODE=retrieve — k похожих задач из train.csv вместо фиксированных примеров
         src = os.getenv("FEWSHOT_CSV")  # другой источник примеров, например для проверки на отложенных темах
@@ -1024,12 +1159,14 @@ class Tutor:
 
     def _attempt(self, row: dict, timeout: float | None = None,
                  temperature: float | None = None) -> tuple[TutorAnswer, str]:
+        mode = getattr(self, "output", "json")
         try:
             shots = self.retriever.top(row, self.k) if self.retriever else self.fewshot
             raw = self._generate(row, shots, timeout, temperature)
+            raw_parsed = parse_output(raw, mode)
         except Exception as exc:  # таймаут или сбой llama-server
             raw = f"backend error: {exc}"
-        raw_parsed = parse_or_repair(raw)
+            raw_parsed = None
         parsed = raw_parsed or TutorAnswer("", [], "")
         # чужие алфавиты чистим до проверок: опустевшие поля потом заменятся запасными
         parsed = TutorAnswer(fix_scripts(strip_injection(_plain_field(parsed.diagnosis))),
@@ -1041,7 +1178,7 @@ class Tutor:
         if trace is not None:
             info = {"masked_fields": 0}
             try:
-                info.update(_raw_info(raw, raw_parsed, row))
+                info.update(_raw_info(raw, raw_parsed, row, mode))
             except Exception:  # noqa: BLE001 — счётчик не должен ломать ответ
                 pass
             trace["attempts"].append(info)
