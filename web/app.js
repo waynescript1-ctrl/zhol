@@ -555,6 +555,7 @@
     b.setAttribute("aria-label", label);
     b.title = label;
     b.setAttribute("aria-pressed", String(isDark()));
+    b.querySelector(".theme-label").textContent = label;   // подпись видна только в меню на телефоне
   }
   $("themeBtn").addEventListener("click", () => {
     const next = isDark() ? "light" : "dark";
@@ -563,6 +564,21 @@
     syncTheme();
   });
   darkQuery.addEventListener("change", syncTheme);
+
+  /* Шапка на телефоне (web/shell.css): разделы, ученик, проектор, тема и язык — в меню «☰».
+     Esc и нажатие вне меню закрывают его; после Esc фокус возвращается на кнопку меню. */
+  const topBar = document.querySelector(".top");
+  const menuOpen = () => $("menuBtn").getAttribute("aria-expanded") === "true";
+  function setMenu(open, refocus) {
+    topBar.classList.toggle("menu-open", open);
+    $("menuBtn").setAttribute("aria-expanded", String(open));
+    if (open) { const first = $("topMenu").querySelector("a, button"); if (first) first.focus(); }
+    else if (refocus) $("menuBtn").focus();
+  }
+  $("menuBtn").addEventListener("click", () => setMenu(!menuOpen()));
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && menuOpen()) setMenu(false, true); });
+  document.addEventListener("click", (e) => { if (menuOpen() && !e.target.closest("#topMenu, #menuBtn")) setMenu(false); });
+  $("topMenu").addEventListener("click", (e) => { if (e.target.closest("a, #profileChip")) setMenu(false); });
 
   /* «Насколько ты уверен?» под верхним полем ответа (web/confid.js): необязательно,
      сбрасывается на новой задаче; на сервер не отправляется — только в журнал занятия. */
