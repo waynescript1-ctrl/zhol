@@ -64,6 +64,7 @@
       failed: "ошибка",
       notRun: "ответ не показан",
       backendModel: "Qwen3.5-0.8B",
+      json: "Что вернул сервис (JSON)",
     },
     kk: {
       langName: "қазақша",
@@ -95,6 +96,7 @@
       failed: "қате",
       notRun: "жауап көрсетілмеді",
       backendModel: "Qwen3.5-0.8B",
+      json: "Сервис жауабы (JSON)",
     },
   };
 
@@ -243,7 +245,7 @@
       try { raw = await res.json(); } catch (err) { throw { kind: "empty" }; }
       const data = normalize(raw);
       if (!data.diagnosis) throw { kind: "empty" };
-      result = { status: "ok", data };
+      result = { status: "ok", data, raw };
     } catch (e) {
       result = { status: "error", error: e && e.kind ? e : { kind: "net" } };
     }
@@ -254,7 +256,7 @@
 
   function cancel(task) {
     const c = task.ctrl;
-    Object.assign(task, { status: "idle", started: 0, ms: 0, data: null, error: null, ctrl: null, slow: false });
+    Object.assign(task, { status: "idle", started: 0, ms: 0, data: null, raw: null, error: null, ctrl: null, slow: false });
     if (c) c.abort();
   }
 
@@ -612,6 +614,13 @@
     } else if (slide.kind === "check") {
       node.append(el("p", { class: "zt-label" }, t.check), el("p", { class: "zt-model zt-check" }, task.data.check_question));
     }
+    // на последнем слайде задачи — ответ сервиса POST /demo/tutor как есть (верного ответа в нём нет)
+    const kinds = slidesOf(state.seg);
+    if (task.raw && state.i === kinds.length - 1 && slide.kind !== "task") {
+      node.append(el("details", { class: "zt-json" },
+        el("summary", null, t.json, " ", el("code", null, "POST /demo/tutor")),
+        el("pre", { tabindex: "0" }, JSON.stringify(task.raw, null, 2))));
+    }
     return node;
   }
 
@@ -668,7 +677,7 @@
   function onKey(e) {
     if (!active || e.metaKey || e.ctrlKey || e.altKey) return;
     const k = e.key;
-    if ((k === " " || k === "Spacebar") && e.target.closest?.("button")) return;   // пробел нажимает кнопку
+    if ((k === " " || k === "Spacebar") && e.target.closest?.("button, summary")) return;   // пробел нажимает кнопку или раскрывает «JSON»
     let handled = true;
     if (k === "ArrowRight" || k === " " || k === "Spacebar" || k === "PageDown") next();
     else if (k === "ArrowLeft" || k === "PageUp") prev();

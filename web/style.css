@@ -1059,3 +1059,7 @@ input[type=text]:focus, select:focus, textarea:focus { border-color: var(--pen);
   background-color: var(--paper); box-shadow: 0 0 0 3px var(--pen-tint);
 }
 #runBtn { height: calc(var(--ctl) + 4px); font-size: .95rem; letter-spacing: .005em; }
+
+/* подвал внутри итога занятия — под листом, на ширину листа */
+.lesson > .site-foot { max-width: 54rem; margin: 1.25rem auto 0; padding: .9rem 0 0; }
+:root.projector .lesson > .site-foot { max-width: min(96vw, 80rem); }

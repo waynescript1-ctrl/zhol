@@ -182,7 +182,9 @@
       detail.hidden = true;
     }
 
-    const table = el("table", { class: "em-grid" });
+    // телефон (errmap.css): до 4 клеток в строке — одной линией, больше — списком «исход … число»
+    const cells = model.cols.length + 1;
+    const table = el("table", { class: "em-grid" + (cells > 4 ? " em-many" : ""), style: `--em-cells: ${cells}` });
     table.append(el("caption", { class: "em-cap" }, t("emCaption")));
     table.append(el("thead", null, el("tr", null,
       el("th", { scope: "col", class: "em-topic-h" }, t("emTopic")),
