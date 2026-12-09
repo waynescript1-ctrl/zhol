@@ -7,6 +7,7 @@
 <title>Жол — репетитор</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="/web/style.css">
+<link rel="stylesheet" href="/web/flow.css">
 </head>
 <body>
 
@@ -36,12 +37,12 @@
     <section class="panel task-panel" aria-labelledby="taskTitle">
       <h2 id="taskTitle" class="visually-hidden" data-i18n="taskTitle"></h2>
 
-      <div class="source-switch" role="tablist">
-        <button type="button" role="tab" id="srcSample" data-src="sample" data-i18n="fromList"></button>
-        <button type="button" role="tab" id="srcCustom" data-src="custom" data-i18n="ownTask"></button>
+      <div class="source-switch" role="tablist" aria-label="Есеп / Задача">
+        <button type="button" role="tab" id="srcSample" data-src="sample" aria-controls="sampleBox" data-i18n="fromList"></button>
+        <button type="button" role="tab" id="srcCustom" data-src="custom" aria-controls="customBox" data-i18n="ownTask"></button>
       </div>
 
-      <div id="sampleBox">
+      <div id="sampleBox" role="tabpanel" aria-labelledby="srcSample">
         <label class="field">
           <span data-i18n="pickTask"></span>
           <select id="sampleSelect"></select>
@@ -50,7 +51,8 @@
         <p class="hint-line" data-i18n="answerHidden"></p>
       </div>
 
-      <div id="customBox" hidden>
+      <div id="customBox" role="tabpanel" aria-labelledby="srcCustom" hidden>
+        <p class="hint-line custom-hint" data-i18n="customHint"></p>
         <div class="row">
           <label class="field">
             <span data-i18n="subject"></span>
@@ -75,18 +77,20 @@
         </label>
         <label class="field">
           <span data-i18n="correctAnswer"></span>
-          <input id="cCorrect" type="text" autocomplete="off">
+          <input id="cCorrect" type="text" autocomplete="off" maxlength="60">
+          <span class="masked" id="cCorrectMask" hidden>••••</span>
         </label>
       </div>
 
-      <label class="field">
-        <span data-i18n="studentAnswer"></span>
-        <input id="studentAnswer" type="text" autocomplete="off">
-      </label>
+      <div class="field answer-field">
+        <label for="studentAnswer" data-i18n="studentAnswer"></label>
+        <input id="studentAnswer" type="text" autocomplete="off" maxlength="60" aria-describedby="formError">
+        <button type="button" class="link example-btn" id="exampleBtn" data-i18n="exampleBtn" hidden></button>
+      </div>
 
       <div class="field">
-        <span data-i18n="mode"></span>
-        <div class="mode-switch" role="radiogroup">
+        <span id="modeLabel" data-i18n="mode"></span>
+        <div class="mode-switch" role="radiogroup" aria-labelledby="modeLabel">
           <button type="button" role="radio" data-mode="explain">
             <strong data-i18n="modeExplain"></strong>
             <small data-i18n="modeExplainSub"></small>
@@ -110,7 +114,7 @@
         <button type="button" class="ghost wide" id="historyOpen" data-i18n="historyOpen"></button>
       </details>
 
-      <details class="metrics" id="metrics" open>
+      <details class="metrics" id="metrics" open hidden>
         <summary><span data-i18n="metricsTitle"></span> <span class="backend" id="backendName"></span></summary>
         <ol class="metrics-list" id="metricsList"></ol>
         <p class="metrics-empty" id="metricsEmpty" data-i18n="metricsEmpty"></p>
@@ -141,13 +145,14 @@
 </section>
 
 <dialog id="onboarding" aria-labelledby="obTitle">
-  <form method="dialog" id="obForm">
+  <form method="dialog" id="obForm" novalidate>
     <h2 id="obTitle" data-i18n="obTitle"></h2>
     <p class="ob-lead" data-i18n="obLead"></p>
-    <label class="field">
+    <label class="field req">
       <span data-i18n="obName"></span>
-      <input id="obName" type="text" required maxlength="40" autocomplete="given-name">
+      <input id="obName" type="text" required aria-required="true" maxlength="40" autocomplete="given-name" aria-describedby="obNameErr">
     </label>
+    <p class="field-error" id="obNameErr" role="alert"></p>
     <div class="row">
       <label class="field">
         <span data-i18n="obGroup"></span>
