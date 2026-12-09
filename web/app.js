@@ -1,5 +1,17 @@
 /* Страница репетитора. Без сборки и без внешних библиотек.
-   Профиль и настройки — в localStorage, история занятия — в sessionStorage (только эта вкладка). */
+   Профиль и настройки — в localStorage. Занятие, включая незаконченный разбор, — в sessionStorage
+   (только эта вкладка): перезагрузка страницы возвращает разбор на то же место.
+
+   Разбор задачи хранится как журнал событий (x.log):
+     ans      — ответ (example: подставлен пример ошибки; thought: как думал перед ответом)
+     res      — ответ репетитора на последний ответ ученика (data, correct, mode, ms)
+     hint     — открыта ещё одна подсказка (режим «Сократ»)
+     thought  — мысль ученика между подсказками
+     reply    — ответ ученика на проверочный вопрос
+     skip, takeaway, unclear
+   Лист с диалогом целиком собирается из журнала (replay), а поля ввода внизу листа (tail)
+   вычисляются из состояния задачи. Поэтому восстановление после перезагрузки и живой разбор
+   рисуются одним и тем же кодом. */
 (function () {
   "use strict";
 
@@ -15,6 +27,7 @@
   }
   const store = makeStore(() => localStorage);
   const sstore = makeStore(() => sessionStorage);
+  const DEBUG = new URLSearchParams(location.search).get("debug") === "1";
 
   const state = {
     ui: store.get("tutor.ui", "kk") === "ru" ? "ru" : "kk",
@@ -22,12 +35,14 @@
     mode: store.get("tutor.mode", "socrates"),
     source: "sample",
     samples: [],
-    picked: false,   // ученик сам выбрал задачу в списке
+    picked: false,       // ученик сам выбрал задачу в списке
     backend: "",
     timings: [],
-    session: null,   // текущий разбор: {req, attempt, done, idx}
     busy: false,
     view: "work",
+    scroll: null,        // где был ученик до перехода к итогу
+    exampleWrong: {},    // id примера → его ответ из набора неверный (можно подставить как пример ошибки)
+    exampleFilled: null, // значение, подставленное кнопкой «пример ошибки»
   };
 
   const t = (key) => UI[state.ui][key];
@@ -62,61 +77,69 @@
   }
 
   function shorten(s, n) { return s.length > n ? s.slice(0, n - 1).trimEnd() + "…" : s; }
+  const oneLine = (s) => String(s || "").replace(/\s+/g, " ").trim();
 
-  /* ------------------------------------------------------------ история занятия */
+  /* ------------------------------------------------------------ занятие */
 
   const LESSON_KEY = "tutor.lesson";
+  const newLesson = () => ({ v: 2, started: null, tasks: [], shown: null });
   let lesson = sstore.get(LESSON_KEY, null);
-  if (!lesson || !Array.isArray(lesson.tasks)) lesson = { started: null, tasks: [] };
+  if (!lesson || lesson.v !== 2 || !Array.isArray(lesson.tasks)) lesson = newLesson();
   const saveLesson = () => sstore.set(LESSON_KEY, lesson);
-  const activeTask = () => {
-    const x = lesson.tasks[lesson.tasks.length - 1];
-    return x && x.status === "active" ? x : null;
-  };
 
-  /* Закрыть незаконченную задачу. Без единого ответа — убрать (разбор не состоялся).
-     Явный пропуск — «пропущена»; переход к другой задаче: были новые ответы — «не решена»,
-     нового ответа после подсказок не было — «пропущена». */
-  function closeActive(explicitSkip) {
-    const x = activeTask();
-    if (!x) return;
-    if (!x.attempts.length) lesson.tasks.pop();
-    else {
-      x.status = explicitSkip || x.attempts.length < 2 ? "skipped" : "unsolved";
-      x.ended = Date.now();
+  const answersOf = (x) => x.log.filter((e) => e.k === "ans");
+  const ownAnswers = (x) => answersOf(x).filter((e) => !e.example);
+  const isOpen = (x) => x && x.status === "active";
+  const isSolved = (x) => x.status === "solvedFirst" || x.status === "solvedAfter";
+
+  /* Последний ответ, на который ещё нет ответа репетитора (запрос шёл или упал). */
+  function pending(x) {
+    for (let i = x.log.length - 1; i >= 0; i--) {
+      if (x.log[i].k === "res") return null;
+      if (x.log[i].k === "ans") return x.log[i];
     }
-    saveLesson();
+    return null;
   }
+  function lastTurn(x) {
+    for (let i = x.log.length - 1; i >= 0; i--) if (x.log[i].k === "res") return x.log[i];
+    return null;
+  }
+  /* Сколько собственных (не пример) ответов ученика оказались неверными. */
+  function wrongOwn(x) {
+    let n = 0, last = null;
+    x.log.forEach((e) => { if (e.k === "ans") last = e; else if (e.k === "res" && last && !last.example && !e.correct) n++; });
+    return n;
+  }
+  const hintTotal = (r) => (r && r.data ? 1 + (r.data.hint_steps || []).length : 0);
+
+  function finish(x, status) {
+    x.status = status;
+    x.ended = Date.now();
+    saveLesson();
+    renderHistory();
+  }
+  /* Пропуск: если после первого ответа были новые — «не решена», иначе — «пропущена». */
+  const skipStatus = (x) => (answersOf(x).length > 1 ? "unsolved" : "skipped");
 
   function startTask(req) {
-    closeActive(false);
     const now = Date.now();
     if (!lesson.started) lesson.started = now;
+    const prev = lesson.tasks.findIndex((y) => y.task === req.task);
     lesson.tasks.push({
       sampleId: req.sampleId || null, subject: req.subject, language: req.language,
-      topic: req.topic || "", task: req.task, attempts: [], status: "active",
-      takeaway: "", started: now, ended: null,
+      topic: req.topic || "", task: req.task, correct: req.sampleId ? null : req.correct,
+      status: "active", started: now, ended: null, takeaway: "", unclear: "",
+      repeatOf: prev >= 0 ? prev + 1 : null, log: [],
     });
+    lesson.shown = lesson.tasks.length - 1;
     saveLesson();
     renderHistory();
-    return lesson.tasks.length - 1;
+    return lesson.tasks[lesson.shown];
   }
 
-  function recordAttempt(idx, answer, correct) {
-    const x = lesson.tasks[idx];
-    if (!x) return;
-    x.attempts.push({ answer, correct, mode: state.mode, at: Date.now() });
-    if (correct) {
-      x.status = x.attempts.length === 1 ? "solvedFirst" : "solvedAfter";
-      x.ended = Date.now();
-    }
-    saveLesson();
-    renderHistory();
-  }
-
-  function topicLabel(x) {
-    if (!x.topic) return t("customTask");
-    return state.ui === "kk" ? (TOPIC_KK[x.topic] || x.topic) : x.topic;
+  function topicLabel(x, lang) {
+    if (!x.topic) return UI[lang || state.ui].customTask;
+    return (lang || state.ui) === "kk" ? (TOPIC_KK[x.topic] || x.topic) : x.topic;
   }
 
   function renderHistory() {
@@ -130,9 +153,14 @@
     $("lessonCount").textContent = String(n);
     lesson.tasks.forEach((x, i) => {
       const answers = el("span", { class: "h-answers" });
-      x.attempts.forEach((a, j) => {
+      const res = x.log.filter((e) => e.k === "res");
+      answersOf(x).forEach((a, j) => {
+        const r = res[j];
         if (j) answers.append(el("span", { class: "arrow", "aria-hidden": "true" }, "→"));
-        answers.append(el("span", { class: "ans " + (a.correct ? "ok" : "no"), lang: x.language }, a.answer));
+        answers.append(el("span", {
+          class: "ans " + (r ? (r.correct ? "ok" : "no") : "wait") + (a.example ? " ex" : ""),
+          lang: x.language, title: a.example ? t("exampleTag") : null,
+        }, a.text));
       });
       list.prepend(el("li", { class: "h-item st-" + x.status },
         el("div", { class: "h-top" },
@@ -140,8 +168,9 @@
           el("span", { class: "h-subj" }, `${t("subjects")[x.subject] || ""} · ${t("langs")[x.language] || ""}`),
           el("span", { class: "badge" }, t("status")[x.status])),
         el("div", { class: "h-task", lang: x.language }, shorten(x.task, 70)),
-        x.attempts.length ? answers : null,
-        x.takeaway ? el("div", { class: "h-take" }, "✎ ", x.takeaway) : null));
+        x.log.length ? answers : null,
+        x.takeaway ? el("div", { class: "h-take", lang: x.language }, "✎ ", x.takeaway) : null,
+        x.unclear ? el("div", { class: "h-take", lang: x.language }, "? ", x.unclear) : null));
     });
   }
 
@@ -150,13 +179,54 @@
   const pad = (n) => String(n).padStart(2, "0");
   const fmtDate = (ts) => { const d = new Date(ts); return `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()}`; };
   const fmtTime = (ts) => { const d = new Date(ts); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
-
+  function fmtDur(ms) {
+    const s = Math.max(0, Math.round(ms / 1000));
+    const m = Math.floor(s / 60);
+    return m ? `${m} ${t("minUnit")} ${pad(s % 60)} ${t("sec")}` : `${s} ${t("sec")}`;
+  }
   function lastActivity(x) {
-    const a = x.attempts[x.attempts.length - 1];
-    return Math.max(x.started, x.ended || 0, a ? a.at : 0);
+    const e = x.log[x.log.length - 1];
+    return Math.max(x.started, x.ended || 0, e && e.at ? e.at : 0);
+  }
+  const asNum = (s) => (/^[-−]?\d+(?:[.,]\d+)?$/.test(String(s).trim())
+    ? parseFloat(String(s).trim().replace(",", ".").replace("−", "-")) : null);
+
+  /* Подряд идущие собственные ответы, отличающиеся ровно на 1: факт, а не оценка. */
+  function guessPairs(x) {
+    const own = ownAnswers(x).map((a) => a.text);
+    const out = [];
+    for (let i = 1; i < own.length; i++) {
+      const a = asNum(own[i - 1]), b = asNum(own[i]);
+      if (a !== null && b !== null && Math.abs(Math.abs(a - b) - 1) < 1e-9) out.push(`${own[i - 1]} → ${own[i]}`);
+    }
+    return out;
   }
 
-  /* Только факты: что было, сколько раз, чем кончилось. */
+  function taskDetails(x) {
+    const res = x.log.filter((e) => e.k === "res");
+    const diags = [];
+    res.forEach((r) => { if (!r.correct && r.data && r.data.diagnosis && !diags.includes(r.data.diagnosis)) diags.push(r.data.diagnosis); });
+    // подсказки: «Сократ» — сколько открыто из скольких; «Объяснить» — показаны сразу
+    let opened = 0, total = 0, explainTurns = 0, cur = null;
+    x.log.forEach((e) => {
+      if (e.k === "res") { cur = e; if (!e.correct && e.data) { if (e.mode === "socrates") total += hintTotal(e); else explainTurns++; } }
+      else if (e.k === "hint" && cur && cur.mode === "socrates") opened++;
+    });
+    const hints = [];
+    if (total) hints.push(t("hintsOf")(opened, total));
+    if (explainTurns) hints.push(t("hintsAll"));
+    const thoughts = [];
+    x.log.forEach((e) => { if ((e.k === "ans" && e.thought) || e.k === "thought") thoughts.push(e.k === "ans" ? e.thought : e.text); });
+    const replies = x.log.filter((e) => e.k === "reply").map((e) => e.text);
+    const answers = answersOf(x).map((a) => a.text + (a.example ? ` (${t("exampleTag")})` : ""));
+    const modes = [...new Set(res.map((r) => r.mode))];
+    return {
+      diags, hints: hints.join("; "), thoughts, replies, answers, modes, guess: guessPairs(x),
+      time: fmtDur((isOpen(x) ? Date.now() : (x.ended || lastActivity(x))) - x.started),
+    };
+  }
+
+  /* Только факты: что было, сколько раз, чем кончилось. Никаких процентов и оценок. */
   function buildReport() {
     const tasks = lesson.tasks;
     const facts = [];
@@ -169,14 +239,16 @@
       facts.push([t("sumDate"), `${fmtDate(lesson.started)}, ${fmtTime(lesson.started)}–${fmtTime(end)}`]);
     }
     facts.push([t("sumTasks"), String(tasks.length)]);
-    const statuses = ["solvedFirst", "solvedAfter", "unsolved", "skipped", "active"]
+    const statuses = ["solvedFirst", "solvedAfter", "unsolved", "skipped", "interrupted", "active"]
       .map((st) => [t("status")[st], tasks.filter((x) => x.status === st).length, st])
-      .filter((r) => r[1] > 0 || r[2] !== "active");
-    const answers = tasks.reduce((a, x) => a + x.attempts.length, 0);
-    facts.push([t("sumAnswers"), String(answers)]);
+      .filter((r) => r[1] > 0 || (r[2] !== "active" && r[2] !== "interrupted"));
+    facts.push([t("sumAnswers"), String(tasks.reduce((a, x) => a + ownAnswers(x).length, 0))]);
+    const examples = tasks.reduce((a, x) => a + answersOf(x).filter((e) => e.example).length, 0);
+    if (examples) facts.push([t("sumExamples"), String(examples)]);
+    // режим считаем по задачам: в скольких задачах он был использован
     const modes = {};
-    tasks.forEach((x) => x.attempts.forEach((a) => { modes[a.mode] = (modes[a.mode] || 0) + 1; }));
-    const modeText = Object.keys(modes).map((m) => `${t("modeNames")[m] || m} — ${t("timesN")(modes[m])}`).join("; ");
+    tasks.forEach((x) => taskDetails(x).modes.forEach((m) => { modes[m] = (modes[m] || 0) + 1; }));
+    const modeText = Object.keys(modes).map((m) => `${t("modeNames")[m] || m} — ${t("tasksN")(modes[m])}`).join("; ");
     if (modeText) facts.push([t("sumModes"), modeText]);
 
     const topics = [];
@@ -184,16 +256,36 @@
       const s = `${t("subjects")[x.subject] || x.subject}: ${topicLabel(x)}`;
       if (!topics.includes(s)) topics.push(s);
     });
-    const title = (x) => shorten(x.task.replace(/\s+/g, " "), 90);
+    const title = (x) => shorten(oneLine(x.task), 90);
     const afterHints = tasks.filter((x) => x.status === "solvedAfter")
-      .map((x) => `${title(x)} (${t("attemptsN")(x.attempts.length)})`);
-    const takeaways = tasks.filter((x) => x.takeaway).map((x) => ({ text: x.takeaway, of: title(x) }));
-    const list = tasks.map((x, i) => ({
-      n: i + 1, task: title(x), lang: x.language,
-      meta: `${t("subjects")[x.subject] || x.subject} · ${topicLabel(x)} · ${t("langs")[x.language] || x.language}`,
-      answers: x.attempts.map((a) => a.answer), status: t("status")[x.status], st: x.status, takeaway: x.takeaway,
-    }));
-    return { facts, statuses, topics, afterHints, takeaways, list };
+      .map((x) => `${title(x)} (${t("attemptsN")(ownAnswers(x).length)})`);
+    const takeaways = tasks.filter((x) => x.takeaway).map((x) => ({ text: x.takeaway, of: title(x), lang: x.language }));
+    const unclear = tasks.filter((x) => x.unclear).map((x) => ({ text: x.unclear, of: title(x), lang: x.language }));
+    const list = tasks.map((x, i) => {
+      const d = taskDetails(x);
+      return {
+        n: i + 1, task: title(x), lang: x.language, st: x.status, status: t("status")[x.status],
+        meta: `${t("subjects")[x.subject] || x.subject} · ${topicLabel(x)} · ${t("langs")[x.language] || x.language}`
+          + (x.repeatOf ? ` · ${t("sumRepeat")(x.repeatOf)}` : ""),
+        d, takeaway: x.takeaway, unclear: x.unclear,
+      };
+    });
+    return { facts, statuses, topics, afterHints, takeaways, unclear, list };
+  }
+
+  /* Строки подробностей по задаче — общие для экрана и текста для копирования. */
+  function detailRows(x) {
+    const rows = [];
+    if (x.d.answers.length) rows.push([t("sumAnswersOf"), x.d.answers.join(" → "), "ans"]);
+    x.d.diags.forEach((s) => rows.push([t("sumDiag"), s, "diag"]));
+    if (x.d.hints) rows.push([t("sumHints"), x.d.hints]);
+    x.d.thoughts.forEach((s) => rows.push([t("sumThoughts"), `«${s}»`, "quote"]));
+    x.d.replies.forEach((s) => rows.push([t("sumReplies"), `«${s}»`, "quote"]));
+    if (x.takeaway) rows.push([t("takeawayLabel"), `«${x.takeaway}»`, "quote"]);
+    if (x.unclear) rows.push([t("unclearLabel"), `«${x.unclear}»`, "quote"]);
+    rows.push([t("sumTime"), x.d.time]);
+    x.d.guess.forEach((p) => rows.push(["!", t("sumGuess")(p), "guess"]));
+    return rows;
   }
 
   function renderLesson() {
@@ -219,21 +311,26 @@
     const simpleList = (items) => items.length
       ? el("ul", { class: "plain" }, ...items.map((s) => el("li", null, s)))
       : el("p", { class: "muted" }, t("sumNone"));
+    const quoteList = (items) => items.length
+      ? el("ul", { class: "plain takeaways" }, ...items.map((x) =>
+        el("li", null, el("q", { lang: x.lang }, x.text), el("span", { class: "muted" }, " — ", x.of))))
+      : el("p", { class: "muted" }, t("sumNone"));
 
     body.append(section(t("sumTopics"), simpleList(r.topics)));
     body.append(section(t("sumAfterHints"), simpleList(r.afterHints)));
-    body.append(section(t("sumTakeaways"), r.takeaways.length
-      ? el("ul", { class: "plain takeaways" }, ...r.takeaways.map((x) =>
-        el("li", null, el("q", null, x.text), el("span", { class: "muted" }, " — ", x.of))))
-      : el("p", { class: "muted" }, t("sumNone"))));
+    body.append(section(t("sumTakeaways"), quoteList(r.takeaways)));
+    body.append(section(t("sumUnclear"), quoteList(r.unclear)));
 
     const ol = el("ol", { class: "task-list" });
-    r.list.forEach((x) => ol.append(el("li", { class: "st-" + x.st },
-      el("div", { class: "tl-meta" }, x.meta, el("span", { class: "badge" }, x.status)),
-      el("div", { class: "tl-task", lang: x.lang }, x.task),
-      x.answers.length ? el("div", { class: "tl-answers" }, `${t("sumAnswersOf")}: `,
-        el("span", { lang: x.lang }, x.answers.join(" → "))) : null,
-      x.takeaway ? el("div", { class: "tl-take" }, `${t("takeawayLabel")}: `, el("q", null, x.takeaway)) : null)));
+    r.list.forEach((x) => {
+      const rows = el("dl", { class: "tl-rows" });
+      detailRows(x).forEach(([k, v, kind]) => rows.append(el("div", { class: "tl-row" + (kind ? " is-" + kind : "") },
+        el("dt", null, kind === "guess" ? "" : k), el("dd", { lang: kind && kind !== "guess" ? x.lang : null }, v))));
+      ol.append(el("li", { class: "st-" + x.st },
+        el("div", { class: "tl-meta" }, x.meta, el("span", { class: "badge" }, x.status)),
+        el("div", { class: "tl-task", lang: x.lang }, x.task),
+        rows));
+    });
     body.append(section(t("sumTaskList"), ol));
     body.append(el("p", { class: "legend" }, t("sumLegend")));
   }
@@ -243,19 +340,18 @@
     const lines = [t("reportHead"), ""];
     r.facts.forEach(([k, v]) => lines.push(`${k}: ${v}`));
     r.statuses.forEach(([label, n]) => lines.push(`  · ${label}: ${n}`));
-    lines.push("", `${t("sumTopics")}:`);
-    (r.topics.length ? r.topics : [t("sumNone")]).forEach((s) => lines.push(`  · ${s}`));
-    lines.push("", `${t("sumAfterHints")}:`);
-    (r.afterHints.length ? r.afterHints : [t("sumNone")]).forEach((s) => lines.push(`  · ${s}`));
-    lines.push("", `${t("sumTakeaways")}:`);
-    if (r.takeaways.length) r.takeaways.forEach((x) => lines.push(`  · «${x.text}» — ${x.of}`));
-    else lines.push(`  · ${t("sumNone")}`);
+    const block = (title, items) => {
+      lines.push("", `${title}:`);
+      (items.length ? items : [t("sumNone")]).forEach((s) => lines.push(`  · ${s}`));
+    };
+    block(t("sumTopics"), r.topics);
+    block(t("sumAfterHints"), r.afterHints);
+    block(t("sumTakeaways"), r.takeaways.map((x) => `«${x.text}» — ${x.of}`));
+    block(t("sumUnclear"), r.unclear.map((x) => `«${x.text}» — ${x.of}`));
     lines.push("", `${t("sumTaskList")}:`);
     r.list.forEach((x) => {
-      lines.push(`${x.n}. ${x.task}`, `   ${x.meta}`);
-      if (x.answers.length) lines.push(`   ${t("sumAnswersOf")}: ${x.answers.join(" → ")}`);
-      lines.push(`   → ${x.status}`);
-      if (x.takeaway) lines.push(`   ${t("takeawayLabel")}: «${x.takeaway}»`);
+      lines.push(`${x.n}. ${x.task}`, `   ${x.meta}`, `   → ${x.status}`);
+      detailRows(x).forEach(([k, v, kind]) => lines.push(kind === "guess" ? `   ! ${v}` : `   ${k}: ${oneLine(v)}`));
     });
     lines.push("", t("sumLegend"));
     return lines.join("\n");
@@ -281,26 +377,53 @@
     $("copyStatus").className = "copy-status " + (ok ? "ok" : "fail");
   });
   $("printBtn").addEventListener("click", () => window.print());
+
+  function resetLesson() {
+    if (state.busy) return;
+    lesson = newLesson();
+    saveLesson();
+    clearSheet();
+    renderHistory();
+    if (state.view === "lesson") renderLesson();
+  }
   $("newLessonBtn").addEventListener("click", () => {
     if (!window.confirm(t("newLessonAsk"))) return;
-    lesson = { started: null, tasks: [] };
-    saveLesson();
-    state.session = null;
-    renderEmpty();
-    renderHistory();
-    renderLesson();
+    resetLesson();
   });
 
-  function setView(v) {
+  /* Итог — отдельный экран в истории браузера: «назад» возвращает к задаче на то же место. */
+  function showView(v) {
+    if (v === state.view) { renderViewChrome(); if (v === "lesson") renderLesson(); return; }
+    if (v === "lesson") state.scroll = { y: window.scrollY, page: $("page").scrollTop, side: document.querySelector(".side").scrollTop };
     state.view = v;
+    renderViewChrome();
+    if (v === "lesson") { renderLesson(); window.scrollTo(0, 0); $("lessonView").scrollTop = 0; return; }
+    const sc = state.scroll;
+    if (sc) requestAnimationFrame(() => {
+      $("page").scrollTop = sc.page;
+      document.querySelector(".side").scrollTop = sc.side;
+      window.scrollTo(0, sc.y);
+    });
+  }
+  function renderViewChrome() {
+    const v = state.view;
     $("workView").hidden = v !== "work";
     $("lessonView").hidden = v !== "lesson";
     $("lessonBtn").setAttribute("aria-pressed", String(v === "lesson"));
     $("lessonBtnText").textContent = v === "lesson" ? "← " + t("backToTask") : t("lessonBtn");
-    if (v === "lesson") { renderLesson(); window.scrollTo(0, 0); $("lessonView").scrollTop = 0; }
   }
-  $("lessonBtn").addEventListener("click", () => setView(state.view === "lesson" ? "work" : "lesson"));
-  $("historyOpen").addEventListener("click", () => setView("lesson"));
+  function openLesson() {
+    if (state.view === "lesson") return;
+    history.pushState({ view: "lesson" }, "", "#summary");
+    showView("lesson");
+  }
+  function closeLesson() {
+    if (history.state && history.state.view === "lesson") history.back();
+    else { history.replaceState({ view: "work" }, "", location.pathname + location.search); showView("work"); }
+  }
+  window.addEventListener("popstate", (e) => showView(e.state && e.state.view === "lesson" ? "lesson" : "work"));
+  $("lessonBtn").addEventListener("click", () => (state.view === "lesson" ? closeLesson() : openLesson()));
+  $("historyOpen").addEventListener("click", openLesson);
 
   /* ------------------------------------------------------------ язык интерфейса */
 
@@ -313,18 +436,21 @@
     document.querySelectorAll(".lang-switch button").forEach((b) =>
       b.setAttribute("aria-pressed", String(b.dataset.lang === state.ui)));
     $("obGoal").placeholder = t("obGoalPh");
+    $("studentAnswer").placeholder = t("answerPh");
     $("obSubmit").textContent = state.profile ? t("obUpdate") : t("obSave");
     $("profileChip").title = t("profileHint");
     $("profileChip").setAttribute("aria-label", t("profileHint"));
     for (const opt of $("cSubject").options) opt.textContent = t("subjects")[opt.value];
+    if ($("obNameErr").textContent) $("obNameErr").textContent = t("errName");
     renderSamples();
     renderProfile();
     renderBackend();
     renderMetrics();
     renderHistory();
-    setView(state.view);
-    if (!state.session) renderEmpty();
-    if (state.busy) $("runBtn").textContent = t("running");
+    renderViewChrome();
+    if (state.view === "lesson") renderLesson();
+    if (!sheet) renderEmpty();
+    syncForm();
   }
 
   /* ------------------------------------------------------------ профиль */
@@ -341,11 +467,18 @@
     chip.append(el("span", { class: "chip-tone" }, toneName));
   }
 
+  function setNameError(on) {
+    $("obNameErr").textContent = on ? t("errName") : "";
+    if (on) $("obName").setAttribute("aria-invalid", "true");
+    else $("obName").removeAttribute("aria-invalid");
+  }
+
   function openOnboarding() {
     const p = state.profile || {};
     $("obName").value = p.name || "";
     $("obGroup").value = p.group || "";
     $("obGoal").value = p.goal || "";
+    setNameError(false);
     const tone = p.tone || "dos";
     document.querySelectorAll('input[name="tone"]').forEach((r) => { r.checked = r.value === tone; });
     $("obSubmit").textContent = state.profile ? t("obUpdate") : t("obSave");
@@ -356,13 +489,24 @@
 
   $("obForm").addEventListener("submit", (e) => {
     const name = $("obName").value.trim();
-    if (!name) { e.preventDefault(); $("obName").focus(); return; }
+    if (!name) { e.preventDefault(); setNameError(true); $("obName").focus(); return; }
+    const before = state.profile;
     const tone = (document.querySelector('input[name="tone"]:checked') || {}).value || "dos";
     state.profile = { name, group: $("obGroup").value.trim(), goal: $("obGoal").value.trim(), tone };
     store.set("tutor.profile", state.profile);
     renderProfile();
     if (!$("onboarding").showModal) $("onboarding").removeAttribute("open");
+    // другой ученик за тем же компьютером: его записи не должны смешиваться с чужими
+    if (before && before.name.trim().toLowerCase() !== name.toLowerCase() && lesson.tasks.length) {
+      setTimeout(() => {
+        if (!window.confirm(t("profileNewLesson"))) return;
+        const s = sheet && sheet.x;
+        if (isOpen(s)) finish(s, "interrupted");
+        resetLesson();
+      }, 0);
+    }
   });
+  $("obName").addEventListener("input", () => { if ($("obName").value.trim()) setNameError(false); });
   $("onboarding").addEventListener("cancel", (e) => { if (!state.profile) e.preventDefault(); });
   $("profileChip").addEventListener("click", openOnboarding);
 
@@ -396,8 +540,13 @@
     const s = (ms / 1000).toFixed(ms < 10000 ? 2 : 1);
     return s.replace(".", ",") + " " + t("sec");
   }
+  /* 3,1 с; меньше секунды — с сотыми (0,04 с), чтобы не писать «0,0 с». */
+  const fmtSec1 = (ms, lang) => (ms / 1000).toFixed(ms > 0 && ms < 1000 ? 2 : 1).replace(".", ",") + " " + UI[lang].sec;
 
+  /* Технический блок (эндпоинты, бэкенд) — только с ?debug=1. */
   function renderMetrics() {
+    $("metrics").hidden = !DEBUG;
+    if (!DEBUG) return;
     const list = $("metricsList");
     list.replaceChildren();
     $("metricsEmpty").hidden = state.timings.length > 0;
@@ -435,39 +584,68 @@
       sel.append(group);
     }
     // пока ученик сам ничего не выбрал, первой показываем задачу на языке интерфейса
-    let fill = false;
-    if (!state.picked && !state.session && state.samples.length) {
-      const first = state.samples.find((s) => s.language === state.ui) || state.samples[0];
-      if (first.id !== keep) { keep = first.id; fill = true; }
+    if (!state.picked && !sheet && state.samples.length) {
+      keep = (state.samples.find((s) => s.language === state.ui) || state.samples[0]).id;
     }
     if (keep) sel.value = keep;
-    showSample(fill && state.source === "sample");
+    showSample();
   }
 
   function currentSample() {
     return state.samples.find((s) => s.id === $("sampleSelect").value) || null;
   }
 
-  function showSample(fillAnswer) {
+  /* Кнопку «пример ошибки» показываем, только если ответ из набора действительно неверный. */
+  function showSample() {
     const s = currentSample();
     $("sampleTask").textContent = s ? s.task : "";
     $("sampleTask").lang = s ? s.language : "";
-    if (s && fillAnswer) $("studentAnswer").value = s.student_answer;
+    const btn = $("exampleBtn");
+    btn.hidden = !(s && state.exampleWrong[s.id] === true);
+    if (s && state.exampleWrong[s.id] === undefined) {
+      state.exampleWrong[s.id] = null;
+      api("/demo/check", { sample_id: s.id, student_answer: s.student_answer })
+        .then((r) => { state.exampleWrong[s.id] = !r.correct; if (currentSample() === s) showSample(); })
+        .catch(() => { state.exampleWrong[s.id] = undefined; });
+    }
+    syncForm();
   }
 
-  $("sampleSelect").addEventListener("change", () => { state.picked = true; showSample(true); });
+  $("sampleSelect").addEventListener("change", () => {
+    state.picked = true;
+    if (sheet && !isOpen(sheet.x)) clearSheet(); // прошлый разбор относится к другой задаче
+    $("studentAnswer").value = "";
+    state.exampleFilled = null;
+    showSample();
+  });
+  $("exampleBtn").addEventListener("click", () => {
+    const s = currentSample();
+    if (!s) return;
+    $("studentAnswer").value = s.student_answer;
+    state.exampleFilled = s.student_answer;
+    $("formError").textContent = "";
+    $("runBtn").focus();
+  });
+  $("studentAnswer").addEventListener("input", () => {
+    if ($("studentAnswer").value.trim() !== state.exampleFilled) state.exampleFilled = null;
+    $("formError").textContent = "";
+  });
 
   function setSource(src) {
+    if (sheet && isOpen(sheet.x)) return;
+    if (src !== state.source && sheet) clearSheet();
     state.source = src;
     $("sampleBox").hidden = src !== "sample";
     $("customBox").hidden = src !== "custom";
-    $("srcSample").setAttribute("aria-selected", String(src === "sample"));
-    $("srcCustom").setAttribute("aria-selected", String(src === "custom"));
-    if (src === "sample") showSample(true);
-    else {
-      $("studentAnswer").value = "";
-      if (!$("cTask").value.trim()) $("cLang").value = state.ui;
-    }
+    [["srcSample", "sample"], ["srcCustom", "custom"]].forEach(([id, v]) => {
+      $(id).setAttribute("aria-selected", String(src === v));
+      $(id).tabIndex = src === v ? 0 : -1;
+    });
+    $("studentAnswer").value = "";
+    state.exampleFilled = null;
+    if (src === "sample") showSample();
+    else if (!$("cTask").value.trim()) $("cLang").value = state.ui;
+    syncForm();
   }
   $("srcSample").addEventListener("click", () => setSource("sample"));
   $("srcCustom").addEventListener("click", () => setSource("custom"));
@@ -475,14 +653,51 @@
   function setMode(mode) {
     state.mode = mode;
     store.set("tutor.mode", mode);
-    document.querySelectorAll(".mode-switch button").forEach((b) =>
-      b.setAttribute("aria-checked", String(b.dataset.mode === mode)));
+    document.querySelectorAll(".mode-switch button").forEach((b) => {
+      b.setAttribute("aria-checked", String(b.dataset.mode === mode));
+      b.tabIndex = b.dataset.mode === mode ? 0 : -1;
+    });
   }
   document.querySelectorAll(".mode-switch button").forEach((b) =>
     b.addEventListener("click", () => setMode(b.dataset.mode)));
 
+  /* Стрелки ←/→ (и ↑/↓) внутри групп вкладок и режимов. */
+  function arrowNav(container, selector, activate) {
+    container.addEventListener("keydown", (e) => {
+      const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+      if (!d) return;
+      const items = [...container.querySelectorAll(selector)].filter((b) => !b.disabled);
+      const i = items.indexOf(document.activeElement);
+      if (i < 0 || !items.length) return;
+      e.preventDefault();
+      const next = items[(i + d + items.length) % items.length];
+      next.focus();
+      activate(next);
+    });
+  }
+  arrowNav(document.querySelector(".source-switch"), "[role=tab]", (b) => setSource(b.dataset.src));
+  arrowNav(document.querySelector(".mode-switch"), "[role=radio]", (b) => setMode(b.dataset.mode));
+
+  /* Пока задача не закончена, верхняя форма закрыта: нельзя подменить задачу или вписать
+     ответ «с первой попытки». Кнопка становится «Новая задача» (текущая — «прервана»). */
+  function syncForm() {
+    const active = !!(sheet && isOpen(sheet.x));
+    const customShown = !!(sheet && !sheet.x.sampleId);
+    ["sampleSelect", "studentAnswer", "exampleBtn", "srcSample", "srcCustom", "cSubject", "cLang", "cTask", "cCorrect"]
+      .forEach((id) => { $(id).disabled = active || state.busy; });
+    $("cCorrect").hidden = customShown;
+    $("cCorrectMask").hidden = !customShown;
+    const btn = $("runBtn");
+    btn.disabled = state.busy;
+    btn.classList.toggle("is-busy", state.busy);
+    btn.classList.toggle("primary", !active || state.busy);
+    btn.classList.toggle("ghost", active && !state.busy);
+    btn.classList.toggle("run-new", active && !state.busy);
+    btn.textContent = state.busy ? t("running") : active ? t("newTask") : t("run");
+  }
+
   /* Запрос текущей задачи. Для примера из списка верного ответа в браузере нет:
-     разбор идёт через /demo/tutor по id, своя задача — напрямую через POST /tutor. */
+     разбор идёт через /demo/tutor по id, задача учителя — напрямую через POST /tutor. */
   function buildRequest() {
     const student = $("studentAnswer").value.trim();
     if (state.source === "sample") {
@@ -495,6 +710,7 @@
     if (!task || !correct || !student) return null;
     return { subject: $("cSubject").value, topic: "", language: $("cLang").value, task, correct, student };
   }
+  const reqOf = (x) => ({ sampleId: x.sampleId, subject: x.subject, language: x.language, topic: x.topic, task: x.task, correct: x.correct });
 
   function askTutor(req, student) {
     if (req.sampleId) return api("/demo/tutor", { sample_id: req.sampleId, student_answer: student }, "tutor");
@@ -510,9 +726,10 @@
     return api("/demo/check", body, "check");
   }
 
-  /* ------------------------------------------------------------ диалог */
+  /* ------------------------------------------------------------ лист с диалогом */
 
   const dialog = $("dialog");
+  let sheet = null; // что сейчас на листе: {x, own, answers, turn, revealed, replied, list, error}
 
   function renderEmpty() {
     dialog.replaceChildren(el("div", { class: "empty" },
@@ -520,31 +737,44 @@
       el("p", null, t("emptyPage"))));
   }
 
-  function phrases(req) { return TONE[req.language][toneOf()]; }
+  const ph = (lang) => TONE[lang][toneOf()];
 
   function makeEntry(mark, kind, ...children) {
     return el("div", { class: "entry " + (kind || "") },
       el("span", { class: "mark", "aria-hidden": "true" }, mark || ""),
       el("div", { class: "body" }, ...children));
   }
-  function entry(mark, kind, ...children) {
+  /* Запись диалога (до полей ввода внизу листа). */
+  function add(mark, kind, ...children) {
     const node = makeEntry(mark, kind, ...children);
+    const firstTail = dialog.querySelector(".tail");
+    dialog.insertBefore(node, firstTail);
+    if (sheet && !sheet.added) sheet.added = node;
+    return node;
+  }
+  /* Поле ввода внизу листа; пересобирается из состояния задачи. */
+  function tail(mark, kind, ...children) {
+    const node = makeEntry(mark, "tail " + (kind || ""), ...children);
     dialog.append(node);
     return node;
   }
+  const clearTail = () => dialog.querySelectorAll(".tail").forEach((n) => n.remove());
 
   function say(text, cls, lang) { return text ? el("p", { class: cls || "say", lang: lang || null }, text) : null; }
 
   const smooth = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
-  const isPhone = () => window.matchMedia("(max-width: 800px)").matches;
+  /* Мобильная раскладка (узкий или низкий экран): прокручивается страница, а не лист. */
+  const isPhone = () => window.matchMedia("(max-width: 800px), (max-height: 599.98px)").matches
+    || getComputedStyle(document.body).overflowY !== "hidden";
 
   function scrollTo(node, block) {
     node.scrollIntoView({ behavior: smooth(), block: block || "nearest" });
   }
 
-  /* Показать ответ репетитора: прокрутить так, чтобы был виден конец (поле нового ответа),
-     но начало ответа (first) не уезжало за верхний край. Если всё помещается — не двигать. */
+  /* Показать новое: прокрутить так, чтобы был виден конец (поле ввода),
+     но начало (first) не уезжало за верхний край. Если всё помещается — не двигать. */
   function showSpan(first, last) {
+    if (!first || !last) return;
     const box = isPhone() ? null : $("page");
     const top = box ? box.getBoundingClientRect().top : 0;
     const height = box ? box.clientHeight : window.innerHeight;
@@ -554,251 +784,464 @@
     if (delta > 0) (box || window).scrollBy({ top: delta, behavior: smooth() });
   }
 
-  function studentLine(req, answer, attempt) {
-    entry("", "student",
-      el("span", { class: "label" }, attempt > 1 ? t("attempt")(attempt) : t("studentSaid")),
-      el("span", { class: "answer", lang: req.language }, answer));
+  function openSheet(x) {
+    sheet = { x, own: 0, answers: 0, turn: null, revealed: 0, replied: false, list: null, error: false, added: null };
+    dialog.replaceChildren();
+    greet(x);
+    x.log.forEach(renderEvent);
+    renderTail();
+    syncForm();
   }
 
+  function clearSheet() {
+    sheet = null;
+    lesson.shown = null;
+    saveLesson();
+    if (state.source === "custom") $("cCorrect").value = "";
+    renderEmpty();
+    syncForm();
+  }
+
+  function greet(x) {
+    const lang = x.language, p = ph(lang);
+    const meta = x.topic ? `${UI[lang].subjects[x.subject]} · ${topicLabel(x, lang)}` : UI[lang].subjects[x.subject];
+    add("", "greet",
+      say(named(p.greet), "say", lang),
+      lesson.tasks.indexOf(x) === 0 && state.profile && state.profile.goal && p.goal ? say(p.goal(state.profile.goal), "aside", lang) : null,
+      el("div", { class: "task" },
+        el("span", { class: "task-meta" }, meta),
+        el("p", { class: "task-body", lang }, x.task)));
+  }
+
+  /* Новое событие: в журнал, на лист, и пересобрать поля ввода. */
+  function addEvent(ev) {
+    const x = sheet.x;
+    ev.at = ev.at || Date.now();
+    x.log.push(ev);
+    saveLesson();
+    renderHistory();
+    clearTail();
+    sheet.added = null;
+    renderEvent(ev);
+    renderTail();
+    showSpan(sheet.added || dialog.lastElementChild, dialog.lastElementChild);
+  }
+
+  function renderEvent(ev) {
+    const x = sheet.x, lang = x.language, L = UI[lang], p = ph(lang);
+    if (ev.k !== "hint") {
+      sheet.list = null;
+      dialog.querySelectorAll("li.fresh").forEach((li) => li.classList.remove("fresh"));
+    }
+    switch (ev.k) {
+      case "ans": {
+        sheet.answers += 1;
+        if (!ev.example) sheet.own += 1;
+        if (ev.thought) add("", "student thought-entry",
+          el("span", { class: "label" }, L.howThought), el("span", { class: "answer thought-text", lang }, ev.thought));
+        const label = ev.example ? L.exampleTag : sheet.own > 1 ? L.attempt(sheet.own) : L.studentSaid;
+        sheet.ansNode = el("span", { class: "answer", lang }, ev.text);
+        add("", "student" + (ev.example ? " is-example" : ""), el("span", { class: "label" }, label), sheet.ansNode);
+        break;
+      }
+      case "res": renderTurn(ev); break;
+      case "hint": renderHint(); break;
+      case "thought": {
+        add("", "student thought-entry", el("span", { class: "answer thought-text", lang }, ev.text));
+        const more = sheet.turn && sheet.revealed < hintTotal(sheet.turn);
+        add("", "note", say(more ? p.thoughtAck : p.thoughtAckEnd, "say", lang));
+        break;
+      }
+      case "reply":
+        sheet.replied = true;
+        add("", "student reply-saved", el("span", { class: "label" }, L.replyLabel),
+          el("span", { class: "answer thought-text", lang }, ev.text), el("span", { class: "saved-note" }, L.saved));
+        break;
+      case "skip":
+        add("→", "note skipped", say(L.skipped, "say", lang));
+        break;
+      case "takeaway":
+        add("✎", "student takeaway-saved", el("span", { class: "label" }, L.takeawayTitle),
+          el("span", { class: "answer", lang }, ev.text), el("span", { class: "saved-note" }, L.saved));
+        break;
+      case "unclear":
+        add("?", "student takeaway-saved", el("span", { class: "label" }, L.unclearTitle),
+          el("span", { class: "answer", lang }, ev.text), el("span", { class: "saved-note" }, L.saved));
+        break;
+      default: break;
+    }
+  }
+
+  /* Ответ репетитора на один ответ ученика. Штамп на полях — реально измеренное время. */
+  function renderTurn(r) {
+    const x = sheet.x, lang = x.language, L = UI[lang], p = ph(lang);
+    sheet.turn = r;
+    sheet.revealed = 0;
+    sheet.replied = false;
+    let stamp = r.ms != null ? el("span", { class: "stamp", lang }, `✓ ${fmtSec1(r.ms, lang)} · ${L.offline}`) : null;
+    if (!r.correct && sheet.ansNode) sheet.ansNode.classList.add("ans-wrong");
+    const takeStamp = () => { const s = stamp; stamp = null; return s; };
+    if (r.correct) {
+      if (sheet.answers === 1) {
+        add("✓", "success", takeStamp(), say(named(p.already), "say", lang));
+        if (r.data) explainBlock(r, true, null);
+      } else {
+        add("✓", "success", takeStamp(), say(named(p.success), "say", lang),
+          el("p", { class: "answer", lang }, pendingText(x, r)));
+      }
+      return;
+    }
+    if (!r.data) { add("!", "error", takeStamp(), say(L.errEmpty, "say", lang)); return; }
+    if (sheet.answers > 1) add("", "note", takeStamp(), say(p.notYet, "say", lang));
+    if (r.mode === "socrates") add("?", "soc", takeStamp(), el("p", { class: "say soc-q", lang }, p.socOpen));
+    else explainBlock(r, false, takeStamp());
+  }
+  function pendingText(x, r) {
+    const i = x.log.indexOf(r);
+    for (let j = i - 1; j >= 0; j--) if (x.log[j].k === "ans") return x.log[j].text;
+    return "";
+  }
+
+  function explainBlock(r, correct, stamp) {
+    const lang = sheet.x.language, p = ph(lang);
+    add(correct ? "" : "!", "diag", stamp,
+      correct ? null : el("p", { class: "lead", lang }, p.diagIntro),
+      el("p", { class: "model", lang }, r.data.diagnosis));
+    const steps = r.data.hint_steps || [];
+    if (steps.length) {
+      const list = el("ol", { class: "steps", lang });
+      steps.forEach((h) => list.append(el("li", null, h)));
+      add("", "path", correct ? null : el("p", { class: "lead", lang }, p.stepsIntro), list);
+    }
+    sheet.revealed = hintTotal(r);
+    checkEntry(r);
+  }
+
+  function checkEntry(r) {
+    const lang = sheet.x.language;
+    if (!r.data || !r.data.check_question) return;
+    add("?", "check",
+      el("p", { class: "lead", lang }, ph(lang).checkIntro),
+      el("p", { class: "model", lang }, r.data.check_question));
+  }
+
+  /* «Сократ»: подсказка 1 — разбор ошибки, дальше — шаги; в конце — проверочный вопрос. */
+  function renderHint() {
+    const r = sheet.turn;
+    if (!r || !r.data) return;
+    const lang = sheet.x.language, p = ph(lang);
+    const steps = r.data.hint_steps || [];
+    const total = hintTotal(r);
+    if (sheet.revealed >= total) return;
+    sheet.revealed += 1;
+    const i = sheet.revealed;
+    if (!sheet.list) {
+      sheet.list = el("ol", { class: "steps reveal", lang });
+      add("", "path", sheet.list);
+    }
+    sheet.list.querySelectorAll("li.fresh").forEach((li) => li.classList.remove("fresh"));
+    const lead = i === 1 ? p.diagIntro : TONE[lang].step(i - 1, steps.length, toneOf());
+    sheet.list.append(el("li", { class: "fresh" }, el("span", { class: "step-lead" }, lead), " ", i === 1 ? r.data.diagnosis : steps[i - 2]));
+    if (i === total) { checkEntry(r); sheet.list = null; }
+  }
+
+  /* Поля ввода внизу листа — из состояния задачи. */
+  function renderTail() {
+    if (state.busy) return; // внизу листа сейчас «Думаю…»
+    clearTail();
+    if (!sheet) return;
+    const x = sheet.x;
+    if (pending(x)) { if (sheet.error && isOpen(x)) errorBox(); return; }
+    const r = lastTurn(x);
+    if (isSolved(x)) {
+      if (r && r.data && r.data.check_question && !sheet.replied && sheet.answers === 1) replyBox();
+      if (!x.takeaway) takeawayBox();
+      nextBox();
+      return;
+    }
+    if (x.status === "skipped" || x.status === "unsolved") {
+      if (!x.unclear) unclearBox();
+      nextBox();
+      return;
+    }
+    if (!isOpen(x) || !r) return;
+    if (!r.data) { retryBox(); return; }
+    const total = hintTotal(r);
+    const complete = r.mode !== "socrates" || sheet.revealed >= total;
+    if (!complete) socControls(total);
+    if (complete && r.data.check_question && !sheet.replied) replyBox();
+    // поле нового ответа — после первой подсказки; со 2-го ответа — сразу
+    if (complete || sheet.revealed >= 1 || sheet.answers >= 2) retryBox();
+  }
+
+  function fieldError(id) { return el("p", { class: "field-error", role: "alert", id }); }
+  let uid = 0;
+  const nextId = (p) => `${p}-${++uid}`;
+
+  function socControls(total) {
+    const x = sheet.x, lang = x.language, L = UI[lang], p = ph(lang);
+    const nextBtn = el("button", { type: "button", class: "next", lang }, sheet.revealed ? p.next : p.hintBtn);
+    const thought = el("input", { type: "text", placeholder: L.thoughtPh, "aria-label": L.thoughtPh, maxlength: "200", lang });
+    const sendBtn = el("button", { type: "submit", class: "ghost" }, L.send);
+    const form = el("form", { class: "thought" }, thought, sendBtn);
+    const counter = el("span", { class: "soc-count", "aria-live": "polite" }, `${sheet.revealed} / ${total}`);
+    tail("", "controls", el("div", { class: "soc-controls" }, nextBtn, counter, form));
+    nextBtn.addEventListener("click", () => {
+      if (state.busy) return;
+      addEvent({ k: "hint" });
+      const b = dialog.querySelector(".tail .next");
+      (b || dialog.querySelector(".tail input") || document.body).focus({ preventScroll: true });
+    });
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const v = oneLine(thought.value);
+      if (!v) { thought.focus(); return; }
+      addEvent({ k: "thought", text: v });
+    });
+  }
+
+  function retryBox() {
+    const x = sheet.x, lang = x.language, L = UI[lang], p = ph(lang);
+    const needThought = wrongOwn(x) >= 2; // со 2-го неверного ответа — сначала мысль
+    const errId = nextId("retry-err");
+    const thought = needThought ? el("textarea", { rows: "2", maxlength: "200", lang, placeholder: L.thoughtNeedPh,
+      "aria-label": L.thoughtNeed, class: "need-thought", "aria-describedby": errId }) : null;
+    const input = el("input", { type: "text", autocomplete: "off", maxlength: "60", "aria-label": L.newAnswer,
+      placeholder: L.newAnswer, lang, "aria-describedby": errId });
+    const btn = el("button", { type: "submit", class: "primary small" }, L.checkBtn);
+    const form = el("form", { class: "retry", novalidate: true }, input, btn);
+    const err = fieldError(errId);
+    const skip = el("button", { type: "button", class: "link" }, L.skipBtn);
+    tail("✎", "retry-entry",
+      p.retry ? el("p", { class: "lead", lang }, p.retry) : null,
+      needThought ? el("p", { class: "aside need-thought-lead", lang }, L.thoughtNeed) : null,
+      thought, form, err, skip);
+    const clearErr = (n) => { err.textContent = ""; n.removeAttribute("aria-invalid"); };
+    input.addEventListener("input", () => clearErr(input));
+    if (thought) thought.addEventListener("input", () => clearErr(thought));
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      if (state.busy) return;
+      const v = input.value.trim();
+      const th = thought ? oneLine(thought.value) : "";
+      if (thought && !th) { err.textContent = L.thoughtNeed; thought.setAttribute("aria-invalid", "true"); thought.focus(); return; }
+      if (!v) { err.textContent = L.errFillAnswer; input.setAttribute("aria-invalid", "true"); input.focus(); return; }
+      submitAnswer({ k: "ans", text: v, thought: th || undefined });
+    });
+    skip.addEventListener("click", () => {
+      if (state.busy || !isOpen(x)) return;
+      finish(x, skipStatus(x));
+      addEvent({ k: "skip" });
+      syncForm();
+    });
+  }
+
+  function replyBox() {
+    const lang = sheet.x.language, L = UI[lang];
+    const input = el("input", { type: "text", maxlength: "200", lang, placeholder: L.checkReplyPh, "aria-label": L.checkReplyPh });
+    const btn = el("button", { type: "submit", class: "ghost" }, L.takeawaySave);
+    const form = el("form", { class: "thought reply-form" }, input, btn);
+    tail("", "reply-entry", form);
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const v = oneLine(input.value);
+      if (!v) { input.focus(); return; }
+      addEvent({ k: "reply", text: v });
+    });
+  }
+
+  function noteBox(kind, title, ask, placeholder, save) {
+    const lang = sheet.x.language, L = UI[lang];
+    const area = el("textarea", { rows: "2", maxlength: "240", placeholder, "aria-label": title, lang });
+    const btn = el("button", { type: "submit", class: "primary small" }, L.takeawaySave);
+    const form = el("form", { class: "takeaway" }, area, btn);
+    tail("✎", "takeaway-entry " + kind, el("p", { class: "lead", lang }, title), ask ? say(ask, "aside", lang) : null, form);
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const v = oneLine(area.value);
+      if (!v) { area.focus(); return; }
+      save(v);
+    });
+  }
+  /* «Что я понял» — на языке задачи. */
+  function takeawayBox() {
+    const x = sheet.x, L = UI[x.language];
+    noteBox("", L.takeawayTitle, ph(x.language).takeawayAsk, L.takeawayPh, (v) => {
+      x.takeaway = v;
+      addEvent({ k: "takeaway", text: v });
+    });
+  }
+  /* После пропуска — «Что осталось непонятным?» (необязательно). */
+  function unclearBox() {
+    const x = sheet.x, L = UI[x.language];
+    noteBox("unclear-entry", L.unclearTitle, null, L.unclearPh, (v) => {
+      x.unclear = v;
+      addEvent({ k: "unclear", text: v });
+    });
+  }
+
+  function nextBox() {
+    const L = UI[sheet.x.language];
+    const btn = el("button", { type: "button", class: "primary next-task" }, L.nextTask);
+    tail("", "next-entry", btn);
+    btn.addEventListener("click", goNext);
+  }
+
+  /* Следующая задача: на том же языке, по кругу; лист очищается, курсор — в поле ответа. */
+  function goNext() {
+    const lang = sheet ? sheet.x.language : state.ui;
+    clearSheet();
+    if (state.source === "sample" && state.samples.length) {
+      const list = state.samples;
+      const i = list.findIndex((s) => s.id === $("sampleSelect").value);
+      let next = null;
+      for (let k = 1; k <= list.length && !next; k++) {
+        const s = list[(i + k) % list.length];
+        if (s.language === lang) next = s;
+      }
+      next = next || list[(i + 1) % list.length];
+      $("sampleSelect").value = next.id;
+      state.picked = true;
+      showSample();
+    } else {
+      $("cTask").value = "";
+      $("cCorrect").value = "";
+    }
+    $("studentAnswer").value = "";
+    state.exampleFilled = null;
+    const panel = document.querySelector(".task-panel");
+    panel.scrollIntoView({ behavior: smooth(), block: "start" });
+    (state.source === "sample" ? $("studentAnswer") : $("cTask")).focus({ preventScroll: true });
+  }
+
+  function errorBox() {
+    const lang = sheet.x.language, L = UI[lang];
+    const btn = el("button", { type: "button", class: "ghost" }, L.retryNet);
+    tail("!", "error", say(L.errNet, "say", lang), btn);
+    btn.addEventListener("click", () => runAttempt());
+  }
+
+  /* Ожидание: «Думаю… 3,2 с» с живым счётчиком. */
+  let waitTimer = null;
   function busy(on) {
     state.busy = on;
-    $("runBtn").disabled = on;
-    $("runBtn").textContent = on ? t("running") : t("run");
-    $("runBtn").classList.toggle("is-busy", on);
-    document.querySelectorAll(".retry button, .retry input, .retry-entry .link, .soc-controls button, .soc-controls input")
-      .forEach((n) => { if (on) n.disabled = true; });
-    if (on) {
-      const w = el("div", { class: "entry waiting", id: "waiting" },
-        el("span", { class: "mark", "aria-hidden": "true" }),
-        el("div", { class: "body" }, el("span", { class: "dots", "aria-hidden": "true" }, el("i"), el("i"), el("i")),
-          el("span", { class: "visually-hidden" }, t("running"))));
-      dialog.append(w);
-    } else if ($("waiting")) $("waiting").remove();
+    syncForm();
+    if (waitTimer) { clearInterval(waitTimer); waitTimer = null; }
+    if ($("waiting")) $("waiting").remove();
+    if (!on || !sheet) return;
+    const lang = sheet.x.language, L = UI[lang];
+    const t0 = performance.now();
+    const sec = el("span", { class: "think-sec" }, fmtSec1(0, lang));
+    dialog.append(el("div", { class: "entry waiting tail", id: "waiting", role: "status" },
+      el("span", { class: "mark", "aria-hidden": "true" }),
+      el("div", { class: "body" },
+        el("span", { class: "dots", "aria-hidden": "true" }, el("i"), el("i"), el("i")),
+        el("span", { class: "think", lang }, L.thinking, " ", sec))));
+    waitTimer = setInterval(() => { sec.textContent = fmtSec1(performance.now() - t0, lang); }, 100);
   }
 
-  function errorEntry(msg) {
-    const node = entry("!", "error", say(msg));
-    scrollTo(node);
+  function submitAnswer(ev) {
+    addEvent(ev);
+    return runAttempt();
   }
 
-  $("runBtn").addEventListener("click", async () => {
+  async function runAttempt() {
+    if (!sheet || state.busy) return;
+    const s = sheet, x = s.x;
+    const ans = pending(x);
+    if (!ans) return;
+    s.error = false;
+    clearTail();
+    busy(true);
+    showSpan($("waiting"), $("waiting"));
+    const t0 = performance.now();
+    const req = reqOf(x);
+    try {
+      const [answer, check] = await Promise.all([askTutor(req, ans.text), checkAnswer(req, ans.text)]);
+      const ms = Math.round(performance.now() - t0);
+      busy(false);
+      if (sheet !== s) return;
+      const ok = !!check.correct;
+      const data = answer && answer.diagnosis
+        ? { diagnosis: answer.diagnosis, hint_steps: answer.hint_steps || [], check_question: answer.check_question || "" } : null;
+      if (ok) {
+        const all = answersOf(x);
+        finish(x, all.length === 1 && !all[0].example ? "solvedFirst" : "solvedAfter");
+      }
+      addEvent({ k: "res", correct: ok, mode: state.mode, ms, data });
+      syncForm();
+      const b = dialog.querySelector(".tail .next") || dialog.querySelector(".tail.retry-entry input")
+        || dialog.querySelector(".tail textarea") || dialog.querySelector(".tail .next-task");
+      if (b) b.focus({ preventScroll: true });
+    } catch (e) {
+      busy(false);
+      if (sheet !== s) return;
+      s.error = true;
+      renderTail();
+      showSpan(dialog.lastElementChild, dialog.lastElementChild);
+    }
+  }
+
+  $("runBtn").addEventListener("click", () => {
     $("formError").textContent = "";
     if (state.busy) return;
+    if (sheet && isOpen(sheet.x)) {
+      if (!window.confirm(t("interruptAsk"))) return;
+      finish(sheet.x, "interrupted");
+      clearSheet();
+      $("studentAnswer").value = "";
+      state.exampleFilled = null;
+      (state.source === "sample" ? $("studentAnswer") : $("cTask")).focus();
+      return;
+    }
     const req = buildRequest();
     if (!req) {
       $("formError").textContent = state.source === "sample" ? t("errFillAnswer") : t("errFill");
+      $("formError").scrollIntoView({ block: "nearest" });
+      (state.source === "sample" ? $("studentAnswer") : $("cTask")).focus();
       return;
     }
-    const idx = startTask(req);
-    state.session = { req, attempt: 1, done: false, idx };
-    dialog.replaceChildren();
+    const example = state.source === "sample" && state.exampleFilled !== null && req.student === state.exampleFilled;
+    const x = startTask(req);
+    openSheet(x);
     $("page").scrollTop = 0;
-    const ph = phrases(req);
-    const meta = req.topic
-      ? `${UI[req.language].subjects[req.subject]} · ${req.language === "kk" ? (TOPIC_KK[req.topic] || req.topic) : req.topic}`
-      : UI[req.language].subjects[req.subject];
-    entry("", "greet",
-      say(named(ph.greet), "say", req.language),
-      idx === 0 && state.profile && state.profile.goal && ph.goal ? say(ph.goal(state.profile.goal), "aside", req.language) : null,
-      el("div", { class: "task" },
-        el("span", { class: "task-meta" }, meta),
-        el("p", { class: "task-body", lang: req.language }, req.task)));
-    studentLine(req, req.student, 1);
     if (isPhone()) scrollTo($("page"), "start");
-    await runAttempt(req, req.student, true);
+    submitAnswer(example ? { k: "ans", text: req.student, example: true } : { k: "ans", text: req.student });
   });
-
-  async function runAttempt(req, student, first) {
-    const sess = state.session;
-    busy(true);
-    const ph = phrases(req);
-    try {
-      const [answer, check] = await Promise.all([askTutor(req, student), checkAnswer(req, student)]);
-      busy(false);
-      if (state.session !== sess) return;
-      recordAttempt(sess.idx, student, !!check.correct);
-      if (check.correct) {
-        let top;
-        if (first) {
-          top = entry("✓", "success", say(named(ph.already), "say", req.language));
-          if (answer && answer.diagnosis) explain(req, answer, true);
-        } else {
-          top = success(req, student);
-        }
-        sess.done = true;
-        showSpan(top, takeawayBox(req));
-        return;
-      }
-      if (!answer || !answer.diagnosis) { errorEntry(t("errEmpty")); retryBox(req); return; }
-      if (!first) entry("", "note", say(ph.notYet, "say", req.language));
-      if (state.mode === "socrates") socrates(req, answer);
-      else explain(req, answer, false);
-    } catch (e) {
-      busy(false);
-      errorEntry(t("errNet"));
-      if (!first) retryBox(req);
-    } finally {
-      if (state.busy) busy(false);
-    }
-  }
-
-  function explain(req, a, correct) {
-    const ph = phrases(req);
-    const lang = req.language;
-    const first = entry(correct ? "" : "!", "diag",
-      correct ? null : el("p", { class: "lead", lang }, ph.diagIntro),
-      el("p", { class: "model", lang }, a.diagnosis));
-    if (a.hint_steps && a.hint_steps.length) {
-      const list = el("ol", { class: "steps", lang });
-      a.hint_steps.forEach((h) => list.append(el("li", null, h)));
-      entry("", "path", el("p", { class: "lead", lang }, ph.stepsIntro), list);
-    }
-    const end = checkQuestion(req, a);
-    showSpan(first, correct ? end : retryBox(req));
-  }
-
-  function checkQuestion(req, a) {
-    const ph = phrases(req);
-    if (!a.check_question) return dialog.lastElementChild;
-    return entry("?", "check",
-      el("p", { class: "lead", lang: req.language }, ph.checkIntro),
-      el("p", { class: "model", lang: req.language }, a.check_question));
-  }
-
-  function socrates(req, a) {
-    const ph = phrases(req);
-    const lang = req.language;
-    const opener = entry("?", "diag",
-      el("p", { class: "lead", lang }, ph.socOpen),
-      el("p", { class: "model", lang }, a.diagnosis),
-      say(ph.socAsk, "aside", lang));
-    const steps = (a.hint_steps || []).slice();
-    let shown = 0;
-    const list = el("ol", { class: "steps reveal", lang });
-    let pathEntry = null;
-
-    const controls = el("div", { class: "soc-controls" });
-    const nextBtn = el("button", { type: "button", class: "next", lang }, ph.next);
-    const thought = el("input", { type: "text", placeholder: t("thoughtPh"), "aria-label": t("thoughtPh"), maxlength: "200" });
-    const sendBtn = el("button", { type: "submit", class: "ghost" }, t("send"));
-    const form = el("form", { class: "thought" }, thought, sendBtn);
-    const counter = el("span", { class: "soc-count", "aria-live": "polite" });
-    controls.append(nextBtn, counter, form);
-    const ctrlEntry = entry("", "controls", controls);
-    showSpan(opener, ctrlEntry);
-
-    function updateCounter() { counter.textContent = steps.length ? `${shown} / ${steps.length}` : ""; }
-
-    function reveal(note) {
-      if (note) {
-        dialog.insertBefore(makeEntry("", "student thought-entry",
-          el("span", { class: "answer thought-text" }, note)), ctrlEntry);
-        dialog.insertBefore(makeEntry("", "note", say(ph.thoughtAck, "say", lang)), ctrlEntry);
-      }
-      if (shown < steps.length) {
-        if (!pathEntry) {
-          pathEntry = makeEntry("", "path", list);
-          dialog.insertBefore(pathEntry, ctrlEntry);
-        }
-        shown += 1;
-        list.append(el("li", { class: "fresh" },
-          el("span", { class: "step-lead" }, TONE[lang].step(shown, steps.length, toneOf())), " ", steps[shown - 1]));
-        list.querySelectorAll("li.fresh").forEach((li, i, all) => { if (i < all.length - 1) li.classList.remove("fresh"); });
-      }
-      updateCounter();
-      if (shown >= steps.length) {
-        ctrlEntry.remove();
-        list.querySelectorAll("li.fresh").forEach((li) => li.classList.remove("fresh"));
-        checkQuestion(req, a);
-        const box = retryBox(req);
-        showSpan(pathEntry || opener, box);
-        box.querySelector("input").focus({ preventScroll: true });
-      } else {
-        showSpan(pathEntry, ctrlEntry);
-        nextBtn.focus({ preventScroll: true });
-      }
-    }
-
-    nextBtn.addEventListener("click", () => reveal(""));
-    form.addEventListener("submit", (e) => {
-      e.preventDefault();
-      const v = thought.value.trim();
-      if (!v) { thought.focus(); return; }
-      thought.value = "";
-      reveal(v);
-    });
-    updateCounter();
-    if (!steps.length) reveal("");
-    else nextBtn.focus({ preventScroll: true });
-  }
-
-  function retryBox(req) {
-    const ph = phrases(req);
-    const input = el("input", { type: "text", autocomplete: "off", "aria-label": t("newAnswer"),
-      placeholder: t("newAnswer"), lang: req.language });
-    const btn = el("button", { type: "submit", class: "primary small" }, t("checkBtn"));
-    const form = el("form", { class: "retry" }, input, btn);
-    const skip = el("button", { type: "button", class: "link" }, t("skipBtn"));
-    const node = entry("✎", "retry-entry", ph.retry ? el("p", { class: "lead", lang: req.language }, ph.retry) : null, form, skip);
-    form.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const v = input.value.trim();
-      if (!v || state.busy) { input.focus(); return; }
-      node.remove();
-      state.session.attempt += 1;
-      studentLine(req, v, state.session.attempt);
-      await runAttempt(req, v, false);
-    });
-    skip.addEventListener("click", () => {
-      if (state.busy || !state.session) return;
-      closeActive(true);
-      renderHistory();
-      state.session.done = true;
-      node.remove();
-      scrollTo(entry("→", "note skipped", say(t("skipped"))));
-      $("sampleSelect").focus({ preventScroll: true });
-    });
-    return node;
-  }
-
-  function success(req, answer) {
-    const ph = phrases(req);
-    return entry("✓", "success",
-      el("p", { class: "say", lang: req.language }, named(ph.success)),
-      el("p", { class: "answer", lang: req.language }, answer));
-  }
-
-  /* «Что я понял»: вывод ученика своими словами, сохраняется в историю занятия. */
-  function takeawayBox(req) {
-    const ph = phrases(req);
-    const idx = state.session.idx;
-    const area = el("textarea", { rows: "2", maxlength: "240", placeholder: t("takeawayPh"), "aria-label": t("takeawayTitle") });
-    const btn = el("button", { type: "submit", class: "primary small" }, t("takeawaySave"));
-    const form = el("form", { class: "takeaway" }, area, btn);
-    const node = entry("✎", "takeaway-entry",
-      el("p", { class: "lead" }, t("takeawayTitle")),
-      ph.takeawayAsk ? say(ph.takeawayAsk, "aside", req.language) : null, form);
-    form.addEventListener("submit", (e) => {
-      e.preventDefault();
-      const v = area.value.trim().replace(/\s+/g, " ");
-      if (!v) { area.focus(); return; }
-      const x = lesson.tasks[idx];
-      if (x) { x.takeaway = v; saveLesson(); renderHistory(); }
-      const saved = makeEntry("✎", "student takeaway-saved",
-        el("span", { class: "label" }, t("takeawayTitle")),
-        el("span", { class: "answer" }, v),
-        el("span", { class: "saved-note" }, t("takeawaySaved")));
-      node.replaceWith(saved);
-      scrollTo(saved);
-    });
-    return node;
-  }
 
   /* ------------------------------------------------------------ старт */
 
+  /* Вернуть на лист задачу, которая была открыта до перезагрузки. */
+  function restoreSheet() {
+    lesson.tasks.forEach((x, i) => { if (isOpen(x) && i !== lesson.shown) x.status = "interrupted"; });
+    const x = lesson.shown !== null ? lesson.tasks[lesson.shown] : null;
+    if (!x) { lesson.shown = null; saveLesson(); return; }
+    if (x.sampleId) {
+      if (!state.samples.some((s) => s.id === x.sampleId)) { if (isOpen(x)) x.status = "interrupted"; lesson.shown = null; saveLesson(); return; }
+      setSource("sample");
+      $("sampleSelect").value = x.sampleId;
+      state.picked = true;
+      showSample();
+    } else {
+      setSource("custom");
+      $("cSubject").value = x.subject;
+      $("cLang").value = x.language;
+      $("cTask").value = x.task;
+      $("cCorrect").value = "";
+    }
+    const first = answersOf(x)[0];
+    $("studentAnswer").value = first ? first.text : "";
+    openSheet(x);
+    if (isOpen(x) && pending(x)) runAttempt();
+  }
+
   async function init() {
-    closeActive(false); // незаконченная задача до перезагрузки страницы
     setMode(state.mode === "explain" ? "explain" : "socrates");
+    $("srcSample").tabIndex = 0;
+    $("srcCustom").tabIndex = -1;
+    if ("scrollRestoration" in history) history.scrollRestoration = "manual"; // место на листе возвращаем сами
+    if (location.hash === "#summary") history.replaceState({ view: "work" }, "", location.pathname + location.search);
+    else history.replaceState({ view: "work" }, "", location.href);
     applyUi();
     if (!state.profile) openOnboarding();
     try {
@@ -808,6 +1251,7 @@
       renderSamples();
       renderBackend();
       setSource("sample");
+      restoreSheet();
     } catch (e) {
       $("formError").textContent = t("errNet");
     }
