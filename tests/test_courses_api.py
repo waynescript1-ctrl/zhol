@@ -229,10 +229,11 @@ def test_report_csv_format(client):
     assert r.headers["content-type"].startswith("text/csv")
     text = r.content.decode("utf-8-sig")
     rows = list(csv.DictReader(io.StringIO(text)))
-    # колонки примера класса web/teacher.demo.csv, но без correct_answer и с course
+    # колонки примера класса web/teacher.demo.csv (в нём тоже нет correct_answer), но с course
+    # вместо source
     demo_head = (ROOT / "web" / "teacher.demo.csv").read_text(encoding="utf-8-sig").splitlines()[0]
     head = text.splitlines()[0].split(",")
-    assert head == ["course"] + [c for c in demo_head.split(",") if c != "correct_answer"]
+    assert head == ["course"] + [c for c in demo_head.split(",") if c not in ("correct_answer", "source")]
     assert len(rows) == 7
     assert {x["student"] for x in rows} == {"Айгерим"}
     assert {x["course"] for x in rows} == {COURSE}

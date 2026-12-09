@@ -70,16 +70,40 @@ def test_html_keys_in_dictionary():
 
 
 def test_demo_rows_come_from_check_csv():
-    """Пример класса не выдуман: каждая задача и ответ ученика — строка из data/check.csv."""
+    """Пример класса не выдуман: каждая задача и ответ ученика — строка из data/check.csv,
+    а верный ответ, который сервер подставляет по source=check и id, — ответ той же строки."""
+    from app.classroom import DEMO_ANSWERS, DEMO_SOURCE
+
     src = {r["id"]: r for r in csv.DictReader(open(ROOT / "data" / "check.csv", encoding="utf-8"))}
     demo = list(csv.DictReader(io.StringIO((WEB / "teacher.demo.csv").read_text(encoding="utf-8"))))
     assert 12 <= len(demo) <= 15
     assert {r["language"] for r in demo} == {"ru", "kk"}
     for r in demo:
         s = src[r["id"]]
-        for k in ("subject", "topic", "language", "task", "correct_answer", "student_answer", "error_type"):
+        for k in ("subject", "topic", "language", "task", "student_answer", "error_type"):
             assert r[k] == s[k]
+        assert r["source"] == DEMO_SOURCE
+        assert DEMO_ANSWERS[r["id"]] == s["correct_answer"]
         assert r["student"]
+    assert set(DEMO_ANSWERS) == {r["id"] for r in demo}
+
+
+def test_demo_csv_has_no_correct_answer():
+    """Браузер не получает верных ответов примера класса: ни колонки, ни значения в неверных
+    ответах учеников (верный ответ ученика — это его собственный ответ)."""
+    from app.classroom import DEMO_ANSWERS
+
+    text = (WEB / "teacher.demo.csv").read_text(encoding="utf-8")
+    demo = list(csv.DictReader(io.StringIO(text)))
+    assert "correct_answer" not in demo[0]
+    src = {r["id"]: r for r in csv.DictReader(open(ROOT / "data" / "check.csv", encoding="utf-8"))}
+    wrong = [r for r in demo if src[r["id"]]["is_correct"] == "false"]
+    assert wrong
+    for r in wrong:
+        assert DEMO_ANSWERS[r["id"]] not in r.values(), r["id"]
+    # задача из примеров ученика (/demo/samples, f′(2) для (5x − 1)^2) в файле без ответа 90
+    row = next(r for r in demo if r["id"] == "2")
+    assert "(5x − 1)^2" in row["task"] and "90" not in row.values()
 
 
 def test_demo_class_check(client):
