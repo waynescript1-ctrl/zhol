@@ -125,7 +125,7 @@ input[type=text]:disabled, select:disabled, textarea:disabled { background: #F3F
 }
 .source-switch button[aria-selected="true"] { background: var(--paper); color: var(--ink); box-shadow: 0 1px 3px rgba(20, 32, 58, .14); }
 
-#sampleBox { display: flex; flex-direction: column; gap: .45rem; }
+#sampleBox, #customBox { display: flex; flex-direction: column; gap: .45rem; }
 .task-text {
   margin: 0; font-family: var(--serif); font-size: 1.08rem; line-height: 1.45;
   padding: .6rem .8rem; background: #FBFCFE; border-left: 3px solid var(--pen); border-radius: 0 8px 8px 0;
@@ -456,12 +456,18 @@ dialog::backdrop { background: rgba(20, 32, 58, .5); }
   .entry p + p, .entry p + ol, .entry p + form, .entry p + div { margin-top: .25rem; }
   .retry { margin-top: .25rem; }
   .retry-entry .link { padding: .15rem 0; margin-top: .15rem; }
-  .panel { gap: .7rem; }
+  .panel { gap: .5rem; }
+  .field { gap: .2rem; }
+  #sampleBox, #customBox { gap: .35rem; }
 
   /* левая колонка: убрать второстепенные подписи; если что-то всё же ниже края —
      нижний край колонки растворяется, а не обрезается ровной линией */
   .hint-line, .mode-switch small { display: none; }
   .task-text { font-size: 1rem; padding: .45rem .7rem; }
+  .task-panel { padding-top: .75rem; }
+  .source-switch button { padding-top: .35rem; padding-bottom: .35rem; }
+  .task-panel .primary { padding-top: .6rem; padding-bottom: .6rem; }
+  #customBox textarea { height: 3.7rem; }   /* своя задача: сообщение об ошибке под кнопкой остаётся на экране */
   .side {
     padding-bottom: 28px;
     -webkit-mask-image: linear-gradient(#000 calc(100% - 28px), transparent);
