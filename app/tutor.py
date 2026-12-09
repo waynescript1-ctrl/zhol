@@ -233,6 +233,31 @@ def compact_grammar(lang: str = "ru") -> str:
     )
 
 
+def generation_schema(lang: str = "ru") -> dict:
+    """JSON-схема для генерации в режиме json: ANSWER_SCHEMA плюс пределы длины полей
+    (те же COMPACT_LIMITS, p99 эталонов +25 %). llama.cpp переводит maxLength в грамматику
+    (символ JSON-строки, в том числе экранированный, считается за один), поэтому модель
+    не может «разлиться» в одном поле и потратить на него весь max_tokens.
+    ANSWER_SCHEMA остаётся контрактом ответа сервиса: запасные тексты под эти пределы не подгоняются.
+    Проверено на llama-server b13075 (CPU): тесные пределы (30/20/25 символов, ровно 3 шага)
+    соблюдаются, JSON остаётся валидным; с рабочими пределами на 20 записях check.csv вывод
+    модели F1 совпал с прежним побайтно — пределы срабатывают только на «разливе»."""
+    lim = COMPACT_LIMITS["kk" if lang == "kk" else "ru"]
+
+    def text(n: int) -> dict:
+        return {"type": "string", "minLength": 1, "maxLength": n}
+
+    return {
+        "type": "object",
+        "properties": {
+            "diagnosis": text(lim["diagnosis"]),
+            "hint_steps": {"type": "array", "items": text(lim["step"]), "minItems": 2, "maxItems": 4},
+            "check_question": text(lim["check"]),
+        },
+        "required": ["diagnosis", "hint_steps", "check_question"],
+    }
+
+
 def _model_format_file(backend: str | None = None) -> Path:
     if backend == "hf" and os.getenv("MODEL_ID") and Path(os.environ["MODEL_ID"]).is_dir():
         return Path(os.environ["MODEL_ID"]) / "model.format"
@@ -1120,7 +1145,9 @@ class LlamaCppBackend:
             payload["grammar"] = compact_grammar(row.get("language", "ru"))
         else:
             # грамматика llama.cpp: ответ всегда валидный JSON нужной формы
-            payload["response_format"] = {"type": "json_schema", "json_schema": {"schema": ANSWER_SCHEMA}}
+            # пределы длины полей — см. generation_schema
+            payload["response_format"] = {"type": "json_schema", "json_schema": {
+                "schema": generation_schema(row.get("language", "ru"))}}
         resp = self.requests.post(self.url, timeout=timeout or self.timeout, json=payload)
         resp.raise_for_status()
         return resp.json()["choices"][0]["message"]["content"]
