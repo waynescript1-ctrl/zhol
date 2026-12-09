@@ -151,7 +151,7 @@ python -m bench.analyze --csv data/synth/holdout_topics.csv bench_results.json
 | `MODEL_PATH` | `/srv/tutor/models/model.gguf` в образе | GGUF для `llama-server` |
 | `BASE_MODEL_PATH` | `/opt/models/base.gguf` в базовом образе | запасная модель, если нет `MODEL_PATH` |
 | `LLAMA_URL` | `http://127.0.0.1:8081` | адрес `llama-server` для сервиса |
-| `LLAMA_THREADS` | `4` | потоки `llama-server` (`-t`) |
+| `LLAMA_THREADS` | `4`, но не больше доступных ядер | потоки `llama-server` (`-t`) |
 | `LLAMA_CTX` | `2048` | контекст (`-c`) |
 | `LLAMA_PARALLEL` | `1` | параллельные слоты (`-np`) |
 | `LLAMA_EXTRA` | пусто | дополнительные флаги `llama-server` |
@@ -219,6 +219,14 @@ python -m bench.analyze --csv data/synth/holdout_topics.csv bench_results.json
 ## Демо
 
 После `make docker-run` (или `make serve`) откройте http://localhost:8000/ в браузере. При первом входе репетитор знакомится, дальше можно выбрать пример задачи или ввести свою, режим «Объяснить» или «Сократ» и язык интерфейса.
+
+## Запуск на своём компьютере
+
+Linux и Windows: `make docker-build && make docker-run`. На Mac с Apple Silicon и ARM-Linux те же команды работают через эмуляцию amd64, флаги не нужны.
+
+Без Docker (нужны `llama-server` из llama.cpp и `pip install -r requirements.txt`): `make run-native` на macOS и Linux, `powershell -ExecutionPolicy Bypass -File scriptsun_native.ps1` на Windows.
+
+Что проверено на каких платформах — [docs/PLATFORMS.md](docs/PLATFORMS.md).
 
 ## Структура
 

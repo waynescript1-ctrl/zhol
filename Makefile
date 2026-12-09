@@ -1,7 +1,9 @@
 IMAGE ?= ai-tutor:dev
 PY ?= python3
+# базовый образ только linux/amd64: на Apple Silicon и ARM-Linux сборка и запуск идут через эмуляцию
+DOCKER_PLATFORM ?= linux/amd64
 
-.PHONY: numbers install bench speed serve docker-build docker-run docker-bench check check-image gguf
+.PHONY: numbers install bench speed serve run-native docker-build docker-run docker-bench check check-image gguf
 
 install:            ## зависимости сервиса
 	$(PY) -m pip install -r requirements.txt
@@ -15,11 +17,14 @@ speed:              ## скорость в ток/с (как официальн�
 serve:              ## сервис локально на :8000
 	$(PY) -m uvicorn app.server:app --host 0.0.0.0 --port 8000
 
+run-native:         ## без Docker: llama-server из PATH или LLAMA_SERVER + сервис на :8000 (models/model.gguf)
+	bash scripts/run_native.sh
+
 docker-build:       ## собрать образ решения (нужен models/model.gguf)
-	docker build -t $(IMAGE) .
+	docker build --platform $(DOCKER_PLATFORM) -t $(IMAGE) .
 
 docker-run:         ## запустить образ как при оценке: 4 CPU, 8 ГБ, read-only, без сети
-	docker run --rm --cpus=4 --cpuset-cpus=0-3 --memory=8g --memory-swap=8g --read-only --tmpfs /tmp:size=512m -p 8000:8000 $(IMAGE)
+	docker run --rm --platform $(DOCKER_PLATFORM) --cpus=4 --cpuset-cpus=0-3 --memory=8g --memory-swap=8g --read-only --tmpfs /tmp:size=512m -p 8000:8000 $(IMAGE)
 
 docker-bench:       ## прогнать бенч против запущенного образа
 	$(PY) -m bench.run_bench --url http://localhost:8000 --csv data/check.csv
