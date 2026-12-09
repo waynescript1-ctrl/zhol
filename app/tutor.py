@@ -282,9 +282,11 @@ class Tutor:
         self.backend = BACKENDS[name]()
         k = int(os.getenv("FEWSHOT_K", "2")) if fewshot_k is None else fewshot_k
         # FEWSHOT_MODE=retrieve — k похожих задач из train.csv вместо фиксированных примеров
-        self.retriever = Retriever() if os.getenv("FEWSHOT_MODE") == "retrieve" else None
+        src = os.getenv("FEWSHOT_CSV")  # другой источник примеров, например для проверки на отложенных темах
+        src = Path(src) if src else None
+        self.retriever = Retriever(src) if os.getenv("FEWSHOT_MODE") == "retrieve" else None
         self.k = k
-        self.fewshot = [] if self.retriever else load_fewshot(k=k)
+        self.fewshot = [] if self.retriever else load_fewshot(src, k=k)
 
     def answer(self, row: dict) -> tuple[TutorAnswer | None, str]:
         """Возвращает (разобранный ответ или None, сырой текст модели)."""
