@@ -1,6 +1,6 @@
 /* Режим проектора: показать классу на большом экране. Крупнее шрифт, толще линии, выше контраст,
    второстепенное (подсказки по клавишам, мелкие подписи) скрыто, колонка шире. Включается кнопкой
-   в верхней панели или клавишей P (не в поле ввода). Состояние — в localStorage (tutor.projector).
+   в верхней панели, клавишей P (не в поле ввода) или адресом ?projector=1 (?projector=0 — выключить). Состояние — в localStorage (tutor.projector).
    Стили — в web/projector.css (класс .projector на <html>). Тур (/?tour=1) клавишу P не занимает. */
 (function () {
   "use strict";
@@ -12,6 +12,12 @@
 
   let on = false;
   try { on = localStorage.getItem(KEY) === "1"; } catch (e) { on = false; }
+  // ?projector=1 в адресе — как нажатие кнопки: включает и запоминает (ссылка для компьютера в классе)
+  const fromUrl = new URLSearchParams(location.search).get("projector");
+  if (fromUrl === "1" || fromUrl === "0") {
+    on = fromUrl === "1";
+    try { localStorage.setItem(KEY, fromUrl); } catch (e) { /* приватный режим: только на эту вкладку */ }
+  }
   root.classList.toggle("projector", on);
 
   const btn = document.createElement("button");

@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
   <script>try{var jt=localStorage.getItem("tutor.theme");if(jt==="dark"||jt==="light")document.documentElement.dataset.theme=jt;}catch(e){}try{if(localStorage.getItem("tutor.projector")==="1")document.documentElement.classList.add("projector");}catch(e){}</script>
   <title>Кабинет учителя · Жол</title>
@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="/web/glow.css">
   <link rel="stylesheet" href="/web/motion.css">
   <link rel="stylesheet" href="/web/shell.css">
+  <link rel="stylesheet" href="/web/phone.css">
   <link rel="manifest" href="/web/manifest.webmanifest">
   <script src="/web/pwa.js" defer></script>
 </head>
@@ -33,6 +34,7 @@
       <a href="#errors" data-i18n="nav_errors">Частые ошибки</a>
       <a href="#errmap" data-em="nav">Карта ошибок</a>
       <a href="#lessons" data-i18n="nav_lessons">Занятия</a>
+      <a href="#pairs" data-i18n="nav_pairs">Пары</a>
       <a href="#journal" data-i18n="nav_journal">Журнал</a>
     </nav>
     <button type="button" class="theme-btn" id="themeBtn" aria-pressed="false">
@@ -55,10 +57,17 @@
           <button type="button" class="primary" id="pick" data-i18n="upload">Загрузить CSV</button>
           <button type="button" id="demo" data-i18n="demo">Пример класса</button>
           <button type="button" id="local" data-i18n="local">Занятия на этом компьютере</button>
+          <button type="button" id="plan-open" data-i18n="plan_open" hidden>План на 5 минут</button>
         </div>
       </div>
       <ol class="path-line" aria-hidden="true"><li></li><li></li><li></li></ol>
     </section>
+
+    <div class="demo-banner" id="demo-banner" role="note" hidden>
+      <span class="demo-flag" data-i18n="demo_flag">Пример — не настоящие данные</span>
+      <span class="demo-banner-note" data-i18n="demo_flag_note"></span>
+      <button type="button" class="no-print" id="demo-off" data-i18n="demo_off">Убрать пример</button>
+    </div>
 
     <section class="card no-print" id="load" aria-labelledby="load-title" tabindex="-1">
       <span class="eyebrow" data-i18n="load_eyebrow">загрузка</span>
@@ -133,7 +142,6 @@
               <tr>
                 <th scope="col" data-i18n="col_student">Ученик</th>
                 <th scope="col" data-i18n="col_result">Верно</th>
-                <th scope="col" data-i18n="col_share">Доля</th>
                 <th scope="col" data-i18n="col_status">Состояние</th>
                 <th scope="col" data-i18n="col_weak">Слабые предметы</th>
                 <th scope="col" class="no-print"><span class="visually-hidden" data-i18n="col_open">Записи</span></th>
@@ -171,10 +179,26 @@
           <span class="eyebrow" data-i18n="lessons_eyebrow">занятия</span>
           <h2 id="lessons-title" data-i18n="lessons_title">Занятия на этом компьютере</h2>
         </div>
-        <span class="local-pill" data-i18n="lessons_local">хранится только здесь</span>
+        <div class="lessons-head-actions">
+          <span class="local-pill" id="lessons-local" data-i18n="lessons_local">хранится только здесь</span>
+          <button type="button" class="no-print" id="lessons-demo" data-i18n="lessons_demo">Показать на примере занятий</button>
+          <button type="button" class="no-print" id="lessons-files-add" data-i18n="lessons_files_add">Добавить журналы из файлов</button>
+          <input type="file" id="lessons-files" accept=".json,application/json" multiple hidden>
+        </div>
       </div>
       <p class="muted" data-i18n="lessons_note"></p>
+      <div class="lessons-files no-print" id="lessons-files-box" hidden>
+        <p class="muted small" data-i18n="lessons_files_note"></p>
+        <div id="lessons-files-status" role="status"></div>
+      </div>
       <div id="lessons-body"></div>
+    </section>
+
+    <section class="card" id="pairs" aria-labelledby="pairs-title" tabindex="-1" hidden>
+      <span class="eyebrow" data-i18n="pairs_eyebrow">взаимопомощь</span>
+      <h2 id="pairs-title" data-i18n="pairs_title">Пары взаимопомощи</h2>
+      <p class="muted" data-i18n="pairs_lead"></p>
+      <div id="pairs-body"></div>
     </section>
 
     <div id="journal-wrap">
@@ -187,6 +211,19 @@
   </main>
 
   <footer class="footer" data-i18n="footer"></footer>
+
+  <section class="plan-sheet" id="plan" role="dialog" aria-modal="true" aria-labelledby="plan-title" tabindex="-1" hidden>
+    <div class="plan-inner">
+      <div class="plan-bar no-print">
+        <button type="button" class="primary" id="plan-print" data-i18n="print">Печать</button>
+        <button type="button" id="plan-big" aria-pressed="false" data-i18n="plan_big">Крупно</button>
+        <button type="button" id="plan-close" data-i18n="close">Закрыть</button>
+      </div>
+      <span class="eyebrow" data-i18n="plan_eyebrow">на следующий урок</span>
+      <h2 id="plan-title" data-i18n="plan_title">План на 5 минут</h2>
+      <div id="plan-body"></div>
+    </div>
+  </section>
 
   <script src="/web/phrases.js"></script>
   <script src="/web/errmap.js"></script>

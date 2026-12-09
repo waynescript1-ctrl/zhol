@@ -38,6 +38,7 @@
       no_tasks: 'В этой теме нет задач на выбранном языке.',
       progress_eyebrow: 'прогресс',
       progress_title: 'Прогресс по темам',
+      by_topics: 'По темам',
       progress_total: 'Решено задач: {solved} из {total}, с первой попытки — {first}.',
       progress_none: 'Пока ни одной задачи. Начни с любой темы.',
       reset: 'Сбросить прогресс этого пакета',
@@ -51,7 +52,7 @@
       export_empty: 'Сначала реши хотя бы одну задачу.',
       need_answer: 'Впиши ответ.',
       need_number: 'Напиши ответ числом.',
-      no_courses: 'Учебных пакетов нет: добавь папку в courses/ (см. docs/COURSES.md).',
+      no_courses: 'Учебные пакеты не найдены. Скажи учителю.',
       offline: 'Сервер репетитора недоступен. Запусти сервис и обнови страницу.',
       failed: 'Не получилось: {msg}',
       tasks_count: '{n} {w}',
@@ -90,6 +91,7 @@
       no_tasks: 'Бұл тақырыпта таңдалған тілде есеп жоқ.',
       progress_eyebrow: 'үлгерім',
       progress_title: 'Тақырыптар бойынша үлгерім',
+      by_topics: 'Тақырыптар бойынша',
       progress_total: '{total} есептің ішінен {solved} шығарылды, бірден — {first}.',
       progress_none: 'Әзірге бірде-бір есеп шығарылған жоқ. Кез келген тақырыптан баста.',
       reset: 'Осы пакет бойынша үлгерімді тазалау',
@@ -103,7 +105,7 @@
       export_empty: 'Алдымен кемінде бір есеп шығар.',
       need_answer: 'Жауабыңды жаз.',
       need_number: 'Жауабыңды санмен жаз.',
-      no_courses: 'Оқу пакеттері жоқ: courses/ ішіне бума қос (docs/COURSES.md файлын қара).',
+      no_courses: 'Оқу пакеттері табылмады. Мұғалімге айт.',
       offline: 'Репетитор сервері қолжетімсіз. Сервисті іске қосып, бетті жаңарт.',
       failed: 'Болмады: {msg}',
       tasks_count: '{n} есеп',
@@ -160,6 +162,13 @@
     hintsFor: null, // id задачи, к которой открыты подсказки
     busy: false,
   };
+
+  // «Насколько ты уверен?» под строкой ответа (web/confid.js, тексты — web/phrases.js).
+  // Необязательно; сбрасывается на новой задаче и новой попытке. На сервер не отправляется:
+  // в прогрессе этого браузера считаются только уверенные ошибки (sure_wrong).
+  const conf = window.JolConf && window.UI ? window.JolConf.widget(state.lang) : null;
+  if (conf) $('check').before(conf.node); // в форме ответа: на телефоне — между полем и «Проверить»
+  const confText = (key) => ((window.UI || {})[state.lang] || {})[key];
 
   function load() {
     try {
@@ -242,6 +251,7 @@
       b.setAttribute('aria-pressed', String(b.dataset.lang === state.lang));
     });
     document.title = t('title') + ' · Жол';
+    if (conf) conf.setLang(state.lang);
     renderCourses();
   }
 
@@ -350,6 +360,7 @@
     $('answer').value = '';
     $('answer').disabled = false;
     $('check').disabled = false;
+    if (conf) { conf.reset(); conf.disable(false); }
   }
 
   async function check(ev) {
@@ -363,6 +374,7 @@
       return;
     }
     answerError('');
+    const sure = conf ? conf.value : null; // выбор этой попытки
     state.busy = true;
     $('check').disabled = true;
     $('check').textContent = t('checking');
@@ -380,11 +392,11 @@
       $('check').disabled = false;
       $('check').textContent = t('check');
     }
-    record(x, value, data.correct);
+    record(x, value, data.correct, sure);
     showFeedback(data);
   }
 
-  function record(x, value, correct) {
+  function record(x, value, correct, level) {
     const p = courseProgress();
     const r = p[x.id] || { topic: x.topic, lang: x.language, tries: 0, first: '', first_ok: false, solved: false };
     if (r.tries === 0) {
@@ -393,6 +405,7 @@
     }
     r.tries += 1;
     r.solved = r.solved || !!correct;
+    if (level === 'sure' && !correct) r.sure_wrong = (r.sure_wrong || 0) + 1; // поле необязательное
     p[x.id] = r;
     save();
     renderProgress();
@@ -420,6 +433,7 @@
     $('retry').hidden = !!data.correct;
     $('answer').disabled = !!data.correct;
     $('check').disabled = !!data.correct;
+    if (conf) { conf.reset(); conf.disable(!!data.correct); }
     syncMain();
     (data.correct ? $('next-task') : $('next-hint').hidden ? $('retry') : $('next-hint')).focus();
   }
@@ -483,6 +497,23 @@
     $('progress-total').textContent = Object.keys(p).length
       ? t('progress_total', { solved, total: state.tasks.length, first })
       : t('progress_none');
+    // одна спокойная строка — только если были уверенные ошибки
+    let sure = 0;
+    for (const x of state.tasks) if (p[x.id] && p[x.id].sure_wrong > 0) sure += p[x.id].sure_wrong;
+    const line = $('progress-conf');
+    if (line) {
+      line.hidden = !(sure && confText('confWrong'));
+      line.textContent = '';
+      if (!line.hidden) {
+        const b = document.createElement('b');
+        b.textContent = confText('confWrong')(sure);
+        const note = document.createElement('span');
+        note.className = 'conf-note';
+        note.textContent = confText('confWrongNote');
+        line.append(b, ' ', note);
+      }
+    }
+    $('progress-n').textContent = order.length ? '· ' + order.length : '';
     for (const topic of order) {
       const g = totals[topic];
       const share = g.total ? g.solved / g.total : 0;
@@ -577,6 +608,9 @@
     renderProgress();
   });
   $('export').addEventListener('click', exportCsv);
+
+  // темы прогресса: на широком экране список открыт, на телефоне свёрнут в одну строку
+  if (window.matchMedia && !window.matchMedia('(max-width: 720px)').matches) $('progress-fold').open = true;
 
   applyLang();
   loadCourses();

@@ -9,7 +9,7 @@
   1. показ /?tour=1&n=2: обложка, две задачи, листаем пробелом; на экране «думает»
      (aria-busy="true") ждём ответ модели; после «Проверь себя» второй задачи — Esc;
   2. главная: химия №56, режим «Сократ», ответ 35 → «Разобрать» → подсказки по одной
-     → в «Новом ответе» 70 + Enter → «Верно» → «Что я понял» → «Сохранить» → «Итог занятия».
+     → в «Новом ответе» 70 + Enter → «Верно» → «Мой вывод» → «Сохранить» → «Итог занятия».
 GIF (20–25 с) — отдельная короткая запись только части 2, с меньшими паузами.
 
 Профиль (вымышленное имя, язык РУС) заполняется до записи в отдельном окне без видео,
@@ -262,7 +262,7 @@ def tour_part(a: Actor, base: str) -> None:
 
 
 def page_part(a: Actor, base: str, open_first: bool) -> None:
-    """Главная: задача, «Сократ», 35 → «Разобрать» → подсказки → 70 + Enter → «Что я понял» → итог."""
+    """Главная: задача, «Сократ», 35 → «Разобрать» → подсказки → 70 + Enter → «Мой вывод» → итог."""
     page, args = a.page, a.args
     if open_first:
         page.goto(base + "/", wait_until="load")
@@ -325,7 +325,7 @@ def page_part(a: Actor, base: str, open_first: bool) -> None:
     page.keyboard.type(args.retry, delay=190)
     a.pause(args.pause_step * 0.5)
     page.keyboard.press("Enter")
-    area = a.wait_visible(".takeaway-entry textarea", "«Верно» и поле «Что я понял»")
+    area = a.wait_visible(".takeaway-entry textarea", "«Верно» и поле «Мой вывод»")
     a.mark("page:correct")
     a.pause(args.pause_read)
 
@@ -501,7 +501,7 @@ def parse_args(argv=None):
     p.add_argument("--sample-id", default="56", help="задача на главной (по умолчанию %(default)s, химия)")
     p.add_argument("--answer", default="35", help="первый ответ ученика")
     p.add_argument("--retry", default="70", help="новый ответ после подсказок")
-    p.add_argument("--takeaway", default="Забыл про два атома", help="текст «Что я понял»")
+    p.add_argument("--takeaway", default="Забыл про два атома", help="текст «Мой вывод»")
     p.add_argument("--name", default="Айгерім", help="имя в профиле (вымышленное)")
     p.add_argument("--max-hints", type=int, default=6, help="не больше стольких щелчков «Подсказка»")
     p.add_argument("--pause-cover", type=float, default=3.0, help="обложка показа, с")

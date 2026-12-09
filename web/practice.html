@@ -2,15 +2,17 @@
 <html lang="ru">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
   <title>Тренажёр · Жол</title>
   <script>try{var jt=localStorage.getItem("tutor.theme");if(jt==="dark"||jt==="light")document.documentElement.dataset.theme=jt;}catch(e){}try{if(localStorage.getItem("tutor.projector")==="1")document.documentElement.classList.add("projector");}catch(e){}</script>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http%3A//www.w3.org/2000/svg' viewBox='-2 -2 28 28'%3E%3Crect x='-2' y='-2' width='28' height='28' rx='6' fill='%2308090B'/%3E%3Cpath d='M4 18 C9 18 9 6 14 6 S20 12 20 12' fill='none' stroke='%23F2F3F5' stroke-width='1.6' stroke-linecap='round'/%3E%3Ccircle cx='4' cy='18' r='2' fill='%2308090B' stroke='%23F2F3F5' stroke-width='1.6'/%3E%3Ccircle cx='20' cy='12' r='2' fill='%2308090B' stroke='%233D6BFF' stroke-width='1.6'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="/web/teacher.css">
   <link rel="stylesheet" href="/web/practice.css">
+  <link rel="stylesheet" href="/web/confid.css">
   <link rel="stylesheet" href="/web/projector.css">
   <link rel="stylesheet" href="/web/shell.css">
+  <link rel="stylesheet" href="/web/phone.css">
   <link rel="manifest" href="/web/manifest.webmanifest">
   <script src="/web/pwa.js" defer></script>
 </head>
@@ -49,7 +51,7 @@
       <ol class="path-line" aria-hidden="true"><li></li><li></li><li></li></ol>
     </section>
 
-    <section class="card" aria-labelledby="setup-title">
+    <section class="card setup-card" aria-labelledby="setup-title">
       <span class="eyebrow" data-i18n="setup_eyebrow">настройка</span>
       <h2 id="setup-title" data-i18n="setup_title">Что решаем</h2>
       <div class="setup-grid">
@@ -60,10 +62,6 @@
         <label class="field">
           <span data-i18n="f_topic">Тема</span>
           <select id="topic"></select>
-        </label>
-        <label class="field">
-          <span data-i18n="f_student">Имя ученика</span>
-          <input id="student" type="text" maxlength="100" autocomplete="name" data-i18n-ph="ph_student">
         </label>
       </div>
       <p class="status" id="status" role="status" aria-live="polite"></p>
@@ -103,7 +101,11 @@
       <span class="eyebrow" data-i18n="progress_eyebrow">прогресс</span>
       <h2 id="progress-title" data-i18n="progress_title">Прогресс по темам</h2>
       <p class="muted" id="progress-total"></p>
-      <ul class="bars" id="progress-list"></ul>
+      <p class="conf-line" id="progress-conf" hidden></p>
+      <details class="topics-fold" id="progress-fold">
+        <summary><span data-i18n="by_topics">По темам</span> <span class="topics-n" id="progress-n"></span></summary>
+        <ul class="bars" id="progress-list"></ul>
+      </details>
       <button type="button" class="link-btn" id="reset" data-i18n="reset">Сбросить прогресс этого пакета</button>
     </section>
 
@@ -111,8 +113,12 @@
       <span class="eyebrow" data-i18n="report_eyebrow">учителю</span>
       <h2 id="report-title" data-i18n="report_title">Отчёт для учителя</h2>
       <p class="muted" data-i18n="report_note"></p>
+      <label class="field report-name">
+        <span data-i18n="f_student">Имя ученика</span>
+        <input id="student" type="text" maxlength="100" autocomplete="name" data-i18n-ph="ph_student">
+      </label>
       <div class="report-actions">
-        <button type="button" class="primary" id="export" data-i18n="export">Отчёт для учителя (CSV)</button>
+        <button type="button" id="export" data-i18n="export">Отчёт для учителя (CSV)</button>
         <a class="btn-link" href="/web/teacher.html" data-i18n="open_teacher">Кабинет учителя</a>
       </div>
     </section>
@@ -121,6 +127,7 @@
   <footer class="footer" data-i18n="footer"></footer>
 
   <script src="/web/phrases.js"></script>
+  <script src="/web/confid.js"></script>
   <script src="/web/practice.js"></script>
   <script src="/web/projector.js"></script>
   <script src="/web/theme.js"></script>
