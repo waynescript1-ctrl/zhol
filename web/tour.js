@@ -63,7 +63,6 @@
       pending: "думает…",
       failed: "ошибка",
       notRun: "ответ не показан",
-      backendRule: "шаблоны, без модели",
       backendModel: "Qwen3.5-0.8B",
     },
     kk: {
@@ -95,7 +94,6 @@
       pending: "ойланып жатыр…",
       failed: "қате",
       notRun: "жауап көрсетілмеді",
-      backendRule: "шаблондар, модельсіз",
       backendModel: "Qwen3.5-0.8B",
     },
   };
@@ -120,6 +118,7 @@
     service: { kk: "Жүйе", ru: "Сервис" },
     done: { kk: "Көрсетілім аяқталды", ru: "Показ окончен" },
     avg: { kk: "Орташа жауап уақыты", ru: "Среднее время ответа" },
+    begin: { kk: "Сабақты бастау", ru: "Начать заниматься" },
   };
 
   /* ------------------------------------------------------------ состояние */
@@ -378,10 +377,11 @@
 
   /* ------------------------------------------------------------ отрисовка */
 
+  /* Подпись сервиса — только когда отвечает модель; режим шаблонов (rule) на экран не выводим. */
   function backendText(lang) {
     const b = state.backend;
-    if (!b) return "";
-    return b === "rule" ? `rule · ${T[lang].backendRule}` : `${b} · ${T[lang].backendModel}`;
+    if (!b || b === "rule") return "";
+    return `${b} · ${T[lang].backendModel}`;
   }
 
   /* Последний слайд общий для двух языков — статусы тоже на двух языках. */
@@ -543,10 +543,10 @@
       el("p", { class: "zt-start zt-start-keys" }, phrase(BOTH.startKeys.kk, "kk"), phrase(BOTH.startKeys.ru, "ru")),
       el("p", { class: "zt-start zt-start-touch" }, phrase(BOTH.startTouch.kk, "kk"), phrase(BOTH.startTouch.ru, "ru")));
     const be = state.backend;
-    if (be) {
+    if (be && be !== "rule") {
       slide.append(el("p", { class: "zt-cover-foot" },
         el("span", { class: "zt-chip zt-backend" }, `${BOTH.service.kk} · ${BOTH.service.ru}: `,
-          el("b", null, be), ` · ${be === "rule" ? `${T.kk.backendRule} / ${T.ru.backendRule}` : T.ru.backendModel}`)));
+          el("b", null, be), ` · ${T.ru.backendModel}`)));
     }
     return slide;
   }
@@ -561,6 +561,10 @@
       const avg = okTimes.reduce((a, b) => a + b, 0) / okTimes.length;
       slide.append(el("p", { class: "zt-avg" }, `${BOTH.avg.kk} · ${BOTH.avg.ru}: `, el("b", null, fmtSec(avg))));
     }
+    // последний экран: показ закрывается, ученик остаётся на главной странице и решает сам
+    slide.append(el("div", { class: "zt-actions zt-begin-row" },
+      el("button", { type: "button", class: "zt-btn primary zt-begin", onclick: () => exit() },
+        el("span", { lang: "kk" }, BOTH.begin.kk), " · ", el("span", { lang: "ru" }, BOTH.begin.ru))));
     slide.append(el("p", { class: "zt-start zt-esc-hint" },
       el("span", null, el("kbd", null, "Esc"), ` — ${T.kk.exit} · ${T.ru.exit}`)));
     return slide;

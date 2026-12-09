@@ -255,7 +255,7 @@
     const hints = [];
     if (soc.length) {
       const sum = (k) => soc.reduce((a, c) => a + c[k], 0);
-      hints.push(t("hintsOf")(sum("opened"), sum("total")) + (soc.length > 1 ? ", " + t("hintsRounds")(soc.length) : ""));
+      hints.push(t("hintsOpened")(sum("opened"), sum("total"), soc.length));
     }
     if (explainTurns) hints.push(t("hintsAll"));
     const thoughts = [];
@@ -550,6 +550,10 @@
     document.querySelectorAll("[data-i18n]").forEach((node) => {
       const v = t(node.dataset.i18n);
       if (typeof v === "string") node.textContent = v;
+    });
+    document.querySelectorAll("[data-i18n-aria]").forEach((node) => {
+      const v = t(node.dataset.i18nAria);
+      if (typeof v === "string") node.setAttribute("aria-label", v);
     });
     document.querySelectorAll(".lang-switch button").forEach((b) =>
       b.setAttribute("aria-pressed", String(b.dataset.lang === state.ui)));

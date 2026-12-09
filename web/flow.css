@@ -76,7 +76,7 @@ input:disabled, select:disabled, textarea:disabled { cursor: not-allowed; color:
 
 /* мысль перед новым ответом (со 2-го неверного ответа) */
 .need-thought-lead { margin-top: .35rem; }
-.retry-entry textarea.need-thought { display: block; width: 100%; max-width: 32rem; margin-top: .35rem; font-size: 1.02rem; background: #fff; }
+.retry-entry textarea.need-thought { display: block; width: 100%; max-width: 32rem; margin-top: .35rem; font-size: 1.02rem; background: var(--paper); color: var(--ink); }
 .thought-entry .label { font-size: .88rem; font-weight: 600; color: var(--muted); }
 
 /* ответ на проверочный вопрос */

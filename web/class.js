@@ -17,7 +17,9 @@
   // порядок статусов — как в «Итоге занятия»
   const STATUSES = ["solvedFirst", "solvedNoHints", "solvedAfter", "solvedRepeat", "unsolved", "skipped", "interrupted"];
   const ALWAYS = ["solvedFirst", "solvedAfter", "unsolved", "skipped"];
-  const HARD = ["solvedAfter", "unsolved"];
+  const HARD = ["solvedAfter", "unsolved", "interrupted"];
+  // прерванная задача трудная, если ученик успел дать хотя бы один ответ (он был неверным — иначе задача решена)
+  const isHard = (x) => HARD.includes(x.status) && (x.status !== "interrupted" || x.answers.length > 0);
 
   const $ = (id) => document.getElementById(id);
   const lang = () => (document.documentElement.lang === "ru" ? "ru" : "kk");
@@ -154,10 +156,11 @@
     const tasks = entries.flatMap((e) => e.tasks);
     const students = new Set(entries.map(whoKey)).size;
     const cols = STATUSES.filter((st) => ALWAYS.includes(st) || countSt(tasks, st) > 0);
-    // темы, где задачи решены после подсказок или не решены — просто счёт задач
+    // темы, где задачи решены после подсказок, не решены или прерваны после неверного ответа — счёт задач;
+    // сверху — темы, где таких задач больше
     const hard = new Map();
     entries.forEach((e) => e.tasks.forEach((x) => {
-      if (!HARD.includes(x.status)) return;
+      if (!isHard(x)) return;
       const k = topicOf(x);
       const h = hard.get(k) || { topic: k, n: 0, by: {}, who: new Set() };
       h.n++;
@@ -311,8 +314,8 @@
         el("span", { class: "hard-topic" }, h.topic),
         el("span", { class: "hard-n" }, t("classHardItem")(h.n, h.who.size)),
         el("span", { class: "muted hard-by" }, HARD.filter((st) => h.by[st]).map((st) => `${t("status")[st]}: ${h.by[st]}`).join(", ")))))
-      : el("p", { class: "muted" }, t("classHardNone"));
-    body.append(section(t("classHard"), el("p", { class: "class-sub" }, t("classHardLead")), hard));
+      : el("p", { class: "muted" }, t("classHardNone2"));
+    body.append(section(t("classHard"), el("p", { class: "class-sub" }, t("classHardLead2")), hard));
     if (window.ErrMap) body.append(window.ErrMap.lessons(entries)); // карта ошибок: web/errmap.js
     body.append(el("p", { class: "legend" }, t("sumLegend"), " ", t("classLegendClosed")));
   }
@@ -352,7 +355,7 @@
     lines.push(`${t("classPeriod")}: ${fmtSpan(s.from, s.to)}`);
     s.cols.forEach((st) => lines.push(`  · ${t("status")[st]}: ${countSt(s.tasks, st)}`));
     lines.push("", `${t("classHard")}:`);
-    if (!s.hardList.length) lines.push(`  · ${t("classHardNone")}`);
+    if (!s.hardList.length) lines.push(`  · ${t("classHardNone2")}`);
     s.hardList.forEach((h) => lines.push(`  · ${h.topic} — ${t("classHardItem")(h.n, h.who.size)}`));
     lines.push("", `${t("classTable")}:`);
     entries.forEach((e, i) => {

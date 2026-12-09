@@ -74,7 +74,7 @@ LABELS = {
         "math": "математика", "physics": "физика", "chemistry": "химия",
         "informatics": "информатика",
         "err_empty": "Нет записей для проверки.",
-        "err_too_many": f"Слишком много записей: не больше {MAX_ROWS} за раз.",
+        "err_too_many": f"Слишком много записей: отправьте не больше {MAX_ROWS} за раз.",
         "err_too_big": "Файл больше 2 МБ.",
         "err_columns": "В таблице нет колонок: {cols}.",
         "err_unreadable": "Не удалось прочитать таблицу.",
@@ -95,9 +95,9 @@ LABELS = {
         "math": "математика", "physics": "физика", "chemistry": "химия",
         "informatics": "информатика",
         "err_empty": "Тексеретін жазба жоқ.",
-        "err_too_many": f"Жазбалар тым көп: бір жолы {MAX_ROWS}-ден аспауы керек.",
+        "err_too_many": f"Жазбалар тым көп: бір ретте {MAX_ROWS} жазбадан артық жібермеңіз.",
         "err_too_big": "Файл 2 МБ-тан үлкен.",
-        "err_columns": "Кестеде бағандар жоқ: {cols}.",
+        "err_columns": "Кестеде мына бағандар жоқ: {cols}.",
         "err_unreadable": "Кестені оқу мүмкін болмады.",
         "reason_empty": "есеп немесе дұрыс жауап бос",
         "reason_not_object": "жазба объект емес",
@@ -329,7 +329,7 @@ def summarize(items: list[dict]) -> dict:
         "by_subject": group(rows, "subject"),
         "by_topic": group(rows, "topic"),
         "by_language": group(rows, "language"),
-        "top_errors": {"by": by, "items": top},
+        "top_errors": {"by": by, "items": top, "wrong": len(wrong)},
         "students": students,
         "needs_help": [s["key"] for s in students if s["needs_help"]],
     }
@@ -375,6 +375,46 @@ def topic_names_kk() -> dict[str, str]:
         if isinstance(extra, dict):
             names.update({str(k): str(v) for k, v in extra.items() if k and v})
     return names
+
+
+_ERR_PAIR = re.compile(r"^\s*([A-Za-z_][A-Za-z0-9_]*)\s*:\s*" + _JS_STR + r"\s*,?\s*(?://.*)?$")
+
+
+@lru_cache(maxsize=1)
+def error_type_names() -> dict[str, dict[str, str]]:
+    """{язык: {код ошибки: название}} из того же словаря, что показывает кабинет
+    (web/phrases.js, window.ERROR_TYPE_NAME). Без файла — пусто."""
+    names: dict[str, dict[str, str]] = {"ru": {}, "kk": {}}
+    try:
+        text = PHRASES_JS.read_text(encoding="utf-8")
+    except OSError:
+        return names
+    block = re.search(r"window\.ERROR_TYPE_NAME\s*=\s*\{(.*?)\n\};", text, re.S)
+    if not block:
+        return names
+    for lang in names:
+        part = re.search(r"^\s*" + lang + r"\s*:\s*\{(.*?)^\s*\}", block.group(1), re.S | re.M)
+        for line in (part.group(1).splitlines() if part else []):
+            m = _ERR_PAIR.match(line)
+            if m:
+                try:
+                    names[lang][m.group(1)] = json.loads(f'"{m.group(2)}"')
+                except ValueError:
+                    continue
+    return names
+
+
+def error_type_label(code: str, ui: str) -> str:
+    """Название типа ошибки на языке отчёта; код без названия остаётся как есть."""
+    return error_type_names().get(ui, {}).get(code, code)
+
+
+def of_errors(count: int, wrong: int, ui: str) -> str:
+    """«3 из 8 ошибок» / «8 қатенің ішінен 3»: доля частой ошибки со знаменателем."""
+    if ui == "kk":
+        return f"{wrong} қатенің ішінен {count}"
+    word = "ошибки" if wrong % 10 == 1 and wrong % 100 != 11 else "ошибок"
+    return f"{count} из {wrong} {word}"
 
 
 def topic_label(topic: str, ui: str) -> str:
@@ -423,15 +463,21 @@ def report_csv(items: list[dict], summary: dict, ui: str, delimiter: str) -> byt
         row()
         row(L[key])
         row(title, L["total"], L["correct_count"], L["share"])
-        for g in summary[key]:
+        groups = summary[key]
+        if key == "by_topic":
+            # как в кабинете: тема с одной записью не попадает в начало «самых трудных»
+            groups = sorted(groups, key=lambda g: g["total"] < 2)
+        for g in groups:
             row(fmt(g["key"]), g["total"], g["correct"], f"{round(g['share'] * 100)}%")
     if summary["top_errors"]["items"]:
         row()
         row(L["top_errors"])
         by = summary["top_errors"]["by"]
+        wrong = summary["top_errors"]["wrong"]
         row(L["error_type"] if by == "error_type" else L["subject"], L["count"])
         for e in summary["top_errors"]["items"]:
-            row(e["key"] if by == "error_type" else label(e["key"]), e["count"])
+            row(error_type_label(e["key"], ui) if by == "error_type" else label(e["key"]),
+                of_errors(e["count"], wrong, ui))
     if summary["students"]:
         row()
         row(L["students"])

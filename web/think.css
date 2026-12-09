@@ -28,3 +28,6 @@
   font-size: .85rem; color: var(--ink-soft); cursor: pointer;
 }
 .think-setting input { width: 1.05rem; height: 1.05rem; margin: .1rem 0 0; accent-color: var(--pen); flex: none; }
+
+/* строка под кнопкой, пока идёт пауза */
+.think-why { margin: .35rem 0 0; font-size: .8rem; color: var(--ink-soft); }

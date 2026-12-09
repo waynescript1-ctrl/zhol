@@ -54,8 +54,9 @@
       no_courses: 'Учебных пакетов нет: добавь папку в courses/ (см. docs/COURSES.md).',
       offline: 'Сервер репетитора недоступен. Запусти сервис и обнови страницу.',
       failed: 'Не получилось: {msg}',
-      tasks_n: 'задач: {n}',
+      tasks_count: '{n} {w}',
       footer: 'Жол · тренажёр по учебным пакетам · работает без интернета',
+      nav_back: '← К репетитору',
     },
     kk: {
       skip: 'Мазмұнға өту',
@@ -105,8 +106,9 @@
       no_courses: 'Оқу пакеттері жоқ: courses/ ішіне бума қос (docs/COURSES.md файлын қара).',
       offline: 'Репетитор сервері қолжетімсіз. Сервисті іске қосып, бетті жаңарт.',
       failed: 'Болмады: {msg}',
-      tasks_n: '{n} есеп',
+      tasks_count: '{n} есеп',
       footer: 'Жол · оқу пакеттері бойынша жаттықтырғыш · интернетсіз жұмыс істейді',
+      nav_back: '← Репетиторға',
     },
   };
 
@@ -129,11 +131,24 @@
     if (text) inp.setAttribute('aria-invalid', 'true');
     else inp.removeAttribute('aria-invalid');
   }
+  // Имя ученика — из профиля главной (tutor.profile, web/app.js). Своё имя в тренажёре сохраняется,
+  // пока на главной не вошёл другой ученик: тогда берём новое имя из профиля.
+  function profileName() {
+    try {
+      const p = JSON.parse(localStorage.getItem('tutor.profile'));
+      return p && typeof p.name === 'string' ? p.name.trim().slice(0, 100) : '';
+    } catch (e) {
+      return '';
+    }
+  }
   const $ = (id) => document.getElementById(id);
   const saved = load();
+  const fromProfile = profileName();
+  const ownName = typeof saved.student === 'string' ? saved.student : '';
   const state = {
     lang: uiLang(saved.lang),
-    student: typeof saved.student === 'string' ? saved.student : '',
+    student: fromProfile && fromProfile !== saved.fromProfile ? fromProfile : (ownName || fromProfile),
+    fromProfile,
     course: saved.course || '',
     topic: saved.topic || '',
     progress: saved.progress && typeof saved.progress === 'object' ? saved.progress : {},
@@ -156,7 +171,7 @@
   function save() {
     try {
       localStorage.setItem(KEY, JSON.stringify({
-        lang: state.lang, student: state.student, course: state.course,
+        lang: state.lang, student: state.student, fromProfile: state.fromProfile, course: state.course,
         topic: state.topic, progress: state.progress,
       }));
     } catch (e) {
@@ -238,7 +253,7 @@
       const o = document.createElement('option');
       o.value = c.name;
       const n = (c.tasks_by_language && c.tasks_by_language[state.lang]) || 0;
-      o.textContent = (state.lang === 'kk' ? c.title_kk : c.title) + ' · ' + t('tasks_n', { n });
+      o.textContent = (state.lang === 'kk' ? c.title_kk : c.title) + ' · ' + t('tasks_count', { n, w: ruPlural(n, 'задача', 'задачи', 'задач') });
       sel.appendChild(o);
     }
     sel.value = state.course;
