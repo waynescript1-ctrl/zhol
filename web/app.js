@@ -113,6 +113,7 @@
     x.log.forEach((e) => { if (e.k === "ans") last = e; else if (e.k === "res" && last && !last.example && !e.correct) n++; });
     return n;
   }
+  const THOUGHT_MIN = 3; // мысль короче трёх знаков не принимаем
   const hintTotal = (r) => (r && r.data ? 1 + (r.data.hint_steps || []).length : 0);
 
   function finish(x, status) {
@@ -212,21 +213,20 @@
     ? parseFloat(String(s).trim().replace(",", ".").replace("−", "-")) : null);
 
   /* Факт, а не оценка: не меньше трёх своих ответов подряд, каждый отличается от прошлого ровно на 1,
-     ни перед одним нет мысли ученика, все — десятичные числа (двоичные 11100110 → 11100111 не считаем). */
+     все — десятичные числа (двоичные 11100110 → 11100111 не считаем). Мысли ученика серию не прерывают:
+     пометка о том, как менялись ответы, а не о том, что он писал. */
   function guessPairs(x) {
     const runs = [];
-    let run = [], thought = false;
+    let run = [];
     const close = () => { if (run.length >= 3) runs.push(run.map((a) => a.text).join(" → ")); run = []; };
     x.log.forEach((e) => {
-      if (e.k === "thought") { thought = true; return; }
       if (e.k !== "ans" || e.example) return;
       const v = asNum(e.text);
       const decimal = v !== null && !/^[01]{2,}$/.test(e.text.trim());
       const prev = run.length ? asNum(run[run.length - 1].text) : null;
-      const step = decimal && prev !== null && Math.abs(Math.abs(v - prev) - 1) < 1e-9 && !e.thought && !thought;
+      const step = decimal && prev !== null && Math.abs(Math.abs(v - prev) - 1) < 1e-9;
       if (!step) { close(); run = decimal ? [e] : []; }
       else run.push(e);
-      thought = false;
     });
     close();
     return runs;
@@ -236,7 +236,7 @@
     const res = x.log.filter((e) => e.k === "res");
     const diags = [];
     res.forEach((r) => { if (!r.correct && r.data && r.data.diagnosis && !diags.includes(r.data.diagnosis)) diags.push(r.data.diagnosis); });
-    // подсказки: «Сократ» — сколько открыто в последнем разборе; «Объяснить» — показаны сразу
+    // подсказки: «Сократ» — сколько открыто за все разборы задачи; «Объяснить» — показаны сразу
     const soc = [];
     let explainTurns = 0, cur = null;
     x.log.forEach((e) => {
@@ -249,8 +249,8 @@
     });
     const hints = [];
     if (soc.length) {
-      const l = soc[soc.length - 1];
-      hints.push(t("hintsOf")(l.opened, l.total) + (soc.length > 1 ? " " + t("hintsLast")(soc.length) : ""));
+      const sum = (k) => soc.reduce((a, c) => a + c[k], 0);
+      hints.push(t("hintsOf")(sum("opened"), sum("total")) + (soc.length > 1 ? ", " + t("hintsRounds")(soc.length) : ""));
     }
     if (explainTurns) hints.push(t("hintsAll"));
     const thoughts = [];
@@ -298,7 +298,7 @@
     const title = (x) => shorten(oneLine(x.task), 90);
     const full = (x) => oneLine(x.task); // в списке задач и в печати условие целиком
     const afterHints = tasks.filter((x) => x.status === "solvedAfter")
-      .map((x) => `${full(x)} (${t("attemptsN")(ownAnswers(x).length)})`);
+      .map((x) => `${full(x)} (${ownAnswers(x).map((a) => a.text).join(" → ")})`);
     const takeaways = tasks.filter((x) => x.takeaway).map((x) => ({ text: x.takeaway, of: title(x), lang: x.language }));
     const unclear = tasks.filter((x) => x.unclear).map((x) => ({ text: x.unclear, of: title(x), lang: x.language }));
     const list = tasks.map((x, i) => {
@@ -319,7 +319,7 @@
     if (x.d.answers.length) rows.push([t("sumAnswersOf"), x.d.answers.join(" → "), "ans"]);
     x.d.diags.forEach((s) => rows.push([t("sumDiag"), s, "diag"]));
     if (x.d.hints) rows.push([t("sumHints"), x.d.hints]);
-    x.d.thoughts.forEach((s) => rows.push([t("sumThoughts"), `«${s}»`, "quote"]));
+    if (x.d.thoughts.length) rows.push([t("sumThoughts"), x.d.thoughts.map((s) => `«${s}»`).join("; "), "quote"]);
     x.d.replies.forEach((s) => rows.push([t("sumReplies"), `«${s}»`, "quote"]));
     if (x.takeaway) rows.push([t("takeawayLabel"), `«${x.takeaway}»`, "quote"]);
     if (x.unclear) rows.push([t("unclearLabel"), `«${x.unclear}»`, "quote"]);
@@ -656,9 +656,6 @@
     const s = currentSample();
     $("sampleTask").textContent = s ? s.task : "";
     $("sampleTask").lang = s ? s.language : "";
-    const btn = $("exampleBtn");
-    // только во вкладке «Из списка»: у задачи учителя нет «типичной ошибки» из набора
-    btn.hidden = state.source !== "sample" || !(s && state.exampleWrong[s.id] === true);
     if (s && state.exampleWrong[s.id] === undefined) {
       state.exampleWrong[s.id] = null;
       api("/demo/check", { sample_id: s.id, student_answer: s.student_answer })
@@ -711,11 +708,12 @@
     });
     $("studentAnswer").value = "";
     state.exampleFilled = null;
+    // во вкладке учителя ответ вписывает взрослый — подпись не «Твой ответ», а «Ответ ученика»
+    const lab = document.querySelector("label[for=studentAnswer]");
+    lab.dataset.i18n = src === "custom" ? "studentAnswerCustom" : "studentAnswer";
+    lab.textContent = t(lab.dataset.i18n);
     if (src === "sample") showSample();
-    else {
-      $("exampleBtn").hidden = true;
-      if (!$("cTask").value.trim()) $("cLang").value = state.ui;
-    }
+    else if (!$("cTask").value.trim()) $("cLang").value = state.ui;
     syncForm();
   }
   $("srcSample").addEventListener("click", () => setSource("sample"));
@@ -756,6 +754,10 @@
     const customShown = !!(sheet && !sheet.x.sampleId);
     ["sampleSelect", "studentAnswer", "exampleBtn", "srcSample", "srcCustom", "cSubject", "cLang", "cTask", "cCorrect", "cCorrectShow"]
       .forEach((id) => { $(id).disabled = active || state.busy; });
+    // «пример ошибки» — только во вкладке «Из списка» (у задачи учителя нет «типичной ошибки» из набора),
+    // только если ответ из набора действительно неверный и только пока задача не в работе
+    const s = currentSample();
+    $("exampleBtn").hidden = active || state.busy || state.source !== "sample" || !(s && state.exampleWrong[s.id] === true);
     $("cCorrectBox").hidden = customShown;
     $("cCorrectMask").hidden = !customShown;
     // задача закончена и на листе её конец: главная кнопка там («Следующая задача»), «Разобрать» приглушена
@@ -1078,11 +1080,17 @@
   function socControls(total) {
     const x = sheet.x, lang = x.language, L = UI[lang], p = ph(lang);
     const nextBtn = el("button", { type: "button", class: "next", lang }, sheet.revealed ? p.next : p.hintBtn);
-    const thought = el("input", { type: "text", placeholder: L.thoughtPh, "aria-label": L.thoughtPh, maxlength: "200", lang });
+    const thoughtErrId = nextId("thought-err");
+    const thought = el("input", { type: "text", placeholder: L.thoughtPh, "aria-label": L.thoughtPh, maxlength: "200", lang,
+      "aria-describedby": thoughtErrId });
     const sendBtn = el("button", { type: "submit", class: "ghost" }, L.send);
     const form = el("form", { class: "thought" }, thought, sendBtn);
+    const thoughtErr = fieldError(thoughtErrId);
     const counter = el("span", { class: "soc-count", "aria-live": "polite" }, `${sheet.revealed} / ${total}`);
-    tail("", "controls", el("div", { class: "soc-controls" }, nextBtn, counter, form));
+    // со 2-го неверного ответа ниже стоит обязательное «Как думал» — второе поле мысли не показываем
+    const oneField = wrongOwn(x) >= 2;
+    tail("", "controls", el("div", { class: "soc-controls" }, nextBtn, counter, oneField ? null : form), oneField ? null : thoughtErr);
+    thought.addEventListener("input", () => { thoughtErr.textContent = ""; thought.removeAttribute("aria-invalid"); });
     nextBtn.addEventListener("click", () => {
       if (state.busy) return;
       addEvent({ k: "hint" });
@@ -1092,6 +1100,7 @@
       e.preventDefault();
       const v = oneLine(thought.value);
       if (!v) { thought.focus(); return; }
+      if (v.length < THOUGHT_MIN) { thoughtErr.textContent = L.thoughtShort; thought.setAttribute("aria-invalid", "true"); thought.focus(); return; }
       addEvent({ k: "thought", text: v });
       focusTail();
     });
@@ -1122,7 +1131,8 @@
       if (state.busy) return;
       const v = input.value.trim();
       const th = thought ? oneLine(thought.value) : "";
-      if (thought && !th) { thoughtErr.textContent = L.thoughtNeed; thought.setAttribute("aria-invalid", "true"); thought.focus(); return; }
+      if (thought && !th) { thoughtErr.textContent = L.thoughtFill; thought.setAttribute("aria-invalid", "true"); thought.focus(); return; }
+      if (thought && th.length < THOUGHT_MIN) { thoughtErr.textContent = L.thoughtShort; thought.setAttribute("aria-invalid", "true"); thought.focus(); return; }
       if (!v) { err.textContent = L.errFillAnswer; input.setAttribute("aria-invalid", "true"); input.focus(); return; }
       if (!hasDigit(v)) { err.textContent = L.errNumber; input.setAttribute("aria-invalid", "true"); input.focus(); return; }
       submitAnswer({ k: "ans", text: v, thought: th || undefined });
