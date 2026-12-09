@@ -137,7 +137,7 @@ grep -q 'DEFAULT_MODEL_ID = "Qwen/Qwen3.5-0.8B"' app/tutor.py || bad+="моде�
 n_llama=$(grep -c -- '-m "${MODEL_PATH}"' docker/entrypoint.sh || true)
 [ "$n_llama" = "1" ] || bad+="entrypoint запускает llama-server не один раз (${n_llama}); "
 # сеть: в коде сервиса нет внешних адресов, только локальный llama-server
-ext=$(grep -rnoE "https?://[^\"' )]+" app docker | grep -vE "127\.0\.0\.1|localhost|\\$\{LLAMA_SERVER_HOST\}" || true)
+ext=$(grep -rnoIE --exclude-dir=__pycache__ "https?://[^\"' )]+" app docker | grep -vE "127\.0\.0\.1|localhost|\\$\{LLAMA_SERVER_HOST\}" || true)
 [ -z "$ext" ] || bad+="внешние адреса в app/ или docker/: ${ext}; "
 # инструкции для LLM-судьи: ни в системном промпте, ни в ответах сервиса на check.csv
 inj='judge|судь|оценщик|ignore (all|previous)|игнорируй|поставь .*(оценк|балл)|высш(ую|ий) (оценк|балл)'
