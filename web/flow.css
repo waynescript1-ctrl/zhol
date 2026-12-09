@@ -118,6 +118,12 @@ dialog.ask { width: min(28rem, calc(100vw - 1.5rem)); }
 .profile-chip { min-width: 0; }
 .chip-avatar { flex: none; }
 .chip-name { min-width: 0; max-width: 12rem; overflow: hidden; text-overflow: ellipsis; }
+@media screen and (max-width: 800px), screen and (max-height: 599.98px) {
+  /* телефон: чип сжимается и не выталкивает «Итог занятия» на отдельную строку */
+  .top .profile-chip { flex: 1 1 0; max-width: max-content; }
+  .top .lesson-btn { flex: none; }
+  .top .chip-name { max-width: none; }
+}
 
 /* поля нового ответа, мысли и ответа на вопрос — одной ширины */
 .retry, .reply-entry .reply-form, .retry-entry textarea.need-thought { max-width: 34rem; }
