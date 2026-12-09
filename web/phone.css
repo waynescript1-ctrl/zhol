@@ -23,7 +23,7 @@ body {
   .h-rep, #page .soc-count, .soc-count { font-size: 12px; }
 
   /* «Чтобы ты успел подумать сам» не прилипает к кнопке «Подумай…» */
-  .think-why { margin-top: 8px; }
+  .entry p.think-why { margin-top: 8px; }
 
   /* главная: «Разобрать» всегда под большим пальцем, пока видна панель задачи */
   #runBtn.primary {
