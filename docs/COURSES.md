@@ -104,6 +104,8 @@ make course-check COURSE=courses/electricity                   # без моде
 кедергі), как в задачах `data/train.csv`. [tests/test_course.py](../tests/test_course.py)
 пересчитывает все ответы независимо: достаёт числа из условия и считает по формулам теста.
 
+Пакеты: [electricity](../courses/electricity/course.json) — физика, 168 задач (84 ru, 84 kk); [numsys](../courses/numsys/course.json) — «Системы счисления и логика», информатика, 132 задачи (66 ru, 66 kk), 11 тем, составлено по школьной программе, ответы пересчитывает [tests/test_course_numsys.py](../tests/test_course_numsys.py).
+
 ## Ограничения
 
 - Обучение нужно на GPU: ~20–30 мин (`data/train.csv` + эталоны пакета, 2 эпохи). Без GPU
