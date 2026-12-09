@@ -230,6 +230,7 @@ python -m bench.score_ref --csv data/synth/holdout_topics.csv bench_results.json
 | Соответствие требованиям | [docs/EVALUATION.md](docs/EVALUATION.md) |
 | Сверх требований | [docs/BEYOND.md](docs/BEYOND.md) |
 | История версий | [docs/MODEL_HISTORY.md](docs/MODEL_HISTORY.md) |
+| Казахский наравне с русским: цифры ru и kk рядом | [docs/KK_PARITY.md](docs/KK_PARITY.md) |
 | Кванты и скорость | [bench/QUANT.md](bench/QUANT.md), [bench/SPEED.md](bench/SPEED.md) |
 | Проверки и найденные ошибки | [docs/CHECKS.md](docs/CHECKS.md) |
 | Если не запускается | [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) |
