@@ -900,6 +900,25 @@
   document.querySelectorAll(".mode-switch button").forEach((b) =>
     b.addEventListener("click", () => setMode(b.dataset.mode)));
 
+  /* Телефон: «Разобрать» прилипает к низу экрана (web/phone.css, #runBtn.dock) только после того,
+     как выбор режима «Объяснить / Сократ» целиком побывал на экране, и никогда не ложится на него:
+     пока выбор режима в нижней полосе экрана (там, где липкая кнопка), кнопка стоит на своём месте.
+     Иначе ученик жмёт «Разобрать», не видя, что режим можно выбрать. */
+  (function dockRunButton() {
+    const sw = document.querySelector(".mode-switch"), btn = $("runBtn");
+    const ZONE = 96;   // нижние 96 px экрана — место липкой кнопки
+    let seen = false;
+    // «увидел» — только при прокрутке: при загрузке панель ещё короткая (список задач не пришёл)
+    const check = (e) => {
+      const r = sw.getBoundingClientRect(), h = innerHeight;
+      if (e && e.type === "scroll" && r.bottom <= h - ZONE) seen = true;
+      btn.classList.toggle("dock", seen && !(r.top < h && r.bottom > h - ZONE));
+    };
+    addEventListener("scroll", check, { passive: true });
+    addEventListener("resize", () => check());
+    sw.addEventListener("click", () => { seen = true; check(); });
+  })();
+
   /* Стрелки ←/→ (и ↑/↓) внутри групп вкладок и режимов. */
   function arrowNav(container, selector, activate) {
     container.addEventListener("keydown", (e) => {
@@ -1219,7 +1238,7 @@
     const lead = i === 1 ? p.diagIntro : TONE[lang].step(i - 1, steps.length, toneOf());
     const text = i === 1 ? r.data.diagnosis : steps[i - 2];
     const li = el("li", { class: "fresh" });
-    if (!(i === 1 && ownLead(text))) li.append(el("span", { class: "step-lead" }, lead), " ");
+    if (lead && !(i === 1 && ownLead(text))) li.append(el("span", { class: "step-lead" }, lead), " ");
     li.append(text);
     sheet.list.append(li);
     if (i === total) { checkEntry(r); sheet.list = null; }
