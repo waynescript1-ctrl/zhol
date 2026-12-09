@@ -1949,8 +1949,3 @@ body.plan-open {
   font-size: 1.15em;
   color: var(--text);
 }
-@media (max-width: 560px) {
-  .lang button {
-    min-height: 44px;
-  }
-}
