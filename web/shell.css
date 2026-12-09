@@ -62,9 +62,6 @@
   .top .lang-switch, .lang-switch, .topbar .lang { box-sizing: border-box; height: 44px; padding: 0; min-width: 96px; }
   .top .lang-switch button, .lang-switch button, .topbar .lang button { min-width: 46px !important; height: 42px; min-height: 42px !important; position: relative; }
   .lang-switch button::after, .topbar .lang button::after { content: ""; position: absolute; inset: -1px 0; }
-  /* главная: ссылки на тренажёр и кабинет — своей строкой под учеником */
-  .top .site-nav { order: 6; flex-basis: 100%; display: flex; gap: 4px; margin: 0 -6px; overflow-x: auto; scrollbar-width: none; }
-  .top .site-nav .teacher-link { display: inline-flex; height: 44px; min-height: 44px; padding: 0 10px; }
 }
 @media (max-width: 720px) {
   /* в кабинете и тренажёре разделы всегда в одну строку под панелью */
@@ -87,4 +84,66 @@
   /* мелкие подписи — не меньше 12 px */
   small, dt, .count, .badge, .stamp, .legend, .tl-meta, .hint-line, .backend-note,
   .em-subj, .place, .err-n, .site-foot p, .footer p { font-size: 12px !important; }
+}
+
+/* ---------- главная: меню «☰» ----------
+   Широкий экран: кнопки меню нет, обёртка .top-menu не участвует в раскладке (display: contents) —
+   шапка как прежде. Телефон: одна строка — «Жол», «Итог занятия» (если в занятии есть задачи) и «☰»;
+   разделы, ученик, проектор, тема и язык — в выпадающем меню (открывает web/app.js). */
+.top .menu-btn { display: none; }
+.top .top-menu { display: contents; }
+.top .theme-btn .theme-label { display: none; }
+
+@media (max-width: 800px) {
+  .top { flex-wrap: nowrap; row-gap: 0; z-index: 20; padding-top: 7px; padding-bottom: 7px; }
+  .top::after { content: none; }
+  .top .brand { order: 0; flex: 0 0 auto; }
+  .top .top-actions { order: 1; display: flex; align-items: center; gap: 8px; min-width: 0; margin-left: auto; }
+  .top .lesson-btn {
+    order: 0; flex: 0 1 auto; min-width: 0; margin: 0; height: 44px; min-height: 44px; padding: 0 12px;
+    gap: 8px; font-size: 13px;
+  }
+  .top .lesson-btn #lessonBtnText { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .top .lesson-btn:not([aria-pressed="true"]):has(.count[hidden]) { display: none; }
+  .top .menu-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex: none;
+    box-sizing: border-box; height: 44px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: var(--radius-ctl, 10px);
+    background: transparent; color: var(--ink); font: inherit; font-size: 14px; font-weight: 500; line-height: 1; cursor: pointer;
+  }
+  .top .menu-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+  .top .menu-btn[aria-expanded="true"] { background: var(--paper-3); }
+
+  .top .top-menu { display: none; }
+  .top.menu-open .top-menu {
+    display: flex; flex-direction: column; gap: 2px;
+    position: absolute; top: calc(100% + 4px); right: 10px; box-sizing: border-box; width: min(300px, calc(100vw - 20px));
+    padding: 8px; background: var(--paper); border: 1px solid var(--line-strong); border-radius: 12px; box-shadow: var(--shadow-2);
+  }
+  .top .top-menu .site-nav {
+    order: 0; display: flex; flex-direction: column; align-items: stretch; gap: 2px; flex-basis: auto;
+    margin: 0 0 6px; padding: 0 0 6px; border-bottom: 1px solid var(--line); overflow: visible;
+  }
+  .top .top-menu .teacher-link,
+  .top .top-menu .profile-chip:not([hidden]),
+  .top .top-menu .proj-btn,
+  .top .top-menu .theme-btn {
+    order: 0; display: flex; align-items: center; justify-content: flex-start; gap: 10px;
+    box-sizing: border-box; width: 100%; max-width: none; height: 44px; min-height: 44px; margin: 0; padding: 0 12px;
+    border: 0; border-radius: 8px; background: transparent; color: var(--ink);
+    font-size: 15px; font-weight: 500; text-align: left; white-space: nowrap; overflow: hidden;
+  }
+  .top .top-menu .teacher-link:hover, .top .top-menu .profile-chip:hover,
+  .top .top-menu .proj-btn:hover, .top .top-menu .theme-btn:hover { background: var(--paper-3); }
+  .top .top-menu .proj-btn[aria-pressed="true"] { background: var(--paper-3); }
+  .top .top-menu .profile-chip .chip-name { max-width: none; flex: 0 1 auto; }
+  .top .top-menu .profile-chip .chip-meta { display: inline; font-size: 13px; color: var(--muted); }
+  .top .top-menu .profile-chip::after { content: attr(title); margin-left: auto; padding-left: 8px; font-size: 12px; font-weight: 400; color: var(--muted); }
+  .top .top-menu .proj-btn .proj-label, .top .top-menu .theme-btn .theme-label { display: inline; }
+  .top .top-menu .proj-btn svg, .top .top-menu .theme-btn svg { flex: none; width: 18px; height: 18px; }
+  .top .top-menu .lang-switch { order: 0; width: 100%; min-width: 0; margin-top: 6px; }
+}
+/* узкий телефон: у кнопки меню только значок (название — в aria-label), «Итог занятия» помещается и на казахском */
+@media (max-width: 420px) {
+  .top .menu-btn { width: 44px; padding: 0; }
+  .top .menu-btn .menu-label { display: none; }
 }
