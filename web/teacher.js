@@ -864,7 +864,7 @@
     renderExtras();
     if (sec.hidden) return;
     const demo = !!state.demoLessons;
-    const nf = state.files.length;
+    const nf = fileCount();
     $('lessons-local').hidden = demo;
     $('lessons-local').textContent = nf ? t('lessons_files_src', { k: nf, w: ruPlural(nf, 'файл', 'файла', 'файлов') }) : t('lessons_local');
     $('lessons-files-add').hidden = demo;
@@ -1190,7 +1190,7 @@
     let n = 0;
     read.forEach(({ name, res }) => {
       if (res.ok) {
-        state.files.push({ name, device: res.device, lessons: res.lessons });
+        state.files.push({ name, device: res.device, lessons: res.lessons, sig: JSON.stringify([res.device, res.lessons]) });
         n++;
       } else state.fileErrors.push({ name, error: res.error });
     });
@@ -1200,6 +1200,11 @@
     }
     log('log_files', { n });
     renderLessons();
+  }
+  /* Сколько разных файлов загружено: тот же журнал, добавленный ещё раз, — повтор, а не новый файл
+     (его занятия и так не учитываются дважды — см. mergeJournals) */
+  function fileCount() {
+    return new Set(state.files.map((f) => f.sig)).size;
   }
   function removeJournalFiles() {
     state.files = [];
@@ -1296,7 +1301,7 @@
       kids.push(flag);
     }
     const raw = state.demoRaw || mergedLessons().lessons;
-    const nf = state.files.length;
+    const nf = fileCount();
     const title = !state.demoRaw && nf ? t('em_from_merged', { k: nf, w: ruPlural(nf, 'файл', 'файла', 'файлов') }) : ui.emFromLessons;
     kids.push(EM.render(EM.fromLessons(raw), { title, lead: ui.emLeadLessons, note: ui.emNoteLessons, emptyHow: ui.emEmptyLessons }));
     $('errmap-body').append(...kids);
@@ -1334,7 +1339,7 @@
     if (inp.entries.length && state.demoLessons) src.push(t('plan_src_demo'));
     else if (inp.entries.length) {
       if (!state.files.length || readLessonsRaw().length) src.push(t('plan_src_lessons'));
-      if (state.files.length) src.push(t('plan_src_files', { k: state.files.length }));
+      if (state.files.length) src.push(t('plan_src_files', { k: fileCount() }));
     }
     const none = '<p class="muted">' + esc(t('plan_nothing')) + '</p>';
     let html = state.demoLessons && inp.entries.length ? '<p class="demo-flag">' + esc(t('demo_flag')) + '</p>' : '';

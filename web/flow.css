@@ -208,7 +208,7 @@ dialog.ask { width: min(28rem, calc(100vw - 1.5rem)); }
 .quiet-links .link, .retry-entry .quiet-links .link { margin: 0; padding: .2rem 0; }
 .quiet-links .link[hidden] { display: none; }
 /* штамп времени — мельче и тише (тише за счёт цвета --muted, без прозрачности: иначе контраст ниже 4,5:1) */
-.stamp { padding: 0 .1rem; background: none; font-size: .6rem; letter-spacing: .03em; }
+.stamp { padding: 0 .1rem; background: none; font-size: 12px; letter-spacing: .03em; }
 .stamp.ok { background: none; }
 
 /* итог занятия и итог класса: заголовок уже говорит, что это за лист, — подпись над ним не повторяет его */
@@ -244,6 +244,11 @@ input[type=text]:disabled, select:disabled, textarea:disabled { border-style: da
 
 /* «Случайная задача» и пояснение под полем ответа */
 .random-btn { margin-top: -.15rem; }
+/* широкий экран: ссылка не ниже 32 px (отрицательные поля сохраняют раскладку), зона нажатия — 44 px через ::after */
+@media (min-width: 801px) {
+  .random-btn { position: relative; display: inline-flex; align-items: center; min-height: 32px; margin-top: calc(-.15rem - 3px); margin-bottom: -3px; }
+  .random-btn::after { content: ""; position: absolute; inset: -4px 0 -8px; }   /* вверх меньше: над ссылкой — список задач */
+}
 .random-note { margin: .1rem 0 0; font-size: max(12px, .78rem); line-height: 1.4; color: var(--ink-soft); }
 /* задача учителя: строка под «Верным ответом» */
 .correct-note { display: block; margin-top: .3rem; font-size: max(12px, .74rem); color: var(--muted); }

@@ -52,6 +52,14 @@ body {
   .topbar .nav:has(a[href="#task-card"]) a[href^="#"] { display: none; }
   .topbar .nav:has(a[href="#task-card"]) a.site-link-last::before { content: none; }
   .topbar .nav:has(a[href="#task-card"]) { -webkit-mask-image: none; mask-image: none; }
+  /* страница готовности: всего три ссылки — плотнее, чтобы на 360 px (и на казахском) строка помещалась
+     целиком; если экран ещё уже, край гаснет, как в кабинете */
+  .topbar .nav.nav-fit {
+    gap: 10px;
+    -webkit-mask-image: linear-gradient(to right, transparent 0, #000 10px, #000 calc(100% - 20px), transparent 100%);
+    mask-image: linear-gradient(to right, transparent 0, #000 10px, #000 calc(100% - 20px), transparent 100%);
+  }
+  .topbar .nav.nav-fit a { font-size: 13px; }
 }
 
 @media screen and (max-width: 420px) {

@@ -1080,6 +1080,7 @@
       el("span", null, `0${i + 1} ${title}`), el("small", null, sub))));
     hero.append(steps);
     text.classList.add("welcome-lead");
+    dialog.removeAttribute("lang"); // приветствие — на языке интерфейса (lang у <html>)
     dialog.replaceChildren(el("div", { class: "empty welcome" },
       hero, el("p", { class: "welcome-title" }, t("welcomeTitle")), text));
   }
@@ -1145,6 +1146,9 @@
 
   function openSheet(x) {
     sheet = { x, own: 0, answers: 0, turn: null, revealed: 0, replied: false, list: null, error: false, added: null };
+    // разбор идёт на языке задачи: lang на листе, чтобы экранный диктор читал подписи («Твой ответ»,
+    // «Пропустить задачу», «Новый ответ») с верным произношением и в kk-интерфейсе
+    dialog.lang = x.language;
     dialog.replaceChildren();
     greet(x);
     x.log.forEach(renderEvent);
@@ -1319,7 +1323,7 @@
   function jsonBox() {
     if (!sheet || !sheet.raw || !jsonOn()) return;
     const L = UI[state.ui];
-    const box = el("details", { class: "json-box" },
+    const box = el("details", { class: "json-box", lang: state.ui },   // блок JSON — на языке интерфейса
       el("summary", null, L.jsonTitle, el("code", { class: "json-path" }, "POST " + sheet.raw.path)),
       el("p", { class: "json-note" }, L.jsonNote),
       el("pre", { class: "json-pre", tabindex: "0" }, JSON.stringify(sheet.raw.body, null, 2)));

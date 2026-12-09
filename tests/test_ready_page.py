@@ -68,3 +68,18 @@ def test_routes_served():
             assert c.get(path).status_code == 200, path
         samples = c.get("/demo/samples").json()
         assert samples and all("correct_answer" not in s for s in samples)
+
+
+def test_ready_nav_fits_phone_and_fades_when_narrower():
+    """ready.html на 360 px: три ссылки помещаются в строку (плотнее, шрифт не мельче 12 px),
+    а на экране ещё уже край строки гаснет, как в кабинете (web/phone.css)."""
+    import re
+
+    html = (ROOT / "web" / "ready.html").read_text(encoding="utf-8")
+    assert '<nav class="nav nav-fit"' in html
+    css = (ROOT / "web" / "phone.css").read_text(encoding="utf-8")
+    block = css[css.index(".topbar .nav.nav-fit {"):]
+    block = block[: block.index("}")]
+    assert "mask-image: linear-gradient(to right" in block
+    size = re.search(r"\.topbar \.nav\.nav-fit a \{ font-size: (\d+)px; \}", css)
+    assert size and int(size.group(1)) >= 12
