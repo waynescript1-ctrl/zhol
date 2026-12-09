@@ -88,39 +88,39 @@
 @media screen {
   :root[data-theme="dark"] {
     color-scheme: dark;
-    --desk: #050505; --paper: #0E0E10; --paper-solid: #0E0E10; --paper-2: #0A0A0B; --paper-3: #1A1A1E;
-    --ink: #F2F2F4; --ink-soft: #D4D4D8; --muted: #A9A9B2;
-    --line: rgba(255, 255, 255, .12); --line-strong: rgba(255, 255, 255, .2); --field: #75757E;
-    --edge: rgba(255, 255, 255, .1); --header: #050505; --on-pen: #FFFFFF;
+    --desk: #08090B; --paper: #0F1013; --paper-solid: #0F1013; --paper-2: #0B0C0E; --paper-3: #1A1C21;
+    --ink: #F2F3F5; --ink-soft: #D5D8DE; --muted: #A7ADB8;
+    --line: rgba(255, 255, 255, .14); --line-strong: rgba(255, 255, 255, .22); --field: #7C808A;
+    --edge: rgba(255, 255, 255, .13); --header: #08090B; --on-pen: #FFFFFF;
     --pen: #3461F5; --pen-dark: #2F5BFF; --pen-text: #93ADFF; --pen-line: #3D6BFF; --pen-tint: rgba(61, 107, 255, .14); --pen-soft: rgba(61, 107, 255, .4);
     --margin: #FF8A8F; --margin-tint: rgba(255, 138, 143, .1);
     --ok: #4ADE80; --ok-tint: rgba(74, 222, 128, .08);
     --warn: #F5B544; --warn-tint: rgba(245, 181, 68, .08);
-    --disabled: #1C1C21; --disabled-ink: #A9A9B2;
-    --hero: #0A0A0B; --hero-ink: #FFFFFF; --hero-soft: #D4D4D8; --hero-muted: #A9A9B2;
-    --hero-line: rgba(255, 255, 255, .12); --hero-edge: rgba(255, 255, 255, .12);
+    --disabled: #1C1E23; --disabled-ink: #A7ADB8;
+    --hero: #0D0E11; --hero-ink: #FFFFFF; --hero-soft: #D5D8DE; --hero-muted: #A7ADB8;
+    --hero-line: rgba(255, 255, 255, .18); --hero-edge: rgba(255, 255, 255, .14);
     --shadow-1: none;
-    --shadow-2: inset 0 1px 0 rgba(255, 255, 255, .04), 0 8px 24px rgba(0, 0, 0, .35);
-    --shadow-3: inset 0 1px 0 rgba(255, 255, 255, .04), 0 8px 24px rgba(0, 0, 0, .35);
+    --shadow-2: inset 0 1px 0 rgba(255, 255, 255, .06), 0 8px 24px rgba(0, 0, 0, .35);
+    --shadow-3: inset 0 1px 0 rgba(255, 255, 255, .06), 0 8px 24px rgba(0, 0, 0, .35);
   }
 }
 @media screen and (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --desk: #050505; --paper: #0E0E10; --paper-solid: #0E0E10; --paper-2: #0A0A0B; --paper-3: #1A1A1E;
-    --ink: #F2F2F4; --ink-soft: #D4D4D8; --muted: #A9A9B2;
-    --line: rgba(255, 255, 255, .12); --line-strong: rgba(255, 255, 255, .2); --field: #75757E;
-    --edge: rgba(255, 255, 255, .1); --header: #050505; --on-pen: #FFFFFF;
+    --desk: #08090B; --paper: #0F1013; --paper-solid: #0F1013; --paper-2: #0B0C0E; --paper-3: #1A1C21;
+    --ink: #F2F3F5; --ink-soft: #D5D8DE; --muted: #A7ADB8;
+    --line: rgba(255, 255, 255, .14); --line-strong: rgba(255, 255, 255, .22); --field: #7C808A;
+    --edge: rgba(255, 255, 255, .13); --header: #08090B; --on-pen: #FFFFFF;
     --pen: #3461F5; --pen-dark: #2F5BFF; --pen-text: #93ADFF; --pen-line: #3D6BFF; --pen-tint: rgba(61, 107, 255, .14); --pen-soft: rgba(61, 107, 255, .4);
     --margin: #FF8A8F; --margin-tint: rgba(255, 138, 143, .1);
     --ok: #4ADE80; --ok-tint: rgba(74, 222, 128, .08);
     --warn: #F5B544; --warn-tint: rgba(245, 181, 68, .08);
-    --disabled: #1C1C21; --disabled-ink: #A9A9B2;
-    --hero: #0A0A0B; --hero-ink: #FFFFFF; --hero-soft: #D4D4D8; --hero-muted: #A9A9B2;
-    --hero-line: rgba(255, 255, 255, .12); --hero-edge: rgba(255, 255, 255, .12);
+    --disabled: #1C1E23; --disabled-ink: #A7ADB8;
+    --hero: #0D0E11; --hero-ink: #FFFFFF; --hero-soft: #D5D8DE; --hero-muted: #A7ADB8;
+    --hero-line: rgba(255, 255, 255, .18); --hero-edge: rgba(255, 255, 255, .14);
     --shadow-1: none;
-    --shadow-2: inset 0 1px 0 rgba(255, 255, 255, .04), 0 8px 24px rgba(0, 0, 0, .35);
-    --shadow-3: inset 0 1px 0 rgba(255, 255, 255, .04), 0 8px 24px rgba(0, 0, 0, .35);
+    --shadow-2: inset 0 1px 0 rgba(255, 255, 255, .06), 0 8px 24px rgba(0, 0, 0, .35);
+    --shadow-3: inset 0 1px 0 rgba(255, 255, 255, .06), 0 8px 24px rgba(0, 0, 0, .35);
   }
 }
 
@@ -795,33 +795,27 @@ dialog::backdrop { background: rgba(10, 10, 11, .45); }
 
 /* ------------------------------------------------------------ строгий слой: кнопки, сегменты, карточки, баннеры */
 
-/* Главное действие: на тёмном — сплошная белая кнопка с чёрным текстом, на светлом — чёрная с белым.
-   Синий остаётся для фокуса, активного шага/узла, ссылок и счётчиков. */
-:root { --cta: #0A0A0B; --cta-hover: #27272A; --on-cta: #FFFFFF; --card-top: #FFFFFF; --card-bottom: #FFFFFF; --dust: none; --title-fill: var(--hero-ink); }
+/* Главное действие — сплошная синяя кнопка с белым текстом (обе темы); второстепенные — тёмные
+   (на светлом — белые) с рамкой 1px. Заголовки баннеров — чистый белый (на светлом — чёрный).
+   Баннер: тонкая рамка с верхним бликом, мягкая тень, за текстом — размытое синее пятно и тонкая
+   линия-дуга пути с узлами (последний узел синий). Всё статично: без анимации и переливов. */
+:root {
+  --cta: #2F5BFF; --cta-hover: #2448E0; --on-cta: #FFFFFF; --card-top: #FFFFFF; --card-bottom: #FFFFFF;
+  --glow: radial-gradient(48% 70% at 50% 0%, rgba(47, 91, 255, .08), transparent 72%);
+  --hero-shadow: 0 1px 2px rgba(10, 10, 11, .04), 0 18px 48px -20px rgba(47, 91, 255, .18);
+}
 @media screen {
   :root[data-theme="dark"] {
-    --cta: #FFFFFF; --cta-hover: #E4E4E7; --on-cta: #0A0A0B; --card-top: #111113; --card-bottom: #0A0A0B;
-    --title-fill: linear-gradient(180deg, #FFFFFF 15%, #A1A1AA 100%);
-    --dust:
-      radial-gradient(1px 1px at 23px 31px, rgba(255, 255, 255, .35), transparent 60%),
-      radial-gradient(1px 1px at 131px 87px, rgba(255, 255, 255, .22), transparent 60%),
-      radial-gradient(1px 1px at 71px 151px, rgba(255, 255, 255, .28), transparent 60%),
-      radial-gradient(1px 1px at 197px 19px, rgba(255, 255, 255, .16), transparent 60%),
-      radial-gradient(1px 1px at 251px 173px, rgba(255, 255, 255, .3), transparent 60%),
-      radial-gradient(1px 1px at 167px 211px, rgba(255, 255, 255, .18), transparent 60%);
+    --card-top: #121317; --card-bottom: #0D0E11;
+    --glow: radial-gradient(46% 72% at 50% 0%, rgba(61, 107, 255, .17), rgba(61, 107, 255, .05) 55%, transparent 78%);
+    --hero-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 24px 64px -28px rgba(47, 91, 255, .35), 0 12px 32px rgba(0, 0, 0, .45);
   }
 }
 @media screen and (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --cta: #FFFFFF; --cta-hover: #E4E4E7; --on-cta: #0A0A0B; --card-top: #111113; --card-bottom: #0A0A0B;
-    --title-fill: linear-gradient(180deg, #FFFFFF 15%, #A1A1AA 100%);
-    --dust:
-      radial-gradient(1px 1px at 23px 31px, rgba(255, 255, 255, .35), transparent 60%),
-      radial-gradient(1px 1px at 131px 87px, rgba(255, 255, 255, .22), transparent 60%),
-      radial-gradient(1px 1px at 71px 151px, rgba(255, 255, 255, .28), transparent 60%),
-      radial-gradient(1px 1px at 197px 19px, rgba(255, 255, 255, .16), transparent 60%),
-      radial-gradient(1px 1px at 251px 173px, rgba(255, 255, 255, .3), transparent 60%),
-      radial-gradient(1px 1px at 167px 211px, rgba(255, 255, 255, .18), transparent 60%);
+    --card-top: #121317; --card-bottom: #0D0E11;
+    --glow: radial-gradient(46% 72% at 50% 0%, rgba(61, 107, 255, .17), rgba(61, 107, 255, .05) 55%, transparent 78%);
+    --hero-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 24px 64px -28px rgba(47, 91, 255, .35), 0 12px 32px rgba(0, 0, 0, .45);
   }
 }
 
@@ -831,32 +825,62 @@ dialog::backdrop { background: rgba(10, 10, 11, .45); }
     background: linear-gradient(180deg, var(--card-top), var(--card-bottom));
   }
 
-  /* главная кнопка */
-  .primary, .next { background: var(--cta); color: var(--on-cta); font-weight: 600; }
+  /* главная кнопка — синяя; второстепенные — с рамкой */
+  .primary, .next { background: var(--cta); color: var(--on-cta); font-weight: 600; border-color: transparent; }
   .primary:hover, .next:hover { background: var(--cta-hover); }
   .primary.is-busy, .primary.is-busy:disabled { background: var(--cta-hover); color: var(--on-cta); }
   #runBtn.primary::before { content: none; }
   #runBtn.primary::after, .page-hero-actions .primary::after { content: "→"; content: "→" / ""; margin-left: .55rem; font-weight: 500; }
-  .ghost { background: transparent; border-color: var(--line-strong); }
+  .ghost { background: var(--paper-2); border-color: var(--line-strong); }
 
-  /* сегменты: капсула с рамкой, активный — светлая плашка с тёмным текстом */
+  /* сегменты: капсула с рамкой; активный — тихая синяя плашка с синей рамкой, текст белый */
   .source-switch, .mode-switch { gap: 2px; padding: 3px; border: 1px solid var(--line-strong); border-radius: calc(var(--radius-ctl) + 3px); }
   .source-switch button, .mode-switch button { border: 0; background: transparent; box-shadow: none; border-radius: var(--radius-ctl); }
   .source-switch button[aria-selected="true"], .mode-switch button[aria-checked="true"] {
-    background: var(--ink); color: var(--desk); box-shadow: none;
+    background: var(--pen-tint); color: var(--ink); box-shadow: inset 0 0 0 1px var(--pen-soft);
   }
-  .mode-switch button[aria-checked="true"] strong { color: var(--desk); }
-  .mode-switch button[aria-checked="true"] small { color: var(--desk); opacity: .78; }
-  .lang-switch { border-color: var(--line-strong); border-radius: var(--pill); }
-  .lang-switch button { font-family: var(--mono); font-size: .66rem; letter-spacing: .1em; text-transform: uppercase; border-radius: var(--pill); }
-  .lang-switch button[aria-pressed="true"] { background: var(--ink); color: var(--desk); }
+  .mode-switch button[aria-checked="true"] strong { color: var(--ink); }
+  .mode-switch button[aria-checked="true"] small { color: var(--ink-soft); }
+  .lang-switch { border-color: var(--line-strong); border-radius: var(--radius-ctl); background: var(--paper-2); }
+  .lang-switch button { font-size: .8rem; border-radius: calc(var(--radius-ctl) - 3px); }
+  .lang-switch button[aria-pressed="true"] { background: var(--pen-tint); color: var(--ink); box-shadow: inset 0 0 0 1px var(--pen-soft); }
 
-  /* баннеры: тихая статичная «звёздная пыль» (только в тёмной теме) и серебряный заголовок */
-  .hero, .lesson-head { background-color: var(--hero); background-image: var(--dust); background-size: 283px 233px; }
-  .hero-name, .lesson-head h2 {
-    background: var(--title-fill); -webkit-background-clip: text; background-clip: text;
-    -webkit-text-fill-color: transparent; color: var(--hero-ink);
+  /* баннеры: синее пятно за текстом + линия-дуга пути с тремя узлами (последний синий) */
+  .hero, .lesson-head {
+    background-color: var(--hero);
+    background-image:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12'%3E%3Ccircle cx='6' cy='6' r='4.5' fill='none' stroke='%232F5BFF' stroke-width='1.5'/%3E%3C/svg%3E"),
+      var(--arc-node),
+      var(--arc-node),
+      var(--arc-curve),
+      var(--glow);
+    background-size: 12px 12px, 12px 12px, 12px 12px, 100% 100%, 100% 100%;
+    background-position: calc(94% + 5.3px) calc(52% + .2px), calc(9% - 4.9px) calc(20% - 3.6px), calc(5.5% - 5.3px) calc(90% + 4.8px), 0 0, 0 0;
+    background-repeat: no-repeat;
+    box-shadow: var(--hero-shadow);
   }
+  .hero-name, .lesson-head h2 { color: var(--hero-ink); }
+}
+/* дуга: тонкая серая линия, растянутая по баннеру; толщина не зависит от размера */
+:root {
+  --arc-curve: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 300' preserveAspectRatio='none'%3E%3Cpath d='M55 270 C 62 160, 72 90, 90 60 C 130 22, 300 12, 520 12 C 760 12, 880 20, 915 60 C 935 85, 940 120, 940 156' fill='none' stroke='rgba(10,10,11,.2)' stroke-width='1.25' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
+  --arc-node: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12'%3E%3Ccircle cx='6' cy='6' r='4.5' fill='%23FFFFFF' stroke='rgba(10,10,11,.4)' stroke-width='1.5'/%3E%3C/svg%3E");
+}
+@media screen {
+  :root[data-theme="dark"] {
+    --arc-curve: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 300' preserveAspectRatio='none'%3E%3Cpath d='M55 270 C 62 160, 72 90, 90 60 C 130 22, 300 12, 520 12 C 760 12, 880 20, 915 60 C 935 85, 940 120, 940 156' fill='none' stroke='rgba(255,255,255,.26)' stroke-width='1.25' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
+    --arc-node: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12'%3E%3Ccircle cx='6' cy='6' r='4.5' fill='%230D0E11' stroke='rgba(255,255,255,.5)' stroke-width='1.5'/%3E%3C/svg%3E");
+  }
+}
+@media screen and (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --arc-curve: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 300' preserveAspectRatio='none'%3E%3Cpath d='M55 270 C 62 160, 72 90, 90 60 C 130 22, 300 12, 520 12 C 760 12, 880 20, 915 60 C 935 85, 940 120, 940 156' fill='none' stroke='rgba(255,255,255,.26)' stroke-width='1.25' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
+    --arc-node: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12'%3E%3Ccircle cx='6' cy='6' r='4.5' fill='%230D0E11' stroke='rgba(255,255,255,.5)' stroke-width='1.5'/%3E%3C/svg%3E");
+  }
+}
+/* на узком экране дуга мешает тексту: остаются пятно и линия шагов */
+@media screen and (max-width: 640px) {
+  .hero, .lesson-head { background-image: var(--glow); background-size: 100% 100%; background-position: 0 0; }
 }
 /* клавиша рядом с кнопкой «Проверить»: Enter действительно отправляет ответ (только где есть клавиатура) */
 @media screen and (hover: hover) and (pointer: fine) {
@@ -870,9 +894,6 @@ dialog::backdrop { background: rgba(10, 10, 11, .45); }
 @media screen {
   .task-panel .field > span, .task-panel .field > label { font-size: .78rem; font-weight: 600; color: var(--ink); }
   .mode-switch small { color: var(--muted); }
-}
-@media screen and (forced-colors: active) {
-  .hero-name, .lesson-head h2 { -webkit-text-fill-color: CanvasText; }
 }
 
 /* ------------------------------------------------------------ печать итога: всегда светлая */
