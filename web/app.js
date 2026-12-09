@@ -816,8 +816,42 @@
       ? el("p", null, el("span", { class: "on-wide" }, t("emptyCustomWide")), el("span", { class: "on-narrow" }, t("emptyCustomNarrow")),
         " ", t("emptyCustomNote"))
       : el("p", null, t("emptyPage"));
-    dialog.replaceChildren(el("div", { class: "empty" },
-      el("p", { class: "empty-mark", "aria-hidden": "true" }, "?"), text));
+    const steps = el("ol", { class: "welcome-steps" });
+    (t("welcomeSteps") || []).forEach(([title, sub], i) => steps.append(el("li", { class: "wstep wstep-" + (i + 1) },
+      el("span", { class: "wstep-icon", "aria-hidden": "true" }, icon(WELCOME_ICONS[i])),
+      el("span", { class: "wstep-num", "aria-hidden": "true" }, String(i + 1)),
+      el("strong", null, title), el("span", { class: "wstep-sub" }, sub))));
+    text.classList.add("welcome-lead");
+    dialog.replaceChildren(el("div", { class: "empty welcome" },
+      el("p", { class: "welcome-kicker" }, t("welcomeKicker")),
+      el("p", { class: "welcome-title" }, t("welcomeTitle")),
+      text, steps));
+  }
+
+  /* Иконки приветствия: свои SVG-контуры, без внешних файлов. */
+  const WELCOME_ICONS = [
+    ["c:12,12,9", "M12 7.5v5.5", "M12 16.2v.3"],                                    // ошибка
+    ["M9 18h6", "M10 21h4", "M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"], // подсказка
+    ["c:12,12,9", "M7.8 12.4l2.8 2.8 5.6-5.8"],                                      // сам нашёл ответ
+  ];
+  function icon(parts) {
+    const NS = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("focusable", "false");
+    (parts || []).forEach((d) => {
+      let n;
+      if (d.startsWith("c:")) {
+        const [cx, cy, r] = d.slice(2).split(",");
+        n = document.createElementNS(NS, "circle");
+        n.setAttribute("cx", cx); n.setAttribute("cy", cy); n.setAttribute("r", r);
+      } else {
+        n = document.createElementNS(NS, "path");
+        n.setAttribute("d", d);
+      }
+      svg.append(n);
+    });
+    return svg;
   }
 
   const ph = (lang) => TONE[lang][toneOf()];
