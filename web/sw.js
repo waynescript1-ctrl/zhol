@@ -1,0 +1,53 @@
+/* Service worker «Жол». Scope /web/. Кэширует только статику кабинета учителя и тренажёра.
+   Всё остальное (запросы к серверу) он не перехватывает: они идут напрямую в сеть, а при
+   её отсутствии страница сама показывает ошибку на ru/kk. Ответы здесь не подделываются. */
+const CACHE = 'zhol-static-v1';
+const ASSETS = [
+  '/web/teacher.html',
+  '/web/practice.html',
+  '/web/teacher.js',
+  '/web/practice.js',
+  '/web/teacher.css',
+  '/web/practice.css',
+  '/web/teacher.demo.csv',
+  '/web/pwa.js',
+  '/web/manifest.webmanifest',
+  '/web/icons/icon-192.png',
+  '/web/icons/icon-512.png'
+];
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(CACHE)
+      .then((c) => Promise.all(ASSETS.map((u) => c.add(new Request(u, { cache: 'reload' })))))
+      .then(() => self.skipWaiting())
+  );
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys()
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener('fetch', (event) => {
+  const req = event.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin || ASSETS.indexOf(url.pathname) === -1) return;
+  // Из кэша сразу, в фоне обновляем копию, когда сеть есть.
+  event.respondWith(
+    caches.open(CACHE).then((c) =>
+      c.match(url.pathname).then((hit) => {
+        const net = fetch(req).then((res) => {
+          if (res && res.ok) c.put(url.pathname, res.clone());
+          return res;
+        });
+        if (hit) { net.catch(() => {}); return hit; }
+        return net;
+      })
+    )
+  );
+});
