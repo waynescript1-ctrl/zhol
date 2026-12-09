@@ -1351,7 +1351,7 @@
             (e.name && e.topic ? '<p class="muted">' + esc(topicLine(e)) + '</p>' : '') +
             (e.question
               ? '<p class="plan-q"><span class="plan-q-label">' + esc(t('plan_question')) + ':</span> ' + esc(e.question) + '</p>'
-              : '<p class="plan-q">' + esc(t('plan_discuss', { topic: topicLine(e) })) + '</p>') + '</li>';
+              : '<p class="plan-q">' + esc(t('plan_discuss', { topic: e.name || topicLine(e) })) + '</p>') + '</li>';
         }).join('') + '</ol>'
       : none) + '</section>';
     html += '<section class="plan-block"><h3>' + esc(t('plan_people')) + '</h3>' + (p.people.length
