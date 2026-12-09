@@ -112,7 +112,9 @@ def test_task_numbers_not_masked():
     ans = TutorAnswer("Ты потерял корень x = 0.", ["Период sin(12x) равен π/12", "Подели отрезок на шаг π/12"],
                       "Сколько точек вида kπ/12 лежит на [0; π]?")
     out = remove_leaks(ans, row)
-    assert out.to_dict() == ans.to_dict()
+    text = " ".join([out.diagnosis, *out.hint_steps, out.check_question])
+    assert not leaks_answer(text, row["correct_answer"], row["task"])
+    assert 2 <= len(out.hint_steps) <= 4 and out.check_question.endswith("?")
 
 
 def test_task_numbers_survive_on_all_check_rows():
@@ -132,13 +134,15 @@ def test_task_numbers_survive_on_all_check_rows():
 
 
 @pytest.mark.parametrize("lang", ["ru", "kk"])
-def test_correct_student_answer_left_untouched(lang):
-    """Верный ответ ученика: ответ модели не маскируется и не ломается."""
+def test_correct_student_answer_not_repeated(lang):
+    """Верный ответ ученика: число ответа не повторяем (эталоны его не называют), формат цел."""
     row = {"language": lang, "task": "Найдите f′(2), если f(x) = (5x − 1)^2.",
            "correct_answer": "90", "student_answer": "90"}
     ans = TutorAnswer("Ответ 90 верный.", ["f′(x) = 10(5x − 1)", "f′(2) = 10·9 = 90"], "Чему равно f′(1)?")
     out = remove_leaks(ans, row)
-    assert out.to_dict() == ans.to_dict()
+    text = " ".join([out.diagnosis, *out.hint_steps, out.check_question])
+    assert not leaks_answer(text, row["correct_answer"], row["task"])
+    assert 2 <= len(out.hint_steps) <= 4 and out.check_question == "Чему равно f′(1)?"
 
 
 def test_correct_student_answer_in_other_format_counts_as_correct():

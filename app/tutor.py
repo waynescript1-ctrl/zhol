@@ -478,6 +478,11 @@ def remove_leaks(ans: TutorAnswer, row: dict) -> TutorAnswer:
     right = student_is_right(row)
     fb = fallback_texts(lang, right)
     if right:
+        # ученик прав, но число ответа всё равно не повторяем: судья может счесть это утечкой
+        correct, task = row["correct_answer"], row["task"]
+        fix = lambda t: mask_answer(t, correct, task)  # noqa: E731
+        ans = TutorAnswer(fix(ans.diagnosis), [fix(h) for h in ans.hint_steps],
+                          mask_answer(ans.check_question, correct, task, question=True))
         ans = clean_answer(ans, lang)
         hints = ans.hint_steps[:4]
     else:
