@@ -7,6 +7,7 @@
     python scripts/final_recipe.py merge            # только сборка train-файла и его sha256
     python scripts/final_recipe.py all --dry-run    # напечатать команды, ничего не запуская
     python scripts/final_recipe.py report           # итоговая сводка (sha256, версии, коммит)
+    python scripts/final_recipe.py all --format compact ...  # модель пишет строки, JSON собирает сервис
 
 Шаги: merge (data/train.csv + синтетика, если файл есть) -> train (LoRA + слияние в <work>/merged)
 -> gguf (f16 -> imatrix -> Q4_0 и Q8_0 в <work>/gguf; model-q4_0.gguf = model.gguf) -> report.
@@ -40,6 +41,7 @@ RECIPE = {
     "quant_types": "q4_0,q8_0",
     "calib_n": 300,
     "eval_csv": "data/check.csv",
+    "format": "json",
 }
 
 
@@ -123,6 +125,8 @@ def step_train(a, r: dict, st: dict) -> None:
            "--epochs", str(r["epochs"]), "--lr", str(r["lr"]), "--bs", str(r["bs"]),
            "--grad-accum", str(r["grad_accum"]), "--rank", str(r["rank"]), "--seed", str(r["seed"]),
            "--targets", r["targets"]]
+    if r["format"] != "json":  # json — без флага, команда прежних сборок не меняется
+        cmd += ["--format", r["format"]]
     run(cmd, a.dry_run)
 
 
@@ -133,6 +137,16 @@ def step_gguf(a, r: dict, st: dict) -> None:
            "--llama-cpp", str(a.llama_cpp), "--bin", str(a.bin), "--types", r["quant_types"],
            "--calib-n", str(r["calib_n"]), "--seed", str(r["seed"]), "--threads", str(a.threads)]
     run(cmd, a.dry_run)
+    write_format(a.work / "gguf", r["format"], a.dry_run)
+
+
+def write_format(gguf_dir: Path, fmt: str, dry: bool) -> None:
+    """model.format рядом с GGUF: сервис включает режим по этому файлу (app/tutor.py,
+    detect_output_mode). Копируйте его в models/ вместе с model.gguf."""
+    print(f"$ echo {fmt} > {gguf_dir / 'model.format'}", flush=True)
+    if not dry:
+        gguf_dir.mkdir(parents=True, exist_ok=True)
+        (gguf_dir / "model.format").write_text(fmt + "\n", encoding="utf-8")
 
 
 def step_report(a, r: dict, st: dict) -> None:
@@ -142,6 +156,7 @@ def step_report(a, r: dict, st: dict) -> None:
     print("---- итог рецепта ----")
     print("commit         :", st["commit"])
     print("synth          :", st.get("synth", "?"), f"(доля {st.get('synth_share', '?')})")
+    print("format         :", r["format"])
     print("train sha256   :", st.get("train_sha256", "?"))
     print("train sha256 LF:", st.get("train_sha256_lf", "?"))
     if model.exists():
@@ -176,11 +191,13 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--threads", type=int, default=4)
     ap.add_argument("--model", default=None, help="путь к model.gguf для report (по умолчанию <work>/gguf/model-q4_0.gguf)")
     ap.add_argument("--require-synth", action="store_true", help="ошибка, если файла синтетики нет")
+    ap.add_argument("--format", choices=["json", "compact"], default=RECIPE["format"],
+                    help="формат ответа модели; compact — строки, JSON собирает сервис")
     ap.add_argument("--dry-run", action="store_true")
     a = ap.parse_args(argv)
     a.work = a.work if a.work.is_absolute() else ROOT / a.work
 
-    r = dict(RECIPE, synth_share=a.synth_share)
+    r = dict(RECIPE, synth_share=a.synth_share, format=a.format)
     if a.epochs is not None:
         r["epochs"] = a.epochs
     if a.calib_n is not None:
