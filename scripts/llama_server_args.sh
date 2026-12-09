@@ -10,7 +10,7 @@ LLAMA_SERVER_HOST="${LLAMA_SERVER_HOST:-127.0.0.1}"
 LLAMA_SERVER_PORT="${LLAMA_SERVER_PORT:-8081}"
 
 llama_server_args() {
-  echo "--host ${LLAMA_SERVER_HOST} --port ${LLAMA_SERVER_PORT} -t ${LLAMA_THREADS:-4} -c 2048 -np 1 --log-disable"
+  echo "--host ${LLAMA_SERVER_HOST} --port ${LLAMA_SERVER_PORT} -t ${LLAMA_THREADS:-4} -c ${LLAMA_CTX:-2048} -np ${LLAMA_PARALLEL:-1} --log-disable ${LLAMA_EXTRA:-}"
 }
 
 if [ "${BASH_SOURCE[0]}" = "$0" ]; then

@@ -209,7 +209,7 @@ def test_truncated_keeps_closed_parts():
     assert ans.diagnosis == 'Ошибка в знаке, "минус" потерян.'
     assert ans.hint_steps == ["Шаг один, с запятой", "Шаг два [скобки]"]
     assert ans.check_question == ""
-    assert repair_truncated('{"diagnosis": "Обрыв посреди').diagnosis == ""
+    assert repair_truncated('{"diagnosis": "Обрыв посреди') is None  # закрытого нет: всё из запасных
     assert parse_or_repair('мусор ```json\n' + FULL[:60]).diagnosis.startswith("Ошибка")
 
 
@@ -279,10 +279,31 @@ def test_fast_generation_retries_with_remaining_timeout():
 
 def test_entrypoint_checks_health_and_env():
     sh = (ROOT / "docker" / "entrypoint.sh").read_text(encoding="utf-8")
-    for var in ("LLAMA_THREADS:-4", "LLAMA_CTX:-2048", "LLAMA_PARALLEL:-1", "LLAMA_EXTRA:-"):
+    for var in ("LLAMA_THREADS:=4", "LLAMA_CTX:=2048", "LLAMA_PARALLEL:=1", "LLAMA_EXTRA:="):
         assert var in sh
+    assert "llama_server_args.sh" in sh and "$(llama_server_args)" in sh
     assert "kill -0" in sh and "exit 1" in sh
     assert sh.index("/health") < sh.index("uvicorn")
+
+
+def _llama_args(**env) -> str:
+    import os
+    import shutil
+    import subprocess
+    bash = shutil.which("bash")
+    if not bash:
+        pytest.skip("нет bash")
+    full = {k: v for k, v in os.environ.items() if not k.startswith("LLAMA_")}
+    full.update(env)
+    out = subprocess.run([bash, "scripts/llama_server_args.sh"], cwd=ROOT, env=full,
+                         capture_output=True, text=True, check=True)
+    return out.stdout.split()
+
+
+def test_llama_server_args_defaults_and_env():
+    assert _llama_args() == "--host 127.0.0.1 --port 8081 -t 4 -c 2048 -np 1 --log-disable".split()
+    got = _llama_args(LLAMA_THREADS="3", LLAMA_CTX="4096", LLAMA_PARALLEL="2", LLAMA_EXTRA="--mlock")
+    assert got == "--host 127.0.0.1 --port 8081 -t 3 -c 4096 -np 2 --log-disable --mlock".split()
 
 
 def test_makefile_official_flags():
