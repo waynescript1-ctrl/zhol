@@ -7,7 +7,7 @@
 /* ---------- Поля ---------- */
 .setup-grid {
   display: grid;
-  grid-template-columns: 1.2fr 1.6fr 1fr;
+  grid-template-columns: 1fr 1.4fr;
   gap: 14px;
 }
 .field {
@@ -161,6 +161,52 @@ button,
 }
 
 /* ---------- Прогресс и отчёт ---------- */
+/* темы прогресса — под строкой «По темам · N»: на телефоне свёрнуты (practice.js открывает на широком экране) */
+.topics-fold {
+  margin-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.topics-fold > summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  cursor: pointer;
+  color: var(--strong);
+  font-weight: 600;
+  list-style: none;
+}
+.topics-fold > summary::-webkit-details-marker {
+  display: none;
+}
+.topics-fold > summary::after {
+  content: '';
+  width: 7px;
+  height: 7px;
+  margin-left: auto;
+  border-right: 1.5px solid var(--muted);
+  border-bottom: 1.5px solid var(--muted);
+  transform: translateY(-2px) rotate(45deg);
+  transition: transform 0.15s ease;
+}
+.topics-fold[open] > summary::after {
+  transform: translateY(2px) rotate(-135deg);
+}
+.topics-fold > summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+.topics-n {
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.report-name {
+  max-width: 360px;
+  margin: 4px 0 14px;
+}
 #progress-list .bar-head span:first-child {
   min-width: 0;
   overflow-wrap: anywhere;
@@ -189,8 +235,57 @@ button,
 
 /* ---------- Телефон: 360 px ---------- */
 @media (max-width: 720px) {
-  .practice-hero {
-    min-height: 150px;
+  /* первый экран: шапка страницы и выбор темы короткие — задача и поле ответа видны сразу */
+  .page-hero.practice-hero {
+    min-height: 0;
+    margin: 0 0 12px;
+    padding: 14px 16px 16px;
+  }
+  .practice-hero .eyebrow {
+    display: none;
+  }
+  .practice-hero h1 {
+    font-size: 26px;
+  }
+  .practice-hero .page-hero-sub {
+    margin-top: 8px;
+    font-size: 14px;
+    line-height: 1.45;
+  }
+  .practice-hero .path-line {
+    display: none;
+  }
+  .setup-card .eyebrow {
+    display: none;
+  }
+  /* «Что решаем» на телефоне читается по подписям полей: заголовок остаётся для экранного диктора */
+  .setup-card h2 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .page > .card {
+    margin-bottom: 12px;
+  }
+  .setup-card,
+  #task-card {
+    padding-top: 14px;
+    padding-bottom: 14px;
+  }
+  .setup-grid {
+    gap: 10px;
+  }
+  .field {
+    gap: 4px;
+  }
+  .task-text {
+    margin: 8px 0 12px;
+  }
+  .report-name {
+    max-width: none;
   }
   .setup-grid {
     grid-template-columns: 1fr;

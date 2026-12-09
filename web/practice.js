@@ -38,6 +38,7 @@
       no_tasks: 'В этой теме нет задач на выбранном языке.',
       progress_eyebrow: 'прогресс',
       progress_title: 'Прогресс по темам',
+      by_topics: 'По темам',
       progress_total: 'Решено задач: {solved} из {total}, с первой попытки — {first}.',
       progress_none: 'Пока ни одной задачи. Начни с любой темы.',
       reset: 'Сбросить прогресс этого пакета',
@@ -90,6 +91,7 @@
       no_tasks: 'Бұл тақырыпта таңдалған тілде есеп жоқ.',
       progress_eyebrow: 'үлгерім',
       progress_title: 'Тақырыптар бойынша үлгерім',
+      by_topics: 'Тақырыптар бойынша',
       progress_total: '{total} есептің ішінен {solved} шығарылды, бірден — {first}.',
       progress_none: 'Әзірге бірде-бір есеп шығарылған жоқ. Кез келген тақырыптан баста.',
       reset: 'Осы пакет бойынша үлгерімді тазалау',
@@ -511,6 +513,7 @@
         line.append(b, ' ', note);
       }
     }
+    $('progress-n').textContent = order.length ? '· ' + order.length : '';
     for (const topic of order) {
       const g = totals[topic];
       const share = g.total ? g.solved / g.total : 0;
@@ -605,6 +608,9 @@
     renderProgress();
   });
   $('export').addEventListener('click', exportCsv);
+
+  // темы прогресса: на широком экране список открыт, на телефоне свёрнут в одну строку
+  if (window.matchMedia && !window.matchMedia('(max-width: 720px)').matches) $('progress-fold').open = true;
 
   applyLang();
   loadCourses();
