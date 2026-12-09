@@ -134,6 +134,9 @@ def test_pairs_on_demo_lessons():
             assert all(x["status"] == "solvedFirst" for x in tasks(p["mate"]))
             assert any(x["status"] in ("solvedAfter", "unsolved", "interrupted") for x in tasks(p["who"]))
     assert all(len(v) <= 2 for v in mentees.values())
+    # на примере есть хотя бы одна пара: Айгерим решила задачу по расчёту по недостатку с первой попытки
+    assert out["pairs"]
+    assert {"who": "Ерлан", "mate": "Айгерим", "topics": [{"topic": "расчёт по недостатку", "subject": "chemistry"}]} in out["pairs"]
 
 
 def test_pairs_helper_not_in_support_or_priority_and_max_two():
