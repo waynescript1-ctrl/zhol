@@ -8,7 +8,7 @@ import pytest
 
 from app.tutor import SUBJECT_HINTS  # noqa: E402
 from app.tutor import (ANSWER_SCHEMA, FALLBACK, FALLBACK_CORRECT, Tutor, TutorAnswer, clean_answer,
-                       fallback_answer, fix_question, force_language, is_fallback, is_weak, looks_kazakh,
+                       fallback_answer, fallback_texts, fix_question, force_language, is_fallback, is_weak, looks_kazakh,
                        remove_leaks)
 from bench import run_bench
 
@@ -41,7 +41,9 @@ def test_fallback_correct_texts_shape():
 def test_empty_answer_for_right_student_uses_correct_fallback(row):
     out = remove_leaks(TutorAnswer("", [], ""), row)
     fb = FALLBACK_CORRECT[row["language"]]
-    assert out.diagnosis == fb["diagnosis"] and out.check_question == fb["check"]
+    # у верного ответа «почему» по предмету (CORRECT_WHY), шаги и вопрос общие
+    assert out.diagnosis == fallback_texts(row["language"], True, row.get("subject", ""))["diagnosis"]
+    assert out.diagnosis and out.check_question == fb["check"]
     assert out.hint_steps == fb["hints"]
     assert FALLBACK[row["language"]]["diagnosis"] != out.diagnosis
 
@@ -80,7 +82,7 @@ def test_wrong_language_twice_right_student_gets_correct_fallback():
     kk = json.dumps({"diagnosis": "Жауабың дұрыс.", "hint_steps": ["Қадамдарды түсіндір", "Тексер"],
                      "check_question": "Неге?"}, ensure_ascii=False)
     out, _ = make(_Seq(kk, kk)).answer(RU_RIGHT)
-    assert out.diagnosis == FALLBACK_CORRECT["ru"]["diagnosis"]
+    assert out.diagnosis == fallback_texts("ru", True, RU_RIGHT.get("subject", ""))["diagnosis"]
 
 
 def test_backend_dead_right_student_never_says_error():
@@ -90,7 +92,7 @@ def test_backend_dead_right_student_never_says_error():
     for row in (RU_RIGHT, KK_RIGHT):
         out, raw = make(Dead()).answer(row)
         assert "backend error" in raw
-        assert out.diagnosis == FALLBACK_CORRECT[row["language"]]["diagnosis"]
+        assert out.diagnosis == fallback_texts(row["language"], True, row.get("subject", ""))["diagnosis"]
         jsonschema.validate(out.to_dict(), ANSWER_SCHEMA)
 
 

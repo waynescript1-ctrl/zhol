@@ -16,14 +16,16 @@ import logging
 from fastapi import FastAPI, Request
 from fastapi.concurrency import run_in_threadpool
 
-from app.tutor import Tutor, clip_row, fallback_answer, normalize_language, student_is_right
+from app.tutor import Tutor, clip_row, fallback_answer, normalize_language, row_topic, student_is_right
 
 log = logging.getLogger("tutor")
 
 app = FastAPI(title="AI Tutor")
 tutor = Tutor()
 
-FIELDS = ("subject", "task", "correct_answer", "student_answer")
+# topic и error_type из записи (ТЗ) нужны запасному тексту: «Проверь шаг, связанный с темой …»;
+# в промпт модели они не идут (user_message их не читает)
+FIELDS = ("subject", "task", "correct_answer", "student_answer", "topic", "error_type")
 
 
 _SURROGATE = re.compile("[\ud800-\udfff]")  # одиночные половинки эмодзи нельзя отдать в UTF-8
@@ -90,7 +92,7 @@ def health():
 
 @app.post("/tutor")
 async def answer(request: Request):
-    lang, right, subject = "ru", False, ""
+    lang, right, subject, topic = "ru", False, "", ""
     try:
         body = await request.body()
         try:
@@ -99,14 +101,14 @@ async def answer(request: Request):
             data = {}
         row = normalize_row(data)
         lang = row["language"]
-        right, subject = student_is_right(row), row.get("subject", "")
+        right, subject, topic = student_is_right(row), row.get("subject", ""), row_topic(row)
         parsed, _ = await run_in_threadpool(tutor.answer, row)
         if parsed is None or not parsed.diagnosis or len(parsed.hint_steps) < 2:
-            parsed = fallback_answer(lang, right, subject)
+            parsed = fallback_answer(lang, right, subject, topic)
         return parsed.to_dict()
     except Exception:  # noqa: BLE001 — любой сбой даёт запасной ответ, а не 500
         log.exception("tutor failed, fallback answer")
-        return fallback_answer(lang, right, subject).to_dict()
+        return fallback_answer(lang, right, subject, topic).to_dict()
 
 
 # веб-интерфейс (web/) и эндпоинты /demo/*; POST /tutor выше не меняется
