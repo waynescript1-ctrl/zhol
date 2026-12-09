@@ -972,8 +972,8 @@
         add("✓", "success", takeStamp(), say(named(p.already), "say", lang));
         if (r.data) explainBlock(r, true, null);
       } else {
-        add("✓", "success", takeStamp(), say(named(p.success), "say", lang),
-          el("p", { class: "answer", lang }, pendingText(x, r)));
+        // ответ ученика уже стоит строкой выше («Попытка N»); не повторяем число под «верно»
+        add("✓", "success", takeStamp(), say(named(p.success), "say", lang));
       }
       return;
     }
