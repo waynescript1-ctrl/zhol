@@ -4,13 +4,13 @@
 # (сервис с одним запасным ответом не запускаем).
 #
 # Параметры llama-server (умолчания — в scripts/llama_server_args.sh, общем с Kaggle-ноутбуком):
-#   LLAMA_THREADS=4  LLAMA_CTX=2048  LLAMA_PARALLEL=1  LLAMA_EXTRA=""
+#   LLAMA_THREADS=min(4, доступные ядра)  LLAMA_CTX=2048  LLAMA_PARALLEL=1  LLAMA_EXTRA=""
 #   LLAMA_WAIT=60    — сколько секунд ждать загрузку модели
 set -euo pipefail
 
-: "${LLAMA_THREADS:=4}" "${LLAMA_CTX:=2048}" "${LLAMA_PARALLEL:=1}" "${LLAMA_EXTRA:=}"
+: "${LLAMA_CTX:=2048}" "${LLAMA_PARALLEL:=1}" "${LLAMA_EXTRA:=}"
 : "${LLAMA_WAIT:=60}"
-export LLAMA_THREADS LLAMA_CTX LLAMA_PARALLEL LLAMA_EXTRA
+export LLAMA_CTX LLAMA_PARALLEL LLAMA_EXTRA
 
 fail() {
   echo "ОШИБКА запуска: $*" >&2
@@ -34,6 +34,9 @@ ARGS_SH="${LLAMA_ARGS_SH:-/srv/tutor/scripts/llama_server_args.sh}"
 [ -f "${ARGS_SH}" ] || ARGS_SH="$(dirname "$0")/../scripts/llama_server_args.sh"
 # shellcheck source=../scripts/llama_server_args.sh
 source "${ARGS_SH}"
+# потоки: 4, но не больше ядер контейнера (cpuset и квота --cpus) — без переподписки
+: "${LLAMA_THREADS:=$(llama_default_threads)}"
+export LLAMA_THREADS
 
 # shellcheck disable=SC2046 — флаги намеренно разбиваются на слова
 "${LLAMA_BIN}" -m "${MODEL_PATH}" $(llama_server_args) &

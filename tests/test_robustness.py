@@ -279,7 +279,8 @@ def test_fast_generation_retries_with_remaining_timeout():
 
 def test_entrypoint_checks_health_and_env():
     sh = (ROOT / "docker" / "entrypoint.sh").read_text(encoding="utf-8")
-    for var in ("LLAMA_THREADS:=4", "LLAMA_CTX:=2048", "LLAMA_PARALLEL:=1", "LLAMA_EXTRA:="):
+    for var in ("LLAMA_THREADS:=$(llama_default_threads)", "LLAMA_CTX:=2048", "LLAMA_PARALLEL:=1",
+                "LLAMA_EXTRA:="):
         assert var in sh
     assert "llama_server_args.sh" in sh and "$(llama_server_args)" in sh
     assert "kill -0" in sh and "exit 1" in sh
