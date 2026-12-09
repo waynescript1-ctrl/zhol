@@ -146,3 +146,88 @@ def test_kk_report_unknown_topic_kept(client):
     r = client.post("/class/check?format=csv&ui_lang=kk", json=[rec])
     table = list(csv.reader(io.StringIO(r.content.decode("utf-8-sig"))))
     assert table[1][table[0].index("Тақырып")] == "своя тема"
+
+
+# ---------------------------------------------------------------- частые ошибки в отчёте
+
+def _block(table: list[list[str]], title: str) -> list[list[str]]:
+    start = next(i for i, line in enumerate(table) if line and line[0] == title)
+    out = []
+    for line in table[start + 2:]:
+        if not line or not line[0]:
+            break
+        out.append(line)
+    return out
+
+
+def test_error_names_from_cabinet_dictionary():
+    from app.classroom import error_type_names
+    js = (WEB / "phrases.js").read_text(encoding="utf-8")
+    names = error_type_names()
+    for lang in ("ru", "kk"):
+        assert names[lang], lang
+        for code, name in names[lang].items():
+            assert f'{code}: "{name}"' in js
+    assert set(names["ru"]) == set(names["kk"])
+
+
+@pytest.mark.parametrize("ui,title,sep", [("ru", "Частые ошибки", ","), ("kk", "Жиі кездесетін қателер", ",")])
+def test_report_frequent_errors_named_with_denominator(client, ui, title, sep):
+    from app.classroom import error_type_names
+    names = error_type_names()[ui]
+    code = sorted(names)[0]
+    recs = [{"task": "2+2", "correct_answer": "4", "student_answer": "5", "error_type": code},
+            {"task": "2+3", "correct_answer": "5", "student_answer": "6", "error_type": code},
+            {"task": "2+4", "correct_answer": "6", "student_answer": "7", "error_type": "my_code"},
+            {"task": "2+5", "correct_answer": "7", "student_answer": "7"}]
+    r = client.post(f"/class/check?format=csv&ui_lang={ui}", json=recs)
+    table = list(csv.reader(io.StringIO(r.content.decode("utf-8-sig")), delimiter=sep))
+    block = _block(table, title)
+    assert block[0][0] == names[code] and code not in {c for line in table for c in line}
+    assert block[1][0] == "my_code"  # код без названия остаётся как есть
+    if ui == "ru":
+        assert [b[1] for b in block] == ["2 из 3 ошибок", "1 из 3 ошибок"]
+    else:
+        assert [b[1] for b in block] == ["3 қатенің ішінен 2", "3 қатенің ішінен 1"]
+    assert not any(b[1].endswith("%") for b in block)
+
+
+def test_of_errors_russian_plural():
+    from app.classroom import of_errors
+    assert of_errors(1, 1, "ru") == "1 из 1 ошибки"
+    assert of_errors(3, 21, "ru") == "3 из 21 ошибки"
+    assert of_errors(3, 11, "ru") == "3 из 11 ошибок"
+    assert of_errors(3, 8, "ru") == "3 из 8 ошибок"
+    assert of_errors(3, 8, "kk") == "8 қатенің ішінен 3"
+
+
+def test_report_errors_by_subject_when_no_error_type(client):
+    recs = [{"task": "2+2", "correct_answer": "4", "student_answer": "5", "subject": "math"}]
+    r = client.post("/class/check?format=csv&ui_lang=kk", json=recs)
+    table = list(csv.reader(io.StringIO(r.content.decode("utf-8-sig"))))
+    assert _block(table, "Жиі кездесетін қателер") == [["математика", "1 қатенің ішінен 1"]]
+
+
+def test_kk_messages_polite_and_natural():
+    kk, ru = LABELS["kk"], LABELS["ru"]
+    assert "бір жолы" not in kk["err_too_many"] and "жібермеңіз" in kk["err_too_many"]
+    assert kk["err_columns"].startswith("Кестеде мына бағандар жоқ")
+    assert kk["task"] == "Есеп" and kk["summary"] == "Қорытынды"
+    assert "отправьте" in ru["err_too_many"]
+    for text in kk.values():
+        assert not re.search(r"\b(сен|саған|сенің)\b", text)
+
+
+def test_kk_error_message_over_api(client):
+    r = client.post("/class/check?ui_lang=kk", json=[{"task": "1", "correct_answer": "1"}] * 201)
+    assert r.status_code == 413 and "жібермеңіз" in r.json()["message"]
+
+
+def test_report_single_record_topics_not_first(client):
+    r = post(client, DEMO.read_bytes(), format="csv", ui_lang="ru")
+    table = list(csv.reader(io.StringIO(r.content.decode("utf-8-sig"))))
+    totals = [int(line[1]) for line in _block(table, "По темам")]
+    first_single = totals.index(1)
+    assert all(t >= 2 for t in totals[:first_single]) and all(t == 1 for t in totals[first_single:])
+    shares = [line[3] for line in _block(table, "По темам")[:first_single]]
+    assert shares[0] == "0%"
