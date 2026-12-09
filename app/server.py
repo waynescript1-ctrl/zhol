@@ -15,7 +15,7 @@ import logging
 from fastapi import FastAPI, Request
 from fastapi.concurrency import run_in_threadpool
 
-from app.tutor import Tutor, fallback_answer, normalize_language, student_is_right
+from app.tutor import Tutor, clip_row, fallback_answer, normalize_language, student_is_right
 
 log = logging.getLogger("tutor")
 
@@ -41,7 +41,7 @@ def normalize_row(data) -> dict:
     """Любое тело запроса -> запись с полями-строками и языком kk/ru."""
     if not isinstance(data, dict):
         data = {}
-    row = {k: as_text(data.get(k)) for k in FIELDS}
+    row = clip_row({k: as_text(data.get(k)) for k in FIELDS})
     row["id"] = data.get("id")
     row["language"] = normalize_language(as_text(data.get("language")),
                                          row["task"], row["student_answer"])
