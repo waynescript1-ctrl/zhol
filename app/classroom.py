@@ -463,7 +463,11 @@ def report_csv(items: list[dict], summary: dict, ui: str, delimiter: str) -> byt
         row()
         row(L[key])
         row(title, L["total"], L["correct_count"], L["share"])
-        for g in summary[key]:
+        groups = summary[key]
+        if key == "by_topic":
+            # как в кабинете: тема с одной записью не попадает в начало «самых трудных»
+            groups = sorted(groups, key=lambda g: g["total"] < 2)
+        for g in groups:
             row(fmt(g["key"]), g["total"], g["correct"], f"{round(g['share'] * 100)}%")
     if summary["top_errors"]["items"]:
         row()

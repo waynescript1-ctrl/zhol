@@ -221,3 +221,13 @@ def test_kk_messages_polite_and_natural():
 def test_kk_error_message_over_api(client):
     r = client.post("/class/check?ui_lang=kk", json=[{"task": "1", "correct_answer": "1"}] * 201)
     assert r.status_code == 413 and "жібермеңіз" in r.json()["message"]
+
+
+def test_report_single_record_topics_not_first(client):
+    r = post(client, DEMO.read_bytes(), format="csv", ui_lang="ru")
+    table = list(csv.reader(io.StringIO(r.content.decode("utf-8-sig"))))
+    totals = [int(line[1]) for line in _block(table, "По темам")]
+    first_single = totals.index(1)
+    assert all(t >= 2 for t in totals[:first_single]) and all(t == 1 for t in totals[first_single:])
+    shares = [line[3] for line in _block(table, "По темам")[:first_single]]
+    assert shares[0] == "0%"
