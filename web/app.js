@@ -273,7 +273,7 @@
     };
   }
 
-  /* Уверенные ошибки задачи: свой ответ с выбором «Уверен», оказавшийся неверным (web/confid.js). */
+  /* Уверенные ошибки задачи: свой ответ с выбором «Точно знаю», оказавшийся неверным (web/confid.js). */
   const sureWrongOf = (x) => (window.JolConf ? window.JolConf.sureWrong(window.JolConf.answersFromLog(x.log)) : 0);
   const sureWrongAll = () => lesson.tasks.reduce((a, x) => a + sureWrongOf(x), 0);
 
@@ -345,7 +345,7 @@
   }
 
   /* Данные для пути ученика и QR-кода: только факты занятия, без ответов.
-     Вывод ученика («Что мне теперь понятно») чистим от всего, что может быть верным ответом: последний ответ
+     Вывод ученика («Мой вывод») чистим от всего, что может быть верным ответом: последний ответ
      решённой задачи и верный ответ задачи учителя заменяются на «…». */
   function scrubAnswers(text, secrets) {
     let out = oneLine(text);
@@ -1511,7 +1511,7 @@
       save(v);
     });
   }
-  /* «Что мне теперь понятно» — на языке задачи. */
+  /* «Мой вывод» — на языке задачи. */
   function takeawayBox() {
     const x = sheet.x, L = UI[x.language];
     noteBox("", L.takeawayTitle, ph(x.language).takeawayAsk, L.takeawayPh, (v) => {
@@ -1530,7 +1530,7 @@
     }, false);
   }
 
-  /* Одна главная кнопка: пока не сохранено «Что мне теперь понятно», «Следующая задача» — второстепенная. */
+  /* Одна главная кнопка: пока не сохранено «Мой вывод», «Следующая задача» — второстепенная. */
   function nextBox() {
     const x = sheet.x, L = UI[x.language];
     const main = !(isSolved(x) && !x.takeaway);

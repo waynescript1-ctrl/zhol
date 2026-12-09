@@ -92,7 +92,7 @@ input:disabled, select:disabled, textarea:disabled { cursor: not-allowed; color:
 .reply-entry .reply-form { max-width: 34rem; }
 .reply-saved .answer, .unclear-entry + .entry .answer { flex-basis: 100%; }
 
-/* «Что осталось непонятным?» — спокойнее, чем «Что я понял» */
+/* «Что осталось непонятным?» — спокойнее, чем «Мой вывод» */
 .takeaway-entry.unclear-entry .body { background: var(--paper-2); }
 
 /* следующая задача */
@@ -227,7 +227,7 @@ input[type=text]:disabled, select:disabled, textarea:disabled { border-style: da
   }
 }
 
-/* «Что я понял» / «Что осталось непонятным?» — без плашки, по той же левой колонке, что и весь разбор */
+/* «Мой вывод» / «Что осталось непонятным?» — без плашки, по той же левой колонке, что и весь разбор */
 .takeaway-entry .body, .takeaway-entry.unclear-entry .body { padding: 0; background: none; border-radius: 0; }
 
 /* телефон: после «верно» — «Сохранить», «Закрепить: похожая задача», «Следующая задача» одной ширины,

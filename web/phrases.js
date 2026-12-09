@@ -424,7 +424,7 @@ window.UI = {
     },
     skipBtn: "Пропустить задачу",
     skipped: "Задача пропущена.",
-    takeawayTitle: "Что мне теперь понятно",
+    takeawayTitle: "Мой вывод",
     takeawayPh: "Своими словами: в чём была ошибка, что сделаю иначе",
     takeawaySave: "Сохранить",
     takeawayLabel: "Вывод ученика",
