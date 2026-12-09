@@ -54,6 +54,14 @@
   .topbar .proj-btn { width: 36px; padding: 0; }
 }
 
+/* широкий экран: Рус/Қаз не ниже 32 px (рамка переключателя та же — 36 px), зона нажатия — 44 px
+   за счёт невидимого ::after; вид не меняется */
+@media (min-width: 801px) {
+  .top .lang-switch, .topbar .lang { padding: 1px 3px; }
+  .top .lang-switch button, .topbar .lang button { position: relative; min-height: 32px; }
+  .top .lang-switch button::after, .topbar .lang button::after { content: ""; position: absolute; inset: -6px 0; }
+}
+
 /* ---------- телефон ---------- */
 @media (max-width: 800px) {
   .top, .topbar { padding: 8px 14px; gap: 8px; }

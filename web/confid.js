@@ -87,6 +87,7 @@
     }
     function setLang(l) {
       cur = l;
+      root.lang = l; // вопрос «Насколько ты уверен?» — на том же языке, что и кнопки
       const L = (window.UI || {})[l] || {};
       askText.textContent = L.confAsk || "";
       opt.textContent = L.optional ? ` · ${L.optional}` : "";
