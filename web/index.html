@@ -67,6 +67,7 @@
           <span data-i18n="pickTask"></span>
           <select id="sampleSelect"></select>
         </label>
+        <button type="button" class="link example-btn random-btn" id="randomBtn" data-i18n="randomBtn"></button>
         <p class="task-text" id="sampleTask"></p>
         <p class="hint-line" data-i18n="answerHidden"></p>
       </div>
@@ -103,6 +104,7 @@
             <button type="button" class="ghost secret-toggle" id="cCorrectShow" aria-controls="cCorrect" aria-pressed="false"></button>
           </div>
           <span class="masked" id="cCorrectMask" hidden>••••</span>
+          <small class="correct-note" data-i18n="correctNote"></small>
         </div>
       </div>
 
@@ -110,6 +112,7 @@
         <label for="studentAnswer" data-i18n="studentAnswer"></label>
         <input id="studentAnswer" type="text" autocomplete="off" maxlength="60" aria-describedby="formError">
         <button type="button" class="link example-btn" id="exampleBtn" data-i18n="exampleBtn" hidden></button>
+        <p class="random-note" id="randomNote" role="status" hidden></p>
       </div>
 
       <div class="field">
