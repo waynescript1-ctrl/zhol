@@ -122,6 +122,9 @@
       lessons_how: 'Журнал наполняется сам: ученик решает задачи у репетитора, и когда он нажимает «Новое занятие» или меняет имя в профиле, итог его занятия сохраняется на этом компьютере. Занятия без задач не записываются.',
       lessons_open_tutor: 'Открыть репетитора',
       log_lessons: 'Открыты занятия на этом компьютере: {n}',
+      lessons_draft: 'занятие идёт',
+      lessons_broken: 'Журнал занятий на этом компьютере не удалось прочитать: запись повреждена. Новые занятия запишутся в чистый журнал.',
+      lessons_draft_note: 'Занятие, которое ещё идёт, записывается по ходу: незаконченная задача пока считается «прервана».',
       place_shared: 'общее {n} место',
     },
     kk: {
@@ -241,6 +244,9 @@
       lessons_how: 'Журнал өздігінен толады: оқушы репетитормен есеп шығарады, ол «Жаңа сабақ» батырмасын басқанда немесе профильде атын өзгерткенде, сабағының қорытындысы осы компьютерде сақталады. Есепсіз сабақтар жазылмайды.', // kk: проверить носителем
       lessons_open_tutor: 'Репетиторды ашу', // kk: проверить носителем
       log_lessons: 'Осы компьютердегі сабақтар ашылды: {n}', // kk: проверить носителем
+      lessons_draft: 'сабақ жүріп жатыр', // kk: проверить носителем
+      lessons_broken: 'Осы компьютердегі сабақтар журналын оқу мүмкін болмады — жазба бүлінген. Жаңа сабақтар таза журналға жазылады.', // kk: проверить носителем
+      lessons_draft_note: 'Әлі жүріп жатқан сабақ барысында жазылады: аяқталмаған есеп әзірге «тоқтатылды» деп саналады.', // kk: проверить носителем
       place_shared: '{n}-орын, ортақ', // kk: проверить носителем
     },
   };
@@ -436,7 +442,6 @@
     // SVG вставляется как HTML-разметка: пространство имён браузер задаёт сам.
     $('donut').innerHTML =
       '<svg viewBox="0 0 180 180" role="img" aria-label="' + esc(t('donut_label', { p: pct(share) })) + '">' +
-      '<defs><linearGradient id="g-donut" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5b9cff"/><stop offset="1" stop-color="#8b7bff"/></linearGradient></defs>' +
       '<circle class="track" cx="90" cy="90" r="' + r + '" fill="none" stroke-width="16"/>' +
       '<circle class="value" cx="90" cy="90" r="' + r + '" fill="none" stroke-width="16" stroke-linecap="round" ' +
       'stroke-dasharray="' + on + ' ' + len.toFixed(2) + '" transform="rotate(-90 90 90)"/>' +
@@ -631,13 +636,47 @@
   const ST_ALWAYS = ['solvedFirst', 'solvedAfter', 'unsolved', 'skipped'];
   const ST_HARD = ['solvedAfter', 'unsolved'];
 
+  // Тот же разбор, что в class.js: битую запись пропускаем, неизвестный исход (незаконченная задача
+  // в черновике идущего занятия) считаем «прервана». lessonsBroken — журнал не читается целиком.
+  let lessonsBroken = false;
   function readLessons() {
+    lessonsBroken = false;
+    let raw = null;
     try {
-      const v = JSON.parse(localStorage.getItem(CLASS_KEY) || 'null');
-      return v && v.v === 1 && Array.isArray(v.entries) ? v.entries.filter((e) => e && e.student && Array.isArray(e.tasks)) : [];
+      raw = localStorage.getItem(CLASS_KEY);
     } catch (e) {
+      raw = null;
+    }
+    if (!raw) return [];
+    let v = null;
+    try {
+      v = JSON.parse(raw);
+    } catch (e) {
+      v = null;
+    }
+    if (!v || v.v !== 1 || !Array.isArray(v.entries)) {
+      lessonsBroken = true;
       return [];
     }
+    const num = (x) => (typeof x === 'number' && isFinite(x) ? x : 0);
+    return v.entries
+      .filter((e) => e && typeof e === 'object' && Array.isArray(e.tasks) && e.tasks.length && num(e.started))
+      .map((e) => {
+        const who = e.student && typeof e.student === 'object' ? e.student : {};
+        return {
+          student: { name: String(who.name || '').trim(), group: String(who.group || '').trim() },
+          started: num(e.started),
+          ended: num(e.ended) || num(e.started),
+          draft: !!e.draft,
+          tasks: e.tasks
+            .filter((x) => x && typeof x === 'object')
+            .map((x) => ({
+              subject: String(x.subject || ''),
+              topic: String(x.topic || ''),
+              status: ST_ORDER.includes(x.status) ? x.status : 'interrupted',
+            })),
+        };
+      });
   }
   // Подписи исходов — те же, что на сайте репетитора (web/phrases.js).
   function stLabel(st) {
@@ -671,6 +710,7 @@
       const k = who(e);
       const p = people.get(k) || { name: String(e.student.name || '').trim(), group: String(e.student.group || '').trim(), sessions: 0, tasks: [] };
       p.sessions++;
+      if (e.draft) p.draft = true;
       p.tasks.push(...e.tasks);
       people.set(k, p);
     });
@@ -696,7 +736,7 @@
     const entries = readLessons();
     const body = $('lessons-body');
     if (!entries.length) {
-      body.innerHTML = '<div class="lessons-empty"><p class="lessons-empty-title">' + esc(t('lessons_empty')) + '</p>' +
+      body.innerHTML = '<div class="lessons-empty"><p class="lessons-empty-title">' + esc(t(lessonsBroken ? 'lessons_broken' : 'lessons_empty')) + '</p>' +
         '<p class="muted">' + esc(t('lessons_how')) + '</p><a class="btn-link" href="/">' + esc(t('lessons_open_tutor')) + ' →</a></div>';
       return;
     }
@@ -717,10 +757,12 @@
       '<th scope="col">' + esc(t('col_student')) + '</th><th scope="col" class="num">' + esc(t('lessons_col_tasks')) + '</th>' +
       s.cols.map((st) => '<th scope="col" class="num">' + esc(stLabel(st)) + '</th>').join('') + '</tr></thead><tbody>' +
       s.people.map((p) => '<tr><td class="name">' + esc(p.name || t('no_name')) + (p.group ? ' <span class="muted">· ' + esc(p.group) + '</span>' : '') +
-        (p.sessions > 1 ? ' <span class="muted">· ' + esc(t('lessons_col_sessions')) + ': ' + p.sessions + '</span>' : '') + '</td>' +
+        (p.sessions > 1 ? ' <span class="muted">· ' + esc(t('lessons_col_sessions')) + ': ' + p.sessions + '</span>' : '') +
+        (p.draft ? ' <span class="chip live">' + esc(t('lessons_draft')) + '</span>' : '') + '</td>' +
         '<td class="num" data-label="' + esc(t('lessons_col_tasks')) + '">' + p.tasks.length + '</td>' +
         s.cols.map((st) => { const n = s.count(p.tasks, st); return '<td class="num' + (n ? '' : ' zero') + '" data-label="' + esc(stLabel(st)) + '">' + n + '</td>'; }).join('') +
         '</tr>').join('') + '</tbody></table></div>';
+    if (entries.some((e) => e.draft)) html += '<p class="muted small">' + esc(t('lessons_draft_note')) + '</p>';
     body.innerHTML = html;
   }
 
