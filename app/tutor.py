@@ -72,6 +72,42 @@ def load_fewshot(path: Path | None = None, k: int = 2) -> list[dict]:
     return picked
 
 
+class Retriever:
+    """Подбор похожих задач из train.csv по символьным 3-граммам (косинус):
+    тот же язык и предмет, ближайшие по тексту условия. Без внешних библиотек."""
+
+    def __init__(self, path: Path | None = None):
+        path = path or ROOT / "data" / "train.csv"
+        self.rows = []
+        if path.exists():
+            with path.open(encoding="utf-8") as f:
+                self.rows = [r for r in csv.DictReader(f) if r.get("ref_diagnosis")]
+        self.vecs = [self._vec(r) for r in self.rows]
+
+    @staticmethod
+    def _vec(row: dict) -> dict:
+        from collections import Counter
+        text = re.sub(r"\s+", " ", f"{row['task']} {row['student_answer']}".lower())
+        grams = Counter(text[i:i + 3] for i in range(len(text) - 2))
+        norm = sum(v * v for v in grams.values()) ** 0.5 or 1.0
+        return {g: v / norm for g, v in grams.items()}
+
+    def top(self, row: dict, k: int) -> list[dict]:
+        if k <= 0 or not self.rows:
+            return []
+        q = self._vec(row)
+        wrong = not is_same_answer(row["student_answer"], row["correct_answer"])
+        scored = []
+        for r, v in zip(self.rows, self.vecs):
+            if r["language"] != row.get("language") or r["subject"] != row.get("subject"):
+                continue
+            if (r.get("is_correct") == "false") != wrong:
+                continue
+            scored.append((sum(w * v.get(g, 0.0) for g, w in q.items()), r))
+        scored.sort(key=lambda x: -x[0])
+        return [r for _, r in scored[:k]]
+
+
 def user_message(row: dict) -> str:
     return (
         f"Язык: {row['language']}\nПредмет: {row['subject']}\n"
@@ -245,12 +281,16 @@ class Tutor:
         name = backend or os.getenv("TUTOR_BACKEND", "rule")
         self.backend = BACKENDS[name]()
         k = int(os.getenv("FEWSHOT_K", "2")) if fewshot_k is None else fewshot_k
-        self.fewshot = load_fewshot(k=k)
+        # FEWSHOT_MODE=retrieve — k похожих задач из train.csv вместо фиксированных примеров
+        self.retriever = Retriever() if os.getenv("FEWSHOT_MODE") == "retrieve" else None
+        self.k = k
+        self.fewshot = [] if self.retriever else load_fewshot(k=k)
 
     def answer(self, row: dict) -> tuple[TutorAnswer | None, str]:
         """Возвращает (разобранный ответ или None, сырой текст модели)."""
         try:
-            raw = self.backend.generate(row, self.fewshot)
+            shots = self.retriever.top(row, self.k) if self.retriever else self.fewshot
+            raw = self.backend.generate(row, shots)
         except Exception as exc:  # таймаут или сбой llama-server
             raw = f"backend error: {exc}"
         parsed = parse_answer(raw)
