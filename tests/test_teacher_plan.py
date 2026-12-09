@@ -1,0 +1,170 @@
+"""Кабинет учителя: пример занятий, «План на 5 минут» и «Пары взаимопомощи» (web/teacher.*).
+
+Пример занятий не выдуман (строки data/check.csv), без верных ответов и только в памяти страницы.
+Чистые функции pairs(data) и plan(data) из teacher.js запускаются в node (если node есть)."""
+
+from __future__ import annotations
+
+import csv
+import json
+import re
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+WEB = ROOT / "web"
+JS = (WEB / "teacher.js").read_text(encoding="utf-8")
+DEMO = json.loads((WEB / "teacher.demo.lessons.json").read_text(encoding="utf-8"))
+CHECK = {r["id"]: r for r in csv.DictReader(open(ROOT / "data" / "check.csv", encoding="utf-8"))}
+STATUSES = ["solvedFirst", "solvedNoHints", "solvedAfter", "solvedRepeat", "unsolved", "skipped", "interrupted"]
+
+
+def test_demo_lessons_come_from_check_csv():
+    entries = DEMO["entries"]
+    names = {e["student"]["name"] for e in entries}
+    assert 4 <= len(names) <= 5
+    tasks = [x for e in entries for x in e["tasks"]]
+    assert {x["language"] for x in tasks} == {"ru", "kk"}
+    # разные исходы: с 1-й попытки, после подсказок, не решена, прервана
+    assert {"solvedFirst", "solvedAfter", "unsolved", "interrupted"} <= {x["status"] for x in tasks}
+    for e in entries:
+        assert 0 <= e["start_min"] < e["end_min"]
+    for x in tasks:
+        src = CHECK[x["check_id"]]
+        for k in ("subject", "topic", "language", "task"):
+            assert x[k] == src[k], (x["check_id"], k)
+        assert x["status"] in STATUSES
+        if src["is_correct"] == "true":
+            # задача решена с первой попытки, а ответ (он же верный) в пример не кладём
+            assert x["status"] == "solvedFirst" and x["answers"] == []
+        else:
+            assert x["status"] != "solvedFirst"
+            assert [a["t"] for a in x["answers"]] in ([], [src["student_answer"]])
+
+
+def test_demo_lessons_have_no_correct_answers():
+    text = (WEB / "teacher.demo.lessons.json").read_text(encoding="utf-8")
+    assert "correct_answer" not in text
+    for e in DEMO["entries"]:
+        for x in e["tasks"]:
+            right = CHECK[x["check_id"]]["correct_answer"]
+            assert all(a["t"] != right for a in x["answers"]), x["check_id"]
+
+
+def test_demo_lessons_stay_in_memory():
+    """Пример не пишется в журнал tutor.class: в блоке примера, плана и пар нет записи в localStorage."""
+    block = JS[JS.index("// ---------- План на 5 минут и пары взаимопомощи"):JS.index("// ---------- События")]
+    assert "localStorage" not in block
+    assert "fetch('/web/teacher.demo.lessons.json')" in block
+    assert "'/web/teacher.demo.lessons.json'" in (WEB / "sw.js").read_text(encoding="utf-8")
+
+
+def test_new_texts_in_both_languages_without_labels():
+    from tests.test_teacher_page import dictionaries
+
+    d = dictionaries()
+    keys = {"lessons_demo", "demo_off", "demo_flag", "plan_open", "plan_errors", "plan_question", "plan_discuss",
+            "plan_people", "plan_topics", "pairs_title", "pairs_lead", "pairs_none"}
+    assert keys <= d["ru"] & d["kk"]
+    body = JS[JS.index("const I18N = {"):JS.index("const LANG_KEY")]
+    for k in keys | {"pairs_col_who", "pairs_col_mate", "pairs_col_topic", "plan_title"}:
+        for v in re.findall(r"^      " + k + r": '([^']*)'", body, re.M):
+            assert not re.search(r"слаб|сильн|әлсіз|мықты|%", v), (k, v)
+    html = (WEB / "teacher.html").read_text(encoding="utf-8")
+    assert 'id="plan-open"' in html and 'id="pairs"' in html and 'id="lessons-demo"' in html
+
+
+def run_pure(data: dict) -> dict:
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("нет node")
+    block = JS[JS.index("/* pure:begin */"):JS.index("/* pure:end */")]
+    script = block + "\nconst d = JSON.parse(require('fs').readFileSync(0, 'utf8'));\n" \
+                     "process.stdout.write(JSON.stringify({ pairs: pairs(d), plan: plan(d) }));\n"
+    out = subprocess.run([node, "-e", script], input=json.dumps(data), capture_output=True, text=True, timeout=30)
+    assert out.returncode == 0, out.stderr
+    return json.loads(out.stdout)
+
+
+def row(student, topic, correct, **kw):
+    return {"status": "checked", "student": student, "subject": "math", "topic": topic, "correct": correct, **kw}
+
+
+def test_pairs_only_with_classmate_who_got_topic_right():
+    data = {"rows": [
+        row("Аня", "дроби", False), row("Боря", "дроби", True), row("Боря", "дроби", True),
+        row("Вика", "дроби", True), row("Вика", "дроби", False),  # и верно, и ошибка — не в пару
+        row("Аня", "корни", False), row("Вика", "корни", False),  # по корням верно ни у кого — пары нет
+    ]}
+    res = run_pure(data)["pairs"]
+    assert res == [
+        {"who": "Аня", "mate": "Боря", "topics": [{"topic": "дроби", "subject": "math"}]},
+        {"who": "Вика", "mate": "Боря", "topics": [{"topic": "дроби", "subject": "math"}]},
+    ]
+    assert "%" not in json.dumps(res)
+
+
+def test_pairs_spread_helpers_and_use_lessons():
+    entries = [
+        {"student": {"name": "Аня"}, "tasks": [{"subject": "math", "topic": "дроби", "status": "unsolved", "answers": 1}]},
+        {"student": {"name": "Гена"}, "tasks": [{"subject": "math", "topic": "дроби", "status": "interrupted", "answers": 2}]},
+        {"student": {"name": "Боря"}, "tasks": [{"subject": "math", "topic": "дроби", "status": "solvedFirst", "answers": 0}]},
+        {"student": {"name": "Дана"}, "tasks": [{"subject": "math", "topic": "дроби", "status": "solvedFirst", "answers": []}]},
+        # прервана без ответа — не ошибка; «после вопроса» — ни ошибка, ни «всё верно»
+        {"student": {"name": "Ерлан"}, "tasks": [{"subject": "math", "topic": "дроби", "status": "interrupted", "answers": 0},
+                                                 {"subject": "math", "topic": "дроби", "status": "solvedNoHints", "answers": 1}]},
+    ]
+    res = run_pure({"entries": entries})["pairs"]
+    assert [(p["who"], p["mate"]) for p in res] == [("Аня", "Боря"), ("Гена", "Дана")]
+
+
+def test_pairs_on_demo_lessons():
+    res = run_pure({"entries": DEMO["entries"]})["pairs"]
+    got = {(p["who"], p["mate"], t["topic"]) for p in res for t in p["topics"]}
+    assert ("Айгерим", "Ерлан", "производная сложной функции") in got
+    assert ("Ерлан", "Дана", "расчёт по недостатку") in got
+    for who, mate, topic in got:
+        tasks = lambda n: [x for e in DEMO["entries"] if e["student"]["name"] == n for x in e["tasks"] if x["topic"] == topic]
+        assert all(x["status"] == "solvedFirst" for x in tasks(mate))
+        assert any(x["status"] in ("solvedAfter", "unsolved", "interrupted") for x in tasks(who))
+
+
+def test_plan_uses_only_data():
+    names = {"chain_rule": "забыта производная внутренней функции"}
+    data = {
+        "rows": [
+            row("Аня", "производная сложной функции", False, error_type="chain_rule", language="kk",
+                answer={"check_question": "Сұрақ?"}),
+            row("Боря", "производная сложной функции", False, error_type="chain_rule", language="ru",
+                answer={"check_question": "Вопрос?"}),
+            row("Вика", "дроби", False, error_type="other", language="ru", answer={"check_question": ""}),
+            row("Вика", "корни", True),
+        ],
+        "top_errors": {"by": "error_type", "items": [{"key": "chain_rule", "count": 2}, {"key": "other", "count": 1}]},
+        "students": [
+            {"key": "Аня", "share": 0, "total": 1, "correct": 0, "needs_help": True},
+            {"key": "Вика", "share": 0.5, "total": 2, "correct": 1, "needs_help": True},
+            {"key": "Гена", "share": 1, "total": 1, "correct": 1, "needs_help": False},
+        ],
+        "errorNames": names, "lang": "ru",
+    }
+    p = run_pure(data)["plan"]
+    assert p["errors"][0] == {"name": names["chain_rule"], "topic": "производная сложной функции",
+                              "subject": "math", "question": "Вопрос?"}
+    # нет вопроса в данных — пустая строка (на странице: «Разберите с классом: …»), без выдумки
+    assert p["errors"][1]["question"] == "" and p["errors"][1]["name"] == ""
+    assert len(p["errors"]) == 2
+    assert p["people"] == ["Аня", "Вика"]
+    assert [x["topic"] for x in p["topics"]] == ["производная сложной функции", "дроби"]
+
+
+def test_plan_from_demo_lessons():
+    p = run_pure({"entries": DEMO["entries"]})["plan"]
+    assert len(p["errors"]) == 3 and all(e["question"] == "" for e in p["errors"])
+    assert p["errors"][0]["topic"] == "pH слабой кислоты"
+    names = {e["student"]["name"] for e in DEMO["entries"]}
+    assert set(p["people"]) <= names and p["people"]
+    assert 1 <= len(p["topics"]) <= 5

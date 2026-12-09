@@ -1702,3 +1702,250 @@ select {
     justify-self: start;
   }
 }
+
+
+/* ---------- Пример занятий, план на 5 минут, пары взаимопомощи (web/teacher.js) ---------- */
+.demo-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin: 0 0 16px;
+  padding: 12px 16px;
+  border: 1px solid var(--warn);
+  border-radius: var(--radius);
+  background: var(--warn-soft);
+  color: var(--warn-text);
+}
+.demo-banner[hidden] {
+  display: none;
+}
+.demo-banner-note {
+  flex: 1 1 260px;
+  font-size: 14px;
+}
+.demo-flag {
+  display: inline-block;
+  margin: 0 0 10px;
+  padding: 3px 10px;
+  border: 1px solid var(--warn);
+  border-radius: var(--radius-sm);
+  background: var(--warn-soft);
+  color: var(--warn-text);
+  font-size: 13px;
+  font-weight: 700;
+}
+.demo-banner .demo-flag {
+  margin: 0;
+}
+.lessons-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.lessons-empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 18px;
+}
+
+/* пары: ученик → кто сядет рядом · тема */
+.pairs-cols,
+.pairs-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 24px minmax(0, 1fr) minmax(0, 2fr);
+  gap: 6px 12px;
+  align-items: baseline;
+}
+.pairs-cols {
+  padding: 0 4px 6px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.pairs-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.pairs-list li {
+  min-height: 44px;
+  padding: 10px 4px;
+  border-top: 1px solid var(--line);
+}
+.pair-who,
+.pair-mate {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.pair-arrow {
+  color: var(--muted);
+  text-align: center;
+}
+.pair-topic {
+  color: var(--strong);
+  overflow-wrap: anywhere;
+}
+@media (max-width: 560px) {
+  .pairs-cols {
+    display: none;
+  }
+  .pairs-list li {
+    grid-template-columns: auto auto minmax(0, 1fr);
+  }
+  .pair-topic {
+    grid-column: 1 / -1;
+    color: var(--muted);
+    font-size: 14px;
+  }
+}
+
+/* план на 5 минут: лист поверх страницы */
+.plan-sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  overflow: auto;
+  background: var(--bg);
+  color: var(--text);
+}
+.plan-sheet[hidden] {
+  display: none;
+}
+body.plan-open {
+  overflow: hidden;
+}
+.plan-inner {
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 20px 20px 48px;
+}
+.plan-bar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin: 0 -20px 12px;
+  padding: 10px 20px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+}
+.plan-sheet h2 {
+  margin: 4px 0 6px;
+}
+.plan-block {
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+.plan-block h3 {
+  margin: 0 0 10px;
+}
+.plan-errors {
+  margin: 0;
+  padding-left: 1.4em;
+}
+.plan-errors li {
+  margin: 0 0 12px;
+}
+.plan-errors p {
+  margin: 0 0 4px;
+}
+.plan-err-name {
+  font-weight: 700;
+}
+.plan-q-label {
+  font-weight: 600;
+}
+.plan-people,
+.plan-topics {
+  margin: 0;
+  padding-left: 1.2em;
+}
+.plan-people {
+  columns: 2 200px;
+  font-weight: 600;
+}
+.plan-people li,
+.plan-topics li {
+  margin: 0 0 4px;
+}
+.plan-src {
+  margin: 0 0 10px;
+}
+/* крупно — для проектора (кнопка «Крупно» или режим проектора) */
+.plan-sheet.plan-big .plan-inner,
+.projector .plan-sheet .plan-inner {
+  max-width: 1200px;
+  font-size: 1.45rem;
+  line-height: 1.45;
+}
+.plan-sheet.plan-big h2,
+.projector .plan-sheet h2 {
+  font-size: 2.4rem;
+}
+.plan-sheet.plan-big h3,
+.projector .plan-sheet h3 {
+  font-size: 1.7rem;
+}
+.plan-sheet.plan-big .plan-bar,
+.projector .plan-sheet .plan-bar {
+  font-size: 1rem;
+}
+@media (max-width: 560px) {
+  .plan-inner {
+    padding: 12px 14px 40px;
+  }
+  .plan-bar {
+    margin: 0 -14px 10px;
+    padding: 8px 14px;
+  }
+  .plan-sheet.plan-big .plan-inner {
+    font-size: 1.2rem;
+  }
+}
+@media print {
+  body.plan-open > *:not(#plan) {
+    display: none !important;
+  }
+  body.plan-open {
+    overflow: visible;
+  }
+  .plan-sheet {
+    position: static;
+    overflow: visible;
+    background: #fff;
+    color: #000;
+  }
+  .plan-sheet .plan-inner,
+  .plan-sheet.plan-big .plan-inner,
+  .projector .plan-sheet .plan-inner {
+    max-width: none;
+    padding: 0;
+    font-size: 13px;
+  }
+  .plan-sheet.plan-big h2,
+  .projector .plan-sheet h2 {
+    font-size: 20px;
+  }
+  .plan-sheet.plan-big h3,
+  .projector .plan-sheet h3 {
+    font-size: 15px;
+  }
+  .plan-block {
+    break-inside: avoid;
+  }
+  .demo-banner,
+  .demo-flag {
+    border: 1px solid #000;
+    background: #fff;
+    color: #000;
+  }
+}
+.plan-block h3 {
+  font-size: 1.15em;
+  color: var(--text);
+}
