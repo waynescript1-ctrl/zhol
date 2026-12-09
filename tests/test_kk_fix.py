@@ -78,3 +78,67 @@ def test_russian_function_words_inside_kazakh_are_replaced():
     assert fix_kk_text("Оның мәні өзгереді ли?") == "Оның мәні өзгереді ме?"
     assert fix_kk_text("Жауап дұрыс па ли?").endswith("ма?")
     assert fix_kk_text("Бұл ережені тексер немесе қайта шығар.") == "Бұл ережені тексер немесе қайта шығар."
+
+
+def test_foreign_words_with_one_translation_are_fixed_in_kk():
+    from app.kk_fix import fix_foreign
+    assert fix_foreign("ΔH = ΔH_f(продуктар) − ΔH_f(реагенттер)", "kk") == "ΔH = ΔH_f(өнімдер) − ΔH_f(реагенттер)"
+    assert fix_foreign("ΔH-тағы теріс знак — жылу", "kk") == "ΔH-тағы теріс таңба — жылу"
+    assert fix_foreign("Екілік іздеуде А и Б массивтері", "kk") == "Екілік іздеуде А және Б массивтері"
+    assert fix_foreign("Аргументі меньше 1 болатын логарифм", "kk") == "Аргументі 1-ден кіші болатын логарифм"
+    assert fix_foreign("x − 2 больше 0 болуы керек", "kk") == "x − 2 0-ден үлкен болуы керек"
+    assert fix_foreign("1 mol реагент → қандай mol NH₃?", "kk") == "1 моль реагент → қандай моль NH₃?"
+    # «реагент» — термин kk-эталонов; «больше» без целого числа не трогаем
+    assert fix_foreign("Әр реагенттің мөлшерін тап", "kk") == "Әр реагенттің мөлшерін тап"
+    assert fix_foreign("больше 1,5 болса", "kk") == "больше 1,5 болса"
+
+
+def test_english_inserts_in_ru():
+    from app.kk_fix import fix_foreign
+    assert (fix_foreign("если период полураспада shorter than 1 час?", "ru")
+            == "если период полураспада короче, чем 1 час?")
+    assert fix_foreign("Используй floor division: ceil(n/2)", "ru") == "Используй целочисленное деление: ceil(n/2)"
+    assert (fix_foreign("часть ионов H⁺ comes from the acid, а не только from the dissociation.", "ru")
+            == "часть ионов H⁺ поступает из кислоты, а не только от диссоциации.")
+    assert fix_foreign("поиск элемента at index 45", "ru") == "поиск элемента с индексом 45"
+    assert (fix_foreign("задача на перестановки без повторений (permutations without repetition).", "ru")
+            == "задача на перестановки без повторений.")
+    # формулы и обозначения не трогаем
+    assert fix_foreign("Ты применил lim sin t / t = 1", "ru") == "Ты применил lim sin t / t = 1"
+
+
+def test_fixed_field_is_kept_instead_of_fallback():
+    from app.tutor import _wrong_lang, force_language
+    for text in ("Мөлшерді тауып, оның өзгереді ли?", "Екілік іздеуде А и Б сұрыпталған",
+                 "Сен log₂ аргументтерге меньше 1 болатын", "2^l − 1 — это инверсия маскисы",
+                 "Центростремительное ускорение: a = v²/R", "ΔH = ΔH_f(продуктар) − ΔH_f(реагенттер)"):
+        assert not _wrong_lang("kk")(text), text
+    # если после замен остались русские основы — это русский текст, а не калька: запасной текст
+    for text in ("Проверь шаг с множителем.", "Если функция сложная, умножь на производную внутренней.",
+                 "Проверь каждый шаг цепного правила."):
+        assert _wrong_lang("kk")(text), text
+    ans = TutorAnswer("ΔH-тағы теріс знак — жылу бөлінеді", ["А и Б салыстыр", "x − 2 больше 0 болуы керек"],
+                      "Оның мәні өзгереді ли?")
+    out = fix_kk_answer(force_language(ans, "kk"), {"language": "kk"})
+    assert out.to_dict() == {"diagnosis": "ΔH-тағы теріс таңба — жылу бөлінеді",
+                             "hint_steps": ["А және Б салыстыр", "x − 2 0-ден үлкен болуы керек"],
+                             "check_question": "Оның мәні өзгереді ме?"}
+
+
+def test_ru_answer_gets_english_fixed():
+    ans = TutorAnswer("Верно.", ["Используй floor division"], "Что, если период shorter than 1 час?")
+    out = fix_kk_answer(ans, {"language": "ru"})
+    assert out.hint_steps == ["Используй целочисленное деление"]
+    assert out.check_question == "Что, если период короче, чем 1 час?"
+
+
+def test_all_references_unchanged_by_fix_foreign():
+    from app.kk_fix import fix_foreign
+    changed = []
+    for name in ("train.csv", "check.csv", "synth/holdout_topics.csv"):
+        with open(ROOT / "data" / name, encoding="utf-8") as fh:
+            for row in csv.DictReader(fh):
+                for key in ("task", "ref_diagnosis", "ref_hints", "ref_check"):
+                    if fix_foreign(row[key], row["language"]) != row[key]:
+                        changed.append((name, row["id"], key))
+    assert changed == []

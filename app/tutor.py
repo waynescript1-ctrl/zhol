@@ -20,7 +20,7 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from app.kk_fix import fix_calques, fix_kk_answer, fix_scripts
+from app.kk_fix import fix_foreign, fix_kk_answer, fix_scripts
 from app.leak import is_same_answer, leaks_answer, mask_answer
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -363,15 +363,16 @@ def _ru_word_in_kk(w: str) -> bool:
 
 
 def _foreign_in_kk(t: str) -> bool:
-    """Поле kk-ответа на чужом языке: русское служебное слово или русское слово по основе из
-    app/ru_stems.txt внутри (после исправимых калек), связный английский/транслит, либо нет
-    казахских букв и это русский текст."""
-    words = re.findall(r"[^\W\d_]+", fix_calques(str(t)).lower())
+    """Поле kk-ответа на чужом языке (проверяется после однозначных исправлений fix_foreign):
+    русское служебное слово или русская основа из app/ru_stems.txt внутри казахского текста,
+    связный английский/транслит, либо нет казахских букв и это русский текст."""
+    fixed = fix_foreign(str(t), "kk")
+    words = re.findall(r"[^\W\d_]+", fixed.lower())
     if set(words) & _RU_IN_KK:
         return True
-    if _latin_text(t):
+    if _latin_text(fixed):
         return True
-    if looks_kazakh(t):
+    if looks_kazakh(t) or looks_kazakh(fixed):
         return any(_ru_word_in_kk(w) for w in words)
     latin = re.findall(r"[A-Za-z]{3,}", str(t))
     return looks_russian(t) or len(latin) >= 3
