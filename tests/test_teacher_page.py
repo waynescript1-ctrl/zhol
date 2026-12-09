@@ -1,0 +1,95 @@
+"""Кабинет учителя (web/teacher.*): страница отдаётся, работает офлайн, словарь ru/kk полный."""
+
+from __future__ import annotations
+
+import csv
+import io
+import re
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+ROOT = Path(__file__).resolve().parents[1]
+WEB = ROOT / "web"
+FILES = sorted(WEB.glob("teacher.*"))
+
+
+@pytest.fixture(scope="module")
+def client():
+    from app.server import app
+    with TestClient(app) as c:
+        yield c
+
+
+def test_files_exist():
+    names = {p.name for p in FILES}
+    assert {"teacher.html", "teacher.js", "teacher.css", "teacher.demo.csv"} <= names
+
+
+@pytest.mark.parametrize("name", ["teacher.html", "teacher.js", "teacher.css", "teacher.demo.csv"])
+def test_served(client, name):
+    r = client.get(f"/web/{name}")
+    assert r.status_code == 200
+    assert r.content == (WEB / name).read_bytes()
+
+
+@pytest.mark.parametrize("path", FILES, ids=lambda p: p.name)
+def test_no_external_links(path):
+    text = path.read_text(encoding="utf-8")
+    assert not re.search(r"https?://", text, re.I), "внешняя ссылка: страница должна работать без сети"
+    assert "//cdn" not in text and "@import" not in text
+
+
+def dictionaries() -> dict[str, set[str]]:
+    js = (WEB / "teacher.js").read_text(encoding="utf-8")
+    body = js[js.index("const I18N = {"):js.index("const LANG_KEY")]
+    out = {}
+    for lang in ("ru", "kk"):
+        m = re.search(r"\n    " + lang + r": \{\n(.*?)\n    \},", body, re.S)
+        assert m, f"нет словаря {lang}"
+        keys = re.findall(r"^      (\w+):", m.group(1), re.M)
+        assert len(keys) == len(set(keys)), f"повтор ключа в {lang}"
+        out[lang] = set(keys)
+    return out
+
+
+def test_dictionary_keys_match():
+    d = dictionaries()
+    assert d["ru"] and d["ru"] == d["kk"], d["ru"] ^ d["kk"]
+
+
+def test_html_keys_in_dictionary():
+    d = dictionaries()["ru"]
+    html = (WEB / "teacher.html").read_text(encoding="utf-8")
+    used = set(re.findall(r'data-i18n(?:-aria)?="(\w+)"', html))
+    assert used and used <= d, used - d
+    js = (WEB / "teacher.js").read_text(encoding="utf-8")
+    called = set(re.findall(r"\bt\('(\w+)'", js))
+    assert called <= d, called - d
+
+
+def test_demo_rows_come_from_check_csv():
+    """Пример класса не выдуман: каждая задача и ответ ученика — строка из data/check.csv."""
+    src = {r["id"]: r for r in csv.DictReader(open(ROOT / "data" / "check.csv", encoding="utf-8"))}
+    demo = list(csv.DictReader(io.StringIO((WEB / "teacher.demo.csv").read_text(encoding="utf-8"))))
+    assert 12 <= len(demo) <= 15
+    assert {r["language"] for r in demo} == {"ru", "kk"}
+    for r in demo:
+        s = src[r["id"]]
+        for k in ("subject", "topic", "language", "task", "correct_answer", "student_answer", "error_type"):
+            assert r[k] == s[k]
+        assert r["student"]
+
+
+def test_demo_class_check(client):
+    raw = (WEB / "teacher.demo.csv").read_bytes()
+    r = client.post("/class/check", content=raw, headers={"Content-Type": "text/csv"})
+    assert r.status_code == 200
+    s = r.json()["summary"]
+    assert s["total"] == s["checked"] > 0
+    assert len(s["top_errors"]["items"]) >= 3
+    assert any(st["needs_help"] for st in s["students"]) and not all(st["needs_help"] for st in s["students"])
+    rep = client.post("/class/check?format=csv&sep=semicolon&ui_lang=kk", content=raw,
+                      headers={"Content-Type": "text/csv"})
+    assert rep.status_code == 200 and rep.content.startswith(b"\xef\xbb\xbf")
