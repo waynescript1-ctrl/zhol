@@ -43,7 +43,7 @@ input:disabled, select:disabled, textarea:disabled { cursor: not-allowed; color:
 
 /* пример ошибки в диалоге и в истории */
 
-.student.is-example .label { font-style: italic; }
+.student.is-example .label { font-style: normal; }
 .h-answers .ans.ex { font-style: italic; }
 .h-answers .ans.wait { color: var(--muted); }
 

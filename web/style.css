@@ -687,7 +687,7 @@ dialog::backdrop { background: rgba(10, 10, 11, .45); }
   .side-extra { order: 3; }
   .side-extra details { padding: .8rem .95rem; }
 
-  .page-inner { padding: 1.1rem 1rem 1.4rem 0; gap: .9rem; }
+  .page-inner { padding: 1.1rem 1rem 1.4rem; gap: .9rem; }
   .entry { column-gap: .75rem; }
   .entry .mark { font-size: .9rem; line-height: 1.6rem; }
   .say { font-size: 1.04rem; }
@@ -704,7 +704,7 @@ dialog::backdrop { background: rgba(10, 10, 11, .45); }
 
   /* приветствие на телефоне */
   .empty { margin: 0 0 0 1rem; }
-  .page-inner:has(> .welcome) { padding: 1rem 1rem 1.25rem 0; }
+  .page-inner:has(> .welcome) { padding: 1rem 1rem 1.25rem; }
   .hero { padding: 1.1rem 1rem .9rem; }
   .hero-name { font-size: 2rem; }
   .hero-steps small { font-size: .68rem; }
