@@ -95,7 +95,7 @@ h1 .hl {
 }
 .lead { font-size: 28px; line-height: 1.4; color: var(--ink-soft); margin: 0; max-width: 980px; }
 .foot {
-  margin-top: auto; font-size: 19px; color: var(--ink-soft);
+  margin-top: auto; font-size: 20px; color: var(--ink-soft);
   border-top: 1px solid var(--line); padding-top: 14px;
 }
 
@@ -122,7 +122,7 @@ mark.chk {
   border-radius: 10px; padding: 20px 22px;
 }
 .card b { display: block; font: 700 25px/1.2 var(--serif); margin-bottom: 8px; }
-.card span { font-size: 19px; line-height: 1.4; color: var(--ink-soft); }
+.card span { font-size: 22px; line-height: 1.4; color: var(--ink-soft); }
 
 /* слайд 2: путь от ошибки к проверке */
 .flow { display: grid; grid-template-columns: 1fr 34px 1fr 34px 1fr 34px 1fr; align-items: stretch; margin-top: 30px; }
@@ -130,7 +130,7 @@ mark.chk {
   background: rgba(255, 255, 255, .94); border: 2px solid var(--ink); border-radius: 10px;
   padding: 18px 16px; box-shadow: 4px 4px 0 var(--line);
 }
-.step small { display: block; font: 700 15px/1 var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-soft); margin-bottom: 10px; }
+.step small { display: block; font: 700 18px/1 var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-soft); margin-bottom: 10px; }
 .step b { font: 700 25px/1.2 var(--serif); }
 .step.bad { border-color: var(--margin); }
 .step.bad small { color: var(--margin); }
@@ -149,51 +149,51 @@ mark.chk {
 .task { border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; background: rgba(255, 255, 255, .94); }
 .task i { font: 700 30px/1 var(--serif); color: var(--pen); font-style: normal; display: block; margin-bottom: 6px; }
 .task b { font-size: 22px; display: block; }
-.task span { font-size: 18px; color: var(--ink-soft); }
-.task small { display: block; margin-top: 8px; font: 700 14px/1.3 var(--sans); letter-spacing: .05em; text-transform: uppercase; color: var(--pen); }
+.task span { font-size: 22px; color: var(--ink-soft); }
+.task small { display: block; margin-top: 8px; font: 700 18px/1.3 var(--sans); letter-spacing: .05em; text-transform: uppercase; color: var(--pen); }
 .task small { line-height: 1.55; }
-.task small kbd { font-size: 13px; text-transform: none; letter-spacing: 0; padding: 1px 6px; }
+.task small kbd { font-size: 18px; text-transform: none; letter-spacing: 0; padding: 1px 6px; }
 .task.live-one { border: 2px solid var(--pen); }
-.keys { margin-top: 26px; font-size: 20px; color: var(--ink-soft); }
+.keys { margin-top: 26px; font-size: 24px; color: var(--ink-soft); }
 kbd {
   font: 600 17px/1 var(--mono); color: var(--ink); background: var(--paper);
   border: 1px solid var(--ink-soft); border-bottom-width: 3px; border-radius: 5px; padding: 3px 8px;
 }
 
 /* слайд 4: было / стало */
-table { border-collapse: collapse; width: 100%; font-size: 20px; margin-top: 6px; background: rgba(255, 255, 255, .94); }
+table { border-collapse: collapse; width: 100%; font-size: 22px; margin-top: 6px; background: rgba(255, 255, 255, .94); }
 th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
-th { font: 700 15px/1.2 var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-soft); border-bottom: 2px solid var(--ink); }
+th { font: 700 18px/1.2 var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-soft); border-bottom: 2px solid var(--ink); }
 td:first-child { font-weight: 600; width: 27%; }
-td.how { color: var(--ink-soft); font-size: 17px; width: 27%; }
+td.how { color: var(--ink-soft); font-size: 20px; width: 27%; }
 .slide.metrics h1 { font-size: 50px; margin-bottom: 18px; }
 .slide.metrics td:nth-child(3) { font-weight: 700; background: rgba(255, 241, 168, .55); }
 .slide.metrics th:nth-child(3) { color: var(--ink); }
 
-/* слайд 4, запасной вариант «Что улучшали»: без цифр */
+/* слайд 4, запасной вариант «Что улучшали»: без цифр, две колонки */
 .slide.changes h1 { font-size: 50px; margin-bottom: 18px; }
-.slide.changes table { font-size: 19px; }
-.slide.changes td { padding: 8px 12px; }
-.slide.changes td:first-child { width: 22%; }
-.slide.changes td.how { width: auto; font-size: 18px; }
-.slide.changes td.where { width: 31%; font-weight: 600; color: var(--pen-dark); white-space: nowrap; }
+.slide.changes table { font-size: 24px; }
+.slide.changes td { padding: 11px 14px; }
+.slide.changes td:first-child { width: auto; font-weight: 600; }
+.slide.changes td.where { width: 40%; font-weight: 700; color: var(--pen-dark); white-space: nowrap; }
 .slide.changes th .fname { text-transform: none; letter-spacing: 0; }
 .slide.changes .foot b { color: var(--ink); }
 
 /* слайд 5: сверх шаблона */
-.grid5 { display: grid; grid-template-columns: repeat(6, 1fr); gap: 16px; margin-top: 8px; }
-.grid5 .card { grid-column: span 2; padding: 16px 18px; }
+.grid5 { display: grid; grid-template-columns: repeat(6, 1fr); gap: 16px; margin-top: 4px; }
+.grid5 .card { grid-column: span 2; padding: 14px 18px; }
 .grid5 .card:nth-child(4), .grid5 .card:nth-child(5) { grid-column: span 3; }
-.grid5 .card b { font-size: 23px; }
-.grid5 .card span { font-size: 18px; }
-.slide.extra h1 { font-size: 50px; margin-bottom: 20px; }
+.grid5 .card b { font-size: 24px; margin-bottom: 6px; }
+.grid5 .card span { font-size: 22px; line-height: 1.35; }
+.grid5 code, .slide.extra .foot code { font: 600 .9em/1 var(--mono); color: var(--pen-dark); }
+.slide.extra h1 { font-size: 50px; margin-bottom: 18px; }
 
 /* слайд 6: команда */
 .team { display: grid; grid-template-columns: 1fr 1fr; gap: 26px; margin-top: 10px; }
 .person { background: rgba(255, 255, 255, .94); border: 2px solid var(--ink); border-radius: 12px; padding: 24px 26px; box-shadow: 5px 5px 0 var(--line); }
 .person b { font: 700 38px/1.1 var(--serif); display: block; }
-.person em { display: block; font-style: normal; color: var(--pen); font-weight: 700; font-size: 20px; margin: 8px 0 12px; }
-.person span { font-size: 21px; line-height: 1.45; color: var(--ink-soft); }
+.person em { display: block; font-style: normal; color: var(--pen); font-weight: 700; font-size: 22px; margin: 8px 0 12px; }
+.person span { font-size: 22px; line-height: 1.45; color: var(--ink-soft); }
 .bye { margin-top: 40px; font: 700 40px/1.2 var(--serif); }
 .bye small { display: block; font: 400 24px/1.4 var(--sans); color: var(--ink-soft); margin-top: 8px; }
 
@@ -293,51 +293,43 @@ td.how { color: var(--ink-soft); font-size: 17px; width: 27%; }
   <p class="foot">Источник: BENCH_REPORT.md, полный прогон data/check.csv, 100 задач · <mark class="tbd">[ЦИФРА: коммит и дата прогона]</mark></p>
 </section>
 
-<!-- 4б. Запасной «Что улучшали»: ни одной цифры, только что меняли и где это видно в BENCH_REPORT.md.
-     Каждая строка — то, что есть в коде: app/tutor.py, app/leak.py, app/kk_fix.py, train/, Dockerfile. -->
+<!-- 4б. Запасной «Что улучшали»: ни одной цифры, две колонки — что меняли и в какой строке
+     BENCH_REPORT.md это видно (названия строк — из bench/report.py и bench/run_bench.py).
+     Каждая строка — то, что есть в коде: app/tutor.py, app/leak.py, app/kk_fix.py, kaggle/train.ipynb. -->
 <section class="slide changes" id="s4-changes" data-title="Что улучшали">
   <div class="num">4</div>
   <p class="kicker">Что улучшали</p>
   <h1>Что меняли и где это проверить</h1>
   <table>
-    <thead><tr><th>Что меняли</th><th>Как устроено</th><th>Где видно в <span class="fname">BENCH_REPORT.md</span></th></tr></thead>
+    <thead><tr><th>Что меняли</th><th>Где видно в <span class="fname">BENCH_REPORT.md</span></th></tr></thead>
     <tbody>
-      <tr><td>Формат ответа</td>
-        <td class="how">JSON-схема в запросе к llama.cpp; оборванный JSON код дособирает</td>
-        <td class="where">«Корректный JSON»</td></tr>
-      <tr><td>Ответ не утекает</td>
-        <td class="how">код маскирует верный ответ в тексте модели и убирает шаги, которые его выдают</td>
-        <td class="where">«Утечки ответа»</td></tr>
-      <tr><td>Язык записи</td>
-        <td class="how">ответ не на том языке — повтор с указанием языка; казахские окончания после чисел — по норме</td>
-        <td class="where">«Язык записи соблюдён»</td></tr>
-      <tr><td>Слабый разбор</td>
-        <td class="how">пустой или шаблонный диагноз — один повтор в пределах времени, берётся лучший</td>
-        <td class="where">«Запасные ответы (шаблон)»</td></tr>
-      <tr><td>Дообучение</td>
-        <td class="how">LoRA на задачах train.csv в Kaggle; ноутбук — в репозитории</td>
-        <td class="where">«Пробная оценка LLM-судьёй»</td></tr>
-      <tr><td>Скорость</td>
-        <td class="how">без «размышлений» Qwen, лимит длины ответа, модель в GGUF для llama.cpp</td>
-        <td class="where">«Время ответа»</td></tr>
+      <tr><td>JSON-схема, код дособирает оборванный JSON</td><td class="where">«Корректный JSON»</td></tr>
+      <tr><td>Код маскирует верный ответ</td><td class="where">«Утечки ответа»</td></tr>
+      <tr><td>Не тот язык — повтор с указанием языка</td><td class="where">«Язык записи соблюдён»</td></tr>
+      <tr><td>Пустой диагноз — один повтор</td><td class="where">«Запасные ответы (шаблон)»</td></tr>
+      <tr><td>LoRA на train.csv</td><td class="where">«Пробная оценка LLM-судьёй»</td></tr>
+      <tr><td>Без «размышлений», лимит длины, GGUF</td><td class="where">«Время ответа»</td></tr>
     </tbody>
   </table>
-  <p class="foot">Замеры — <b>BENCH_REPORT.md в репозитории</b>: полный прогон data/check.csv, отчёт пишет бенч шаблона.</p>
+  <p class="foot">Замеры — <b>BENCH_REPORT.md в репозитории</b>: полный прогон data/check.csv.</p>
 </section>
 
-<!-- 5. Сверх шаблона -->
+<!-- 5. Сверх шаблона. Каждая карточка проверяется по репозиторию: kaggle/train.ipynb,
+     Dockerfile, scripts/llama_server_args.sh, app/, web/. Фразы, которые зависят от финальной
+     модели, обёрнуты в <span data-needs>: пока внутри есть «[ПРОВЕРИТЬ», скрипт внизу их убирает
+     (как слайд 4). Заполнить: вписать значение и удалить <mark class="chk">. -->
 <section class="slide extra" data-title="Сверх шаблона">
   <div class="num">5</div>
   <p class="kicker">Сверх шаблона</p>
   <h1>Модель дообучена, ответ защищён</h1>
   <div class="grid5">
-    <div class="card"><b>Дообучение LoRA</b><span>2000 задач train.csv, Kaggle T4. Ноутбук воспроизводит модель в образе. <mark class="chk">[ПРОВЕРИТЬ: данные и model.gguf финальной модели]</mark></span></div>
+    <div class="card"><b>Дообучение LoRA</b><span>Ноутбук <code>kaggle/train.ipynb</code>: LoRA на train.csv, затем GGUF той же версией llama.cpp, что в образе.</span></div>
+    <div class="card"><b>Замер как в образе</b><span>Бенч ноутбука запускает модель с флагами образа: <code>llama_server_args.sh</code>, 4 потока.</span></div>
     <div class="card"><b>Ответ не в браузере</b><span>Задачи из списка разбираются по номеру: верный ответ остаётся на сервере.</span></div>
-    <div class="card"><b>Защита от утечки</b><span>Маскирование ответа и запасные шаги; JSON-схема держит формат.</span></div>
-    <div class="card"><b>Қазақша и русский</b><span>Интерфейс ҚАЗ / РУС, фразы репетитора на языке задачи, тон: Дос, Ұстаз, Қысқаша.</span></div>
-    <div class="card"><b>Ученик и учитель</b><span>«Объяснить» и «Сократ», история попыток, «Что я понял»; итог показывает путь ученика, а не оценку.</span></div>
+    <div class="card"><b>Защита от утечки</b><span>Код маскирует верный ответ и убирает шаги, которые его выдают; формат держит JSON-схема.</span></div>
+    <div class="card"><b>Қазақша и русский · ученик и учитель</b><span>Интерфейс ҚАЗ / РУС, «Сократ», «Что я понял»; итог показывает путь ученика, а не оценку.</span></div>
   </div>
-  <p class="foot">Внутри образа только Qwen3.5-0.8B в GGUF для llama.cpp <mark class="chk">[ПРОВЕРИТЬ: квантование Q8_0 или Q4_K_M]</mark></p>
+  <p class="foot">Образ (<code>Dockerfile</code>): <code>models/model.gguf</code> в llama.cpp на CPU, без видеокарты<span data-needs> · квантование <mark class="chk">[ПРОВЕРИТЬ: Q8_0 или Q4_K_M — вписать и удалить метку]</mark></span><span data-needs> · модель в релизе <mark class="chk">[ПРОВЕРИТЬ: release_url из docs/numbers.json]</mark></span></p>
 </section>
 
 <!-- 6. Команда -->
@@ -371,6 +363,16 @@ td.how { color: var(--ink-soft); font-size: 17px; width: 27%; }
     (force !== "metrics" && s4metrics.textContent.indexOf("[ЦИФРА") !== -1);
   (useChanges ? s4metrics : s4changes).remove();
   document.documentElement.setAttribute("data-s4", useChanges ? "changes" : "metrics");
+
+  /* Фразы, зависящие от финальной модели (<span data-needs>, слайд 5): пока в них осталась
+     метка «[ПРОВЕРИТЬ», фраза убирается целиком. Любая другая забытая метка mark.chk тоже
+     не показывается на сцене. Для проверки: slides.html?chk=1 — показать метки. */
+  if (new URLSearchParams(location.search).get("chk") !== "1") {
+    Array.prototype.forEach.call(document.querySelectorAll("[data-needs]"), function (el) {
+      if (el.textContent.indexOf("[ПРОВЕРИТЬ") !== -1) el.remove();
+    });
+    Array.prototype.forEach.call(document.querySelectorAll("mark.chk"), function (el) { el.remove(); });
+  }
 
   var slides = Array.prototype.slice.call(document.querySelectorAll(".slide"));
   var stage = document.getElementById("stage");
