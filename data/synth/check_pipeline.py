@@ -3,9 +3,10 @@
 1. Берёт из train.csv 60 строк (ru и kk поровну), чьи эталоны сами проходят фильтры,
    стирает ref_* и пишет как файл задач во временную папку.
 2. Поднимает stub_teacher на свободном порту.
-3. Запускает gen_refs с --limit 25, затем с --resume на остаток.
-4. Сверяет: какие строки приняты и отброшены и по какой причине, нет ли дублей,
-   формат выхода совпадает с train.csv.
+3. Запускает gen_refs --verify с --limit 25, затем повторно — продолжение с места.
+4. Сверяет: какие строки приняты и отброшены и по какой причине (в том числе
+   самопроверкой учителя), нет ли дублей, формат выхода совпадает с train.csv,
+   размышления учителя выключены, итоговый набор и отчёт записаны.
 
 Запуск: python data/synth/check_pipeline.py
 """
@@ -22,7 +23,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import gen_refs as g  # noqa: E402
-from stub_teacher import Stub, make_server, mode_of  # noqa: E402
+from stub_teacher import Stub, make_server, mode_of, verify_wrong  # noqa: E402
 
 EXPECT = {  # режим заглушки -> (принята ли строка, начало причины отказа)
     "good": (True, None),
@@ -64,11 +65,12 @@ def main() -> int:
     threading.Thread(target=server.serve_forever, daemon=True).start()
     url = f"http://127.0.0.1:{server.server_address[1]}/v1/chat/completions"
     common = ["--tasks", str(tasks), "--out", str(out), "--rejected", str(rej),
-              "--url", url, "--workers", "6", "--timeout", "10"]
+              "--url", url, "--workers", "6", "--timeout", "10", "--verify",
+              "--final", str(tmp / "synth_final.csv"), "--report", str(tmp / "synth_report.json")]
 
     g.main(common + ["--limit", "25"])
     first = len(g.read_csv(out)) + len(g.read_csv(rej))
-    g.main(common + ["--resume"])
+    g.main(common)
     server.shutdown()
 
     acc, bad = g.read_csv(out), g.read_csv(rej)
@@ -83,14 +85,17 @@ def main() -> int:
             errors.append("заголовок выхода не совпадает с train.csv")
 
     src = {r["id"]: r for r in rows}
+    def expect(i: str) -> tuple[bool, str | None]:
+        return (False, "verify") if verify_wrong(i) else EXPECT[mode_of(i)]
+
     for r in acc:
-        want_ok, _ = EXPECT[mode_of(r["id"])]
+        want_ok, _ = expect(r["id"])
         if not want_ok:
             errors.append(f"id {r['id']} ({mode_of(r['id'])}) принят, а не должен")
         if r["ref_hints"] != " | ".join(json.loads(g.reference_json(src[r["id"]]))["hint_steps"]):
             errors.append(f"id {r['id']}: шаги записаны не так, как в эталоне")
     for r in bad:
-        want_ok, prefix = EXPECT[mode_of(r["id"])]
+        want_ok, prefix = expect(r["id"])
         if want_ok or not r["reason"].startswith(prefix):
             errors.append(f"id {r['id']} ({mode_of(r['id'])}) отброшен: {r['reason']}")
 
@@ -103,6 +108,21 @@ def main() -> int:
             errors.append(f"{mode}: должно быть ровно 3 попытки")
     if any(n != 2 for (m, n) in calls if m == "leak_once"):
         errors.append("leak_once: должно быть 2 попытки")
+
+    if any(b.get("chat_template_kwargs") != {"enable_thinking": False} for b in stub.bodies):
+        errors.append("в запросах не выключены размышления учителя")
+    if sorted(stub.verify_calls) != sorted(r["id"] for r in rows) or set(stub.verify_calls.values()) != {1}:
+        errors.append("самопроверка: должна быть ровно одна на строку")
+    if any(verify_wrong(i) for i in stub.calls):
+        errors.append("после неудачной самопроверки разбор всё равно генерировался")
+    report = json.loads((tmp / "synth_report.json").read_text(encoding="utf-8"))
+    final = g.read_csv(tmp / "synth_final.csv")
+    if report["final"] != len(final) or report["processed"] != len(rows):
+        errors.append("отчёт не сходится с файлами")
+    if Counter(r["language"] for r in final)["ru"] != Counter(r["language"] for r in final)["kk"]:
+        errors.append("итоговый набор не сбалансирован по языкам")
+    print("отчёт:", {k: report[k] for k in ("rejected_generation", "rejected_near_duplicate",
+                                            "dropped_balance", "final", "final_by_language")})
 
     print("принято по режимам:", Counter(mode_of(r["id"]) for r in acc))
     print("причины отказа:", Counter(r["reason"] for r in bad))

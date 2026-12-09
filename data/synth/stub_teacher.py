@@ -11,6 +11,10 @@
   5 wrong_tone — диагноз противоречит верности ответа: у верного нет «Верно:/Дұрыс:»,
                  у неверного он есть.
 
+Запрос самопроверки (response_format с именем «solve», в сообщении только условие)
+получает верный ответ задачи, кроме строк с verify_wrong(id) — им ответ с ошибкой.
+Тела всех запросов сохраняются в Stub.bodies.
+
 Запуск отдельно: python data/synth/stub_teacher.py --port 8090
 """
 
@@ -32,16 +36,35 @@ def mode_of(row_id: str) -> str:
     return MODES[int(row_id) % len(MODES)]
 
 
+def verify_wrong(row_id: str) -> bool:
+    """Учитель «решает» задачу неверно: id % 7 == 3."""
+    return int(row_id) % 7 == 3
+
+
 class Stub:
     def __init__(self, train: Path = g.ROOT / "data" / "train.csv"):
         self.rows = g.read_csv(train)
         self.by_task = {r["task"]: r for r in self.rows}
         self.calls: dict[str, int] = {}
+        self.verify_calls: dict[str, int] = {}
+        self.bodies: list[dict] = []
         self.lock = threading.Lock()
 
     def _other_lang(self, row: dict) -> dict:
         lang = "ru" if row["language"] == "kk" else "kk"
         return next(r for r in self.rows if r["language"] == lang and r["subject"] == row["subject"])
+
+    def solve(self, messages: list[dict]) -> tuple[int, str]:
+        m = re.search(r"Задача: (.*?)\nРеши", messages[-1]["content"], re.S)
+        row = self.by_task.get(m.group(1)) if m else None
+        if row is None:
+            return 200, json.dumps({"solution": "?", "answer": ""})
+        with self.lock:
+            self.verify_calls[row["id"]] = self.verify_calls.get(row["id"], 0) + 1
+        ans = row["correct_answer"]
+        if verify_wrong(row["id"]):
+            ans = "9" + ans
+        return 200, json.dumps({"solution": "Решаю по формуле.", "answer": ans}, ensure_ascii=False)
 
     def reply(self, messages: list[dict]) -> tuple[int, str]:
         m = re.search(r"Задача: (.*?)\nВерный ответ", messages[-1]["content"], re.S)
@@ -77,7 +100,12 @@ def make_server(port: int, stub: Stub) -> ThreadingHTTPServer:
         def do_POST(self):  # noqa: N802
             body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
             assert body["response_format"]["type"] == "json_schema"
-            status, content = stub.reply(body["messages"])
+            with stub.lock:
+                stub.bodies.append(body)
+            if body["response_format"]["json_schema"]["name"] == "solve":
+                status, content = stub.solve(body["messages"])
+            else:
+                status, content = stub.reply(body["messages"])
             data = b"" if status != 200 else json.dumps(
                 {"choices": [{"message": {"role": "assistant", "content": content}}]},
                 ensure_ascii=False).encode("utf-8")
