@@ -11,7 +11,7 @@
   --pen: #2847B0;         /* кнопки, акцент */
   --pen-dark: #1B3489;
   --pen-tint: #EEF2FF;
-  --margin: #C4343A;      /* красная линия полей и пометки */
+  --margin: #C4343A;      /* красный = «ошибся»: линия полей, ошибки, неверный ответ; больше нигде */
   --ok: #146B43;
   --ok-tint: #E6F4EC;
   --warn: #8A5300;
@@ -57,7 +57,7 @@ q { quotes: "«" "»" "„" "“"; }
   flex: none; width: 2.3rem; height: 2.3rem; display: grid; place-items: center;
   font-family: var(--serif); font-size: 1.5rem; font-weight: 700;
   color: #fff; background: var(--ink); border-radius: 8px;
-  box-shadow: 3px 3px 0 var(--margin);
+  box-shadow: 3px 3px 0 var(--pen);
 }
 .brand-name { font-family: var(--serif); font-size: 1.45rem; font-weight: 700; line-height: 1.05; }
 .brand-sub { font-size: .82rem; color: var(--muted); white-space: nowrap; }
@@ -81,7 +81,7 @@ q { quotes: "«" "»" "„" "“"; }
   border-radius: 50%; background: var(--pen-tint); color: var(--pen-dark); font-weight: 700; font-size: .85rem;
 }
 .chip-meta { color: var(--muted); font-weight: 500; }
-.chip-tone { color: var(--margin); }
+.chip-tone { color: var(--muted); }
 
 .lang-switch { display: flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; background: var(--paper); }
 .lang-switch button {
@@ -127,7 +127,7 @@ input[type=text]:disabled, select:disabled, textarea:disabled { background: #F3F
 #sampleBox { display: flex; flex-direction: column; gap: .45rem; }
 .task-text {
   margin: 0; font-family: var(--serif); font-size: 1.08rem; line-height: 1.45;
-  padding: .6rem .8rem; background: #FBFCFE; border-left: 3px solid var(--margin); border-radius: 0 8px 8px 0;
+  padding: .6rem .8rem; background: #FBFCFE; border-left: 3px solid var(--pen); border-radius: 0 8px 8px 0;
 }
 .hint-line { margin: 0; font-size: .8rem; color: var(--muted); }
 
@@ -157,7 +157,7 @@ input[type=text]:disabled, select:disabled, textarea:disabled { background: #F3F
 .ghost:hover { border-color: var(--pen); }
 .ghost:disabled { opacity: 1; color: var(--muted); background: #F3F5F9; cursor: not-allowed; }
 .ghost.wide { width: 100%; margin-top: .6rem; }
-.ghost.danger { color: var(--margin); }
+.ghost.danger { color: var(--ink-soft); }   /* «новое занятие» — не ошибка; подтверждение спрашивает сам сайт */
 .link {
   border: 0; background: none; padding: .3rem 0; cursor: pointer; color: var(--muted);
   font-size: .88rem; font-weight: 600; text-decoration: underline; text-underline-offset: 3px;
@@ -241,8 +241,10 @@ input[type=text]:disabled, select:disabled, textarea:disabled { background: #F3F
 .entry .mark {
   font-variant-emoji: text;
   text-align: center; font-family: var(--serif); font-weight: 700; font-size: 1.55rem; line-height: 1.7rem;
-  color: var(--margin);
+  color: var(--pen);
 }
+.diag .mark, .error .mark { color: var(--margin); }   /* «!» на полях — только у разбора ошибки */
+.note .mark { color: var(--muted); }
 .entry .body { max-width: 46rem; min-width: 0; }
 .entry p { margin: 0; }
 .entry p + p, .entry p + ol, .entry p + form, .entry p + div, .entry ol + p { margin-top: .35rem; }
@@ -271,9 +273,9 @@ input[type=text]:disabled, select:disabled, textarea:disabled { background: #F3F
 
 .steps { margin: .25rem 0 0; padding-left: 1.7rem; font-size: 1.27rem; line-height: 1.45; }
 .steps li { padding: .2rem .45rem; margin-bottom: .3rem; border-radius: 5px; }
-.steps li::marker { color: var(--margin); font-weight: 700; }
+.steps li::marker { color: var(--pen); font-weight: 700; }
 .steps.reveal { list-style: none; padding-left: 0; }
-.step-lead { font-size: .88rem; font-weight: 800; color: var(--margin); letter-spacing: .01em; }
+.step-lead { font-size: .88rem; font-weight: 800; color: var(--pen); letter-spacing: .01em; }
 .steps li.fresh { background: var(--marker); }
 
 .check .body { padding: .55rem .9rem .7rem; background: var(--pen-tint); border-radius: 8px; }
