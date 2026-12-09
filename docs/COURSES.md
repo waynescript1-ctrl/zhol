@@ -106,6 +106,8 @@ make course-check COURSE=courses/electricity                   # без моде
 
 Пакеты: [electricity](../courses/electricity/course.json) — физика, 168 задач (84 ru, 84 kk); [numsys](../courses/numsys/course.json) — «Системы счисления и логика», информатика, 132 задачи (66 ru, 66 kk), 11 тем, составлено по школьной программе, ответы пересчитывает [tests/test_course_numsys.py](../tests/test_course_numsys.py).
 
+Третий пакет: [stoich](../courses/stoich/course.json) — «Количество вещества и расчёты по уравнениям», химия 8–9 класса, 140 задач (70 ru, 70 kk), 10 тем, 32 типа ошибок, ответы пересчитывает [tests/test_course_stoich.py](../tests/test_course_stoich.py).
+
 ## Ограничения
 
 - Обучение нужно на GPU: ~20–30 мин (`data/train.csv` + эталоны пакета, 2 эпохи). Без GPU
