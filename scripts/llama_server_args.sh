@@ -37,8 +37,14 @@ llama_default_threads() {
   echo "${want}"
 }
 
+# --cache-ram (llama.cpp b13075, common/arg.cpp): предел RAM под кэш промптов в МиБ.
+# Умолчание в этой версии — 8192 МиБ (common.h: cache_ram_mib = 8192), то есть весь лимит
+# контейнера 8 ГБ; при длинной серии разных промптов кэш мог бы вытеснить модель из памяти.
+# 256 МиБ хватает: общий префикс (системный промпт) остаётся в слоте.
+LLAMA_CACHE_RAM="${LLAMA_CACHE_RAM:-256}"
+
 llama_server_args() {
-  echo "--host ${LLAMA_SERVER_HOST} --port ${LLAMA_SERVER_PORT} -t ${LLAMA_THREADS:-$(llama_default_threads)} -c ${LLAMA_CTX:-2048} -np ${LLAMA_PARALLEL:-1} --log-disable ${LLAMA_EXTRA:-}"
+  echo "--host ${LLAMA_SERVER_HOST} --port ${LLAMA_SERVER_PORT} -t ${LLAMA_THREADS:-$(llama_default_threads)} -c ${LLAMA_CTX:-2048} -np ${LLAMA_PARALLEL:-1} --cache-ram ${LLAMA_CACHE_RAM} --log-disable ${LLAMA_EXTRA:-}"
 }
 
 if [ "${BASH_SOURCE[0]}" = "$0" ]; then

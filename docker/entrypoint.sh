@@ -6,6 +6,8 @@
 # Параметры llama-server (умолчания — в scripts/llama_server_args.sh, общем с Kaggle-ноутбуком):
 #   LLAMA_THREADS=min(4, доступные ядра)  LLAMA_CTX=2048  LLAMA_PARALLEL=1  LLAMA_EXTRA=""
 #   LLAMA_WAIT=60    — сколько секунд ждать загрузку модели
+#   LLAMA_WARMUP=1   — прогрев: 2 коротких запроса (ru, kk) до запуска сервиса; 0 — выключить
+#   LLAMA_WARMUP_TIMEOUT=15 — таймаут одного запроса прогрева, секунды
 set -euo pipefail
 
 : "${LLAMA_CTX:=2048}" "${LLAMA_PARALLEL:=1}" "${LLAMA_EXTRA:=}"
@@ -63,5 +65,26 @@ if [ "${ready}" != 1 ]; then
   fail "llama-server не ответил на ${HEALTH_URL} за ${LLAMA_WAIT} с (модель ${MODEL_PATH})"
 fi
 echo "llama-server готов: ${MODEL_PATH}, флаги: $(llama_server_args)" >&2
+
+# прогрев: первые запросы платят за холодный старт (страницы mmap, кэши), поэтому делаем их
+# до запуска сервиса: /health сервиса отвечает только после прогрева. Ошибка прогрева не мешает старту.
+warmup() {
+  local t0=${SECONDS} lang text
+  for lang in ru kk; do
+    case "${lang}" in
+      ru) text="Сколько будет 2+3?" ;;
+      *) text="2+3 неше болады?" ;;
+    esac
+    curl -s -o /dev/null --max-time "${LLAMA_WARMUP_TIMEOUT:-15}" \
+      -H 'Content-Type: application/json' \
+      -d "{\"messages\":[{\"role\":\"user\",\"content\":\"${text}\"}],\"max_tokens\":8,\"temperature\":0,\"chat_template_kwargs\":{\"enable_thinking\":false}}" \
+      "http://${LLAMA_SERVER_HOST}:${LLAMA_SERVER_PORT}/v1/chat/completions" \
+      || echo "прогрев (${lang}): запрос не удался, продолжаю" >&2
+  done
+  echo "прогрев модели занял $(( SECONDS - t0 )) с" >&2
+}
+if [ "${LLAMA_WARMUP:-1}" != 0 ]; then
+  warmup || echo "прогрев не удался, продолжаю" >&2
+fi
 
 exec python3 -m uvicorn app.server:app --host 0.0.0.0 --port 8000
