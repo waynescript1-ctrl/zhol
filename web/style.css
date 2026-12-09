@@ -902,6 +902,11 @@ input[type=text]:focus, select:focus, textarea:focus { border-color: var(--pen);
 .badge { font-family: var(--sans); letter-spacing: 0; }
 .steps.reveal li::before { font-size: .7rem; }
 
+/* ---------- лист разбора: синий — только текущая подсказка; остальное серое */
+.step-lead { color: var(--muted); font-weight: 600; }
+.check .body { background: var(--paper-3); border-left-color: var(--line-strong); }
+.check .lead { color: var(--muted); }
+
 /* ---------- баннер «Жол»: без рамки (он уже внутри листа), одна тонкая дуга и слабое пятно;
    шаги под заголовком — простые подписи без второй линии */
 @media screen {
