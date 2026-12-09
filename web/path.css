@@ -66,3 +66,20 @@
   .jp-tip { display: none; }
   .jp-node + .jp-node::before { border-top-color: #000; }
 }
+
+/* v2: путь — во всю ширину, в такой же карточке, как блоки ниже; фокус только на узле; подсказка — тихая карточка */
+@media screen and (min-width: 601px) {
+  .jpath { margin: 1rem 0 1.25rem; padding: 1rem 1.25rem 1.1rem; border: 1px solid var(--line); border-radius: var(--radius-ctl, 10px); background: var(--paper); }
+  .jpath-title { margin-bottom: 1rem; }
+  .jp-node { max-width: none; padding: 0 .5rem; }
+  .jp-node + .jp-node::before { left: calc(-50% + 16px); right: calc(50% + 16px); top: 10.25px; border-top-color: var(--line-strong); }
+}
+.jp-node { outline: none; }
+.jp-node:focus-visible { outline: none; }
+.jp-node:focus-visible .jp-dot { box-shadow: 0 0 0 3px var(--paper), 0 0 0 5px var(--pen-line); }
+.jp-node:hover .jp-topic { color: var(--ink); }
+.jp-node:hover .jp-tip, .jp-node:focus .jp-tip {
+  top: calc(100% + 8px); background: var(--paper-3, var(--paper)); color: var(--ink);
+  border: 1px solid var(--line-strong); border-radius: var(--radius-ctl, 10px);
+  box-shadow: 0 8px 24px rgba(0,0,0,.18); padding: .55rem .75rem; font-size: .76rem; line-height: 1.45;
+}
