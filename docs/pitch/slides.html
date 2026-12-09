@@ -179,7 +179,7 @@ td.how { color: var(--ink-soft); font-size: 20px; width: 27%; }
 .slide.changes th .fname { text-transform: none; letter-spacing: 0; }
 .slide.changes .foot b { color: var(--ink); }
 
-/* слайд 5: сверх шаблона */
+/* слайд 5: что мы добавили */
 .grid5 { display: grid; grid-template-columns: repeat(6, 1fr); gap: 16px; margin-top: 4px; }
 .grid5 .card { grid-column: span 2; padding: 14px 18px; }
 .grid5 .card:nth-child(4), .grid5 .card:nth-child(5) { grid-column: span 3; }
@@ -262,7 +262,7 @@ td.how { color: var(--ink-soft); font-size: 20px; width: 27%; }
   <p class="kicker">Было → стало</p>
   <h1>Что улучшали и что сдвинулось</h1>
   <table>
-    <thead><tr><th>Метрика на check.csv</th><th>Шаблон</th><th>«Жол»</th><th>Что меняли</th></tr></thead>
+    <thead><tr><th>Метрика на check.csv</th><th>Базовая модель</th><th>«Жол»</th><th>Что меняли</th></tr></thead>
     <tbody>
       <tr><td>Ответ в формате JSON</td>
         <td><!--n:json_ok_base--><mark class="tbd">[ЦИФРА: JSON, шаблон]</mark><!--/n--></td>
@@ -276,10 +276,10 @@ td.how { color: var(--ink-soft); font-size: 20px; width: 27%; }
         <td><!--n:lang_ok_base--><mark class="tbd">[ЦИФРА: язык, шаблон]</mark><!--/n--></td>
         <td><!--n:lang_ok_ours--><mark class="tbd">[ЦИФРА: язык, Жол]</mark><!--/n--></td>
         <td class="how">дообучение на kk и ru</td></tr>
-      <tr><td>Оценка судьи</td>
-        <td><mark class="tbd">[ЦИФРА: судья, шаблон]</mark></td>
-        <td><mark class="tbd">[ЦИФРА: судья, Жол]</mark></td>
-        <td class="how">LoRA на train.csv</td></tr>
+      <tr><td>Близость к эталонным разборам, kk / ru</td>
+        <td><!--n:quality_kk_base--><mark class="tbd">[ЦИФРА: kk]</mark><!--/n--> / <!--n:quality_ru_base--><mark class="tbd">[ЦИФРА: ru]</mark><!--/n--></td>
+        <td><!--n:quality_kk_ours--><mark class="tbd">[ЦИФРА: kk]</mark><!--/n--> / <!--n:quality_ru_ours--><mark class="tbd">[ЦИФРА: ru]</mark><!--/n--></td>
+        <td class="how">дообучение на разборах train.csv</td></tr>
       <tr><td>Время ответа, с: среднее / p95</td>
         <td><!--n:latency_mean_base--><mark class="tbd">[ЦИФРА: среднее]</mark><!--/n--> / <mark class="tbd">[ЦИФРА: p95]</mark></td>
         <td><!--n:latency_mean_ours--><mark class="tbd">[ЦИФРА: среднее]</mark><!--/n--> / <mark class="tbd">[ЦИФРА: p95]</mark></td>
@@ -287,43 +287,43 @@ td.how { color: var(--ink-soft); font-size: 20px; width: 27%; }
       <tr><td>Скорость, токенов/с (медиана)</td>
         <td><!--n:tps_base--><mark class="tbd">[ЦИФРА: ток/с, шаблон]</mark><!--/n--></td>
         <td><!--n:tps_ours--><mark class="tbd">[ЦИФРА: ток/с, Жол]</mark><!--/n--></td>
-        <td class="how">GGUF, без «размышлений», лимит токенов</td></tr>
+        <td class="how">без «размышлений», лимит токенов</td></tr>
     </tbody>
   </table>
-  <p class="foot">Источник: BENCH_REPORT.md, полный прогон data/check.csv, 100 задач · <mark class="tbd">[ЦИФРА: коммит и дата прогона]</mark></p>
+  <p class="foot">Источник: BENCH_REPORT.md, полный прогон data/check.csv, 100 задач; близость — bench/score_ref.py · <mark class="tbd">[ЦИФРА: коммит и дата прогона]</mark></p>
 </section>
 
 <!-- 4б. Запасной «Что улучшали»: ни одной цифры, две колонки — что меняли и в какой строке
-     BENCH_REPORT.md это видно (названия строк — из bench/report.py и bench/run_bench.py).
+     BENCH_REPORT.md это видно (названия строк — из bench/report.py и bench/run_bench.py; близость к эталону — bench/score_ref.py).
      Каждая строка — то, что есть в коде: app/tutor.py, app/leak.py, app/kk_fix.py, kaggle/train.ipynb. -->
 <section class="slide changes" id="s4-changes" data-title="Что улучшали">
   <div class="num">4</div>
   <p class="kicker">Что улучшали</p>
   <h1>Что меняли и где это проверить</h1>
   <table>
-    <thead><tr><th>Что меняли</th><th>Где видно в <span class="fname">BENCH_REPORT.md</span></th></tr></thead>
+    <thead><tr><th>Что меняли</th><th>Где это видно</th></tr></thead>
     <tbody>
-      <tr><td>JSON-схема, код дособирает оборванный JSON</td><td class="where">«Корректный JSON»</td></tr>
+      <tr><td>JSON-схема, код достраивает недописанный ответ</td><td class="where">«Корректный JSON»</td></tr>
       <tr><td>Код маскирует верный ответ</td><td class="where">«Утечки ответа»</td></tr>
       <tr><td>Не тот язык — повтор с указанием языка</td><td class="where">«Язык записи соблюдён»</td></tr>
       <tr><td>Пустой диагноз — один повтор</td><td class="where">«Запасные ответы (шаблон)»</td></tr>
-      <tr><td>LoRA на train.csv</td><td class="where">«Пробная оценка LLM-судьёй»</td></tr>
-      <tr><td>Без «размышлений», лимит длины, GGUF</td><td class="where">«Время ответа»</td></tr>
+      <tr><td>Дообучение LoRA на разборах train.csv</td><td class="where">Близость к эталону</td></tr>
+      <tr><td>Без «размышлений», лимит длины ответа</td><td class="where">«Время ответа»</td></tr>
     </tbody>
   </table>
-  <p class="foot">Замеры — <b>BENCH_REPORT.md в репозитории</b>: полный прогон data/check.csv.</p>
+  <p class="foot">Замеры — <b>BENCH_REPORT.md в репозитории</b>: полный прогон data/check.csv; близость к эталону — bench/score_ref.py.</p>
 </section>
 
-<!-- 5. Сверх шаблона. Каждая карточка проверяется по репозиторию: kaggle/train.ipynb,
+<!-- 5. Что мы добавили сами. Каждая карточка проверяется по репозиторию: kaggle/train.ipynb,
      Dockerfile, scripts/llama_server_args.sh, app/, web/. Фразы, которые зависят от финальной
      модели, обёрнуты в <span data-needs>: пока внутри есть «[ПРОВЕРИТЬ», скрипт внизу их убирает
      (как слайд 4). Заполнить: вписать значение и удалить <mark class="chk">. -->
-<section class="slide extra" data-title="Сверх шаблона">
+<section class="slide extra" data-title="Что мы добавили">
   <div class="num">5</div>
-  <p class="kicker">Сверх шаблона</p>
+  <p class="kicker">Что мы добавили сами</p>
   <h1>Модель дообучена, ответ защищён</h1>
   <div class="grid5">
-    <div class="card"><b>Дообучение LoRA</b><span>Ноутбук <code>kaggle/train.ipynb</code>: LoRA на train.csv, затем GGUF той же версией llama.cpp, что в образе.</span></div>
+    <div class="card"><b>Дообучение LoRA</b><span>Ноутбук <code>kaggle/train.ipynb</code>: LoRA на train.csv, затем перевод в формат llama.cpp той же его версией, что в образе.</span></div>
     <div class="card"><b>Замер как в образе</b><span>Бенч ноутбука запускает модель с флагами образа: <code>llama_server_args.sh</code>, 4 потока.</span></div>
     <div class="card"><b>Ответ не в браузере</b><span>Задачи из списка разбираются по номеру: верный ответ остаётся на сервере.</span></div>
     <div class="card"><b>Защита от утечки</b><span>Код маскирует верный ответ и убирает шаги, которые его выдают; формат держит JSON-схема.</span></div>
