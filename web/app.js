@@ -838,20 +838,26 @@
       ? el("p", null, el("span", { class: "on-wide" }, t("emptyCustomWide")), el("span", { class: "on-narrow" }, t("emptyCustomNarrow")),
         " ", t("emptyCustomNote"))
       : el("p", null, t("emptyPage"));
-    // приветствие: баннер с линией «пути» (три узла: ошибка → подсказки → ответ), заголовок, три пункта
-    const steps = el("ol", { class: "welcome-steps" });
-    (t("welcomeSteps") || []).forEach(([title, sub]) => steps.append(el("li", { class: "wstep" },
-      el("strong", null, title), el("span", { class: "wstep-sub" }, sub))));
+    // приветствие: тёмный баннер с линией «пути» через три узла (01 ошибка — 02 подсказки — 03 ответ),
+    // под ним заголовок и одна строка пояснения
+    const hero = el("div", { class: "hero" },
+      el("p", { class: "hero-name", "aria-hidden": "true" }, "Жол"),
+      el("p", { class: "hero-status" }, t("heroStatus")));
+    const track = el("div", { class: "hero-track", "aria-hidden": "true" });
+    track.innerHTML = HERO_PATH; // статичная разметка, без данных пользователя
+    track.append(el("i", { class: "hero-node" }), el("i", { class: "hero-node" }), el("i", { class: "hero-node" }));
+    const steps = el("ol", { class: "hero-steps" });
+    (t("welcomeSteps") || []).forEach(([title, sub], i) => steps.append(el("li", null,
+      el("span", null, `0${i + 1} ${title}`), el("small", null, sub))));
+    hero.append(track, steps);
     text.classList.add("welcome-lead");
-    const hero = el("div", { class: "hero" });
-    hero.innerHTML = HERO_SVG; // статичная разметка, без данных пользователя
-    hero.append(el("p", { class: "hero-name", "aria-hidden": "true" }, "Жол"), el("p", { class: "hero-status" }, t("heroStatus")));
     dialog.replaceChildren(el("div", { class: "empty welcome" },
-      hero, el("p", { class: "welcome-title" }, t("welcomeTitle")), text, steps));
+      hero, el("p", { class: "welcome-title" }, t("welcomeTitle")), text));
   }
 
-  /* Линия «пути» на баннере: свой SVG, без внешних файлов. */
-  const HERO_SVG = '<svg class="hero-path" viewBox="0 0 800 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false"><defs><linearGradient id="jolGrad" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#5468F0" stop-opacity=".2"/><stop offset=".35" stop-color="#6E7BFF"/><stop offset=".75" stop-color="#A07CFF"/><stop offset="1" stop-color="#5EE19A"/></linearGradient></defs><path class="p-line" pathLength="1" d="M-20 178 C 120 178 210 128 330 132 S 470 160 560 118 S 690 70 760 78"/><g class="p-dot"><circle class="p-halo" cx="330" cy="132" r="11"/><circle class="p-node" cx="330" cy="132" r="4.5"/></g><g class="p-dot"><circle class="p-halo" cx="560" cy="118" r="11"/><circle class="p-node" cx="560" cy="118" r="4.5"/></g><g class="p-dot p-end"><circle class="p-halo" cx="760" cy="78" r="12"/><circle class="p-node" cx="760" cy="78" r="5"/></g></svg>';
+  /* Линия «пути» на баннере: свой SVG, узлы на 1/6, 3/6 и 5/6 ширины. */
+  const HERO_PATH = '<svg viewBox="0 0 600 100" preserveAspectRatio="none" focusable="false">'
+    + '<path pathLength="1" d="M0 86 C 50 86 70 70 100 70 S 220 50 300 50 S 440 31 500 30 S 575 26 600 25"/></svg>';
 
   const ph = (lang) => TONE[lang][toneOf()];
 

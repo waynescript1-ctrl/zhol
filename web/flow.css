@@ -57,7 +57,7 @@ input:disabled, select:disabled, textarea:disabled { cursor: not-allowed; color:
 .stamp {   /* тихий бейдж: маленький серый текст */
   display: inline-block; padding: .1rem .5rem; border-radius: var(--radius-xs, 6px);
   color: var(--muted); background: var(--paper-2, #F4F4F6);
-  font: 500 .72rem var(--sans); line-height: 1.5; white-space: nowrap; font-variant-numeric: tabular-nums;
+  font: 500 .64rem var(--mono); letter-spacing: .06em; line-height: 1.6; white-space: nowrap; font-variant-numeric: tabular-nums;
 }
 .stamp.ok { color: var(--ok); background: var(--ok-tint); }
 .entry .body > .stamp { float: right; margin: .25rem 0 .4rem 1rem; }
