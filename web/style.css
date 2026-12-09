@@ -106,6 +106,7 @@ q { quotes: "«" "»" "„" "“"; }
 
 .field { display: flex; flex-direction: column; gap: .3rem; font-size: .88rem; color: var(--ink-soft); }
 .field > span { font-weight: 600; }
+.field.req > span::after { content: " *"; content: " *" / ""; color: var(--margin); }   /* обязательное поле */
 .row { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
 input[type=text], select, textarea {
   width: 100%; min-height: 2.6rem; padding: .5rem .7rem; font-size: 1rem; color: var(--ink);
@@ -196,7 +197,7 @@ input[type=text]:disabled, select:disabled, textarea:disabled { background: #F3F
 .backend { font-weight: 500; color: var(--muted); }
 
 .history-list { list-style: none; margin: .5rem 0 0; padding: 0; display: flex; flex-direction: column; gap: .4rem; }
-.h-item { padding: .45rem .55rem; border-radius: 8px; background: #F7F9FC; border-left: 3px solid var(--line); }
+.h-item { overflow-wrap: anywhere; padding: .45rem .55rem; border-radius: 8px; background: #F7F9FC; border-left: 3px solid var(--line); }
 .h-item.st-solvedFirst, .h-item.st-solvedAfter { border-left-color: var(--ok); }
 .h-item.st-unsolved { border-left-color: var(--margin); }
 .h-item.st-skipped { border-left-color: #A2ABBB; }
@@ -264,6 +265,7 @@ input[type=text]:disabled, select:disabled, textarea:disabled { background: #F3F
 .diag .mark, .error .mark { color: var(--margin); }   /* «!» на полях — только у разбора ошибки */
 .note .mark { color: var(--muted); }
 .entry .body { max-width: 46rem; min-width: 0; }
+.entry .body p, .entry .body li { overflow-wrap: anywhere; }   /* длинное «слово» без пробелов переносится */
 .entry p { margin: 0; }
 .entry p + p, .entry p + ol, .entry p + form, .entry p + div, .entry ol + p { margin-top: .35rem; }
 
@@ -383,7 +385,7 @@ input[type=text]:disabled, select:disabled, textarea:disabled { background: #F3F
 .muted { color: var(--muted); margin: 0; }
 .takeaways q { font-style: italic; }
 .task-list { margin: 0; padding-left: 1.4rem; display: flex; flex-direction: column; gap: .6rem; }
-.task-list > li { padding: .5rem .7rem; border-radius: 8px; background: #F7F9FC; border-left: 3px solid var(--line); }
+.task-list > li { overflow-wrap: anywhere; padding: .5rem .7rem; border-radius: 8px; background: #F7F9FC; border-left: 3px solid var(--line); }
 .task-list > li.st-solvedFirst, .task-list > li.st-solvedAfter { border-left-color: var(--ok); }
 .task-list > li.st-unsolved { border-left-color: var(--margin); }
 .task-list > li::marker { font-weight: 700; color: var(--muted); }
@@ -478,10 +480,10 @@ dialog::backdrop { background: rgba(20, 32, 58, .5); }
   .brand-sub { display: none; }
   .brand-mark { width: 2.1rem; height: 2.1rem; font-size: 1.35rem; }
 
-  .layout { grid-template-columns: 1fr; padding: 0 .6rem 1rem; gap: .8rem; }
+  .layout { grid-template-columns: minmax(0, 1fr); padding: 0 .6rem 1rem; gap: .8rem; }   /* длинное слово не распирает страницу */
   .side { display: contents; }
   .task-panel { order: 1; padding: .8rem .85rem .9rem; }
-  .page { order: 2; min-height: 55vh; overflow: visible; scroll-margin-top: .5rem; }
+  .page { order: 2; min-height: 0; overflow: visible; scroll-margin-top: .5rem; }   /* пустой лист не занимает пол-экрана */
   .side-extra { order: 3; }
 
   .page-inner { padding: 1rem .9rem 1.4rem 0; gap: .85rem; }
