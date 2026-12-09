@@ -1,10 +1,11 @@
 <!doctype html>
-<html lang="ru" data-theme="dark">
+<html lang="ru">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="dark">
+  <meta name="color-scheme" content="light dark">
   <title>Тренажёр · Жол</title>
+  <script>try{var jt=localStorage.getItem("tutor.theme");if(jt==="dark"||jt==="light")document.documentElement.dataset.theme=jt;}catch(e){}</script>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/web/teacher.css">
   <link rel="stylesheet" href="/web/practice.css">
@@ -39,6 +40,7 @@
         <h1 id="hero-title" data-i18n="title">Тренажёр</h1>
         <p class="page-hero-sub" data-i18n="sub"></p>
       </div>
+      <ol class="path-line" aria-hidden="true"><li></li><li></li><li></li></ol>
     </section>
 
     <section class="card" aria-labelledby="setup-title">

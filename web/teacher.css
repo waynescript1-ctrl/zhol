@@ -1,95 +1,138 @@
-/* Кабинет учителя. Тёмная графитовая тема, карточки с тонкой рамкой, один синий акцент,
-   крупный заголовок над живым синим «веществом». Только системные шрифты, ничего из сети. */
+/* Кабинет учителя и тренажёр. Строгий стиль, общий с главной (web/style.css): почти чёрный фон,
+   карточки с рамкой 1px и тихим верхним бликом, моноширинные метки ВЕРХНИМ РЕГИСТРОМ, главная
+   кнопка — белая на тёмном (чёрная на светлом), синий — фокус, активный пункт и ссылки.
+   Только системные шрифты, ничего из сети. */
 :root {
-  /* Токены кабинета — те же значения, что у основного сайта (web/style.css): светлый серо-голубой
-     фон, белые карточки радиус 16 с мягкой тенью, один сплошной синий. Тёмная тема — ниже. */
-  --bg: #ebeef3;
+  /* светлая тема: белый/#FAFAFA, чёрный текст, те же линии и метки */
+  --bg: #fafafa;
   --card: #ffffff;
-  --cover: #0e0f13;
-  --text: #0b0d12;
-  --muted: #5b6170;
-  --strong: #343947;
-  --line: #e3e6ec;
-  --line-strong: #d0d4dc;
-  --field: #f8fafc;
-  --chip: #eef0f4;
-  --accent: #2563eb;
-  --accent-2: #1d4fd0;
-  --accent-text: #1f55d6;
-  --accent-soft: #eef3ff;
-  --accent-line: #cbdafd;
+  --card-top: #ffffff;
+  --card-bottom: #ffffff;
+  --cover: #ffffff;
+  --cover-ink: #0a0a0b;
+  --cover-muted: #52525b;
+  --cover-line: #e4e4e7;
+  --text: #0a0a0b;
+  --muted: #52525b;
+  --strong: #3f3f46;
+  --line: #e4e4e7;
+  --line-strong: #d4d4d8;
+  --field: #ffffff;
+  --chip: #f4f4f5;
+  --accent: #2f5bff;
+  --accent-2: #2448e0;
+  --accent-text: #2448e0;
+  --accent-soft: #f0f3ff;
+  --accent-line: #c9d5ff;
+  --cta: #0a0a0b;
+  --cta-hover: #27272a;
+  --on-cta: #ffffff;
   --ok: #157f3c;
   --ok-soft: #f0faf3;
-  --warn: #9a5b00;
+  --warn: #8a5200;
   --warn-soft: #fff8e6;
   --warn-text: #7a4300;
-  --header: rgba(250, 251, 253, 0.88);
-  --shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
-  --shadow-lg: 0 18px 44px rgba(15, 23, 42, 0.14);
+  --header: #fafafa;
+  --shadow: 0 1px 2px rgba(10, 10, 11, 0.04), 0 8px 24px rgba(10, 10, 11, 0.04);
+  --shadow-lg: 0 1px 2px rgba(10, 10, 11, 0.04), 0 8px 24px rgba(10, 10, 11, 0.05);
+  --title-fill: #0a0a0b;
+  --dust: none;
   --radius: 10px;
   --radius-sm: 8px;
-  --radius-lg: 16px;
-  --radius-xl: 20px;
+  --radius-lg: 12px;
+  --radius-xl: 12px;
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
   --sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   color-scheme: light;
-  accent-color: #2563eb;
+  accent-color: #2f5bff;
 }
 /* тёмная тема: выбор с главной страницы (localStorage tutor.theme) или системы. Только на экране. */
 @media screen {
   :root[data-theme='dark'] {
-    --bg: #09090b;
-    --card: #121216;
-    --cover: #0e0f13;
-    --text: #ededf0;
-    --muted: #9b9ba5;
-    --strong: #d4d4da;
-    --line: rgba(255, 255, 255, 0.08);
-    --line-strong: rgba(255, 255, 255, 0.16);
-    --field: #0d0d10;
-    --chip: #1a1a1f;
-    --accent: #2f6bf2;
-    --accent-2: #2a5fdb;
-    --accent-text: #8cb0ff;
-    --accent-soft: rgba(47, 107, 242, 0.14);
-    --accent-line: rgba(47, 107, 242, 0.45);
+    --bg: #050505;
+    --card: #0e0e10;
+    --card-top: #111113;
+    --card-bottom: #0a0a0b;
+    --cover: #0a0a0b;
+    --cover-ink: #ffffff;
+    --cover-muted: #a9a9b2;
+    --cover-line: rgba(255, 255, 255, 0.12);
+    --text: #f2f2f4;
+    --muted: #a9a9b2;
+    --strong: #d4d4d8;
+    --line: rgba(255, 255, 255, 0.1);
+    --line-strong: rgba(255, 255, 255, 0.18);
+    --field: #0a0a0b;
+    --chip: #1a1a1e;
+    --accent: #3d6bff;
+    --accent-2: #2f5bff;
+    --accent-text: #93adff;
+    --accent-soft: rgba(61, 107, 255, 0.14);
+    --accent-line: rgba(61, 107, 255, 0.45);
+    --cta: #ffffff;
+    --cta-hover: #e4e4e7;
+    --on-cta: #0a0a0b;
     --ok: #4ade80;
     --ok-soft: rgba(74, 222, 128, 0.1);
     --warn: #f5b544;
     --warn-soft: rgba(245, 181, 68, 0.1);
     --warn-text: #f5cd80;
-    --header: rgba(9, 9, 11, 0.85);
-    --shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
-    --shadow-lg: 0 18px 44px rgba(0, 0, 0, 0.5);
+    --header: #050505;
+    --shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 8px 24px rgba(0, 0, 0, 0.35);
+    --shadow-lg: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 8px 24px rgba(0, 0, 0, 0.35);
+    --title-fill: linear-gradient(180deg, #ffffff 15%, #a1a1aa 100%);
+    --dust:
+      radial-gradient(1px 1px at 23px 31px, rgba(255, 255, 255, 0.35), transparent 60%),
+      radial-gradient(1px 1px at 131px 87px, rgba(255, 255, 255, 0.22), transparent 60%),
+      radial-gradient(1px 1px at 71px 151px, rgba(255, 255, 255, 0.28), transparent 60%),
+      radial-gradient(1px 1px at 197px 19px, rgba(255, 255, 255, 0.16), transparent 60%),
+      radial-gradient(1px 1px at 251px 173px, rgba(255, 255, 255, 0.3), transparent 60%),
+      radial-gradient(1px 1px at 167px 211px, rgba(255, 255, 255, 0.18), transparent 60%);
     color-scheme: dark;
   }
 }
 @media screen and (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
-    --bg: #09090b;
-    --card: #121216;
-    --cover: #0e0f13;
-    --text: #ededf0;
-    --muted: #9b9ba5;
-    --strong: #d4d4da;
-    --line: rgba(255, 255, 255, 0.08);
-    --line-strong: rgba(255, 255, 255, 0.16);
-    --field: #0d0d10;
-    --chip: #1a1a1f;
-    --accent: #2f6bf2;
-    --accent-2: #2a5fdb;
-    --accent-text: #8cb0ff;
-    --accent-soft: rgba(47, 107, 242, 0.14);
-    --accent-line: rgba(47, 107, 242, 0.45);
+    --bg: #050505;
+    --card: #0e0e10;
+    --card-top: #111113;
+    --card-bottom: #0a0a0b;
+    --cover: #0a0a0b;
+    --cover-ink: #ffffff;
+    --cover-muted: #a9a9b2;
+    --cover-line: rgba(255, 255, 255, 0.12);
+    --text: #f2f2f4;
+    --muted: #a9a9b2;
+    --strong: #d4d4d8;
+    --line: rgba(255, 255, 255, 0.1);
+    --line-strong: rgba(255, 255, 255, 0.18);
+    --field: #0a0a0b;
+    --chip: #1a1a1e;
+    --accent: #3d6bff;
+    --accent-2: #2f5bff;
+    --accent-text: #93adff;
+    --accent-soft: rgba(61, 107, 255, 0.14);
+    --accent-line: rgba(61, 107, 255, 0.45);
+    --cta: #ffffff;
+    --cta-hover: #e4e4e7;
+    --on-cta: #0a0a0b;
     --ok: #4ade80;
     --ok-soft: rgba(74, 222, 128, 0.1);
     --warn: #f5b544;
     --warn-soft: rgba(245, 181, 68, 0.1);
     --warn-text: #f5cd80;
-    --header: rgba(9, 9, 11, 0.85);
-    --shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
-    --shadow-lg: 0 18px 44px rgba(0, 0, 0, 0.5);
+    --header: #050505;
+    --shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 8px 24px rgba(0, 0, 0, 0.35);
+    --shadow-lg: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 8px 24px rgba(0, 0, 0, 0.35);
+    --title-fill: linear-gradient(180deg, #ffffff 15%, #a1a1aa 100%);
+    --dust:
+      radial-gradient(1px 1px at 23px 31px, rgba(255, 255, 255, 0.35), transparent 60%),
+      radial-gradient(1px 1px at 131px 87px, rgba(255, 255, 255, 0.22), transparent 60%),
+      radial-gradient(1px 1px at 71px 151px, rgba(255, 255, 255, 0.28), transparent 60%),
+      radial-gradient(1px 1px at 197px 19px, rgba(255, 255, 255, 0.16), transparent 60%),
+      radial-gradient(1px 1px at 251px 173px, rgba(255, 255, 255, 0.3), transparent 60%),
+      radial-gradient(1px 1px at 167px 211px, rgba(255, 255, 255, 0.18), transparent 60%);
     color-scheme: dark;
   }
 }
@@ -176,9 +219,7 @@ h3 {
   gap: 16px;
   padding: 10px 24px;
   background: var(--header);
-  box-shadow: 0 1px 0 var(--line), 0 6px 20px -14px rgba(15, 23, 42, 0.25);
-  -webkit-backdrop-filter: saturate(160%) blur(10px);
-  backdrop-filter: saturate(160%) blur(10px);
+  border-bottom: 1px solid var(--line);
 }
 .brand {
   position: relative;
@@ -196,21 +237,17 @@ h3 {
 .brand {
   gap: 8px;
 }
-.brand-mark {   /* тёмная плашка «Ж» с маленьким синим облаком, как на главной */
+.brand-mark {   /* плашка «Ж»: цвет текста на цвете фона, как на главной */
   display: grid;
   place-items: center;
   width: 32px;
   height: 32px;
   border-radius: 10px;
-  color: #fff;
+  color: var(--bg);
   font-size: 17px;
   font-weight: 700;
   letter-spacing: 0;
-  background:
-    radial-gradient(42% 34% at 52% 60%, rgba(150, 190, 255, 0.9), transparent 75%),
-    radial-gradient(60% 46% at 40% 62%, rgba(37, 99, 235, 0.95), transparent 78%),
-    radial-gradient(40% 36% at 74% 48%, rgba(59, 130, 246, 0.8), transparent 78%),
-    #0e0f13;
+  background: var(--text);
 }
 .theme-btn {
   display: grid;
@@ -289,9 +326,19 @@ h3 {
   color: var(--muted);
 }
 .lang button[aria-pressed='true'] {
-  background: var(--accent-soft);
-  color: var(--accent-text);
+  background: var(--text);
+  color: var(--bg);
   font-weight: 600;
+}
+.lang,
+.lang button {
+  border-radius: 999px;
+}
+.lang button {
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
 }
 
 /* ---------- Кнопки ---------- */
@@ -302,8 +349,8 @@ button {
   min-height: 40px;
   border-radius: var(--radius);
   padding: 8px 15px;
-  border: 1px solid var(--line);
-  background: var(--card);
+  border: 1px solid var(--line-strong);
+  background: transparent;
   color: var(--strong);
   transition: background-color 0.18s var(--ease), border-color 0.18s var(--ease), color 0.18s var(--ease);
 }
@@ -319,15 +366,18 @@ button:disabled {
   cursor: progress;
 }
 button.primary {
-  background: var(--accent);
+  background: var(--cta);
   border-color: transparent;
-  color: #fff;
+  color: var(--on-cta);
   font-weight: 600;
 }
 button.primary:hover:not(:disabled) {
-  background: var(--accent-2);
+  background: var(--cta-hover);
   border-color: transparent;
-  color: #fff;
+  color: var(--on-cta);
+}
+button:hover:not(:disabled):not(.primary) {
+  background: var(--chip);
 }
 
 /* ---------- Страница и карточки ---------- */
@@ -340,12 +390,12 @@ button.primary:hover:not(:disabled) {
   outline: none;
 }
 .card {
-  background: var(--card);
+  background: linear-gradient(180deg, var(--card-top), var(--card-bottom));
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow);
-  padding: 26px 28px 30px;
-  margin: 0 0 20px;
+  padding: 32px;
+  margin: 0 0 24px;
 }
 .card:focus {
   outline: none;
@@ -356,94 +406,148 @@ button.primary:hover:not(:disabled) {
   font-family: var(--mono);
   font-size: 11px;
   font-weight: 500;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--muted);
 }
 
-/* ---------- Баннер: тёмная карточка с мягким синим облаком (статично), заголовок по центру ---------- */
+/* ---------- Баннер: карточка с рамкой 1px, тихая «звёздная пыль» (тёмная тема), моноширинная метка,
+   крупный серебряный заголовок; по низу — линия пути через три узла (01 ОШИБКА — 02 ПОДСКАЗКИ — 03 ОТВЕТ) ---------- */
 .page-hero {
   position: relative;
-  isolation: isolate;
-  overflow: hidden;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  min-height: 280px;
-  margin: 16px 0 22px;
-  padding: 40px 24px;
+  margin: 24px 0;
+  padding: 48px 32px 32px;
   text-align: center;
-  background: var(--cover);
-  border: 1px solid transparent;
+  color: var(--cover-ink);
+  background-color: var(--cover);
+  background-image: var(--dust);
+  background-size: 283px 233px;
+  border: 1px solid var(--cover-line);
   border-radius: var(--radius-xl);
   box-shadow: var(--shadow-lg);
 }
-:root[data-theme='dark'] .page-hero {
-  border-color: var(--line);
-}
-.page-hero::before {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  left: 50%;
-  top: 42%;
-  width: 70%;
-  height: 95%;
-  transform: translate(-50%, -50%) rotate(-5deg);
-  filter: blur(24px);
-  background:
-    radial-gradient(26% 24% at 50% 46%, rgba(170, 205, 255, 0.95), transparent 72%),
-    radial-gradient(36% 34% at 38% 56%, rgba(59, 130, 246, 1), transparent 72%),
-    radial-gradient(34% 30% at 64% 40%, rgba(37, 99, 235, 1), transparent 72%),
-    radial-gradient(24% 22% at 84% 60%, rgba(29, 78, 216, 0.9), transparent 75%),
-    radial-gradient(26% 24% at 15% 42%, rgba(30, 64, 175, 0.85), transparent 75%),
-    radial-gradient(18% 30% at 56% 18%, rgba(96, 150, 255, 0.8), transparent 75%);
+.page-hero > .substance {
+  display: none;
 }
 .page-hero-body {
   position: relative;
   z-index: 1;
-  max-width: 660px;
+  max-width: 680px;
 }
 .page-hero .eyebrow {
-  color: rgba(255, 255, 255, 0.66);
-  text-transform: none;
-  letter-spacing: 0.06em;
-}
-.page-hero .eyebrow::before {
-  content: '// ';
+  color: var(--cover-muted);
 }
 .page-hero h1 {
-  margin: 6px 0 0;
-  font-size: 48px;
-  font-weight: 800;
-  letter-spacing: -1.5px;
+  margin: 4px 0 0;
+  font-size: 52px;
+  font-weight: 750;
+  letter-spacing: -0.04em;
   line-height: 1.05;
-  color: #fff;
-  text-shadow: 0 2px 18px rgba(8, 20, 60, 0.35);
+  color: var(--cover-ink);
+  background: var(--title-fill);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
 }
 .page-hero-sub {
-  margin: 14px auto 0;
-  max-width: 560px;
+  margin: 16px auto 0;
+  max-width: 580px;
   font-size: 17px;
-  line-height: 1.5;
-  color: rgba(255, 255, 255, 0.86);
+  line-height: 1.55;
+  color: var(--strong);
 }
 .page-hero-actions {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 10px;
-  margin-top: 20px;
+  gap: 12px;
+  margin-top: 24px;
 }
-.page-hero-actions button:not(.primary) {
-  background: rgba(255, 255, 255, 0.08);
-  border-color: rgba(255, 255, 255, 0.2);
-  color: #fff;
+.page-hero-actions .primary::after {
+  content: '→';
+  content: '→' / '';
+  margin-left: 8px;
 }
-.page-hero-actions button:not(.primary):hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.14);
-  border-color: rgba(255, 255, 255, 0.32);
-  color: #fff;
+.path-line {
+  position: relative;
+  align-self: stretch;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 40px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.path-line::before,
+.path-line::after {
+  content: '';
+  position: absolute;
+  top: 5px;
+  height: 1px;
+  transform-origin: left center;
+}
+.path-line::before {
+  left: 16.667%;
+  right: 16.667%;
+  background: var(--cover-line);
+}
+.path-line::after {
+  left: 50%;
+  right: 16.667%;
+  background: var(--accent);
+}
+.path-line li {
+  position: relative;
+  padding-top: 20px;
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--cover-muted);
+}
+.path-line li::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 11px;
+  height: 11px;
+  margin-left: -5.5px;
+  box-sizing: border-box;
+  border: 1.5px solid var(--cover-muted);
+  border-radius: 50%;
+  background: var(--cover);
+}
+.path-line li:last-child {
+  color: var(--accent-text);
+}
+.path-line li:last-child::before {
+  border-color: var(--accent);
+  background: var(--accent);
+  box-shadow: 0 0 0 4px var(--accent-soft);
+}
+.path-line li:nth-child(1)::after { content: '01 Ошибка'; content: '01 Ошибка' / ''; }
+.path-line li:nth-child(2)::after { content: '02 Подсказки'; content: '02 Подсказки' / ''; }
+.path-line li:nth-child(3)::after { content: '03 Ответ'; content: '03 Ответ' / ''; }
+:root[lang='kk'] .path-line li:nth-child(1)::after { content: '01 Қате'; content: '01 Қате' / ''; }
+:root[lang='kk'] .path-line li:nth-child(2)::after { content: '02 Кеңестер'; content: '02 Кеңестер' / ''; }
+:root[lang='kk'] .path-line li:nth-child(3)::after { content: '03 Жауап'; content: '03 Жауап' / ''; }
+@media (prefers-reduced-motion: no-preference) {
+  .path-line::before { animation: zh-draw 0.9s var(--ease) 0.15s both; }
+  .path-line::after { animation: zh-draw 0.45s var(--ease) 0.75s both; }
+  .path-line li { animation: zh-in 0.35s var(--ease) both; }
+  .path-line li:nth-child(1) { animation-delay: 0.15s; }
+  .path-line li:nth-child(2) { animation-delay: 0.5s; }
+  .path-line li:nth-child(3) { animation-delay: 1.05s; }
+  @keyframes zh-draw { from { transform: scaleX(0); } to { transform: none; } }
+  @keyframes zh-in { from { opacity: 0; } to { opacity: 1; } }
+}
+@media (forced-colors: active) {
+  .page-hero h1 { -webkit-text-fill-color: CanvasText; }
 }
 
 /* ---------- Загрузка ---------- */
@@ -1100,8 +1204,14 @@ td .meter {
     padding: 18px 16px;
   }
   .page-hero {
-    min-height: 230px;
-    padding: 28px 16px;
+    padding: 32px 16px 24px;
+  }
+  .path-line {
+    margin-top: 32px;
+  }
+  .path-line li {
+    font-size: 10px;
+    letter-spacing: 0.08em;
   }
   .page-hero h1 {
     font-size: 36px;
@@ -1243,6 +1353,13 @@ td .meter {
   .page-hero .eyebrow {
     color: #000;
     text-shadow: none;
+  }
+  .page-hero h1 {
+    background: none;
+    -webkit-text-fill-color: #000;
+  }
+  .path-line {
+    display: none;
   }
   .page-hero-sub {
     display: none;
