@@ -85,15 +85,16 @@
       <div id="customBox" role="tabpanel" aria-labelledby="srcCustom" hidden>
         <p class="hint-line custom-hint" data-i18n="customHint"></p>
         <div class="row">
-          <label class="field">
+          <label class="field req">
             <span data-i18n="subject"></span>
-            <select id="cSubject">
+            <select id="cSubject" required aria-required="true" aria-describedby="cSubjectNote">
               <option value="" disabled selected></option>
               <option value="math"></option>
               <option value="physics"></option>
               <option value="chemistry"></option>
               <option value="informatics"></option>
             </select>
+            <small class="field-note" id="cSubjectNote" data-i18n="subjectNote"></small>
           </label>
           <label class="field">
             <span data-i18n="taskLang"></span>
@@ -111,6 +112,7 @@
           <label for="cCorrect" data-i18n="correctAnswer"></label>
           <div class="secret" id="cCorrectBox">
             <input id="cCorrect" class="is-masked" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="60">
+            <span class="secret-dots" aria-hidden="true">••••</span>
             <button type="button" class="ghost secret-toggle" id="cCorrectShow" aria-controls="cCorrect" aria-pressed="false"></button>
           </div>
           <span class="masked" id="cCorrectMask" hidden>••••</span>

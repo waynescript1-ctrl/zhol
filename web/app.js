@@ -877,6 +877,10 @@
   }
   $("cCorrectShow").addEventListener("click", () => maskCorrect(!$("cCorrect").classList.contains("is-masked")));
   ["cTask", "cCorrect", "cSubject"].forEach((id) => $(id).addEventListener("input", () => { $("formError").textContent = ""; }));
+  // «••••» поверх поля — только когда в нём что-то вписано; длина маски от числа знаков не зависит
+  const syncDots = () => $("cCorrectBox").classList.toggle("filled", !!$("cCorrect").value);
+  $("cCorrect").addEventListener("input", syncDots);
+  $("cSubject").addEventListener("change", () => { $("cSubject").removeAttribute("aria-invalid"); $("formError").textContent = ""; });
 
   function setSource(src) {
     if (sheet && isOpen(sheet.x)) return;
@@ -1121,7 +1125,7 @@
     sheet = null;
     lesson.shown = null;
     saveLesson();
-    if (state.source === "custom") $("cCorrect").value = "";
+    if (state.source === "custom") { $("cCorrect").value = ""; syncDots(); }
     renderEmpty();
     syncForm();
   }
@@ -1541,7 +1545,7 @@
       showSample();
     } else {
       $("cTask").value = "";
-      $("cCorrect").value = "";
+      { $("cCorrect").value = ""; syncDots(); }
     }
     $("studentAnswer").value = "";
     state.exampleFilled = null;
@@ -1654,6 +1658,13 @@
       $("studentAnswer").focus();
       return;
     }
+    if (state.source === "custom" && !$("cSubject").value) {
+      $("formError").textContent = t("errSubject");
+      $("cSubject").setAttribute("aria-invalid", "true");
+      $("formError").scrollIntoView({ block: "nearest" });
+      $("cSubject").focus();
+      return;
+    }
     const req = buildRequest();
     if (!req) {
       $("formError").textContent = state.source === "sample" ? t("errFillAnswer") : t("errFill");
@@ -1698,7 +1709,7 @@
       $("cSubject").value = x.subject;
       $("cLang").value = x.language;
       $("cTask").value = x.task;
-      $("cCorrect").value = "";
+      { $("cCorrect").value = ""; syncDots(); }
     }
     // идёт разбор — в закрытом верхнем поле первый ответ; задача закончена — поле пустое для новой
     const first = answersOf(x)[0];

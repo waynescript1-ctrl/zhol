@@ -18,16 +18,25 @@
 .custom-hint { margin-bottom: .1rem; }
 .field > label { font-weight: 500; }
 /* верный ответ учителя: маска при вводе и кнопка «показать» */
-.secret { display: flex; gap: .4rem; }
+.secret { display: flex; gap: .4rem; position: relative; }
 .secret input { flex: 1; min-width: 0; }
-.secret input.is-masked { -webkit-text-security: disc; text-security: disc; }
+/* маска фиксированной длины: сам текст прозрачный, поверх — всегда «••••», по маске не видно, сколько знаков */
+.secret input.is-masked { color: transparent; caret-color: transparent; }
+.secret input.is-masked::selection { color: transparent; background: transparent; }
+.secret-dots {
+  position: absolute; left: calc(.8rem + 1px); top: 50%; transform: translateY(-50%); display: none;
+  font-size: .95rem; letter-spacing: .2em; color: var(--ink); pointer-events: none;
+}
+.secret.filled input.is-masked + .secret-dots { display: block; }
+.secret input.is-masked:disabled + .secret-dots { color: var(--ink-soft); }
+.field-note { display: block; margin-top: .3rem; font-size: max(12px, .74rem); color: var(--muted); }
 .secret-toggle { flex: none; min-height: 2.75rem; padding: .4rem .8rem; font-size: .82rem; }
 .masked {
   display: block; min-height: 2.75rem; padding: .55rem .8rem; font-size: .95rem; letter-spacing: .2em;
   color: var(--ink-soft); background: var(--paper-2); border: 1px solid var(--line); border-radius: 10px;
 }
 .field.req > span::after { content: " *"; content: " *" / ""; color: var(--margin); }
-input[aria-invalid="true"], textarea[aria-invalid="true"] { border-color: var(--margin); }
+input[aria-invalid="true"], select[aria-invalid="true"], textarea[aria-invalid="true"] { border-color: var(--margin); }
 .field-error { margin: .3rem 0 0; color: var(--margin); font-size: .9rem; font-weight: 600; }
 .field-error:empty { display: none; }
 #obNameErr { margin-top: -.45rem; }
