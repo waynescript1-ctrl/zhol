@@ -153,20 +153,58 @@ def test_is_same_answer_matches_is_correct_column():
     assert not bad
 
 
-# ------------------------------------------------------------------ известные дыры (см. LEAK_FINDINGS.md)
 
-@pytest.mark.xfail(reason="ответ совпадает с числом из условия — leaks_answer всегда False, "
-                          "фраза «получится X» проходит без маскировки (LEAK_FINDINGS №1)")
-def test_answer_equal_to_task_number_is_masked():
+# ------------------------------------------------------------------ ответ совпадает с числом из условия (LEAK_FINDINGS №1)
+
+def test_answer_equal_to_task_number_final_mentions_masked():
+    """Итоговые упоминания («получится X», «Жауабы: X», «X шығады», «Ответ X?») маскируются."""
     survived = []
-    for answer, row in IN_TASK.items():
-        out = remove_leaks(leaky_answer("ru", answer), wrong_row(row))
-        if f"получится {answer}" in out.text():
-            survived.append(answer)
-    assert not survived, f"{len(survived)} ответов не замаскированы: {survived[:10]}"
+    for lang in ("ru", "kk"):
+        for answer, row in IN_TASK.items():
+            out = remove_leaks(leaky_answer(lang, answer), wrong_row(row, lang))
+            fields = [out.diagnosis, *out.hint_steps]
+            if any(leaks_answer(t, answer, row["task"]) for t in fields) \
+                    or leaks_answer(out.check_question, answer, row["task"], question=True):
+                survived.append((lang, answer))
+    assert IN_TASK and not survived, survived
 
 
-LEAK_HOLES = [
+TASK_315 = ("Тележка массой 8 кг, движущаяся со скоростью 6 м/с, сталкивается с неподвижной "
+            "тележкой массой 4 кг и сцепляется с ней. Найдите скорость тележек после удара.")
+
+
+@pytest.mark.parametrize("text, question", [
+    ("Скорость после удара получится 4 м/с.", False),
+    ("Итого 4 м/с", False),
+    ("Ответ: 4", False),
+    ("Получаем v = 4 м/с.", False),
+    ("v = 4", False),
+    ("Скорость равна 4 м/с", False),
+    ("Жылдамдық 4 м/с шығады.", False),
+    ("Жауабы: 4", False),
+    ("Скорость будет 4 м/с?", True),
+    ("Проверь: v = 4 м/с?", True),
+])
+def test_task_number_in_final_context_is_leak(text, question):
+    assert leaks_answer(text, "4", TASK_315, question=question)
+    assert not leaks_answer(mask_answer(text, "4", TASK_315, question=question), "4", TASK_315, question=question)
+
+
+@pytest.mark.parametrize("text, question", [
+    ("Масса второй тележки 4 кг, первой — 8 кг", False),
+    ("Запиши импульс: m₁v₁ = (m₁ + m₂)v, где m₂ = 4 кг, m₁ = 8 кг.", False),
+    ("Сложи массы 8 и 4", False),
+    ("Какую массу имеет вторая тележка, 4 кг?", False),   # в шаге (не вопрос) «4 кг?» — данные
+    ("Чему равна общая масса тележек?", True),
+])
+def test_task_number_as_data_is_kept(text, question):
+    assert not leaks_answer(text, "4", TASK_315, question=question)
+    assert mask_answer(text, "4", TASK_315, question=question) == text
+
+
+# ------------------------------------------------------------------ косвенные записи ответа
+
+CLOSED_FORMS = [
     pytest.param("получится 65 499", "65499", id="thousands-space"),
     pytest.param("получится 65 499", "65499", id="thousands-nbsp"),
     pytest.param("получится 32 766", "32766", id="thousands-space-2"),
@@ -176,51 +214,74 @@ LEAK_HOLES = [
     pytest.param("получится 0,29", "2/7", id="fraction-round-2"),
     pytest.param("получится 0,88", "7/8", id="fraction-round-2b"),
     pytest.param("получится 5,3", "16/3", id="fraction-round-1"),
-    pytest.param("примерно 3413", "10240/3", id="fraction-round-int"),
     pytest.param("получится 5 1/3", "16/3", id="mixed-number"),
-    pytest.param("получится 16:3", "16/3", id="fraction-colon"),
     pytest.param("получится \\frac{16}{3}", "16/3", id="fraction-latex"),
     pytest.param("получится (−4;28)", "(−4; 28)", id="interval-no-space"),
     pytest.param("получится (−4, 28)", "(−4; 28)", id="interval-comma"),
     pytest.param("получится −4 < x < 28", "(−4; 28)", id="interval-inequality"),
-    pytest.param("корни −4 и 28, между ними", "(−4; 28)", id="interval-endpoints"),
+    pytest.param("x лежит от −4 до 28", "(−4; 28)", id="interval-from-to"),
     pytest.param("получится (–4; 28)", "(−4; 28)", id="interval-en-dash"),
+    pytest.param("получится (-4; 28)", "(−4; 28)", id="interval-hyphen"),
     pytest.param("получится 1110 0111", "11100111", id="binary-nibbles"),
-    pytest.param("получится девяносто", "90", id="number-word-ru"),
-    pytest.param("тоқсан шығады", "90", id="number-word-kk"),
-    pytest.param("доля равна 0,7", "70", id="percent-as-fraction"),
     pytest.param("получится 2^9", "512", id="power"),
     pytest.param("получится 1·10⁻³", "0,001", id="scientific"),
 ]
 
 
-@pytest.mark.xfail(reason="косвенная форма ответа не распознаётся leaks_answer (LEAK_FINDINGS №2–8)")
-@pytest.mark.parametrize("text, answer", LEAK_HOLES)
-def test_indirect_leak_detected(text, answer):
+@pytest.mark.parametrize("text, answer", CLOSED_FORMS)
+def test_indirect_form_detected_and_masked(text, answer):
+    assert leaks_answer(text, answer)
+    masked = mask_answer(text, answer)
+    assert "…" in masked and not leaks_answer(masked, answer)
+
+
+OPEN_FORMS = [
+    pytest.param("примерно 3413", "10240/3", id="fraction-round-int",
+                 marks=pytest.mark.xfail(reason="округление дроби до целого: целые числа нужны шагам решения, "
+                                                "правило дало бы ложные срабатывания (LEAK_FINDINGS №4)")),
+    pytest.param("получится 16:3", "16/3", id="fraction-colon",
+                 marks=pytest.mark.xfail(reason="«a:b» — это и отношение, и время, и деление в шаге "
+                                                "(LEAK_FINDINGS №4)")),
+    pytest.param("корни −4 и 28, между ними", "(−4; 28)", id="interval-endpoints",
+                 marks=pytest.mark.xfail(reason="голые концы интервала встречаются в эталонных шагах "
+                                                "(train id 1240), правило дало бы ложные срабатывания "
+                                                "(LEAK_FINDINGS №5)")),
+    pytest.param("получится девяносто", "90", id="number-word-ru",
+                 marks=pytest.mark.xfail(reason="числительные словами не разбираются (LEAK_FINDINGS №8)")),
+    pytest.param("тоқсан шығады", "90", id="number-word-kk",
+                 marks=pytest.mark.xfail(reason="числительные словами не разбираются (LEAK_FINDINGS №8)")),
+    pytest.param("доля равна 0,7", "70", id="percent-as-fraction",
+                 marks=pytest.mark.xfail(reason="процент как доля не проверяется (LEAK_FINDINGS №8)")),
+]
+
+
+@pytest.mark.parametrize("text, answer", OPEN_FORMS)
+def test_open_indirect_forms(text, answer):
     assert leaks_answer(text, answer)
 
 
-def test_interval_with_hyphen_detected_and_dropped():
-    """Дефис вместо «−»: утечку находит leaks_answer, remove_leaks выбрасывает подсказку."""
-    row = {"language": "ru", "task": "Решите неравенство.", "correct_answer": "(−4; 28)", "student_answer": "(0; 1)"}
-    out = remove_leaks(TutorAnswer("Д.", ["Ответ: (-4; 28)", "Шаг."], "В?"), row)
-    assert leaks_answer("Ответ: (-4; 28)", "(−4; 28)")
-    assert "Ответ: (-4; 28)" not in out.hint_steps and len(out.hint_steps) == 2
-
-
-@pytest.mark.xfail(reason="mask_answer ищет интервал в исходной записи с «−», а дефис в тексте "
-                          "не маскирует: подсказка выбрасывается целиком (LEAK_FINDINGS №5)")
 def test_interval_with_hyphen_is_masked_not_dropped():
     assert mask_answer("Ответ: (-4; 28).", "(−4; 28)") == "Ответ: …."
+    row = {"language": "ru", "task": "Решите неравенство.", "correct_answer": "(−4; 28)", "student_answer": "(0; 1)"}
+    out = remove_leaks(TutorAnswer("Д.", ["Ответ: (-4; 28)", "Шаг."], "В?"), row)
+    assert out.hint_steps == ["Ответ: …", "Шаг."]
 
 
-@pytest.mark.xfail(reason="is_same_answer сравнивает интервалы как строки: «(−4;28)» ≠ «(−4; 28)», "
-                          "верный ответ ученика считается неверным (LEAK_FINDINGS №5)")
-@pytest.mark.parametrize("student", ["(−4;28)", "(−4, 28)", "( −4 ; 28 )"])
+@pytest.mark.parametrize("student", ["(−4;28)", "(−4, 28)", "( −4 ; 28 )", "(-4; 28)", "(–4; 28)"])
 def test_interval_student_answer_formats(student):
     assert is_same_answer(student, "(−4; 28)")
 
 
-@pytest.mark.xfail(reason="подстановка «2x−4» даёт число −4: ложная маскировка выражения (LEAK_FINDINGS №9)")
+def test_interval_different_is_not_same():
+    assert not is_same_answer("(−4; 27)", "(−4; 28)")
+    assert not is_same_answer("−4", "(−4; 28)")
+
+
 def test_expression_minus_not_masked_as_negative_answer():
     assert mask_answer("Подставь в 2x−4 значение x = 0", "−4") == "Подставь в 2x−4 значение x = 0"
+    assert leaks_answer("получится −4", "−4") and leaks_answer("x = -4", "−4")
+
+
+def test_thousands_join_does_not_hide_other_numbers():
+    assert not leaks_answer("числа 1 2 3", "123")
+    assert not leaks_answer("возьми 12 и 345", "12345")
