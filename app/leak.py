@@ -19,6 +19,16 @@
   * дробь в записи «16:3» и дробь, округлённая до целого («примерно 3413» при 10240/3);
   * голые концы интервала в одном предложении («корни −4 и 28», «получится −4 и 28»).
 
+Везде (если того же значения нет в условии):
+  * процент при ответе-доле из (0; 1): «то есть 25 %», «25 процентов», «25 пайыз» при 0,25; при ответе «12,5 %» —
+    доля «1/8», «0,125», «одна восьмая»;
+  * смешанное число «1 1/2», «1 целая 1/2», «бір бүтін екіден бір», «екі жарым»; слова-доли «половина», «треть»,
+    «четверть», «три четверти», «полтора», «жарты», «ширек» (и ответ такими словами ↔ число);
+  * приближение корня или длинного ответа (≥4 значащих цифр) с ≥2 значащими цифрами: «≈1,41» при √2 и 1,41421,
+    «корню из двух»;
+  * формула вместо названия частого вещества и обратно: водород ↔ H2, кислород ↔ O2, вода/су ↔ H2O, …;
+  * эмодзи, селекторы вариантов и невидимые символы внутри числа убираются до поиска («2️⃣5», «2\\u200b5»).
+
 Ответ в других единицах той же величины — тоже утечка («36 км/ч» при ответе 10 м/с, «500 мА» при 0,5 А).
   * Единица ответа берётся из самого ответа («10 м/с», «0,5 А», «300 K»), иначе из условия: «Ответ … в м/с»,
     «в амперах», «в километрах в час», «Сколько Кбайт», kk «Жауабын вольтпен / кДж-мен / м/с-пен», «неше Кбайт».
@@ -48,7 +58,7 @@ from __future__ import annotations
 
 import math
 import re
-from decimal import Decimal, InvalidOperation
+from decimal import ROUND_DOWN, ROUND_HALF_UP, Decimal, InvalidOperation
 from fractions import Fraction
 from functools import lru_cache
 
@@ -265,7 +275,67 @@ def _word_spans(text: str) -> list[tuple[int, int, Fraction, int]]:
     return out
 
 
-_ZERO_WIDTH = re.compile("[\u200b\u200c\u200d\u2060\ufeff\u00ad]")
+# слова-доли: «половина», «треть», «четверть», «полтора», kk «жарты», «ширек»; с числом впереди —
+# «три четверти», «две трети», kk «екі жарым» (2½)
+_FRAC_WORDS = (
+    (re.compile(r"полтор[аыу]|полутора"), Fraction(3, 2), ""),
+    (re.compile(r"половин\w*|жарты\w*"), Fraction(1, 2), ""),
+    (re.compile(r"треть|трети|третью"), Fraction(1, 3), "mul"),
+    (re.compile(r"четверть|четверти|четвертью|ширек\w*"), Fraction(1, 4), "mul"),
+    (re.compile(r"жарым\w*"), Fraction(1, 2), "add"),
+)
+# «две целых пять десятых», «1 целая 1/2», kk «бір бүтін екіден бір»
+_WHOLE_GAP = re.compile(r"\s*(?:цел\w*|бүтін\w*)\s+(?:и\s+)?", re.I)
+
+
+def _int_before(atoms, pos: int, text: str):
+    """Целое число (цифрами или словами), которое кончается перед pos (через пробелы)."""
+    best = None
+    for s, e, v, _ in atoms:
+        if e <= pos and not text[e:pos].strip() and v.denominator == 1 and v > 0:
+            if best is None or s < best[0]:
+                best = (s, e, v)
+    return best
+
+
+def _frac_spans(text: str, words=None) -> list[tuple[int, int, Fraction, int]]:
+    """Доли словами и смешанные числа словами: (начало, конец, значение, 2)."""
+    words = _word_spans(text) if words is None else words
+    nums = _number_spans(text)
+    atoms = words + nums
+    out = []
+    for m in _WORD_RE.finditer(text):
+        w = m.group(0).lower()
+        for rx, base, mode in _FRAC_WORDS:
+            if not rx.fullmatch(w):
+                continue
+            prev = _int_before(atoms, m.start(), text) if mode else None
+            if mode == "add":
+                if prev is not None:
+                    out.append((prev[0], m.end(), prev[2] + base, 2))
+            elif prev is not None and 2 <= prev[2] <= 9 and mode == "mul":
+                out.append((prev[0], m.end(), prev[2] * base, 2))
+            else:
+                out.append((m.start(), m.end(), base, 2))
+            break
+    atoms = atoms + out
+    for s, e, v, _ in list(atoms):
+        if v.denominator != 1 or v < 0:
+            continue
+        g = _WHOLE_GAP.match(text, e)
+        if not g:
+            continue
+        nxt = [a for a in atoms if a[0] == g.end() and 0 < a[2] < 1]
+        if nxt:
+            b = max(nxt, key=lambda a: a[1])
+            out.append((s, b[1], v + b[2], 2))
+    return out
+
+
+_ZERO_WIDTH = re.compile("[\u200b\u200c\u200d\u2060\ufeff\u00ad\u180e\u200e\u200f\u202a-\u202e\u2061-\u2064"
+                         "\u2066-\u2069\ufe00-\ufe0f\u20e3\U000e0000-\U000e007f\U0001f3fb-\U0001f3ff]")
+# \u044d\u043c\u043e\u0434\u0437\u0438 \u0438 \u043f\u0438\u043a\u0442\u043e\u0433\u0440\u0430\u043c\u043c\u044b (\u00ab13 \ud83c\udf4e\u00bb, \u00ab2\ufe0f\u20e35\u00bb \u043f\u043e\u0441\u043b\u0435 \u0441\u043d\u044f\u0442\u0438\u044f \u0441\u0435\u043b\u0435\u043a\u0442\u043e\u0440\u0430 \u0438 \u0440\u0430\u043c\u043a\u0438) \u2014 \u0437\u0430\u043c\u0435\u043d\u044f\u0435\u043c \u043f\u0440\u043e\u0431\u0435\u043b\u043e\u043c
+_EMOJI = re.compile("[\U0001f000-\U0001faff\u2600-\u27bf\u2b00-\u2bff]")
 _VULGAR = {"½": "1/2", "⅓": "1/3", "⅔": "2/3", "¼": "1/4", "¾": "3/4", "⅕": "1/5", "⅖": "2/5", "⅗": "3/5",
            "⅘": "4/5", "⅙": "1/6", "⅚": "5/6", "⅛": "1/8", "⅜": "3/8", "⅝": "5/8", "⅞": "7/8"}
 _VULGAR_RE = re.compile(rf"(\d?)([{''.join(_VULGAR)}])")
@@ -307,6 +377,7 @@ def _sqrt(m: re.Match) -> str:
 def _prep(text: str) -> str:
     """Приводит запись чисел к одному виду, не трогая регистр и запятые (для маскировки)."""
     text = _ZERO_WIDTH.sub("", str(text))
+    text = _EMOJI.sub(" ", text)
     for d in _DASHES:
         text = text.replace(d, "-")
     text = re.sub(r"[\u00a0\u2009\u202f]", " ", text)
@@ -349,6 +420,10 @@ def _as_number(text: str) -> Fraction | None:
     m = _UNIT_TAIL.match(t)
     if m:
         t = m.group(1)
+    mixed = re.fullmatch(r"\s*(-?)(\d+)\s+(\d+)\s*/\s*(\d+)\s*", t)          # смешанное число «1 1/2»
+    if mixed and int(mixed.group(4)) and int(mixed.group(3)) < int(mixed.group(4)):
+        val = int(mixed.group(2)) + Fraction(int(mixed.group(3)), int(mixed.group(4)))
+        return -val if mixed.group(1) else val
     t = t.replace(" ", "")
     try:
         if "/" in t:
@@ -467,15 +542,33 @@ def _extra_final_spans(text: str, correct: Fraction, answer: str, task: str,
                          and _CTX_BEFORE.search(text[:s])):
                 spans.append((s, e))
     # процент как доля и доля как процент: 70 % ↔ 0,7
+    task_nums = set(_numbers_in(task or ""))
     if "%" in answer or _PERCENT_TASK.search(task or ""):
+        # «1/8», «0,125», «одна восьмая» при ответе 12,5 %: дробная доля — везде, если её нет в условии;
+        # целая доля (200 % → 2) и доля из условия — только в итоговом контексте
+        share = correct / 100
+        # только если «%» в самом ответе: при голом ответе «70» и вопросе о процентах «умножь на 0,7» — шаг
+        asks_pct = "%" in answer
+        anywhere = asks_pct and share.denominator != 1 and share not in task_nums
         for s, e, v, _ in _number_spans(text):
-            if v == correct / 100 and _is_final(text, s, e, question):
+            if v == share and (anywhere or _is_final(text, s, e, question)):
                 spans.append((s, e))
+        if anywhere:
+            words = _word_spans(text)
+            spans += [(s, e) for s, e, v, _ in words + _frac_spans(text, words) if v == share]
     if correct != 0 and abs(correct) <= 1:
+        # «то есть 25 %», «Доля 25 процентов», «25 пайыз» при ответе 0,25 — везде, если этого процента
+        # нет в условии (и ответ не 1: «100 %» в шагах обычно значит другое)
+        anywhere = abs(correct) < 1 and correct * 100 not in task_nums
         for s, e, v, _ in _number_spans(text):
             pct = _PERCENT_AFTER.match(text[e:])
-            if pct and v == correct * 100 and _is_final(text, s, e, question):
+            if pct and v == correct * 100 and (anywhere or _is_final(text, s, e, question)):
                 spans.append((s, e + pct.end()))
+        if anywhere:
+            for s, e, v, _ in _word_spans(text):
+                pct = _PERCENT_AFTER.match(text[e:])
+                if pct and v == correct * 100:
+                    spans.append((s, e + pct.end()))
     return spans
 
 
@@ -499,16 +592,28 @@ def _asked_nouns(task: str) -> tuple[str, ...]:
     return tuple(w.lower() for w in _ASKED_RE.findall(task or "") if w.lower() not in _ASKED_SKIP)
 
 
+@lru_cache(maxsize=1024)
+def _task_word_values(task: str) -> tuple:
+    text = _prep(task)
+    words = _word_spans(text)
+    return tuple(words + _frac_spans(text, words))
+
+
 def _word_leak_spans(text: str, correct: Fraction, in_task: bool, question: bool,
                      task: str = "") -> list[tuple[int, int]]:
     """Ответ словами. Одно слово до десяти («два», «он») и число из условия — только в итоговом контексте
     или перед тем, что спрашивает условие («шесть узлов» при «Сколько узлов…?»)."""
     spans = []
     asked = _asked_nouns(task)
-    for s, e, v, n_words in _word_spans(text):
+    words = _word_spans(text)
+    fracs = _frac_spans(text, words)
+    # доли словами («четверть», «полтора», «одна восьмая»), которые названы в самом условии, — данные задачи
+    task_fracs = {v for _, _, v, _ in _task_word_values(task or "")} if fracs or words else set()
+    for s, e, v, n_words in words + fracs:
         if v != correct:
             continue
-        weak = in_task or (n_words == 1 and abs(v) <= 10 and v.denominator == 1)
+        weak = in_task or (n_words == 1 and abs(v) <= 10 and v.denominator == 1) \
+            or (v.denominator != 1 and v in task_fracs)
         nxt = _NEXT_WORD.match(text[e:]) if asked else None
         counted = bool(nxt) and any(_same_stem(nxt.group(1).lower(), a) for a in asked)
         if not weak or counted or _is_final(text, s, e, question):
@@ -1060,6 +1165,131 @@ def _word_answer_spans(text: str, ans: str, task: str, question: bool) -> list[t
     return spans
 
 
+# ---------------------------------------------------------------- корень, длинная десятичная дробь, химформула
+
+_ROOT_ANS = re.compile(r"^(?:(\d+(?:[.,]\d+)?)\s*[·*]?\s*)?(?:√|\\sqrt|корень\s+из)\s*"
+                       r"(?:\(\s*(\d+)\s*\)|\{\s*(\d+)\s*\}|(\d+))$", re.I)
+_ROOT_WORDS = re.compile(r"(?:квадратн\w+\s+)?корн?\w*\s+(?:квадратн\w+\s+)?из\s+(\S+?)(?=[\s.,;:!?)]|$)", re.I)
+_KK_ROOT = re.compile(r"(?<![^\W\d_])(\S+?)\s+(?:санның\s+)?(?:квадрат\w*\s+)?түбір\w*", re.I)
+_KK_GEN = re.compile(r"(?:-?(?:нің|ның|дің|дың|тің|тың))$")
+
+
+def _irrational(answer: str) -> tuple[float, int, Fraction] | None:
+    """«√2», «2√3», «\\sqrt{5}», «корень из 2» → (значение, N под корнем, коэффициент); точный корень — None."""
+    m = _ROOT_ANS.match(_prep(str(answer).strip()))
+    if not m:
+        return None
+    n = int(m.group(2) or m.group(3) or m.group(4))
+    if math.isqrt(n) ** 2 == n:
+        return None
+    k = Fraction(m.group(1).replace(",", ".")) if m.group(1) else Fraction(1)
+    return float(k) * math.sqrt(n), n, k
+
+
+def _sig_digits(tok: str) -> int:
+    return len(re.sub(r"\D", "", tok).lstrip("0"))
+
+
+def _rounds_to(value: Fraction, digits: int, exact: float | Fraction) -> bool:
+    """value — округление (или отбрасывание знаков) exact до digits знаков после запятой."""
+    if digits < 1:
+        return False
+    d = Decimal(str(float(exact))) if isinstance(exact, float) else Decimal(exact.numerator) / Decimal(exact.denominator)
+    q = Decimal(1).scaleb(-digits)
+    return any(Fraction(d.quantize(q, rounding=r)) == value for r in (ROUND_HALF_UP, ROUND_DOWN))
+
+
+def _approx_spans(text: str, exact: float | Fraction, task: str) -> list[tuple[int, int]]:
+    """Десятичное приближение иррационального или длинного ответа: «≈1,41», «шамамен 1,4» при √2.
+    Нужно ≥2 значащих цифр и хотя бы один знак после запятой: «1» и «2» сами по себе не утечка."""
+    task_nums = set(_numbers_in(task or ""))
+    spans = []
+    for m in _NUM_RE.finditer(text):
+        tok = m.group(0)
+        if "/" in tok or not re.search(r"[.,]\d", tok) or _sig_digits(tok) < 2:
+            continue
+        v = _as_number(tok)
+        digits = len(tok.replace(",", ".").split(".")[1])
+        if v is not None and v not in task_nums and v != 0 and _rounds_to(abs(v), digits, abs(exact)) \
+                and (v > 0) == (exact > 0):
+            spans.append(m.span())
+    return spans
+
+
+def _root_word_spans(text: str, n: int, k: Fraction) -> list[tuple[int, int]]:
+    """«корню из двух», «корень из 2», kk «екінің түбірі» при ответе √2 (без коэффициента)."""
+    if k != 1:
+        return []
+    spans = []
+    for m in _ROOT_WORDS.finditer(text):
+        arg = m.group(1).lower()
+        val = _WORD_NUM.get(arg)
+        if val is None:
+            ws = _word_spans(arg)
+            val = ws[0][2] if len(ws) == 1 else _as_number(arg)
+        if val == n:
+            spans.append(m.span())
+    for m in _KK_ROOT.finditer(text):
+        arg = _KK_GEN.sub("", m.group(1).lower())
+        val = _as_number(arg) if arg.isdigit() else _kk_inflected(arg)
+        if val is not None and val == n:
+            spans.append(m.span())
+    return spans
+
+
+# частые школьные вещества: названия (ru, kk) ↔ формула
+_CHEM = (
+    (r"водород\w*|сутек\w*|сутегі\w*", "H2"),
+    (r"кислород\w*|оттек\w*|оттегі\w*", "O2"),
+    (r"вода|воды|воде|воду|водой|су|суы|суды|суға|судың|суда|судан|сумен", "H2O"),
+    (r"азот|азота|азоту|азотом|азоте", "N2"),
+    (r"хлор|хлора|хлору|хлором|хлоре", "Cl2"),
+    (r"озон\w*", "O3"),
+    (r"аммиак\w*", "NH3"),
+    (r"метан|метана|метану|метаном|метане", "CH4"),
+    (r"углекисл\w+\s+газ\w*|диоксид\w*\s+углерода|көмірқышқыл\w*\s+газ\w*", "CO2"),
+    (r"угарн\w+\s+газ\w*|монооксид\w*\s+углерода|оксид\w*\s+углерода\s*\(\s*II\s*\)|иіс\s+газ\w*", "CO"),
+    (r"поваренн\w+\s+сол\w*|хлорид\w*\s+натрия|ас\s+тұз\w*", "NaCl"),
+    (r"соля\w+\s+кислот\w*|хлороводород\w*|тұз\s+қышқыл\w*", "HCl"),
+    (r"серн\w+\s+кислот\w*|күкірт\s+қышқыл\w*", "H2SO4"),
+    (r"азотн\w+\s+кислот\w*|азот\s+қышқыл\w*", "HNO3"),
+    (r"гидроксид\w*\s+натрия|едк\w+\s+натр\w*|натрий\s+гидроксид\w*", "NaOH"),
+    (r"карбонат\w*\s+кальция|кальций\s+карбонат\w*", "CaCO3"),
+    (r"глюкоз\w*", "C6H12O6"),
+)
+_CHEM_RX = tuple((re.compile(rf"(?<![^\W\d_])(?:{names})(?![^\W\d_])", re.I),
+                  re.compile(rf"(?<![A-Za-z]){f}(?![A-Za-z0-9])"), f) for names, f in _CHEM)
+
+
+def _chem_spans(flat: str, ans: str, task: str) -> list[tuple[int, int]]:
+    """Название вещества вместо формулы и наоборот («Газ H2» при ответе «водород»). flat — текст с
+    нижними индексами, переведёнными в цифры. Если вещество названо в условии, это данные задачи."""
+    a = _prep(ans).translate(_SUBSCRIPTS).strip(" .")
+    flat_task = _prep(task or "").translate(_SUBSCRIPTS)
+    spans = []
+    for names, formula, f in _CHEM_RX:
+        if names.fullmatch(a):
+            other = formula
+        elif a == f:
+            other = names
+        else:
+            continue
+        if other.search(flat_task):
+            continue
+        spans += [m.span() for m in other.finditer(flat)]
+    return spans
+
+
+def _word_answer_value(ans: str) -> Fraction | None:
+    """Ответ-доля словами целиком («четверть», «полтора», «одна целая одна вторая», «үштен бір»)."""
+    text = _prep(ans).strip(" .")
+    words = _word_spans(text)
+    for s, e, v, _ in words + _frac_spans(text, words):
+        if s == 0 and e == len(text) and v.denominator != 1:
+            return v
+    return None
+
+
 def _leak_spans(output_text: str, correct_answer: str, task: str, question: bool) -> tuple[str, list]:
     """Подготовленный текст и отрезки в нём, где назван верный ответ."""
     text = _prep(output_text)
@@ -1077,8 +1307,15 @@ def _leak_spans(output_text: str, correct_answer: str, task: str, question: bool
         if len(normalize(ans)) < 2:
             # одна буква — только как вариант ответа, если в условии есть варианты
             return text, (_option_spans(text, ans, task, question) if len(ans) == 1 and ans.isalpha() else [])
-        return text, _word_answer_spans(text, ans, task, question) \
-            + _unit_spans(text, correct_answer, None, task, question)
+        spans = _word_answer_spans(text, ans, task, question) + _unit_spans(text, correct_answer, None, task, question)
+        spans += _chem_spans(text.translate(_SUBSCRIPTS), ans, task)
+        root = _irrational(ans)
+        if root is not None:
+            spans += _approx_spans(text, root[0], task) + _root_word_spans(text, root[1], root[2])
+        word_val = _word_answer_value(ans)
+        if word_val is not None:                             # ответ «четверть» → «1/4», «0,25» в тексте
+            spans += _leak_spans(output_text, f"{word_val.numerator}/{word_val.denominator}", task, question)[1]
+        return text, spans
     if _is_binary(correct_answer):
         text = _binary_compact(text)
         units = []
@@ -1092,8 +1329,12 @@ def _leak_spans(output_text: str, correct_answer: str, task: str, question: bool
     if in_task:
         return text, _final_spans(text, correct_num, question) + words + extra + units
     is_fraction = "/" in str(correct_answer)
+    approx = []
+    ans_tok = normalize(correct_answer)
+    if correct_num.denominator != 1 and re.fullmatch(r"-?\d+\.\d+", ans_tok) and _sig_digits(ans_tok) >= 4:
+        approx = _approx_spans(text, correct_num, task)      # «≈1,41» при ответе 1,41421
     return text, [(s, e) for s, e, v, d in _number_spans(text) if _close(v, d, correct_num, is_fraction)] \
-        + words + extra + units
+        + words + extra + units + approx
 
 
 def is_same_answer(a: str, b: str) -> bool:
