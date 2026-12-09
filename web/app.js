@@ -424,10 +424,25 @@
     renderHistory();
     if (state.view === "lesson") renderLesson();
   }
-  $("newLessonBtn").addEventListener("click", () => {
-    if (!window.confirm(t("newLessonAsk"))) return;
+  $("newLessonBtn").addEventListener("click", async () => {
+    if (!(await ask(t("newLessonAsk"), t("askClear")))) return;
     resetLesson();
   });
+
+  /* Подтверждение — свой небольшой диалог на языке интерфейса (а не window.confirm). */
+  function ask(text, yes) {
+    const dlg = $("askDlg");
+    if (typeof dlg.showModal !== "function") return Promise.resolve(window.confirm(text));
+    $("askText").textContent = text;
+    $("askYes").textContent = yes;
+    $("askNo").textContent = t("askNo");
+    dlg.returnValue = "";
+    return new Promise((resolve) => {
+      dlg.addEventListener("close", () => resolve(dlg.returnValue === "yes"), { once: true });
+      dlg.showModal();
+      $("askNo").focus();
+    });
+  }
 
   /* Итог — отдельный экран в истории браузера: «назад» возвращает к задаче на то же место. */
   function showView(v) {
@@ -538,8 +553,8 @@
     if (!$("onboarding").showModal) $("onboarding").removeAttribute("open");
     // другой ученик за тем же компьютером: его записи не должны смешиваться с чужими
     if (before && before.name.trim().toLowerCase() !== name.toLowerCase() && lesson.tasks.length) {
-      setTimeout(() => {
-        if (!window.confirm(t("profileNewLesson"))) return;
+      setTimeout(async () => {
+        if (!(await ask(t("profileNewLesson"), t("askNewLesson")))) return;
         const s = sheet && sheet.x;
         if (isOpen(s)) finish(s, "interrupted");
         resetLesson();
@@ -951,7 +966,8 @@
     }
     if (!r.data) { add("!", "error", takeStamp(), say(L.errEmpty, "say", lang)); return; }
     if (sheet.answers > 1) add("", "note", takeStamp(), say(p.notYet, "say", lang));
-    if (r.mode === "socrates") add("?", "soc", takeStamp(), el("p", { class: "say soc-q", lang }, p.socOpen));
+    // после второй и следующих ошибок — другой вопрос: что изменилось в решении
+    if (r.mode === "socrates") add("?", "soc", takeStamp(), el("p", { class: "say soc-q", lang }, sheet.own > 1 && p.socAgain ? p.socAgain : p.socOpen));
     else explainBlock(r, false, takeStamp());
   }
   function pendingText(x, r) {
@@ -1074,9 +1090,10 @@
   function retryBox() {
     const x = sheet.x, lang = x.language, L = UI[lang], p = ph(lang);
     const needThought = wrongOwn(x) >= 2; // со 2-го неверного ответа — сначала мысль
-    const errId = nextId("retry-err");
+    const errId = nextId("retry-err"), thoughtErrId = nextId("thought-err");
     const thought = needThought ? el("textarea", { rows: "2", maxlength: "200", lang, placeholder: L.thoughtNeedPh,
-      "aria-label": L.thoughtNeed, class: "need-thought", "aria-describedby": errId }) : null;
+      "aria-label": L.thoughtNeed, class: "need-thought", "aria-describedby": thoughtErrId }) : null;
+    const thoughtErr = needThought ? fieldError(thoughtErrId) : null;
     const input = el("input", { type: "text", autocomplete: "off", maxlength: "60", "aria-label": L.newAnswer,
       placeholder: L.newAnswer, lang, "aria-describedby": errId });
     const btn = el("button", { type: "submit", class: "primary small" }, L.checkBtn);
@@ -1086,16 +1103,16 @@
     tail("✎", "retry-entry",
       p.retry ? el("p", { class: "lead", lang }, p.retry) : null,
       needThought ? el("p", { class: "aside need-thought-lead", lang }, L.thoughtNeed) : null,
-      thought, form, err, skip);
-    const clearErr = (n) => { err.textContent = ""; n.removeAttribute("aria-invalid"); };
-    input.addEventListener("input", () => clearErr(input));
-    if (thought) thought.addEventListener("input", () => clearErr(thought));
+      thought, thoughtErr, form, err, skip);
+    const clearErr = (n, box) => { box.textContent = ""; n.removeAttribute("aria-invalid"); };
+    input.addEventListener("input", () => clearErr(input, err));
+    if (thought) thought.addEventListener("input", () => clearErr(thought, thoughtErr));
     form.addEventListener("submit", (e) => {
       e.preventDefault();
       if (state.busy) return;
       const v = input.value.trim();
       const th = thought ? oneLine(thought.value) : "";
-      if (thought && !th) { err.textContent = L.thoughtNeed; thought.setAttribute("aria-invalid", "true"); thought.focus(); return; }
+      if (thought && !th) { thoughtErr.textContent = L.thoughtNeed; thought.setAttribute("aria-invalid", "true"); thought.focus(); return; }
       if (!v) { err.textContent = L.errFillAnswer; input.setAttribute("aria-invalid", "true"); input.focus(); return; }
       if (!hasDigit(v)) { err.textContent = L.errNumber; input.setAttribute("aria-invalid", "true"); input.focus(); return; }
       submitAnswer({ k: "ans", text: v, thought: th || undefined });
@@ -1262,11 +1279,12 @@
     }
   }
 
-  $("runBtn").addEventListener("click", () => {
+  $("runBtn").addEventListener("click", async () => {
     $("formError").textContent = "";
     if (state.busy) return;
     if (sheet && isOpen(sheet.x)) {
-      if (!window.confirm(t("interruptAsk"))) return;
+      if (!(await ask(t("interruptAsk"), t("askInterrupt")))) return;
+      if (!sheet || !isOpen(sheet.x)) return;
       finish(sheet.x, "interrupted");
       clearSheet();
       $("studentAnswer").value = "";
