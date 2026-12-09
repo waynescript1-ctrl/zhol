@@ -1,0 +1,43 @@
+{
+ "merged": "merged_ho2 (локальная папка, не в git)",
+ "weights_sha256": "d6b28623e389b6e623bceaf73be4da946aa422afe08934cf5684831b1ebcac4e",
+ "calibration": {
+  "csv": "data\\synth\\train_minus_holdout.csv",
+  "rows": 300,
+  "by_language": {
+   "ru": 150,
+   "kk": 150
+  },
+  "seed": 42,
+  "tokens": 87567,
+  "sha256": "ee88020f68f00614668ca45f98973b46b3a6605ef6828c5d19ef43564534ea46"
+ },
+ "imatrix_ctx": 512,
+ "files": {
+  "model-q4_0.gguf": {
+   "type": "Q4_0",
+   "imatrix": true,
+   "bytes": 502138720,
+   "sha256": "1f46307b3e30098c9627715eb4b3edf3944b6a0da119342bca94570428c21099"
+  },
+  "model-iq4_nl.gguf": {
+   "type": "IQ4_NL",
+   "imatrix": true,
+   "bytes": 520718176,
+   "sha256": "24c5bdec4658a3cd534c5cbf5b25aa6acaf5716eafdebfa615047dff1d7a0009"
+  },
+  "model-q4_k_m.gguf": {
+   "type": "Q4_K_M",
+   "imatrix": true,
+   "bytes": 534701920,
+   "sha256": "7f0e85038b7f1ae07f526efec36e23416a018364f148ea16019b9b59204d8f62"
+  },
+  "model-q8_0.gguf": {
+   "type": "Q8_0",
+   "imatrix": false,
+   "bytes": 811841152,
+   "sha256": "47dc3480db2860ca25664715bec3eec19368997fc5ea208cb9cdf6ff16ebd933"
+  }
+ },
+ "seconds": 843
+}

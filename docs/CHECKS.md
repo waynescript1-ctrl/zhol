@@ -4,7 +4,7 @@
 
 | Роль | Что нашли | Чем закреплено | Статус |
 | --- | --- | --- | --- |
-| Методист (40 случайных записей отложенных тем, рубрика ТЗ, один оценщик) | Оценка по рубрике из 100: базовая модель 13,1, дообученная 20,1. При верном ответе ученика модель повторяла число ответа | Маска применяется всегда: `tests/test_leak_masking.py::test_correct_student_answer_not_repeated` | закрыто |
+| Методист (40 случайных записей отложенных тем, рубрика ТЗ, один оценщик) | Оценка по рубрике из 100: базовая модель 13,1, дообученная 20,1 (оценки методиста файлом не сохранены: замер не сохранён, повторить на выборке `bench/judge_local.py` или другим оценщиком). При верном ответе ученика модель повторяла число ответа | Маска применяется всегда: `tests/test_leak_masking.py::test_correct_student_answer_not_repeated` | закрыто |
 | Методист | Латиница-двойники и иероглифы в ответах | `fix_scripts` в `app/kk_fix.py`; `tests/test_quality_guards.py::test_cjk_only_fields_are_replaced_not_left_empty` | закрыто |
 | Второй разработчик, разбор кода, волна 1 (9 ошибок: проверка языка kk, kk-числительные, огромный ввод, единицы, пустое тело, шаги не строки, два JSON подряд) | Все 9 исправлены | `tests/test_review_fixes.py` (в т.ч. `test_force_language_kk_catches_short_russian`, `test_kk_number_words_with_endings_leak`, `test_huge_task_fast_on_rule_backend`, `test_answer_with_unit_leaks_when_correct_has_unit`, `test_empty_body_not_called_correct`, `test_parse_answer_keeps_only_string_steps`, `test_parse_answer_two_objects`), `tests/test_robustness.py` | закрыто |
 | Второй разработчик, волна 2 | Пустые поля после чистки алфавитов | `tests/test_quality_guards.py::test_cjk_only_fields_are_replaced_not_left_empty` | закрыто |
@@ -21,4 +21,4 @@
 
 Честный ориентир качества — 8 отложенных тем, которых модель не видела при подборе рецепта: `data/synth/holdout_topics.csv` (<!--n:holdout_rows-->354<!--/n--> записи), разбиение делает `train/split_topics.py`; обучение идёт на `data/synth/train_minus_holdout.csv`. Метрики отложенных тем — ключи `quality_holdout_base` и `quality_holdout_ours` в `docs/numbers.json`.
 
-Оценка методиста (13,1 и 20,1 из 100) сделана одним оценщиком на 40 записях: это ориентир, а не статистически надёжная разница.
+Оценка методиста (13,1 и 20,1 из 100; файла с оценками нет, замер не сохранён, повторить) сделана одним оценщиком на 40 записях: это ориентир, а не статистически надёжная разница.
