@@ -197,6 +197,11 @@ _HOMO = str.maketrans("aceopxykmtABCEHKMOPTXY", "асеорхукмтАВСЕН�
 _HOMO_SET = set("aceopxykmtABCEHKMOPTXY")
 _WORD = re.compile(r"[^\W\d_]+")
 _SURROGATE = re.compile(r"[\ud800-\udfff]")  # половинки эмодзи ломают кодирование ответа в UTF-8
+# ANSI-последовательности (\x1b[31m) и управляющие символы из ответа модели клиенту не отдаём;
+# \t, \n, \r остаются, \v и \f становятся пробелом
+_ANSI = re.compile(r"\x1b(?:\[[0-?]*[ -/]*[@-~]|[@-Z\\-_])")
+_CTRL_SPACE = re.compile(r"[\x0b\x0c]")
+_CTRL = re.compile(r"[\x00-\x08\x0e-\x1f\x7f]")
 _CJK = re.compile(r"[぀-ヿ㐀-鿿가-힯豈-﫿]+")
 
 
@@ -212,6 +217,7 @@ def _fix_word(m: re.Match) -> str:
 def fix_scripts(text: str) -> str:
     if not text:
         return text
+    text = _CTRL.sub("", _CTRL_SPACE.sub(" ", _ANSI.sub("", text)))
     text = _SURROGATE.sub("", _CJK.sub("", text))
     text = _WORD.sub(_fix_word, text)
     return re.sub(r"[ 	]{2,}", " ", text).strip()

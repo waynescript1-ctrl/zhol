@@ -302,7 +302,7 @@ def normalize_language(value, *texts) -> str:
 def _wrong_lang(lang: str):
     """Проверка одного поля: текст не на языке записи."""
     if lang == "ru":
-        return looks_kazakh
+        return _foreign_in_ru
     return _foreign_in_kk
 
 
@@ -311,20 +311,68 @@ def language_ok(ans: TutorAnswer, lang: str) -> bool:
     if looks_kazakh(ans.text()) != (lang == "kk"):
         return False
     fields = [t for t in (ans.diagnosis, *ans.hint_steps, ans.check_question) if t]
-    if lang == "ru":
-        return not any(looks_kazakh(t) for t in fields)
     # в kk-поле без казахских букв бывают формулы и термины («Фотон энергиясын тап: E = hc/λ»),
-    # поэтому здесь отбраковываем только явный русский: частые русские слова
-    return not any(_foreign_in_kk(t) for t in fields)
+    # поэтому здесь отбраковываем только явный русский: частые русские слова и русские основы
+    return not any(_wrong_lang(lang)(t) for t in fields)
+
+
+# латиница в формулах и коде (по эталонам train/check/holdout): такие слова не делают поле английским
+_LATIN_OK = frozenset(
+    "sin cos tg ctg tan cot arcsin arccos arctg log lg ln lim exp sqrt abs max min mod div gcd lcm sgn const "
+    "dx dy dz dt du dv df mol mmol kmol rad deg min sec max min "
+    "for in range def return if elif else while print input int float str len list dict set and or not "
+    "true false none pass break continue import from math count sum sorted append python pascal end begin "
+    "var then do to of div repeat until function procedure integer real boolean writeln readln".split())
+_LATIN_WORD = r"[A-Za-z]{3,}"
+_LATIN_RUN = re.compile(rf"(?<![\w(.=])({_LATIN_WORD}(?:[ ,]+{_LATIN_WORD})+)(?![\w(=])")
+
+
+def _latin_text(t: str) -> bool:
+    """≥2 латинских слова подряд (≥3 букв, строчные или с одной заглавной), не формулы и не код:
+    «please check again», «zhauapty tekser». Химформулы (NaCl, HCOOH) и аббревиатуры не считаются."""
+    for m in _LATIN_RUN.finditer(str(t)):
+        words = re.findall(r"[A-Za-z]+", m.group(1))
+        plain = [w for w in words if w[1:].islower() and w.lower() not in _LATIN_OK]
+        if len(plain) == len(words):
+            return True
+    return False
+
+
+# частые казахские слова без особых букв: в ru-поле это смешение языков (в ru-эталонах их нет)
+_KK_PLAIN = frozenset("жауап жауабы жауабын жауапты жауабың тексер тексеру есеп есепті есептің шартын шартты "
+                      "керек мына осы деп сенің сен арқылы".split())
+
+
+def _foreign_in_ru(t: str) -> bool:
+    """Поле ru-ответа на чужом языке: казахские буквы, частое казахское слово без особых букв
+    («жауап тексер») или связный английский/транслит латиницей."""
+    if looks_kazakh(t):
+        return True
+    if _KK_PLAIN.intersection(re.findall(r"[^\W\d_]+", str(t).lower())):
+        return True
+    return _latin_text(t)
+
+
+# казахские окончания на русской основе («граммен», «процентті»): термин с казахской грамматикой
+_KK_ENDINGS = ("мен", "пен", "бен", "ды", "ты", "ны", "сы", "да", "де", "та", "те")
+
+
+def _ru_word_in_kk(w: str) -> bool:
+    return (len(w) >= 4 and w[:5] in _RU_STEMS and not looks_kazakh(w) and re.search("[а-яё]", w) is not None
+            and not w.endswith(_KK_ENDINGS))
 
 
 def _foreign_in_kk(t: str) -> bool:
-    """Поле kk-ответа на чужом языке: русское служебное слово внутри (после исправимых калек),
-    либо нет казахских букв и это русский текст или связный английский (не формула)."""
-    if set(re.findall(r"[^\W\d_]+", fix_calques(str(t)).lower())) & _RU_IN_KK:
+    """Поле kk-ответа на чужом языке: русское служебное слово или русское слово по основе из
+    app/ru_stems.txt внутри (после исправимых калек), связный английский/транслит, либо нет
+    казахских букв и это русский текст."""
+    words = re.findall(r"[^\W\d_]+", fix_calques(str(t)).lower())
+    if set(words) & _RU_IN_KK:
+        return True
+    if _latin_text(t):
         return True
     if looks_kazakh(t):
-        return False
+        return any(_ru_word_in_kk(w) for w in words)
     latin = re.findall(r"[A-Za-z]{3,}", str(t))
     return looks_russian(t) or len(latin) >= 3
 
