@@ -165,7 +165,7 @@
   // Необязательно; сбрасывается на новой задаче и новой попытке. На сервер не отправляется:
   // в прогрессе этого браузера считаются только уверенные ошибки (sure_wrong).
   const conf = window.JolConf && window.UI ? window.JolConf.widget(state.lang) : null;
-  if (conf) $('answer-form').after(conf.node);
+  if (conf) $('check').before(conf.node); // в форме ответа: на телефоне — между полем и «Проверить»
   const confText = (key) => ((window.UI || {})[state.lang] || {})[key];
 
   function load() {

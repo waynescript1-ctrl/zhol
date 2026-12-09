@@ -25,8 +25,12 @@
 
 /* на листе разбора — под полем нового ответа, тем же шагом */
 .retry-entry .conf { margin-top: .4rem; }
-/* в тренажёре — под строкой ответа */
-.answer-row + .conf { margin-top: .5rem; }
+/* в тренажёре — внутри строки ответа: на широком экране отдельной строкой под полем и «Проверить»,
+   на телефоне (practice.css, ≤720 px) — между полем и кнопкой, чтобы выбрать до проверки */
+.answer-row { flex-wrap: wrap; }
+.answer-row > .conf { flex: 1 0 100%; order: 3; margin-top: 0; max-width: none; }
+.answer-row > .conf .conf-seg { max-width: 32rem; }
+@media (max-width: 720px) { .answer-row > .conf { order: 0; } .answer-row > .conf .conf-seg { max-width: none; } }
 
 /* итог занятия и прогресс тренажёра: одна спокойная строка */
 .conf-line { margin: .6rem 0 0; font-size: .86rem; line-height: 1.45; color: var(--ink-soft, var(--strong, inherit)); }
@@ -41,7 +45,6 @@
 @media (min-width: 800px) and (pointer: fine) {
   .conf { gap: .2rem; margin-top: 0; }
   .answer-field .conf { margin-top: -.2rem; }
-  .answer-row + .conf { margin-top: .4rem; }
   .conf-ask { font-size: .75rem; line-height: 1.1; }
   .conf-seg button { min-height: 30px; padding: .15rem .5rem; }
 }
