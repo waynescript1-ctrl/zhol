@@ -128,3 +128,38 @@ dialog.ask { width: min(28rem, calc(100vw - 1.5rem)); }
 /* поля нового ответа, мысли и ответа на вопрос — одной ширины */
 .retry, .reply-entry .reply-form, .retry-entry textarea.need-thought { max-width: 34rem; }
 .retry-entry .need-thought + .field-error { margin-bottom: .2rem; }
+
+/* «Без модели: ответы — шаблоны» — спокойная пометка под кнопкой, только когда бэкенд rule */
+.backend-note {
+  margin: .55rem 0 0; padding: .3rem .6rem; font-size: .84rem; line-height: 1.35; color: var(--ink-soft);
+  background: var(--desk); border: 1px dashed var(--line); border-radius: 6px;
+}
+.backend-note[hidden] { display: none; }
+
+/* необязательная мысль в «Сократе» — ниже поля ответа и тише его */
+.thought-entry-box .body { padding-top: .1rem; }
+.opt-label { display: block; margin-bottom: .25rem; font-size: .84rem; font-weight: 600; color: var(--muted); }
+.opt-label .opt { font-weight: 400; }
+.thought-entry-box .thought { max-width: 34rem; }
+.thought-entry-box .thought input { min-height: 2.3rem; font-size: .95rem; background: transparent; }
+.thought-entry-box .thought .ghost { min-height: 2.3rem; padding: .3rem .8rem; font-size: .9rem; font-weight: 600; color: var(--ink-soft); }
+
+/* ответ на проверочный вопрос — за тихой ссылкой */
+.reply-entry .reply-form[hidden] { display: none; }
+.reply-open { padding: .15rem 0; }
+
+/* пустой лист во вкладке учителя: «слева» на широком экране, «выше» там, где колонки стоят одна под другой */
+.empty .on-narrow { display: none; }
+@media screen and (max-width: 800px), screen and (max-height: 599.98px) {
+  .empty .on-wide { display: none; }
+  .empty .on-narrow { display: inline; }
+}
+
+/* знакомство: кто заполняет; перевод названий тонов в русском интерфейсе */
+.ob-who { margin: -.35rem 0 0; font-size: .88rem; font-weight: 600; color: var(--pen); }
+.tone-tr { font-weight: 400; font-size: .82rem; color: var(--ink-soft); }
+.tone-tr:empty { display: none; }
+
+/* предмет без значения по умолчанию: «Выберите предмет» должно помещаться целиком */
+#customBox .row { grid-template-columns: minmax(0, 5fr) minmax(0, 3fr); }
+#customBox select { padding-left: .55rem; }

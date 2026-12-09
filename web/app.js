@@ -491,11 +491,11 @@
     document.querySelectorAll(".lang-switch button").forEach((b) =>
       b.setAttribute("aria-pressed", String(b.dataset.lang === state.ui)));
     $("obGoal").placeholder = t("obGoalPh");
-    $("studentAnswer").placeholder = t("answerPh");
+    $("studentAnswer").placeholder = state.source === "custom" ? t("answerPhCustom") : t("answerPh");
     $("obSubmit").textContent = state.profile ? t("obUpdate") : t("obSave");
     $("profileChip").title = t("profileHint");
     $("profileChip").setAttribute("aria-label", t("profileHint"));
-    for (const opt of $("cSubject").options) opt.textContent = t("subjects")[opt.value];
+    for (const opt of $("cSubject").options) opt.textContent = opt.value ? t("subjects")[opt.value] : t("pickSubject");
     for (const opt of $("cLang").options) opt.textContent = t("langNames")[opt.value];
     maskCorrect($("cCorrect").classList.contains("is-masked"));
     if ($("obNameErr").textContent) $("obNameErr").textContent = t("errName");
@@ -622,6 +622,8 @@
   function renderBackend() {
     const b = state.backend;
     $("backendName").textContent = !b ? "" : b === "rule" ? `rule: ${t("backendRule")}` : `${b}: ${t("backendModel")}`;
+    // без модели ответы — шаблоны: говорим об этом прямо, чтобы шаблон не приняли за слабый ИИ
+    $("backendNote").hidden = b !== "rule";
   }
 
   /* ------------------------------------------------------------ задачи */
@@ -694,7 +696,7 @@
     $("cCorrectShow").textContent = on ? t("showAnswer") : t("hideAnswer");
   }
   $("cCorrectShow").addEventListener("click", () => maskCorrect(!$("cCorrect").classList.contains("is-masked")));
-  ["cTask", "cCorrect"].forEach((id) => $(id).addEventListener("input", () => { $("formError").textContent = ""; }));
+  ["cTask", "cCorrect", "cSubject"].forEach((id) => $(id).addEventListener("input", () => { $("formError").textContent = ""; }));
 
   function setSource(src) {
     if (sheet && isOpen(sheet.x)) return;
@@ -712,6 +714,8 @@
     const lab = document.querySelector("label[for=studentAnswer]");
     lab.dataset.i18n = src === "custom" ? "studentAnswerCustom" : "studentAnswer";
     lab.textContent = t(lab.dataset.i18n);
+    $("studentAnswer").placeholder = src === "custom" ? t("answerPhCustom") : t("answerPh");
+    if (!sheet) renderEmpty();
     if (src === "sample") showSample();
     else if (!$("cTask").value.trim()) $("cLang").value = state.ui;
     syncForm();
@@ -807,9 +811,13 @@
   let sheet = null; // что сейчас на листе: {x, own, answers, turn, revealed, replied, list, error}
 
   function renderEmpty() {
+    // во вкладке учителя задачу не выбирают, а вписывают; «слева» — на широком экране, «выше» — на телефоне
+    const text = state.source === "custom"
+      ? el("p", null, el("span", { class: "on-wide" }, t("emptyCustomWide")), el("span", { class: "on-narrow" }, t("emptyCustomNarrow")),
+        " ", t("emptyCustomNote"))
+      : el("p", null, t("emptyPage"));
     dialog.replaceChildren(el("div", { class: "empty" },
-      el("p", { class: "empty-mark", "aria-hidden": "true" }, "?"),
-      el("p", null, t("emptyPage"))));
+      el("p", { class: "empty-mark", "aria-hidden": "true" }, "?"), text));
   }
 
   const ph = (lang) => TONE[lang][toneOf()];
@@ -953,6 +961,7 @@
     sheet.turn = r;
     sheet.revealed = 0;
     sheet.replied = false;
+    sheet.replyOpen = false;
     // зелёный штамп с «✓» — только у верного ответа; у разбора ошибки — синий, без галочки
     let stamp = r.ms != null ? el("span", { class: "stamp" + (r.correct ? " ok" : ""), lang },
       `${r.correct ? "✓ " : ""}${fmtSec1(r.ms, lang)} · ${L.offline}`) : null;
@@ -1055,9 +1064,11 @@
     const total = hintTotal(r);
     const complete = r.mode !== "socrates" || sheet.revealed >= total;
     if (!complete) socControls(total);
-    // новый ответ и «Пропустить» — сразу после вопроса, до подсказок; поле нового ответа
-    // стоит выше необязательного ответа на проверочный вопрос
+    // одно главное действие — новый ответ; ниже, тише — необязательные поля:
+    // мысль между подсказками (не со 2-й ошибки: там «Как я думал» уже в форме ответа)
+    // и ответ на проверочный вопрос (за ссылкой)
     retryBox();
+    if (!complete && wrongOwn(x) < 2) thoughtBox();
     if (complete && r.data.check_question && !sheet.replied) replyBox();
   }
 
@@ -1080,22 +1091,28 @@
   function socControls(total) {
     const x = sheet.x, lang = x.language, L = UI[lang], p = ph(lang);
     const nextBtn = el("button", { type: "button", class: "next", lang }, sheet.revealed ? p.next : p.hintBtn);
-    const thoughtErrId = nextId("thought-err");
-    const thought = el("input", { type: "text", placeholder: L.thoughtPh, "aria-label": L.thoughtPh, maxlength: "200", lang,
-      "aria-describedby": thoughtErrId });
-    const sendBtn = el("button", { type: "submit", class: "ghost" }, L.send);
-    const form = el("form", { class: "thought" }, thought, sendBtn);
-    const thoughtErr = fieldError(thoughtErrId);
     const counter = el("span", { class: "soc-count", "aria-live": "polite" }, `${sheet.revealed} / ${total}`);
-    // со 2-го неверного ответа ниже стоит обязательное «Как думал» — второе поле мысли не показываем
-    const oneField = wrongOwn(x) >= 2;
-    tail("", "controls", el("div", { class: "soc-controls" }, nextBtn, counter, oneField ? null : form), oneField ? null : thoughtErr);
-    thought.addEventListener("input", () => { thoughtErr.textContent = ""; thought.removeAttribute("aria-invalid"); });
+    tail("", "controls", el("div", { class: "soc-controls" }, nextBtn, counter));
     nextBtn.addEventListener("click", () => {
       if (state.busy) return;
       addEvent({ k: "hint" });
       focusTail(); // после последней подсказки — в поле «Новый ответ»
     });
+  }
+
+  /* Необязательная мысль между подсказками — ниже и тише поля нового ответа, чтобы главное действие было одно. */
+  function thoughtBox() {
+    const x = sheet.x, lang = x.language, L = UI[lang];
+    const thoughtId = nextId("thought"), thoughtErrId = nextId("thought-err");
+    const thought = el("input", { type: "text", id: thoughtId, placeholder: L.thoughtPh, maxlength: "200", lang,
+      "aria-describedby": thoughtErrId });
+    const sendBtn = el("button", { type: "submit", class: "ghost" }, L.send);
+    const form = el("form", { class: "thought" }, thought, sendBtn);
+    const thoughtErr = fieldError(thoughtErrId);
+    tail("", "thought-entry-box",
+      el("label", { class: "opt-label", for: thoughtId }, L.thoughtLabel, el("span", { class: "opt" }, ` · ${L.optional}`)),
+      form, thoughtErr);
+    thought.addEventListener("input", () => { thoughtErr.textContent = ""; thought.removeAttribute("aria-invalid"); });
     form.addEventListener("submit", (e) => {
       e.preventDefault();
       const v = oneLine(thought.value);
@@ -1145,12 +1162,26 @@
     });
   }
 
+  /* Ответ на проверочный вопрос необязателен: за тихой ссылкой, раскрывается по щелчку. */
   function replyBox() {
     const lang = sheet.x.language, L = UI[lang];
     const input = el("input", { type: "text", maxlength: "200", lang, placeholder: L.checkReplyPh, "aria-label": L.checkReplyAria });
     const btn = el("button", { type: "submit", class: "ghost" }, L.takeawaySave);
     const form = el("form", { class: "thought reply-form" }, input, btn);
-    tail("", "reply-entry", form);
+    const formId = nextId("reply");
+    form.id = formId;
+    const open = el("button", { type: "button", class: "link reply-open", lang, "aria-expanded": String(!!sheet.replyOpen),
+      "aria-controls": formId }, L.replyOpen);
+    form.hidden = !sheet.replyOpen;
+    open.hidden = !!sheet.replyOpen;
+    tail("", "reply-entry", open, form);
+    open.addEventListener("click", () => {
+      sheet.replyOpen = true;
+      open.hidden = true;
+      open.setAttribute("aria-expanded", "true");
+      form.hidden = false;
+      input.focus();
+    });
     form.addEventListener("submit", (e) => {
       e.preventDefault();
       const v = oneLine(input.value);
@@ -1324,6 +1355,12 @@
       $("formError").textContent = state.source === "sample" ? t("errFillAnswer") : t("errFill");
       $("formError").scrollIntoView({ block: "nearest" });
       (state.source === "sample" ? $("studentAnswer") : $("cTask")).focus();
+      return;
+    }
+    if (!req.subject) {
+      $("formError").textContent = t("errSubject");
+      $("formError").scrollIntoView({ block: "nearest" });
+      $("cSubject").focus();
       return;
     }
     const example = state.source === "sample" && state.exampleFilled !== null && req.student === state.exampleFilled;
