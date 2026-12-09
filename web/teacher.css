@@ -1271,6 +1271,7 @@ td .meter {
     display: flex;
     overflow-x: auto;
     scroll-snap-type: x mandatory;
+    scroll-padding-inline: 16px;
     margin: 0 -16px 14px;
     padding: 2px 16px 6px;
     scrollbar-width: none;

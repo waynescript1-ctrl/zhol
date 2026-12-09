@@ -13,9 +13,9 @@
       nav_progress: 'Прогресс',
       nav_report: 'Отчёт',
       lang_aria: 'Язык задач и интерфейса',
-      eyebrow: 'тренажёр',
+      eyebrow: 'ученику',
       title: 'Тренажёр',
-      sub: 'Решайте задачи учебного пакета. Репетитор не называет ответ: он показывает, где ошибка, и даёт подсказки по одной. Прогресс сохраняется в этом браузере.',
+      sub: 'Решай задачи учебного пакета. Репетитор не называет ответ: он показывает, где ошибка, и даёт подсказки по одной. Прогресс сохраняется в этом браузере.',
       setup_eyebrow: 'настройка',
       setup_title: 'Что решаем',
       f_course: 'Учебный пакет',
@@ -25,8 +25,8 @@
       all_topics: 'Все темы',
       task_eyebrow: 'задача',
       task_count: '{n} из {total}',
-      f_answer: 'Ваш ответ',
-      ph_answer: 'Ваш ответ',
+      f_answer: 'Твой ответ',
+      ph_answer: 'Твой ответ',
       check: 'Проверить',
       checking: 'Проверяю…',
       ok: 'Верно',
@@ -39,7 +39,7 @@
       progress_eyebrow: 'прогресс',
       progress_title: 'Прогресс по темам',
       progress_total: 'Решено {solved} из {total} задач, с первой попытки — {first}.',
-      progress_none: 'Пока ни одной задачи. Начните с любой темы.',
+      progress_none: 'Пока ни одной задачи. Начни с любой темы.',
       reset: 'Сбросить прогресс этого пакета',
       reset_confirm: 'Удалить прогресс по этому пакету в этом браузере?',
       report_eyebrow: 'учителю',
@@ -48,10 +48,11 @@
       export: 'Отчёт для учителя (CSV)',
       open_teacher: 'Кабинет учителя',
       exported: 'Отчёт сохранён: {name}.',
-      export_empty: 'Сначала решите хотя бы одну задачу.',
-      need_answer: 'Введите ответ.',
-      no_courses: 'Учебных пакетов нет: добавьте папку в courses/ (см. docs/COURSES.md).',
-      offline: 'Сервер репетитора недоступен. Запустите сервис и обновите страницу.',
+      export_empty: 'Сначала реши хотя бы одну задачу.',
+      need_answer: 'Впиши ответ.',
+      need_number: 'Напиши ответ числом.',
+      no_courses: 'Учебных пакетов нет: добавь папку в courses/ (см. docs/COURSES.md).',
+      offline: 'Сервер репетитора недоступен. Запусти сервис и обнови страницу.',
       failed: 'Не получилось: {msg}',
       tasks_n: '{n} задач',
       footer: 'Жол · тренажёр по учебным пакетам · работает без интернета',
@@ -63,9 +64,9 @@
       nav_progress: 'Үлгерім',
       nav_report: 'Есеп',
       lang_aria: 'Тапсырмалар мен интерфейс тілі',
-      eyebrow: 'жаттықтырғыш',
+      eyebrow: 'оқушыға',
       title: 'Жаттықтырғыш',
-      sub: 'Оқу пакетінің есептерін шығарыңыз. Репетитор жауапты айтпайды: қатенің қайда екенін көрсетіп, кеңестерді бір-бірден береді. Үлгерім осы браузерде сақталады.',
+      sub: 'Оқу пакетінің есептерін шығар. Репетитор жауапты айтпайды: қатенің қайда екенін көрсетіп, кеңестерді бір-бірден береді. Үлгерім осы браузерде сақталады.',
       setup_eyebrow: 'баптау',
       setup_title: 'Не шығарамыз',
       f_course: 'Оқу пакеті',
@@ -75,8 +76,8 @@
       all_topics: 'Барлық тақырыптар',
       task_eyebrow: 'тапсырма',
       task_count: '{total} ішінен {n}',
-      f_answer: 'Сіздің жауабыңыз',
-      ph_answer: 'Сіздің жауабыңыз',
+      f_answer: 'Сенің жауабың',
+      ph_answer: 'Сенің жауабың',
       check: 'Тексеру',
       checking: 'Тексеріп жатырмын…',
       ok: 'Дұрыс',
@@ -89,7 +90,7 @@
       progress_eyebrow: 'үлгерім',
       progress_title: 'Тақырыптар бойынша үлгерім',
       progress_total: '{total} тапсырманың {solved} шығарылды, бірінші әрекеттен — {first}.',
-      progress_none: 'Әзірге бірде-бір тапсырма шығарылған жоқ. Кез келген тақырыптан бастаңыз.',
+      progress_none: 'Әзірге бірде-бір тапсырма шығарылған жоқ. Кез келген тақырыптан баста.',
       reset: 'Осы пакет бойынша үлгерімді тазалау',
       reset_confirm: 'Осы браузердегі осы пакет бойынша үлгерім өшірілсін бе?',
       report_eyebrow: 'мұғалімге',
@@ -98,10 +99,11 @@
       export: 'Мұғалімге есеп (CSV)',
       open_teacher: 'Мұғалім кабинеті',
       exported: 'Есеп сақталды: {name}.',
-      export_empty: 'Алдымен кемінде бір тапсырма шығарыңыз.',
-      need_answer: 'Жауапты енгізіңіз.',
-      no_courses: 'Оқу пакеттері жоқ: courses/ ішіне бума қосыңыз (docs/COURSES.md қараңыз).',
-      offline: 'Репетитор сервері қолжетімсіз. Сервисті іске қосып, бетті жаңартыңыз.',
+      export_empty: 'Алдымен кемінде бір тапсырма шығар.',
+      need_answer: 'Жауапты енгіз.',
+      need_number: 'Жауапты санмен жаз.',
+      no_courses: 'Оқу пакеттері жоқ: courses/ ішіне бума қос (docs/COURSES.md қара).',
+      offline: 'Репетитор сервері қолжетімсіз. Сервисті іске қосып, бетті жаңарт.',
       failed: 'Болмады: {msg}',
       tasks_n: '{n} тапсырма',
       footer: 'Жол · оқу пакеттері бойынша жаттықтырғыш · интернетсіз жұмыс істейді',
@@ -109,10 +111,28 @@
   };
 
   const KEY = 'zhol.practice.v1';
+  // Язык интерфейса — общий для всех страниц «Жол» (tutor.ui, как на главной; по умолчанию — казахский).
+  // Язык из прежних настроек тренажёра — запасной.
+  const UI_KEY = 'tutor.ui';
+  function uiLang(old) {
+    let v = null;
+    try { v = JSON.parse(localStorage.getItem(UI_KEY)); } catch (e) { v = null; }
+    if (v !== 'ru' && v !== 'kk') v = old;
+    return v === 'ru' ? 'ru' : 'kk';
+  }
+  // Ответ — число: как на главной (web/app.js, hasDigit), без цифры не отправляем.
+  const hasDigit = (s) => /[0-9₀-₉]/.test(String(s));
+  function answerError(text) {
+    const box = document.getElementById('answer-err');
+    if (box) box.textContent = text;
+    const inp = document.getElementById('answer');
+    if (text) inp.setAttribute('aria-invalid', 'true');
+    else inp.removeAttribute('aria-invalid');
+  }
   const $ = (id) => document.getElementById(id);
   const saved = load();
   const state = {
-    lang: saved.lang === 'kk' ? 'kk' : 'ru',
+    lang: uiLang(saved.lang),
     student: typeof saved.student === 'string' ? saved.student : '',
     course: saved.course || '',
     topic: saved.topic || '',
@@ -321,11 +341,12 @@
     const x = state.current;
     const value = $('answer').value.trim();
     if (!x || state.busy) return;
-    if (!value) {
-      status(t('need_answer'), true);
+    if (!value || !hasDigit(value)) {
+      answerError(t(value ? 'need_number' : 'need_answer'));
       $('answer').focus();
       return;
     }
+    answerError('');
     state.busy = true;
     $('check').disabled = true;
     $('check').textContent = t('checking');
@@ -487,6 +508,8 @@
   document.querySelectorAll('.lang button').forEach((b) => b.addEventListener('click', () => {
     if (b.dataset.lang === state.lang) return;
     state.lang = b.dataset.lang;
+    try { localStorage.setItem(UI_KEY, JSON.stringify(state.lang)); } catch (e) { /* без сохранения */ }
+    answerError('');
     state.current = null;
     applyLang();
     loadTasks();
@@ -509,6 +532,7 @@
     save();
   });
   $('answer-form').addEventListener('submit', check);
+  $('answer').addEventListener('input', () => answerError(''));
   $('next-hint').addEventListener('click', revealHint);
   $('retry').addEventListener('click', retry);
   $('next-task').addEventListener('click', () => {

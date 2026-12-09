@@ -259,10 +259,13 @@
     },
   };
 
-  const LANG_KEY = 'zhol.teacher.lang';
+  // Язык интерфейса — общий для всех страниц «Жол» (ключ tutor.ui, как на главной; по умолчанию — казахский).
+  // Старый ключ кабинета читается как запасной.
+  const LANG_KEY = 'tutor.ui';
+  const OLD_LANG_KEY = 'zhol.teacher.lang';
   const $ = (id) => document.getElementById(id);
   const state = {
-    lang: 'ru',
+    lang: 'kk',
     data: null, // ответ /class/check
     input: null, // { body: Blob, name: string } — для отчёта CSV
     student: null, // открытый ученик
@@ -270,10 +273,12 @@
   };
 
   try {
-    const saved = localStorage.getItem(LANG_KEY);
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem(LANG_KEY)); } catch (e) { saved = null; }
+    if (saved !== 'ru' && saved !== 'kk') saved = localStorage.getItem(OLD_LANG_KEY);
     if (saved === 'ru' || saved === 'kk') state.lang = saved;
   } catch (e) {
-    /* хранилище недоступно — остаётся русский */
+    /* хранилище недоступно — остаётся язык по умолчанию */
   }
 
   function t(key, args) {
@@ -322,7 +327,7 @@
     if (lang === state.lang) return;
     state.lang = lang;
     try {
-      localStorage.setItem(LANG_KEY, lang);
+      localStorage.setItem(LANG_KEY, JSON.stringify(lang));
     } catch (e) {
       /* без сохранения */
     }

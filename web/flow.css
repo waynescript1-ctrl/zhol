@@ -200,3 +200,19 @@ dialog.ask { width: min(28rem, calc(100vw - 1.5rem)); }
 /* штамп времени — мельче и тише */
 .stamp { padding: 0 .1rem; background: none; font-size: .6rem; letter-spacing: .03em; opacity: .75; }
 .stamp.ok { background: none; }
+
+/* итог занятия и итог класса: заголовок уже говорит, что это за лист, — подпись над ним не повторяет его */
+@media screen { .lesson-head::before { content: none !important; } }
+
+/* заблокированное поле (ответ уже на разборе): пунктирная рамка и приглушённый текст — заметно и в тёмной теме */
+input[type=text]:disabled, select:disabled, textarea:disabled { border-style: dashed; border-color: var(--line-strong); }
+@media screen {
+  :root[data-theme="dark"] input[type=text]:disabled, :root[data-theme="dark"] select:disabled, :root[data-theme="dark"] textarea:disabled {
+    background-color: transparent; color: var(--muted);
+  }
+}
+@media screen and (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) input[type=text]:disabled, :root:not([data-theme="light"]) select:disabled, :root:not([data-theme="light"]) textarea:disabled {
+    background-color: transparent; color: var(--muted);
+  }
+}
