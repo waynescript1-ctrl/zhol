@@ -776,8 +776,8 @@ button:hover:not(:disabled):not(.primary) {
   overflow-wrap: anywhere;
 }
 .err-code {
-  font-family: var(--mono);
-  font-size: 12px;
+  display: block;
+  font-size: 13px;
   color: var(--muted);
   overflow-wrap: anywhere;
 }

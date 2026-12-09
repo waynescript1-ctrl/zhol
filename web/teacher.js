@@ -469,7 +469,7 @@
     $('by-subject').innerHTML = bars(s.by_subject, subjectName);
     $('by-language').innerHTML = bars(s.by_language, langName);
     const topics = (s.by_topic || []).filter((g) => g.share < 1);
-    $('by-topic').innerHTML = bars(topics, (k) => k, 5);
+    $('by-topic').innerHTML = bars(topics, topicKk, 5);
     $('by-topic').parentElement.hidden = topics.length === 0;
   }
 
@@ -490,8 +490,9 @@
         if (te.by === 'error_type') {
           // Тема берётся из записей, где встретилась эта ошибка.
           const row = rows.find((r) => r.error_type === it.key && r.correct === false);
-          title = row && row.topic ? row.topic : it.key;
-          code = it.key;
+          title = row && row.topic ? topicKk(row.topic) : it.key;
+          // вместо внутреннего кода — подпись ошибки на языке интерфейса (если она известна)
+          code = ((window.ERROR_TYPE_NAME || {})[state.lang] || {})[it.key] || '';
         } else {
           title = subjectName(it.key);
         }
@@ -584,7 +585,7 @@
         if (r.status !== 'checked') verdict = '<span class="chip skip">' + esc(t('v_skip')) + '</span>';
         else if (r.correct) verdict = '<span class="chip ok">' + esc(t('v_ok')) + '</span>';
         else verdict = '<span class="chip support">' + esc(t('v_bad')) + '</span>';
-        const meta = [subjectName(r.subject), r.topic, langName(r.language)].filter(Boolean).map(esc).join(' · ');
+        const meta = [subjectName(r.subject), topicKk(r.topic), langName(r.language)].filter(Boolean).map(esc).join(' · ');
         let body = '';
         if (r.status === 'checked' && r.answer) {
           const a = r.answer;
@@ -687,6 +688,10 @@
         };
       });
   }
+  // Тема из журнала (по-русски) — на языке кабинета: казахские названия в web/phrases.js (TOPIC_KK).
+  function topicKk(topic) {
+    return topic && state.lang === 'kk' ? (window.TOPIC_KK || {})[topic] || topic : topic || '';
+  }
   // Подписи исходов — те же, что на сайте репетитора (web/phrases.js).
   function stLabel(st) {
     const ui = window.UI && window.UI[state.lang];
@@ -696,7 +701,7 @@
     const ui = (window.UI && window.UI[state.lang]) || {};
     const subj = (ui.subjects || {})[x.subject] || x.subject || '';
     let topic = x.topic || ui.customTask || '';
-    if (x.topic && state.lang === 'kk') topic = (window.TOPIC_KK || {})[x.topic] || x.topic;
+    if (x.topic) topic = topicKk(x.topic);
     return subj ? subj + ': ' + topic : topic;
   }
   const pad2 = (n) => String(n).padStart(2, '0');
