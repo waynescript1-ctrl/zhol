@@ -556,9 +556,6 @@ button:hover:not(:disabled):not(.primary) {
   border-radius: var(--radius-xl);
   box-shadow: var(--shadow-lg);
 }
-.page-hero > .substance {
-  display: none;
-}
 .page-hero-body {
   position: relative;
   z-index: 1;
