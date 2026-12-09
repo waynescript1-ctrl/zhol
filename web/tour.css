@@ -105,7 +105,7 @@ html dialog.zt-root:focus, html dialog.zt-root:focus-visible { outline: none; }
 }
 
 .zt-label {
-  font-size: calc(var(--zt-fit) * clamp(14px, 1.5vw, 24px)); font-weight: 700;
+  font-size: max(12px, calc(var(--zt-fit) * clamp(14px, 1.5vw, 24px))); font-weight: 700;
   color: var(--zt-pen); letter-spacing: .02em;
 }
 .zt-k-task .zt-big, .zt-strip-task { font-family: var(--zt-serif); }
@@ -119,12 +119,12 @@ html dialog.zt-root:focus, html dialog.zt-root:focus-visible { outline: none; }
   font-size: calc(var(--zt-fit) * clamp(28px, 4.2vw, 68px)); line-height: 1.15;
   text-decoration: underline wavy var(--zt-margin); text-decoration-thickness: 2px; text-underline-offset: .18em;
 }
-.zt-note { font-size: calc(var(--zt-fit) * clamp(13px, 1.3vw, 20px)); color: var(--zt-soft); }
+.zt-note { font-size: max(12px, calc(var(--zt-fit) * clamp(13px, 1.3vw, 20px))); color: var(--zt-soft); }
 
 .zt-strip {
   display: flex; align-items: baseline; flex-wrap: wrap; gap: .3em 1.2em; width: 100%;
   padding: .5em .8em; background: rgba(255, 255, 255, .9); border: 1px solid var(--zt-line); border-radius: 8px;
-  font-size: calc(var(--zt-fit) * clamp(14px, 1.55vw, 25px)); color: var(--zt-soft);
+  font-size: max(12px, calc(var(--zt-fit) * clamp(14px, 1.55vw, 25px))); color: var(--zt-soft);
 }
 .zt-strip-task { flex: 1 1 24em; color: var(--zt-ink); }
 .zt-strip-ans { white-space: nowrap; }
@@ -137,13 +137,15 @@ html dialog.zt-root:focus, html dialog.zt-root:focus-visible { outline: none; }
   font-size: calc(var(--zt-fit) * clamp(22px, 3.1vw, 50px)); line-height: 1.32; font-weight: 500; max-width: 32em;
 }
 .zt-model.zt-check { font-style: italic; }
+/* Длинная формула без пробелов в ответе модели переносится, а не уходит за правый край. */
+.zt-big, .zt-model, .zt-steps li, .zt-strip-task, .zt-answer, .zt-wait-text { overflow-wrap: anywhere; }
 
 .zt-steps {
   list-style: none; display: flex; flex-direction: column; gap: .35em; width: 100%; max-width: 34em;
   font-size: calc(var(--zt-fit) * clamp(19px, 2.65vw, 44px)); line-height: 1.3;
 }
 .zt-steps li {
-  display: grid; grid-template-columns: 1.4em 1fr; gap: .35em; padding: .12em .35em; border-radius: 6px; color: var(--zt-soft);
+  display: grid; grid-template-columns: 1.4em minmax(0, 1fr); gap: .35em; padding: .12em .35em; border-radius: 6px; color: var(--zt-soft);
 }
 .zt-steps .zt-n { font-weight: 700; color: var(--zt-pen); font-variant-numeric: tabular-nums; }
 .zt-steps li.cur { background: var(--zt-marker); color: var(--zt-ink); font-weight: 500; }
@@ -155,7 +157,11 @@ html dialog.zt-root:focus, html dialog.zt-root:focus-visible { outline: none; }
   display: flex; align-items: center; gap: .6em; color: var(--zt-soft);
   font-size: calc(var(--zt-fit) * clamp(20px, 2.7vw, 42px));
 }
-.zt-elapsed { font-size: .65em; font-variant-numeric: tabular-nums; color: var(--zt-soft); }
+.zt-wait-text { min-width: 0; }
+.zt-elapsed {
+  display: inline-block; white-space: nowrap; margin-left: .2em;
+  font-size: .65em; font-variant-numeric: tabular-nums; color: var(--zt-soft);
+}
 .zt-pulse { display: inline-flex; gap: .22em; }
 .zt-pulse span { width: .38em; height: .38em; border-radius: 50%; background: var(--zt-pen); opacity: .35; }
 
@@ -259,7 +265,9 @@ html dialog.zt-root:focus, html dialog.zt-root:focus-visible { outline: none; }
   .zt-top { font-size: 15px; padding: 8px 12px; }
   .zt-brand { font-size: 1.25em; }
   .zt-dots, .zt-backend { display: none; }
-  .zt-chips { margin-left: 0; justify-content: flex-start; }
+  /* Шапка в две строки: «Жол» и плашка времени, ниже — номер задачи и предмет. */
+  .zt-chips { order: 1; margin-left: auto; justify-content: flex-end; }
+  .zt-meta { order: 2; flex-basis: 100%; gap: .2em .6em; font-size: 14px; }
   .zt-stage { padding: 18px 14px 18px 40px; background-size: 100% 100%, 22px 22px, 22px 22px; }
   .zt-foot { padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); gap: 8px; font-size: 15px; }
   .zt-keys { display: none; }
@@ -271,4 +279,16 @@ html dialog.zt-root:focus, html dialog.zt-root:focus-visible { outline: none; }
   .zt-row .zt-st { grid-column: 2; }
   .zt-start-keys { display: none; }       /* на телефоне нет пробела — подсказка про кнопку */
   .zt-start-touch { display: flex; }
+}
+
+/* ------------------------------------------------------------ низкое окно (телефон боком) */
+
+@media (max-height: 500px) and (min-width: 701px) {
+  .zt-top { padding-top: 6px; padding-bottom: 6px; }
+  .zt-top .zt-backend, .zt-dots { display: none; }
+  .zt-stage { padding-top: 10px; padding-bottom: 10px; }
+  .zt-slide { padding-bottom: 0; }
+  .zt-root .zt-cover-title { font-size: calc(var(--zt-fit) * clamp(30px, 11vh, 112px)); }
+  .zt-rows { display: grid; grid-template-columns: 1fr 1fr; column-gap: 1.5em; }
+  .zt-foot { padding-top: 5px; padding-bottom: 5px; }
 }

@@ -450,10 +450,12 @@
         el("div", { class: "zt-actions" }, retryButton(lang),
           el("span", { class: "zt-skip" }, el("kbd", null, "→"), " — ", t.skip)));
     }
+    /* Секунды — в одном блоке с текстом: на узком экране они переносятся целиком под текст,
+       а не сжимаются в столбик справа. */
     const thinking = el("div", { class: "zt-wait" },
       el("span", { class: "zt-pulse", "aria-hidden": "true" }, el("span"), el("span"), el("span")),
-      el("span", null, t.thinking),
-      task.status === "pending" ? el("span", { class: "zt-elapsed", "data-zt-elapsed": task.id }, elapsedLabel(task)) : null);
+      el("span", { class: "zt-wait-text" }, t.thinking,
+        task.status === "pending" ? [" ", el("span", { class: "zt-elapsed", "data-zt-elapsed": task.id }, elapsedLabel(task))] : null));
     if (task.status === "pending" && task.slow) {
       return el("div", { class: "zt-waitbox" }, thinking,
         el("div", { class: "zt-alert" },
@@ -543,7 +545,8 @@
         node.append(waitBlock(Object.assign({}, task, { status: "error", error: task.error || state.samplesError }), lang));
       } else {
         node.append(el("div", { class: "zt-wait" },
-          el("span", { class: "zt-pulse", "aria-hidden": "true" }, el("span"), el("span"), el("span")), el("span", null, t.thinking)));
+          el("span", { class: "zt-pulse", "aria-hidden": "true" }, el("span"), el("span"), el("span")),
+          el("span", { class: "zt-wait-text" }, t.thinking)));
       }
       return node;
     }
