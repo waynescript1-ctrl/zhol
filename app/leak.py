@@ -329,6 +329,12 @@ def _frac_spans(text: str, words=None) -> list[tuple[int, int, Fraction, int]]:
         if nxt:
             b = max(nxt, key=lambda a: a[1])
             out.append((s, b[1], v + b[2], 2))
+            continue
+        # без знаменателя — десятичная дробь калькой: «ноль целых пять», kk «нөл бүтін бес» = 0,5
+        ints = [a for a in words if a[0] == g.end() and a[2].denominator == 1 and 0 < a[2] < 1000]
+        if ints:
+            b = max(ints, key=lambda a: a[1])
+            out.append((s, b[1], v + b[2] / 10 ** len(str(b[2].numerator)), 2))
     return out
 
 
@@ -500,7 +506,17 @@ def _is_final(text: str, start: int, end: int, question: bool, approx: bool = Fa
         return True
     if approx and _APPROX_BEFORE.search(before):
         return True
-    return bool(_KK_AFTER.match(after) or (question and _Q_AFTER.match(after)))
+    return bool(_KK_AFTER.match(after) or (question and (_Q_AFTER.match(after) or _unit_question(after))))
+
+
+_Q_TAIL = re.compile(r"\s*(?:[^\W\d_]{1,3}\s*)?\?")
+
+
+def _unit_question(after: str) -> bool:
+    """После числа — единица любой длины («ньютонов», «километров») и сразу «?» (kk: «па?», «ма?»)."""
+    pos = _UNIT_GAP.match(after).end()
+    units, end = _units_at(after, pos)
+    return bool(units) and end > pos and bool(_Q_TAIL.match(after, end))
 
 
 def _final_spans(text: str, correct: Fraction, question: bool) -> list[tuple[int, int]]:
@@ -847,6 +863,9 @@ _UNIT_TABLE = [
     ("energy", "эВ", _EV, [r"эВ", r"eV"], ["электронвольт"]),
     ("energy", "кэВ", _EV * 1000, [r"кэВ", r"keV"], ["килоэлектронвольт"]),
     ("energy", "МэВ", _EV * 10 ** 6, [r"МэВ", r"MeV"], ["мегаэлектронвольт"]),
+    ("force", "мН", Fraction(1, 1000), [r"мН", r"mN"], ["миллиньютон"]),
+    ("force", "Н", 1, [r"Н"], ["ньютон"]),
+    ("force", "кН", 1000, [r"кН", r"kN"], ["килоньютон"]),
     ("pressure", "Па", 1, [r"Па", r"Pa"], ["паскал"]),
     ("pressure", "гПа", 100, [r"гПа", r"hPa"], ["гектопаскал"]),
     ("pressure", "кПа", 1000, [r"кПа", r"kPa"], ["килопаскал"]),
@@ -1369,6 +1388,9 @@ def _leak_spans(output_text: str, correct_answer: str, task: str, question: bool
                 student: str = "") -> tuple[str, list]:
     """Подготовленный текст и отрезки в нём, где назван верный ответ."""
     text = _prep(output_text)
+    multi = _multi(correct_answer)
+    if multi is not None:
+        return text, _multi_spans(text, *multi, task)
     interval = _interval(correct_answer)
     if interval is not None:
         return text, [m.span() for m in _interval_re(correct_answer).finditer(text)] + \
@@ -1385,6 +1407,7 @@ def _leak_spans(output_text: str, correct_answer: str, task: str, question: bool
             return text, (_option_spans(text, ans, task, question) if len(ans) == 1 and ans.isalpha() else [])
         spans = _word_answer_spans(text, ans, task, question) + _unit_spans(text, correct_answer, None, task, question)
         spans += _chem_spans(text.translate(_SUBSCRIPTS), ans, task)
+        spans += _time_spans(text, ans, None, task, question)
         root = _irrational(ans)
         if root is not None:
             spans += _approx_spans(text, root[0], task) + _root_word_spans(text, root[1], root[2])
@@ -1396,7 +1419,8 @@ def _leak_spans(output_text: str, correct_answer: str, task: str, question: bool
         text = _binary_compact(text)
         units = []
     else:
-        units = _unit_spans(text, correct_answer, correct_num, task, question)
+        units = _unit_spans(text, correct_answer, correct_num, task, question) \
+            + _time_spans(text, correct_answer, correct_num, task, question)
     in_task = correct_num in set(_numbers_in(task))
     words = _word_leak_spans(text, correct_num, in_task, question, task)
     extra = _extra_final_spans(text, correct_num, str(correct_answer), task, question) \
@@ -1412,6 +1436,116 @@ def _leak_spans(output_text: str, correct_answer: str, task: str, question: bool
         approx = _approx_spans(text, correct_num, task)      # «≈1,41» при ответе 1,41421
     return text, [(s, e) for s, e, v, d in _number_spans(text) if _close(v, d, correct_num, is_fraction)] \
         + words + extra + units + approx
+
+
+# ---------------------------------------------------------------- несколько значений, составное время
+
+_MULTI_ITEM = re.compile(r"^\s*(?:[a-zа-я][\w₀-₉]?\s*=\s*)?(-?\d+(?:[.,]\d+)?)\s*$", re.I)
+
+
+def _multi(answer: str) -> tuple[tuple[Fraction, ...], bool, str] | None:
+    """Ответ из нескольких чисел: множество «{1,2,3}», пара «(3, -1)» (a ≥ b, иначе это интервал),
+    «x = 3; y = -1». Возвращает (значения, порядок важен, разделитель); иначе None."""
+    t = _prep(str(answer).strip()).strip(" .")
+    ordered = True
+    if t[:1] == "{" and t[-1:] == "}":
+        t, ordered = t[1:-1], False
+    elif t[:1] == "(" and t[-1:] == ")":
+        t = t[1:-1]
+    elif "=" not in t:
+        return None
+    sep = ";" if ";" in t else ","
+    parts = t.split(sep)
+    if len(parts) < 2:
+        return None
+    vals = []
+    for p in parts:
+        m = _MULTI_ITEM.match(p)
+        if not m:
+            return None
+        vals.append(Fraction(m.group(1).replace(",", ".")))
+    if ordered and len(vals) == 2 and "=" not in t and str(answer).strip()[:1] == "(" and vals[0] < vals[1]:
+        return None                                   # «(2; 5)» — интервал, его разбирает _interval
+    return tuple(vals), ordered, sep
+
+
+_MULTI_SEP = re.compile(r"^\s*(?:[,;]|и|және|мен|бен|пен)?\s*(?:[a-zа-я][\w₀-₉]?\s*=\s*)?$", re.I)
+_ASSIGN_RE = re.compile(r"(?<![\w.,])([a-zа-я])(?:[₀-₉]|_?\d)?\s*=\s*(-?\d+(?:[.,]\d+)?)(?![\d]|[.,]\d|\s*[-+*/·×^(])",
+                        re.I)
+
+
+def _multi_spans(text: str, vals: tuple, ordered: bool, sep: str, task: str) -> list[tuple[int, int]]:
+    """Все значения подряд («1, 2, 3», «3 и -1» в нужном порядке) и присваивания «x = 3», «y = -1»,
+    которых нет в условии."""
+    num = r"-?\d+(?:[.,]\d+)?" if sep == ";" else r"-?\d+(?:\.\d+)?"
+    toks = [(m.start(), m.end(), Fraction(m.group(0).replace(",", ".")))
+            for m in re.finditer(rf"(?<![\w.]){num}", text)]
+    spans = []
+    n = len(vals)
+    target = vals if ordered else tuple(sorted(vals))
+    for i in range(len(toks) - n + 1):
+        run = toks[i:i + n]
+        if any(not _MULTI_SEP.match(text[a[1]:b[0]]) for a, b in zip(run, run[1:])):
+            continue
+        got = tuple(v for _, _, v in run)
+        if (got if ordered else tuple(sorted(got))) == target:
+            spans.append((run[0][0], run[-1][1]))
+    flat_task = re.sub(r"\s+", "", _prep(task or "")).lower()
+    for m in _ASSIGN_RE.finditer(text):
+        if Fraction(m.group(2).replace(",", ".")) in vals and \
+                re.sub(r"\s+", "", m.group(0)).lower() not in flat_task:
+            spans.append(m.span())
+    return spans
+
+
+def _time_runs(text: str) -> list[tuple[int, int, Fraction, tuple]]:
+    """Время числом и единицей, в том числе составное и словами: «1 ч 30 мин», «полтора часа»,
+    «бір сағат отыз минут» → (начало, конец, секунды, единицы)."""
+    words = _word_spans(text)
+    atoms = sorted(_number_spans(text) + words + _frac_spans(text, words), key=lambda a: (a[0], -a[1]))
+    parts = []
+    for s, e, v, _ in atoms:
+        if parts and s < parts[-1][1]:
+            continue
+        pos = _UNIT_GAP.match(text, e).end()
+        units, end = _units_at(text, pos)
+        u = next((x for x in units if x.qty == "time"), None)
+        if u is not None and end > pos:
+            parts.append((s, end, v * u.factor, u.name, u.factor))
+    runs = []
+    i = 0
+    while i < len(parts):
+        j = i
+        while j + 1 < len(parts) and parts[j + 1][4] < parts[j][4] and \
+                re.fullmatch(r"\s*(?:и|және)?\s*", text[parts[j][1]:parts[j + 1][0]]):
+            j += 1
+        run = parts[i:j + 1]
+        runs.append((run[0][0], run[-1][1], sum(p[2] for p in run), tuple(p[3] for p in run)))
+        i = j + 1
+    return runs
+
+
+def _time_spans(text: str, answer: str, correct_num: Fraction | None, task: str,
+                question: bool) -> list[tuple[int, int]]:
+    """Ответ-время в другой записи: «1 час 30 минут» или «полтора часа» при ответе «90 мин» и наоборот.
+    Та же запись, что в условии (то же время в тех же единицах), — данные, утечка только в итоге."""
+    a = _prep(str(answer).strip()).strip(" .")
+    runs = _time_runs(a)
+    if len(runs) == 1 and runs[0][0] == 0 and runs[0][1] == len(a):
+        total, names = runs[0][2], runs[0][3]
+    else:
+        unit = _task_unit(task)
+        if correct_num is None or unit is None or unit.qty != "time":
+            return []
+        total, names = correct_num * unit.factor, (unit.name,)
+    given = {r[3] for r in _time_runs(_prep(task or "")) if r[2] == total}
+    spans = []
+    for s, e, secs, units in _time_runs(text):
+        if secs != total or (units == names and len(units) == 1):
+            continue
+        if units not in given or _is_final(text, s, e, question):
+            spans.append((s, e))
+    return spans
 
 
 def is_same_answer(a: str, b: str) -> bool:
