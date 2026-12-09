@@ -483,6 +483,25 @@
 
   /* ------------------------------------------------------------ язык интерфейса */
 
+  /* Тема: выбор кнопкой хранится в localStorage; без выбора — как в системе (prefers-color-scheme).
+     Атрибут data-theme ставит ещё скрипт в <head>, до отрисовки. */
+  const darkQuery = window.matchMedia("(prefers-color-scheme: dark)");
+  const isDark = () => (document.documentElement.dataset.theme || (darkQuery.matches ? "dark" : "light")) === "dark";
+  function syncTheme() {
+    const b = $("themeBtn");
+    const label = isDark() ? t("themeLight") : t("themeDark");
+    b.setAttribute("aria-label", label);
+    b.title = label;
+    b.setAttribute("aria-pressed", String(isDark()));
+  }
+  $("themeBtn").addEventListener("click", () => {
+    const next = isDark() ? "light" : "dark";
+    document.documentElement.dataset.theme = next;
+    try { localStorage.setItem("tutor.theme", next); } catch (e) { /* приватный режим */ }
+    syncTheme();
+  });
+  darkQuery.addEventListener("change", syncTheme);
+
   function applyUi() {
     document.documentElement.lang = state.ui;
     document.querySelectorAll("[data-i18n]").forEach((node) => {
@@ -496,6 +515,7 @@
     $("obSubmit").textContent = state.profile ? t("obUpdate") : t("obSave");
     $("profileChip").title = t("profileHint");
     $("profileChip").setAttribute("aria-label", t("profileHint"));
+    syncTheme();
     for (const opt of $("cSubject").options) opt.textContent = opt.value ? t("subjects")[opt.value] : t("pickSubject");
     for (const opt of $("cLang").options) opt.textContent = t("langNames")[opt.value];
     maskCorrect($("cCorrect").classList.contains("is-masked"));
@@ -817,43 +837,20 @@
       ? el("p", null, el("span", { class: "on-wide" }, t("emptyCustomWide")), el("span", { class: "on-narrow" }, t("emptyCustomNarrow")),
         " ", t("emptyCustomNote"))
       : el("p", null, t("emptyPage"));
+    // приветствие: баннер с линией «пути» (три узла: ошибка → подсказки → ответ), заголовок, три пункта
     const steps = el("ol", { class: "welcome-steps" });
-    (t("welcomeSteps") || []).forEach(([title, sub], i) => steps.append(el("li", { class: "wstep wstep-" + (i + 1) },
-      el("span", { class: "wstep-icon", "aria-hidden": "true" }, icon(WELCOME_ICONS[i])),
-      el("span", { class: "wstep-num", "aria-hidden": "true" }, String(i + 1)),
+    (t("welcomeSteps") || []).forEach(([title, sub]) => steps.append(el("li", { class: "wstep" },
       el("strong", null, title), el("span", { class: "wstep-sub" }, sub))));
     text.classList.add("welcome-lead");
+    const hero = el("div", { class: "hero" });
+    hero.innerHTML = HERO_SVG; // статичная разметка, без данных пользователя
+    hero.append(el("p", { class: "hero-name", "aria-hidden": "true" }, "Жол"), el("p", { class: "hero-status" }, t("heroStatus")));
     dialog.replaceChildren(el("div", { class: "empty welcome" },
-      el("p", { class: "welcome-kicker" }, t("welcomeKicker")),
-      el("p", { class: "welcome-title" }, t("welcomeTitle")),
-      text, steps));
+      hero, el("p", { class: "welcome-title" }, t("welcomeTitle")), text, steps));
   }
 
-  /* Иконки приветствия: свои SVG-контуры, без внешних файлов. */
-  const WELCOME_ICONS = [
-    ["c:12,12,9", "M12 7.5v5.5", "M12 16.2v.3"],                                    // ошибка
-    ["M9 18h6", "M10 21h4", "M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"], // подсказка
-    ["c:12,12,9", "M7.8 12.4l2.8 2.8 5.6-5.8"],                                      // сам нашёл ответ
-  ];
-  function icon(parts) {
-    const NS = "http://www.w3.org/2000/svg";
-    const svg = document.createElementNS(NS, "svg");
-    svg.setAttribute("viewBox", "0 0 24 24");
-    svg.setAttribute("focusable", "false");
-    (parts || []).forEach((d) => {
-      let n;
-      if (d.startsWith("c:")) {
-        const [cx, cy, r] = d.slice(2).split(",");
-        n = document.createElementNS(NS, "circle");
-        n.setAttribute("cx", cx); n.setAttribute("cy", cy); n.setAttribute("r", r);
-      } else {
-        n = document.createElementNS(NS, "path");
-        n.setAttribute("d", d);
-      }
-      svg.append(n);
-    });
-    return svg;
-  }
+  /* Линия «пути» на баннере: свой SVG, без внешних файлов. */
+  const HERO_SVG = '<svg class="hero-path" viewBox="0 0 800 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false"><defs><linearGradient id="jolGrad" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#5468F0" stop-opacity=".2"/><stop offset=".35" stop-color="#6E7BFF"/><stop offset=".75" stop-color="#A07CFF"/><stop offset="1" stop-color="#5EE19A"/></linearGradient></defs><path class="p-line" pathLength="1" d="M-20 178 C 120 178 210 128 330 132 S 470 160 560 118 S 690 70 760 78"/><g class="p-dot"><circle class="p-halo" cx="330" cy="132" r="11"/><circle class="p-node" cx="330" cy="132" r="4.5"/></g><g class="p-dot"><circle class="p-halo" cx="560" cy="118" r="11"/><circle class="p-node" cx="560" cy="118" r="4.5"/></g><g class="p-dot p-end"><circle class="p-halo" cx="760" cy="78" r="12"/><circle class="p-node" cx="760" cy="78" r="5"/></g></svg>';
 
   const ph = (lang) => TONE[lang][toneOf()];
 

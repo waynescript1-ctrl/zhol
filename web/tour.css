@@ -6,21 +6,21 @@ html.zt-on, html.zt-on body { overflow: hidden !important; }
 /* Цвета и шрифты — как на главной странице (web/style.css). Красный — только линия полей,
    ошибки и волнистое подчёркивание неверного ответа; подписи и прогресс — синие. */
 html dialog.zt-root {
-  --zt-desk: #EDF1F5;
-  --zt-paper: #FFFFFF;
-  --zt-grid: #E7EDF4;
-  --zt-ink: #14203A;
-  --zt-soft: #3F4B63;
-  --zt-pen: #2847B0;
-  --zt-pen-dark: #1B3489;
-  --zt-pen-tint: #EEF2FF;
-  --zt-margin: #C4343A;
-  --zt-ok: #146B43;
-  --zt-ok-tint: #E6F4EC;
-  --zt-marker: #FFF0A3;
-  --zt-line: #D2DAE4;
-  --zt-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Helvetica Neue", Arial, sans-serif;
-  --zt-serif: "PT Serif", Cambria, "Noto Serif", Georgia, "Times New Roman", serif;
+  --zt-desk: var(--desk, #EDF1F5);
+  --zt-paper: var(--paper-solid, #FFFFFF);
+  --zt-grid: var(--line, #E7EDF4);
+  --zt-ink: var(--ink, #14203A);
+  --zt-soft: var(--ink-soft, #3F4B63);
+  --zt-pen: var(--pen-text, #2847B0);
+  --zt-pen-dark: var(--pen-dark, #1B3489);
+  --zt-pen-tint: var(--pen-tint, #EEF2FF);
+  --zt-margin: var(--margin, #C4343A);
+  --zt-ok: var(--ok, #146B43);
+  --zt-ok-tint: var(--ok-tint, #E6F4EC);
+  --zt-marker: var(--pen-soft, #FFF0A3);
+  --zt-line: var(--line-strong, #D2DAE4);
+  --zt-sans: var(--sans, system-ui, sans-serif);
+  --zt-serif: var(--sans, system-ui, sans-serif);
   --zt-fit: 1;
 
   position: fixed; inset: 0;
@@ -32,7 +32,7 @@ html dialog.zt-root {
   overflow: hidden; box-sizing: border-box;
 }
 html dialog.zt-root[open] { display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; }
-html dialog.zt-root::backdrop { background: #EDF1F5; }
+html dialog.zt-root::backdrop { background: var(--zt-desk); }
 html dialog.zt-root:focus, html dialog.zt-root:focus-visible { outline: none; }
 
 .zt-root *, .zt-root *::before, .zt-root *::after { box-sizing: border-box; }
@@ -64,7 +64,7 @@ html dialog.zt-root:focus, html dialog.zt-root:focus-visible { outline: none; }
 .zt-stepno { font-variant-numeric: tabular-nums; }
 .zt-subject { font-weight: 600; }
 .zt-dots { display: inline-flex; gap: .3em; }
-.zt-dots i { width: .55em; height: .55em; border-radius: 50%; background: #7E899D; }
+.zt-dots i { width: .55em; height: .55em; border-radius: 50%; background: var(--muted, #7E899D); }
 .zt-dots i.done { background: var(--zt-soft); }
 .zt-dots i.on { background: var(--zt-pen); box-shadow: 0 0 0 2px var(--zt-pen-tint); }
 .zt-chips { margin-left: auto; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .4em; }
@@ -76,8 +76,8 @@ html dialog.zt-root:focus, html dialog.zt-root:focus-visible { outline: none; }
 /* Время ответа — честная живая цифра: заметная плашка. */
 .zt-chip.ok { background: var(--zt-ok-tint); border: 2px solid var(--zt-ok); color: var(--zt-ok); font-weight: 600; padding: .12em .8em; }
 .zt-chip.ok b { color: var(--zt-ok); font-size: 1.12em; }
-.zt-chip.wait { background: var(--zt-pen-tint); border-color: #C3CEF3; color: var(--zt-pen-dark); font-weight: 600; }
-.zt-chip.wait b { color: var(--zt-pen-dark); }
+.zt-chip.wait { background: var(--zt-pen-tint); border-color: var(--pen-soft, #C3CEF3); color: var(--zt-pen); font-weight: 600; }
+.zt-chip.wait b { color: var(--zt-pen); }
 .zt-chip.err b { color: var(--zt-margin); }
 
 .zt-bar { height: 4px; background: var(--zt-line); }
@@ -117,7 +117,7 @@ html dialog.zt-root:focus, html dialog.zt-root:focus-visible { outline: none; }
 }
 .zt-answer-row { display: flex; align-items: baseline; flex-wrap: wrap; gap: .2em 1em; }
 .zt-answer {
-  font-family: var(--zt-serif); font-style: italic; font-weight: 700; color: var(--zt-pen-dark);
+  font-family: var(--zt-serif); font-style: italic; font-weight: 700; color: var(--zt-pen);
   font-size: calc(var(--zt-fit) * clamp(28px, 4.2vw, 68px)); line-height: 1.15;
   text-decoration: underline wavy var(--zt-margin); text-decoration-thickness: 2px; text-underline-offset: .18em;
 }
@@ -131,7 +131,7 @@ html dialog.zt-root:focus, html dialog.zt-root:focus-visible { outline: none; }
 .zt-strip-task { flex: 1 1 24em; color: var(--zt-ink); }
 .zt-strip-ans { white-space: nowrap; }
 .zt-strip-ans b {
-  font-family: var(--zt-serif); font-style: italic; color: var(--zt-pen-dark);
+  font-family: var(--zt-serif); font-style: italic; color: var(--zt-pen);
   text-decoration: underline wavy var(--zt-margin); text-underline-offset: .2em;
 }
 
@@ -169,7 +169,7 @@ html dialog.zt-root:focus, html dialog.zt-root:focus-visible { outline: none; }
 
 .zt-alert {
   display: flex; flex-direction: column; gap: .45em; max-width: 36em;
-  padding: .8em 1em; background: #FFF5F4; border-left: 4px solid var(--zt-margin); border-radius: 0 10px 10px 0;
+  padding: .8em 1em; background: var(--margin-tint, #FFF5F4); border-left: 4px solid var(--zt-margin); border-radius: 0 10px 10px 0;
   font-size: calc(var(--zt-fit) * clamp(17px, 2.1vw, 34px));
 }
 .zt-alert-title { font-weight: 700; color: var(--zt-margin); }
@@ -215,7 +215,7 @@ html dialog.zt-root:focus, html dialog.zt-root:focus-visible { outline: none; }
   font-size: calc(var(--zt-fit) * clamp(16px, 1.9vw, 30px)); font-weight: 600; color: var(--zt-ink);
 }
 .zt-start [lang="ru"] { color: var(--zt-soft); font-weight: 500; }
-.zt-start kbd { color: var(--zt-pen-dark); opacity: 1; }
+.zt-start kbd { color: var(--zt-pen); opacity: 1; }
 .zt-start-touch { display: none; }
 
 /* ------------------------------------------------------------ кнопки и нижняя строка */
@@ -228,7 +228,7 @@ html dialog.zt-root:focus, html dialog.zt-root:focus-visible { outline: none; }
   border: 2px solid var(--zt-pen); background: var(--zt-paper); color: var(--zt-pen); box-shadow: none;
 }
 .zt-root .zt-btn:hover { background: var(--zt-pen-tint); }
-.zt-root .zt-btn.primary { background: var(--zt-pen); color: #fff; }
+.zt-root .zt-btn.primary { background: var(--zt-pen-dark); color: #fff; }
 .zt-root .zt-btn.primary:hover { background: var(--zt-pen-dark); border-color: var(--zt-pen-dark); }
 .zt-root .zt-btn:disabled { opacity: .35; cursor: default; }
 .zt-root .zt-btn.zt-exit { border-color: var(--zt-line); color: var(--zt-soft); }
