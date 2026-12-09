@@ -19,6 +19,8 @@ const ASSETS = [
   '/web/theme.js',
   '/web/glow.js',
   '/web/glow.css',
+  '/web/motion.js',
+  '/web/motion.css',
   '/web/manifest.webmanifest',
   '/web/icons/icon-192.png',
   '/web/icons/icon-512.png'

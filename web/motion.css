@@ -1,0 +1,157 @@
+/* Движение «Жол» (web/motion.js): скелетоны, «думает…», мягкое появление, пустые экраны.
+   Цвета и радиусы — только переменные страниц: style.css (репетитор) и teacher.css (кабинет);
+   где имена разные — через запасное значение var(--a, var(--b)). Синий — только бегущая точка
+   и последний узел пути. prefers-reduced-motion: reduce — всё статично и сразу. */
+
+/* ---------------------------------------------------------------- общие полосы скелетона */
+.mo-bar {
+  display: block; position: relative; overflow: hidden;
+  width: var(--w, 100%); height: .82em; margin: .34em 0;
+  border-radius: var(--radius-xs, var(--radius-sm, 6px));
+  background: var(--paper-3, var(--chip));
+}
+.mo-bar.lead { height: .62em; margin-bottom: .5em; }
+.mo-bar::after {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(90deg, transparent, var(--line), transparent);
+  transform: translateX(-100%); opacity: 0;
+}
+
+/* ---------------------------------------------------------------- репетитор: ожидание разбора */
+.waiting.mo-on .dots, .waiting.mo-on .think { display: none; }
+.mo-think { display: inline-flex; align-items: center; gap: .7rem; }
+.mo-think .think-sec { font-size: .78em; color: var(--muted); min-width: 3.4em; }
+.mo-run { width: 3.6em; height: .72em; overflow: visible; flex: none; }
+.mo-run-line { stroke: var(--line-strong); stroke-width: 1; }
+.mo-run-node { fill: var(--paper, var(--card)); stroke: var(--line-strong); stroke-width: 1; }
+.mo-run-dot { fill: var(--pen-line, var(--accent)); }
+
+/* скелетон разбора: те же .entry/.mark/.body, что и настоящие записи */
+.mo-skel .body { font-size: 1.05rem; line-height: 1.5; }
+.mo-skel.path .mo-bar.step { margin: .52em 0; }
+.mo-skel.check .body { padding-top: .1rem; }
+.mo-skel.soc .mo-bar.q { height: 1.05em; margin: .42em 0; }
+.mo-skel.soc .mo-bar.btn { height: 2.4rem; margin-top: 1rem; border-radius: var(--radius-ctl, 10px); }
+
+/* ---------------------------------------------------------------- кабинет: проверка класса */
+main.mo-busy #empty, main.mo-busy .mo-report-head { display: none; }
+.mo-tskel { min-height: 100vh; font-size: 16px; }
+.mo-tskel .mo-bar.title { height: 1.3em; margin: .2em 0 1.2em; }
+.mo-sum { display: flex; flex-wrap: wrap; align-items: center; gap: 28px; }
+.mo-donut {
+  width: 140px; height: 140px; flex: none; border-radius: 50%;
+  border: 14px solid var(--chip, var(--paper-3));
+}
+.mo-kpis { flex: 1 1 280px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.mo-kpi { padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius, 10px); }
+.mo-kpi .mo-bar.big { height: 1.4em; }
+.mo-bars { margin-top: 24px; }
+.mo-rows .mo-row {
+  display: grid; grid-template-columns: 2fr 1fr 1fr 2fr; gap: 16px; align-items: center;
+  padding: 10px 0; border-bottom: 1px solid var(--line);
+}
+
+/* список задач, пока не пришёл с сервера */
+#sampleSelect:empty { background-color: var(--paper-3); border-color: var(--line); }
+
+/* ---------------------------------------------------------------- пустые экраны */
+.mo-art { display: block; width: 6.4rem; height: auto; overflow: visible; }
+.mo-art-line { fill: none; stroke: var(--line-strong); stroke-width: 1.5; stroke-linecap: round; }
+.mo-art-node { fill: var(--paper, var(--card)); stroke: var(--muted); stroke-width: 1.5; }
+.mo-art-node.last { stroke: var(--pen-line, var(--accent)); }
+.mo-empty-title { margin: .7rem 0 .15rem; font-weight: 600; color: var(--ink, var(--text)); }
+.mo-empty-how { margin: 0; color: var(--muted); }
+.mo-empty { padding-top: .25rem; }
+.mo-empty > p { margin-left: 0; }
+.mo-empty .mo-empty-head + p { margin-top: .7rem; }
+
+/* история занятия: компактно в боковой панели */
+.history .mo-empty-head { margin-top: .5rem; }
+.history .mo-art { width: 4.6rem; }
+.history .mo-empty-title { margin: .45rem 0 0; font-size: .84rem; }
+.history #historyEmpty.mo-empty-how { margin-top: .15rem; }
+[data-mo-head]:has(+ #historyEmpty[hidden]) { display: none; }
+
+/* итог занятия без задач */
+#lessonBody .mo-empty { margin-top: 1.4rem; }
+#lessonBody .mo-empty .lesson-empty { margin: .7rem 0 .15rem; color: var(--ink); font-weight: 600; font-size: 1rem; }
+#lessonBody .mo-empty .mo-empty-how { font-size: .9rem; }
+
+/* итог класса, карта ошибок, занятия в кабинете */
+.class-empty.mo-empty > .mo-empty-head + p,
+.em-empty.mo-empty > .mo-empty-head + p,
+.lessons-empty.mo-empty > .mo-empty-head + p { margin-top: .7rem; }
+.class-empty.mo-empty > .lesson-empty { color: var(--ink); font-weight: 600; }
+
+/* кабинет до загрузки CSV: голова и строка #empty — одна карточка */
+.mo-report-head {
+  display: flex; flex-direction: column; align-items: center; text-align: center;
+  margin: 0; padding: 32px 32px 0;
+  background: var(--card); border: 1px solid var(--line); border-bottom: 0;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+}
+.mo-report-head .mo-empty-title { font-size: 17px; }
+.mo-report-head + #empty.card { border-top: 0; border-radius: 0 0 var(--radius-lg) var(--radius-lg); padding-top: 4px; }
+.mo-report-head:has(+ #empty[hidden]) { display: none; }
+
+/* журнал: пустой показываем с пояснением */
+#journal-wrap.mo-journal[hidden] { display: block !important; }
+.mo-journal-empty { display: flex; flex-direction: column; align-items: flex-start; margin-top: 8px; }
+.mo-journal-empty:has(+ #journal-list:not(:empty)) { display: none; }
+
+/* ---------------------------------------------------------------- движение (только если можно) */
+@media (prefers-reduced-motion: no-preference) {
+  .mo-bar::after { opacity: 1; animation: mo-shimmer 1.6s var(--ease) infinite; }
+  .mo-run-dot { animation: mo-run 1.5s var(--ease) infinite; }
+  #sampleSelect:empty { animation: mo-pulse 1.6s var(--ease) infinite alternate; }
+
+  /* ожидание: подпись сразу, скелетон — через миг (быстрый ответ не мигает серым) */
+  #dialog .mo-skel { animation: mo-fade .24s var(--ease) .16s both; }
+
+  /* появление записей: мягко снизу, лёгкий каскад */
+  #dialog .entry:not(.mo-skel) {
+    animation: mo-rise .22s var(--ease) both;
+    animation-delay: calc(var(--mo-i, 0) * 50ms);
+  }
+  .steps:not(.reveal) li { animation-delay: calc(var(--mo-i, 0) * 50ms + var(--mo-j, 0) * 50ms); }
+  .steps li:nth-child(2) { --mo-j: 1; }
+  .steps li:nth-child(3) { --mo-j: 2; }
+  .steps li:nth-child(4) { --mo-j: 3; }
+  .steps li:nth-child(n+5) { --mo-j: 4; }
+
+  /* итог занятия и итог класса: блоки друг за другом */
+  #lessonBody > *, #classBody > * { animation: mo-rise .24s var(--ease) both; }
+  #lessonBody > :nth-child(2), #classBody > :nth-child(2) { animation-delay: 50ms; }
+  #lessonBody > :nth-child(3), #classBody > :nth-child(3) { animation-delay: 100ms; }
+  #lessonBody > :nth-child(4), #classBody > :nth-child(4) { animation-delay: 150ms; }
+  #lessonBody > :nth-child(n+5), #classBody > :nth-child(n+5) { animation-delay: 200ms; }
+
+  /* кабинет: отчёт и скелетон проявляются, пустые экраны — тоже */
+  .mo-tskel, .mo-empty, .mo-empty-head { animation: mo-fade .24s var(--ease) both; }
+  #report:not([hidden]) > * { animation: mo-rise .24s var(--ease) both; }
+  #report:not([hidden]) > :nth-child(2) { animation-delay: 50ms; }
+  #report:not([hidden]) > :nth-child(n+3) { animation-delay: 100ms; }
+
+  /* кнопки: только цвет и рамка, без изменения размеров */
+  :where(button, .btn-link, .next, .proj-btn) {
+    transition: background-color .15s var(--ease), border-color .15s var(--ease), color .15s var(--ease), box-shadow .15s var(--ease);
+  }
+
+  @keyframes mo-shimmer { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+  @keyframes mo-run {
+    0% { transform: translateX(0); opacity: 0; }
+    12% { opacity: 1; }
+    80% { transform: translateX(56px); opacity: 1; }
+    100% { transform: translateX(56px); opacity: 0; }
+  }
+  @keyframes mo-rise { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: none; } }
+  @keyframes mo-pulse { from { opacity: 1; } to { opacity: .55; } }
+  @keyframes mo-fade { from { opacity: 0; } to { opacity: 1; } }
+}
+
+/* смена языка: текст меняется на месте, без повторного появления */
+.mo-still *, .mo-still *::before, .mo-still *::after { animation-duration: 0s !important; animation-delay: 0s !important; transition: none !important; }
+
+@media print {
+  .mo-skel, .mo-tskel, .mo-empty-head, .mo-art, .mo-journal-empty { display: none !important; }
+}
