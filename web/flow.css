@@ -12,11 +12,11 @@
 }
 
 /* поле ответа и «пример ошибки» */
-.answer-field > label { font-weight: 600; }
+.answer-field > label { font-weight: 500; }
 .example-btn { align-self: flex-start; padding: .1rem 0; font-size: .84rem; }
 .example-btn:disabled { opacity: .5; cursor: not-allowed; }
 .custom-hint { margin-bottom: .1rem; }
-.field > label { font-weight: 600; }
+.field > label { font-weight: 500; }
 /* верный ответ учителя: маска при вводе и кнопка «показать» */
 .secret { display: flex; gap: .4rem; }
 .secret input { flex: 1; min-width: 0; }
