@@ -1949,3 +1949,34 @@ body.plan-open {
   font-size: 1.15em;
   color: var(--text);
 }
+
+/* журналы из файлов других компьютеров (раздел «Занятия») */
+.lessons-files {
+  margin: 12px 0 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.lessons-files > p {
+  margin: 0 0 8px;
+}
+.lessons-files-msg {
+  margin: 0 0 10px;
+  font-weight: 500;
+  color: var(--strong);
+}
+.lessons-files-errors {
+  margin: 0 0 10px;
+  padding-left: 1.2em;
+  color: var(--warn-text);
+}
+.lessons-files-errors li + li {
+  margin-top: 4px;
+}
+@media (max-width: 600px) {
+  #lessons-files-add,
+  #lessons-files-off {
+    min-height: 44px;
+    width: 100%;
+  }
+}

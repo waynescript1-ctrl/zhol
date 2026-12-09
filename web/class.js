@@ -134,6 +134,78 @@
   window.addEventListener("pagehide", flush);
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flush(); });
 
+  /* ------------------------------------------------------------ файл журнала */
+
+  /* journal:begin — содержимое файла журнала для кабинета учителя (web/teacher.js читает его
+     parseJournal). Чистая функция без DOM: тест запускает этот блок в node.
+     В файл попадают только поля журнала tutor.class. Верного ответа в файле нет: в журнале его
+     поля нет вовсе (сайт хранит верный ответ «Задачи учителя» только в sessionStorage занятия),
+     а у решённой задачи последний ответ ученика и есть верный — его не кладём, и в выводах
+     ученика («понял», «неясно») это значение заменено на «…». */
+  function exportJournal(entries, device, now) {
+    const s = (v) => (v === null || v === undefined ? "" : String(v));
+    const n = (v) => (typeof v === "number" && isFinite(v) ? v : 0);
+    const obj = (v) => v && typeof v === "object" && !Array.isArray(v);
+    const one = (v) => s(v).replace(/\s+/g, " ").trim();
+    const asNum = (v) => (/^[-−]?\d+(?:[.,]\d+)?$/.test(one(v)) ? parseFloat(one(v).replace(",", ".").replace("−", "-")) : null);
+    const mask = (text, secret) => {
+      text = s(text).trim();
+      if (!secret) return text;
+      const sec = one(secret);
+      if (sec) text = text.split(sec).join("…");
+      const v = asNum(sec);
+      return v === null ? text : text.replace(/[-−]?\d+(?:[.,]\d+)?/g, (m) => (asNum(m) === v ? "…" : m));
+    };
+    const lessons = (Array.isArray(entries) ? entries : [])
+      .filter((e) => obj(e) && Array.isArray(e.tasks) && e.tasks.some(obj) && n(e.started))
+      .map((e) => {
+        const who = obj(e.student) ? e.student : {};
+        return {
+          student: { name: s(who.name).trim(), group: s(who.group).trim() },
+          started: n(e.started), ended: n(e.ended) || n(e.started), draft: !!e.draft,
+          tasks: e.tasks.filter(obj).map((x) => {
+            const answers = (Array.isArray(x.answers) ? x.answers : []).filter(obj).map((a) => {
+              const o = { t: s(a.t), ex: !!a.ex };
+              if (["sure", "think", "guess"].includes(a.c) && !o.ex) { o.c = a.c; if (a.w === true) o.w = true; }
+              return o;
+            });
+            // решённая задача: последний ответ — верный; его (и такие же раньше) в файл не кладём
+            let secret = "";
+            if (/^solved/.test(s(x.status)) && answers.length) {
+              secret = answers[answers.length - 1].t;
+              const v = asNum(secret);
+              for (let i = answers.length - 1; i >= 0; i--) {
+                const a = one(answers[i].t);
+                if (a === one(secret) || (v !== null && asNum(a) === v)) answers.splice(i, 1);
+              }
+            }
+            return {
+              subject: s(x.subject), topic: s(x.topic), language: s(x.language), task: s(x.task), status: s(x.status),
+              answers, takeaway: mask(x.takeaway, secret), unclear: mask(x.unclear, secret),
+            };
+          }),
+        };
+      });
+    return { format: "zhol-journal", version: 1, device: s(device), exported_at: new Date(n(now) || Date.now()).toISOString(), lessons };
+  }
+  /* journal:end */
+
+  // Случайный номер этого компьютера — только чтобы в кабинете не задвоить занятия из одного и того же
+  // файла; хранится здесь же (localStorage tutor.device), ни с чем не связан.
+  const DEVICE_KEY = "tutor.device";
+  function deviceId() {
+    let id = "";
+    try { id = localStorage.getItem(DEVICE_KEY) || ""; } catch (e) { id = ""; }
+    if (/^[a-z0-9]{4,16}$/.test(id)) return id;
+    const abc = "abcdefghjkmnpqrstuvwxyz23456789";
+    const rnd = new Uint8Array(6);
+    if (window.crypto && crypto.getRandomValues) crypto.getRandomValues(rnd);
+    else for (let i = 0; i < rnd.length; i++) rnd[i] = Math.floor(Math.random() * 256);
+    id = Array.from(rnd, (b) => abc[b % abc.length]).join("");
+    try { localStorage.setItem(DEVICE_KEY, id); } catch (e) { /* приватный режим: номер только на этот раз */ }
+    return id;
+  }
+
   /* ------------------------------------------------------------ счёт */
 
   const pad = (n) => String(n).padStart(2, "0");
@@ -204,6 +276,7 @@
           <button type="button" class="ghost" id="classBack"></button>
           <button type="button" class="ghost" id="classTeacher"></button>
           <button type="button" class="primary small" id="classCopy" data-i18n="copy"></button>
+          <button type="button" class="ghost" id="classSave" data-i18n="classSave"></button>
           <button type="button" class="ghost" id="classPrint" data-i18n="print"></button>
           <button type="button" class="ghost danger" id="classClear" data-i18n="classClear"></button>
         </div>
@@ -251,6 +324,7 @@
     const empty = !entries.length;
     $("classCopy").disabled = empty;
     $("classPrint").disabled = empty;
+    $("classSave").disabled = empty;
     $("classClear").disabled = empty && !note.broken;
     notices();
     if (empty) {
@@ -420,6 +494,28 @@
     status(ok ? t("copied") : t("copyFail"), ok);
   });
   $("classPrint").addEventListener("click", () => window.print());
+  // Журнал в файл — для кабинета учителя на другом компьютере. Без сети: файл собирается здесь же.
+  $("classSave").addEventListener("click", () => {
+    flush(); // черновик идущего занятия — сначала в журнал
+    const entries = load().entries;
+    if (!entries.length) return;
+    const now = Date.now();
+    const dev = deviceId();
+    const d = new Date(now);
+    const name = `zhol-zhurnal-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}-${dev}.json`;
+    try {
+      const blob = new Blob([JSON.stringify(exportJournal(entries, dev, now), null, 1)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = el("a", { href: url, download: name, hidden: true });
+      document.body.append(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      status(t("classSaved")(name), true);
+    } catch (e) {
+      status(t("classSaveFail"), false);
+    }
+  });
   $("classClear").addEventListener("click", async () => {
     if (!(await ask(t("classClearAsk"), t("classClearYes")))) return;
     clearTimeout(timer); pending = null;
