@@ -1084,3 +1084,20 @@ label.think-setting input[type="checkbox"] { width: 1.375rem; height: 1.375rem; 
 .class-clear-dlg .copy-status:empty { display: none; }
 .class-clear-dlg .danger-strong { color: var(--margin); border-color: var(--margin); min-height: 44px; }
 @media print { .class-clear-zone { display: none; } }
+
+/* Телефон: после «Разобрать» выбор задачи и условие свёрнуты в одну строку «Задача: … · изменить» (web/app.js, syncFold) */
+.task-fold { display: none; }
+@media (max-width: 800px) {
+  .task-panel.folded > .source-switch,
+  .task-panel.folded > #sampleBox,
+  .task-panel.folded > #customBox { display: none; }
+  .task-panel.folded > .task-fold:not([hidden]) {
+    display: flex; align-items: baseline; gap: .35rem; width: 100%; min-height: 44px; padding: .55rem .8rem;
+    text-align: left; font: inherit; font-size: .88rem; color: var(--ink); cursor: pointer;
+    background: var(--paper-2); border: 1px solid var(--line); border-radius: var(--radius-ctl);
+  }
+  .task-fold-label { flex: none; font-weight: 600; }
+  .task-fold-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-soft); }
+  .task-fold-edit { flex: none; color: var(--pen-text); text-decoration: underline; text-underline-offset: 2px; }
+  .task-fold-edit::before { content: "· "; color: var(--muted); text-decoration: none; display: inline-block; margin-right: .2rem; }
+}

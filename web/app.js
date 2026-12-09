@@ -36,6 +36,7 @@
     source: "sample",
     samples: [],
     picked: false,       // ученик сам выбрал задачу в списке
+    unfolded: false,     // телефон: блок выбора задачи раскрыт вручную («изменить»)
     backend: "",
     timings: [],
     busy: false,
@@ -996,7 +997,28 @@
     btn.classList.toggle("ghost", quiet && !state.busy);
     btn.classList.toggle("run-new", active && !state.busy);
     btn.textContent = state.busy ? t("running") : active ? t("newTask") : t("run");
+    syncFold();
   }
+
+  /* Телефон: после «Разобрать» выбор задачи и условие сворачиваются в строку «Задача: … · изменить»
+     (web/style.css, .task-panel.folded — только на узком экране); нажатие раскрывает их обратно. */
+  function syncFold() {
+    const x = sheet && sheet.x;
+    const fold = !!x && !state.unfolded;
+    document.querySelector(".task-panel").classList.toggle("folded", fold);
+    $("taskFold").hidden = !fold;
+    if (fold) {
+      $("taskFoldText").textContent = shorten(x.task.replace(/\s+/g, " "), 60);
+      $("taskFoldText").lang = x.language;
+    }
+  }
+  $("taskFold").addEventListener("click", () => {
+    state.unfolded = true;
+    syncFold();
+    const tab = $(state.source === "sample" ? "srcSample" : "srcCustom");
+    tab.focus({ preventScroll: true });
+    tab.scrollIntoView({ block: "nearest" });
+  });
 
   /* Запрос текущей задачи. Для примера из списка верного ответа в браузере нет:
      разбор идёт через /demo/tutor по id, задача учителя — напрямую через POST /tutor. */
@@ -1681,6 +1703,7 @@
     const example = state.source === "sample" && state.exampleFilled !== null && req.student === state.exampleFilled;
     clearRandom();
     const x = startTask(req);
+    state.unfolded = false; // новая задача — блок выбора снова свёрнут (на телефоне)
     maskCorrect(true);
     openSheet(x);
     $("page").scrollTop = 0;

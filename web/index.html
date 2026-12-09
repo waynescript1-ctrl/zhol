@@ -66,6 +66,11 @@
   <div class="side">
     <section class="panel task-panel" aria-labelledby="taskTitle">
       <h2 id="taskTitle" class="visually-hidden" data-i18n="taskTitle"></h2>
+      <button type="button" class="task-fold" id="taskFold" aria-expanded="false" hidden>
+        <span class="task-fold-label" data-i18n="taskFoldLabel"></span>
+        <span class="task-fold-text" id="taskFoldText"></span>
+        <span class="task-fold-edit" data-i18n="taskFoldEdit"></span>
+      </button>
 
       <div class="source-switch" role="tablist" aria-label="Есеп / Задача">
         <button type="button" role="tab" id="srcSample" data-src="sample" aria-controls="sampleBox" data-i18n="fromList"></button>
