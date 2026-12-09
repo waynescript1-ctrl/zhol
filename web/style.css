@@ -113,6 +113,7 @@ input[type=text], select, textarea {
 select { cursor: pointer; text-overflow: ellipsis; }
 textarea { resize: vertical; line-height: 1.4; }
 input[type=text]:focus, select:focus, textarea:focus { border-color: var(--pen); background: #fff; }
+input[type=text]:disabled, select:disabled, textarea:disabled { background: #F3F5F9; color: var(--ink-soft); cursor: not-allowed; }
 ::placeholder { color: #8A94A8; opacity: 1; }
 
 .source-switch { display: flex; gap: .25rem; padding: .2rem; background: var(--desk); border-radius: 9px; }
@@ -144,15 +145,16 @@ input[type=text]:focus, select:focus, textarea:focus { border-color: var(--pen);
   background: var(--pen); color: #fff; font-weight: 700; font-size: 1.05rem;
 }
 .primary:hover { background: var(--pen-dark); }
-.primary:disabled { opacity: .55; cursor: not-allowed; }
-.primary.is-busy { cursor: progress; }
+/* выключенная кнопка читается (без прозрачности); «Разбираю…» остаётся тёмно-синей — видно, что идёт работа */
+.primary:disabled:not(.is-busy) { opacity: 1; background: #D5DCEB; color: #3F4B63; cursor: not-allowed; }
+.primary.is-busy, .primary.is-busy:disabled { opacity: 1; background: var(--pen-dark); color: #fff; cursor: progress; }
 .primary.small { padding: .5rem 1rem; font-size: .95rem; }
 .ghost {
   border: 1px solid var(--line); background: var(--paper); border-radius: 8px; padding: .5rem .9rem;
   min-height: 2.6rem; cursor: pointer; font-weight: 600;
 }
 .ghost:hover { border-color: var(--pen); }
-.ghost:disabled { opacity: .5; cursor: not-allowed; }
+.ghost:disabled { opacity: 1; color: var(--muted); background: #F3F5F9; cursor: not-allowed; }
 .ghost.wide { width: 100%; margin-top: .6rem; }
 .ghost.danger { color: var(--margin); }
 .link {
@@ -290,7 +292,7 @@ input[type=text]:focus, select:focus, textarea:focus { border-color: var(--pen);
   min-height: 2.8rem; padding: .5rem 1.15rem; border-radius: 8px; cursor: pointer;
 }
 .next:hover { background: var(--pen-dark); border-color: var(--pen-dark); }
-.next:disabled { opacity: .55; }
+.next:disabled { opacity: 1; background: #D5DCEB; border-color: #D5DCEB; color: #3F4B63; cursor: not-allowed; }
 .thought { display: flex; gap: .4rem; flex: 1 1 18rem; }
 .thought input { flex: 1; min-width: 0; }
 
@@ -305,13 +307,19 @@ input[type=text]:focus, select:focus, textarea:focus { border-color: var(--pen);
 .takeaway textarea { font-size: 1.05rem; background: #fff; }
 .takeaway .primary { align-self: flex-start; }
 
-.waiting .dots { display: inline-flex; gap: .35rem; padding: .6rem 0; }
-.waiting .dots i { width: .6rem; height: .6rem; border-radius: 50%; background: var(--pen); opacity: .35; }
+/* ожидание ответа: крупно, чтобы было видно с последней парты (текст «Думаю… 3,2 с» внутри .body) */
+.waiting .body {
+  display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .9rem;
+  font-size: 1.25rem; font-weight: 600; line-height: 1.35; color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+.waiting .dots { display: inline-flex; align-items: center; gap: .45rem; padding: .55rem 0; }
+.waiting .dots i { width: .9rem; height: .9rem; border-radius: 50%; background: var(--pen); opacity: .7; }
 @media (prefers-reduced-motion: no-preference) {
   .waiting .dots i { animation: blink 1s infinite ease-in-out; }
   .waiting .dots i:nth-child(2) { animation-delay: .15s; }
   .waiting .dots i:nth-child(3) { animation-delay: .3s; }
-  @keyframes blink { 0%, 100% { opacity: .25; transform: translateY(0); } 50% { opacity: 1; transform: translateY(-3px); } }
+  @keyframes blink { 0%, 100% { opacity: .3; transform: translateY(0); } 50% { opacity: 1; transform: translateY(-4px); } }
   .steps li.fresh { animation: mark-in .5s ease-out; }
   @keyframes mark-in { from { background-color: transparent; } to { background-color: var(--marker); } }
   .entry { animation: rise .25s ease-out; }
