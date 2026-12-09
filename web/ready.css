@@ -1,0 +1,64 @@
+/* «Готовность к показу» (web/ready.html): список проверок с отметкой ✓ / × / … и итоговой строкой.
+   Цвета — из переменных web/teacher.css (светлая и тёмная тема). */
+.ready-page { max-width: 820px; }
+.ready-head h1 { margin: 0; font-size: 34px; font-weight: 750; letter-spacing: -0.03em; line-height: 1.1; }
+.ready-sub { margin: 12px 0 0; color: var(--strong); font-size: 16px; line-height: 1.55; max-width: 640px; }
+
+.ready-summary {
+  display: flex; align-items: center; gap: 12px; margin: 20px 0 16px; padding: 14px 16px;
+  border: 1px solid var(--line); border-radius: var(--radius); background: var(--chip);
+  font-size: 18px; font-weight: 650;
+}
+.ready-summary[data-state="ok"] { border-color: var(--ok); background: var(--ok-soft); color: var(--ok); }
+.ready-summary[data-state="warn"] { border-color: var(--warn); background: var(--warn-soft); color: var(--warn-text); }
+.ready-summary[data-state="bad"] { border-color: var(--bad); background: var(--bad-soft); color: var(--bad); }
+.ready-again { min-height: 44px; padding: 10px 20px; }
+
+.ready-list { list-style: none; margin: 0; padding: 0; }
+.ready-item {
+  display: flex; align-items: flex-start; gap: 14px; padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+.ready-item:first-child { border-top: 0; padding-top: 4px; }
+.ready-body { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.ready-label { font-weight: 600; font-size: 16px; color: var(--text); }
+.ready-detail { color: var(--muted); font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
+.ready-fix {
+  margin: 6px 0 0; padding: 8px 12px; border-radius: var(--radius-sm); font-size: 14px; line-height: 1.45;
+  background: var(--bad-soft); color: var(--text); border-left: 3px solid var(--bad);
+}
+.ready-item[data-state="warn"] .ready-fix { background: var(--warn-soft); border-left-color: var(--warn); }
+.sr-status {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+}
+
+/* отметка: зелёный ✓, красный ×, жёлтый «…» */
+.ready-mark {
+  flex: none; display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%;
+  font-size: 16px; font-weight: 800; line-height: 1; border: 2px solid var(--line-strong); color: var(--muted);
+}
+.ready-mark::before { content: "…"; }
+[data-state="ok"] > .ready-mark { background: var(--ok); border-color: var(--ok); color: var(--on-mark); }
+[data-state="ok"] > .ready-mark::before { content: "✓"; }
+[data-state="bad"] > .ready-mark { background: var(--bad); border-color: var(--bad); color: var(--on-mark); }
+[data-state="bad"] > .ready-mark::before { content: "×"; font-size: 20px; }
+[data-state="warn"] > .ready-mark,
+[data-state="wait"] > .ready-mark { background: var(--warn-soft); border-color: var(--warn); color: var(--warn-text); }
+[data-state="warn"] > .ready-mark::before { content: "!"; }
+
+.ready-foot { margin: 0 4px; color: var(--muted); font-size: 13px; line-height: 1.5; }
+
+:root { --bad: #b42318; --bad-soft: #fef3f2; --on-mark: #ffffff; }
+@media screen {
+  :root[data-theme='dark'] { --bad: #f87171; --bad-soft: rgba(248, 113, 113, 0.1); --on-mark: #08090b; }
+}
+
+@media (max-width: 640px) {
+  .ready-head h1 { font-size: 28px; }
+  .ready-summary { font-size: 16px; }
+  .ready-again { width: 100%; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-state="wait"] > .ready-mark { animation: ready-pulse 1.2s ease-in-out infinite; }
+}
+@keyframes ready-pulse { 50% { opacity: .45; } }
