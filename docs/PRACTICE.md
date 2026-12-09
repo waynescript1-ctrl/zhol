@@ -56,7 +56,7 @@
 ## Отчёт для учителя
 
 Колонки: `course, id, student, subject, topic, language, task, student_answer, error_type` —
-как у примера класса `web/teacher.demo.csv`, но **без `correct_answer`** и с `course`.
+как у примера класса `web/teacher.demo.csv`, **без `correct_answer`** (в примере класса его тоже нет: ответ подставляет сервер по `source=check` и `id`), но с `course` вместо `source`.
 Ученик не получает верных ответов, даже если пошлёт в `/report` любые `id`.
 
 - в отчёт идёт **первая попытка** по каждой задаче: повторные попытки после подсказок

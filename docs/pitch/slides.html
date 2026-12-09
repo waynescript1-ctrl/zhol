@@ -167,6 +167,12 @@ td.how { color: var(--muted); font-size: 20px; width: 27%; }
 .slide.changes td.where { width: 40%; font-weight: 600; color: var(--pen-text); white-space: nowrap; }
 .slide.changes .foot b { color: var(--ink); font-weight: 600; }
 
+/* слайд 4, оба варианта: строка про темы, которых модель не видела (reports/model_history/) */
+.ho { margin: 14px 0 0; font-size: 24px; line-height: 1.35; color: var(--ink-soft); }
+.ho b { color: var(--ink); font-weight: 600; white-space: nowrap; }
+.ho em { font-style: normal; color: var(--pen-text); font-weight: 700; }
+.slide.metrics .ho { margin-top: 10px; font-size: 22px; }
+
 /* слайд 5: что мы добавили */
 .grid5 { display: grid; grid-template-columns: repeat(6, 1fr); gap: 14px; margin-top: 2px; }
 .grid5 .card { grid-column: span 2; padding: 14px 18px; }
@@ -230,6 +236,7 @@ td.how { color: var(--muted); font-size: 20px; width: 27%; }
 #stage.r43 .slide.changes table { font-size: 24px; }
 #stage.r43 .slide.changes td { padding: 10px 12px; }
 #stage.r43 .slide.changes td.where { width: 42%; white-space: normal; }
+#stage.r43 .ho, #stage.r43 .slide.metrics .ho { font-size: 22px; }
 
 /* 4:3, слайд 5: шесть карточек в две колонки */
 #stage.r43 .grid5 { grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -253,8 +260,8 @@ td.how { color: var(--muted); font-size: 20px; width: 27%; }
 }
 /* Живое облако за заголовком титульного слайда (копия web/glow.js ниже, слайды открываются как file://) */
 .slide .glow-canvas { position: absolute; inset: 0; z-index: 0; width: 100%; height: 100%; pointer-events: none; display: block; }
-.slide[data-glow] > .num, .slide[data-glow] > .brand { z-index: 1; }
-.slide[data-glow] > :not(.glow-canvas):not(.num):not(.brand) { position: relative; z-index: 1; }
+.slide[data-glow] > .num, .slide[data-glow] > .brand, .slide[data-glow] > .kicker, .slide[data-glow] > .arc { z-index: 1; }
+.slide[data-glow] > :not(.glow-canvas):not(.num):not(.brand):not(.kicker):not(.arc) { position: relative; z-index: 1; }
 @media print { .glow-canvas { display: none; } }
 </style>
 </head>
@@ -351,10 +358,14 @@ td.how { color: var(--muted); font-size: 20px; width: 27%; }
         <td class="how">без «размышлений», лимит токенов</td></tr>
     </tbody>
   </table>
+  <!-- Числа: reports/model_history/base.json и ho1.json, score_ref.language (kk 23.84 → 29.33, ru 29.34 → 31.44);
+       то же в README.md (первый экран) и docs/MODEL_HISTORY.md, таблица «Версии». -->
+  <p class="ho">Невиданные темы, <!--n:holdout_rows-->354<!--/n--> записи, близость к эталону:
+    <b>kk 23,8 → 29,3 <em>+5,5</em></b> · <b>ru 29,3 → 31,4 <em>+2,1</em></b></p>
   <p class="foot">Источник: BENCH_REPORT.md, полный прогон data/check.csv, 100 задач; близость — bench/score_ref.py · <mark class="tbd">[ЦИФРА: коммит и дата прогона]</mark></p>
 </section>
 
-<!-- 4б. Запасной «Что улучшали»: ни одной цифры, две колонки — что меняли и в какой строке
+<!-- 4б. Запасной «Что улучшали»: в таблице ни одной цифры, две колонки — что меняли и в какой строке
      BENCH_REPORT.md это видно (названия строк — из bench/report.py и bench/run_bench.py; близость к эталону — bench/score_ref.py).
      Каждая строка — то, что есть в коде: app/tutor.py, app/leak.py, app/kk_fix.py, kaggle/train.ipynb. -->
 <section class="slide changes" id="s4-changes" data-title="Что улучшали">
@@ -373,11 +384,15 @@ td.how { color: var(--muted); font-size: 20px; width: 27%; }
       <tr><td>Без «размышлений», лимит длины ответа</td><td class="where">«Время ответа»</td></tr>
     </tbody>
   </table>
-  <p class="foot">Замеры — <b>BENCH_REPORT.md в репозитории</b>: полный прогон data/check.csv; близость к эталону — bench/score_ref.py.</p>
+  <!-- Числа: reports/model_history/base.json и ho1.json, score_ref.language (kk 23.84 → 29.33, ru 29.34 → 31.44);
+       то же в README.md (первый экран) и docs/MODEL_HISTORY.md, таблица «Версии». -->
+  <p class="ho">Темы, которых модель не видела, <!--n:holdout_rows-->354<!--/n--> записи — близость к эталону выросла сильнее на казахском:
+    <b>kk 23,8 → 29,3 <em>+5,5</em></b> · <b>ru 29,3 → 31,4 <em>+2,1</em></b></p>
+  <p class="foot">Замеры — <b>BENCH_REPORT.md в репозитории</b>: полный прогон data/check.csv; близость к эталону — bench/score_ref.py; невиданные темы — reports/model_history/.</p>
 </section>
 
 <!-- 5. Что мы добавили сами. Каждая карточка проверяется по репозиторию: kaggle/train.ipynb,
-     Dockerfile, scripts/llama_server_args.sh, app/, web/. Фразы, которые зависят от финальной
+     Dockerfile, scripts/llama_server_args.sh, app/, web/. Квант — из reports/image_f1/README.md (F1 Q4_0 + imatrix). Фразы, которые зависят от финальной
      модели, обёрнуты в <span data-needs>: пока внутри есть «[ПРОВЕРИТЬ», скрипт внизу их убирает
      (как слайд 4). Заполнить: вписать значение и удалить <mark class="chk">. -->
 <section class="slide extra" data-title="Что мы добавили">
@@ -388,12 +403,12 @@ td.how { color: var(--muted); font-size: 20px; width: 27%; }
   <div class="grid5">
     <div class="card"><b>Дообучение LoRA</b><span>Ноутбук <code>kaggle/train.ipynb</code>: LoRA на train.csv, затем перевод в формат llama.cpp той же его версией, что в образе.</span></div>
     <div class="card"><b>Замер как в образе</b><span>Бенч ноутбука запускает модель с флагами образа: <code>llama_server_args.sh</code>, 4 потока.</span></div>
-    <div class="card"><b>Ответ не в браузере</b><span>Задачи из списка разбираются по номеру: верный ответ остаётся на сервере.</span></div>
+    <div class="card"><b>Ответ не в браузере</b><span>Задачи из списка и примеры живого разбора идут по номеру: верный ответ остаётся на сервере.</span></div>
     <div class="card"><b>Защита от утечки</b><span>Код маскирует верный ответ и убирает шаги, которые его выдают; формат держит JSON-схема.</span></div>
-    <div class="card"><b>Қазақша и русский</b><span>Интерфейс ҚАЗ / РУС, «Сократ», «Что я понял»; итог — путь ученика, а не оценка.</span></div>
+    <div class="card"><b>Ученик думает сам</b><span>ҚАЗ / РУС, «Сократ» с паузой «Подумай», похожая задача; итог — путь ученика и QR-код, а не оценка.</span></div>
     <div class="card"><b>Карта ошибок</b><span>Темы × исход задачи: где класс спотыкается. Режим «Проектор» (P) — крупно для класса.</span></div>
   </div>
-  <p class="foot">Образ (<code>Dockerfile</code>): <code>models/model.gguf</code> в llama.cpp на CPU, без видеокарты<span data-needs> · квантование <mark class="chk">[ПРОВЕРИТЬ: Q8_0 или Q4_K_M — вписать и удалить метку]</mark></span><span data-needs> · модель в релизе <mark class="chk">[ПРОВЕРИТЬ: release_url из docs/numbers.json]</mark></span></p>
+  <p class="foot">Образ (<code>Dockerfile</code>): <code>models/model.gguf</code> в llama.cpp на CPU, без видеокарты · квантование Q4_0 с imatrix<span data-needs> · модель в релизе <mark class="chk">[ПРОВЕРИТЬ: release_url из docs/numbers.json]</mark></span></p>
 </section>
 
 <!-- 6. Команда -->
