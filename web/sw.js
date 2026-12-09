@@ -11,6 +11,7 @@ const ASSETS = [
   '/web/teacher.css',
   '/web/practice.css',
   '/web/teacher.demo.csv',
+  '/web/teacher.demo.lessons.json',
   '/web/pwa.js',
   '/web/errmap.js',
   '/web/errmap.css',
