@@ -838,26 +838,20 @@
       ? el("p", null, el("span", { class: "on-wide" }, t("emptyCustomWide")), el("span", { class: "on-narrow" }, t("emptyCustomNarrow")),
         " ", t("emptyCustomNote"))
       : el("p", null, t("emptyPage"));
-    // приветствие: тёмный баннер с линией «пути» через три узла (01 ошибка — 02 подсказки — 03 ответ),
+    // приветствие: тёмный баннер с синим пятном и тремя шагами пути (01 ошибка — 02 подсказки — 03 ответ),
     // под ним заголовок и одна строка пояснения
     const hero = el("div", { class: "hero" },
       el("p", { class: "hero-name", "aria-hidden": "true" }, "Жол"),
       el("p", { class: "hero-status" }, t("heroStatus")));
-    const track = el("div", { class: "hero-track", "aria-hidden": "true" });
-    track.innerHTML = HERO_PATH; // статичная разметка, без данных пользователя
-    track.append(el("i", { class: "hero-node" }), el("i", { class: "hero-node" }), el("i", { class: "hero-node" }));
     const steps = el("ol", { class: "hero-steps" });
     (t("welcomeSteps") || []).forEach(([title, sub], i) => steps.append(el("li", null,
       el("span", null, `0${i + 1} ${title}`), el("small", null, sub))));
-    hero.append(track, steps);
+    hero.append(steps);
     text.classList.add("welcome-lead");
     dialog.replaceChildren(el("div", { class: "empty welcome" },
       hero, el("p", { class: "welcome-title" }, t("welcomeTitle")), text));
   }
 
-  /* Линия «пути» на баннере: свой SVG, узлы на 1/6, 3/6 и 5/6 ширины. */
-  const HERO_PATH = '<svg viewBox="0 0 600 100" preserveAspectRatio="none" focusable="false">'
-    + '<path pathLength="1" d="M0 86 C 50 86 70 70 100 70 S 220 50 300 50 S 440 31 500 30 S 575 26 600 25"/></svg>';
 
   const ph = (lang) => TONE[lang][toneOf()];
 

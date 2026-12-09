@@ -1,35 +1,36 @@
-/* «Жол»: строгий минимализм. Почти монохромная основа, один сплошной акцент — электрик-синий,
-   тонкие линии 1px вместо теней, системный гротеск и моноширинные служебные метки.
+/* «Жол»: светлый серо-голубой фон, белые карточки с радиусом 16 и большой мягкой тенью,
+   один сплошной синий акцент, системный гротеск; моноширинный шрифт — только у мелких служебных
+   подписей. Баннер приветствия — тёмный, с мягким синим пятном (свой рисунок, статичный).
    Тёмная тема — те же токены с другими значениями. Без внешних ресурсов. Все цвета, радиусы,
-   отступы и движение — токены в :root (их же используют flow.css, class.css и tour.css).
-   Печать всегда светлая. */
+   тени, отступы и движение — токены в :root (их же используют flow.css, class.css, tour.css и
+   teacher.css). Печать всегда светлая. */
 
 :root {
   color-scheme: light;
   /* нейтральные */
-  --desk: #FAFAFA;        /* фон страницы */
-  --paper: #FFFFFF;       /* лист, панели */
+  --desk: #EBEEF3;        /* фон страницы: светлый серо-голубой */
+  --paper: #FFFFFF;       /* карточки, лист */
   --paper-solid: #FFFFFF; /* непрозрачная поверхность: диалоги */
-  --paper-2: #F4F4F5;     /* тихие подложки */
-  --paper-3: #EDEDEF;     /* наведение, выключенное */
-  --ink: #0A0A0B;         /* основной текст: 19,8:1 к белому */
-  --ink-soft: #3F3F46;    /* 10:1 */
-  --muted: #63636B;       /* подписи: 6:1 к белому, 5,7:1 к --desk */
-  --line: #E4E4E7;        /* линии 1px */
-  --line-strong: #D4D4D8;
-  --field: #8C8C94;       /* рамка полей ввода: 3,4:1 (AA для элементов) */
-  --edge: var(--line);
-  --header: #FAFAFA;
+  --paper-2: #F6F7FA;     /* поля ввода, тихие подложки */
+  --paper-3: #EEF0F4;     /* наведение, выключенное */
+  --ink: #0B0D12;         /* основной текст: 19:1 к белому */
+  --ink-soft: #343947;    /* 11:1 */
+  --muted: #5B6170;       /* подписи: 6,2:1 к белому, 5,2:1 к --desk */
+  --line: #E3E6EC;        /* тонкие линии */
+  --line-strong: #D0D4DC;
+  --field: #8D93A0;       /* рамка полей ввода: 3,2:1 (AA для элементов) */
+  --edge: rgba(15, 23, 42, .06);
+  --header: rgba(250, 251, 253, .88);
   --on-pen: #FFFFFF;
 
-  /* один акцент — сплошной, без градиентов и свечений */
-  --pen: #2F5BFF;         /* 4,9:1 к белому (и белый текст на нём) */
-  --pen-dark: #1F47E8;
-  --pen-text: #2450F0;    /* синий текст: 5,6:1 */
-  --pen-tint: #F0F3FF;
-  --pen-soft: #CCD7FF;
+  /* один акцент — сплошной синий */
+  --pen: #2563EB;         /* 5,2:1 к белому (и белый текст на нём) */
+  --pen-dark: #1D4FD0;
+  --pen-text: #1F55D6;    /* синий текст: 6,3:1 */
+  --pen-tint: #EEF3FF;
+  --pen-soft: #CBDAFD;
 
-  /* смысл: только маленькие маркеры и короткий текст */
+  /* смысл: маленькие точки и короткий текст */
   --margin: #D0313A;      /* «ошибся» */
   --margin-tint: #FEF2F2;
   --ok: #157F3C;
@@ -37,24 +38,25 @@
   --warn: #9A5B00;
   --warn-tint: #FFF8E6;
   --marker: var(--pen-tint);   /* текущая подсказка */
-  --disabled: #EDEDEF;
-  --disabled-ink: #52525B;
+  --disabled: #E9ECF1;
+  --disabled-ink: #4B5262;
 
-  /* баннер приветствия: тёмный и монохромный в обеих темах */
-  --hero: #0C0C0E;
-  --hero-line: rgba(255, 255, 255, .12);
+  /* баннер приветствия: тёмный в обеих темах */
+  --hero: #0E0F13;
+  --hero-edge: transparent;
 
-  /* форма: строгие радиусы, тени почти не используются */
-  --radius-xs: 4px;
-  --radius-sm: 6px;
-  --radius-ctl: 6px;      /* кнопки, поля */
-  --radius: 8px;
-  --radius-lg: 8px;       /* панели, лист */
-  --radius-xl: 8px;       /* баннер */
+  /* форма */
+  --radius-xs: 6px;
+  --radius-sm: 8px;
+  --radius-ctl: 10px;     /* кнопки, поля */
+  --radius: 12px;
+  --radius-lg: 16px;      /* карточки, лист */
+  --radius-xl: 20px;      /* баннер */
   --pill: 999px;
-  --shadow-1: none;
-  --shadow-2: none;
-  --shadow-3: none;
+  --shadow-1: 0 1px 2px rgba(15, 23, 42, .05);
+  --shadow-2: 0 10px 30px rgba(15, 23, 42, .08);
+  --shadow-3: 0 18px 44px rgba(15, 23, 42, .14);
+  --ring: 0 0 0 3px rgba(37, 99, 235, .2);
 
   /* отступы */
   --s-1: .25rem;
@@ -72,7 +74,7 @@
   --serif: var(--sans);   /* один шрифт на всё */
   --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
 
-  --gutter: 0px;          /* поля тетради больше нет: лист держится на сетке */
+  --gutter: 0px;
   font-size: 18px;
 }
 
@@ -80,31 +82,39 @@
 @media screen {
   :root[data-theme="dark"] {
     color-scheme: dark;
-    --desk: #0A0A0B; --paper: #0A0A0B; --paper-solid: #111113; --paper-2: #111113; --paper-3: #18181B;
-    --ink: #EDEDED; --ink-soft: #C9C9CE; --muted: #8F8F98;
-    --line: rgba(255, 255, 255, .08); --line-strong: rgba(255, 255, 255, .14); --field: rgba(255, 255, 255, .24);
-    --edge: rgba(255, 255, 255, .08); --header: #0A0A0B; --on-pen: #FFFFFF;
-    --pen: #3D66FF; --pen-dark: #2F55F0; --pen-text: #8FA7FF; --pen-tint: rgba(61, 102, 255, .12); --pen-soft: rgba(61, 102, 255, .35);
+    --desk: #09090B; --paper: #121216; --paper-solid: #121216; --paper-2: #0D0D10; --paper-3: #1A1A1F;
+    --ink: #EDEDF0; --ink-soft: #CACAD2; --muted: #9696A0;
+    --line: rgba(255, 255, 255, .08); --line-strong: rgba(255, 255, 255, .14); --field: rgba(255, 255, 255, .22);
+    --edge: rgba(255, 255, 255, .08); --header: rgba(9, 9, 11, .85); --on-pen: #FFFFFF;
+    --pen: #2F6BF2; --pen-dark: #2A5FDB; --pen-text: #8CB0FF; --pen-tint: rgba(47, 107, 242, .14); --pen-soft: rgba(47, 107, 242, .38);
     --margin: #FF7A7F; --margin-tint: rgba(255, 122, 127, .1);
     --ok: #4ADE80; --ok-tint: rgba(74, 222, 128, .08);
     --warn: #F5B544; --warn-tint: rgba(245, 181, 68, .08);
-    --disabled: #1C1C1F; --disabled-ink: #8F8F98;
-    --hero: #0F0F11; --hero-line: rgba(255, 255, 255, .1);
+    --disabled: #1C1C21; --disabled-ink: #9696A0;
+    --hero: #0E0F13; --hero-edge: rgba(255, 255, 255, .07);
+    --shadow-1: 0 1px 2px rgba(0, 0, 0, .3);
+    --shadow-2: 0 10px 30px rgba(0, 0, 0, .4);
+    --shadow-3: 0 18px 44px rgba(0, 0, 0, .5);
+    --ring: 0 0 0 3px rgba(47, 107, 242, .35);
   }
 }
 @media screen and (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --desk: #0A0A0B; --paper: #0A0A0B; --paper-solid: #111113; --paper-2: #111113; --paper-3: #18181B;
-    --ink: #EDEDED; --ink-soft: #C9C9CE; --muted: #8F8F98;
-    --line: rgba(255, 255, 255, .08); --line-strong: rgba(255, 255, 255, .14); --field: rgba(255, 255, 255, .24);
-    --edge: rgba(255, 255, 255, .08); --header: #0A0A0B; --on-pen: #FFFFFF;
-    --pen: #3D66FF; --pen-dark: #2F55F0; --pen-text: #8FA7FF; --pen-tint: rgba(61, 102, 255, .12); --pen-soft: rgba(61, 102, 255, .35);
+    --desk: #09090B; --paper: #121216; --paper-solid: #121216; --paper-2: #0D0D10; --paper-3: #1A1A1F;
+    --ink: #EDEDF0; --ink-soft: #CACAD2; --muted: #9696A0;
+    --line: rgba(255, 255, 255, .08); --line-strong: rgba(255, 255, 255, .14); --field: rgba(255, 255, 255, .22);
+    --edge: rgba(255, 255, 255, .08); --header: rgba(9, 9, 11, .85); --on-pen: #FFFFFF;
+    --pen: #2F6BF2; --pen-dark: #2A5FDB; --pen-text: #8CB0FF; --pen-tint: rgba(47, 107, 242, .14); --pen-soft: rgba(47, 107, 242, .38);
     --margin: #FF7A7F; --margin-tint: rgba(255, 122, 127, .1);
     --ok: #4ADE80; --ok-tint: rgba(74, 222, 128, .08);
     --warn: #F5B544; --warn-tint: rgba(245, 181, 68, .08);
-    --disabled: #1C1C1F; --disabled-ink: #8F8F98;
-    --hero: #0F0F11; --hero-line: rgba(255, 255, 255, .1);
+    --disabled: #1C1C21; --disabled-ink: #9696A0;
+    --hero: #0E0F13; --hero-edge: rgba(255, 255, 255, .07);
+    --shadow-1: 0 1px 2px rgba(0, 0, 0, .3);
+    --shadow-2: 0 10px 30px rgba(0, 0, 0, .4);
+    --shadow-3: 0 18px 44px rgba(0, 0, 0, .5);
+    --ring: 0 0 0 3px rgba(47, 107, 242, .35);
   }
 }
 
@@ -123,27 +133,18 @@ body {
 button, input, select, textarea { font: inherit; color: inherit; }
 button { -webkit-tap-highlight-color: transparent; }
 :focus-visible { outline: 2px solid var(--pen); outline-offset: 2px; }
-/* моноширинные служебные метки: верхний регистр, разрядка, ровные цифры */
-.mono, .field > span, .field > label, .opt-label, .lead, .step-lead, .task-meta, .student .label, .soc-count,
-.side-extra summary, .facts dt, .lesson-sec h3, .badge, .tl-meta, .hero-status,
-.lang-switch button, .welcome-kicker, .count, .hero-steps span {
-  font-family: var(--mono); font-variant-numeric: tabular-nums; letter-spacing: .08em; text-transform: uppercase;
+/* моноширинный шрифт — только мелкие служебные подписи: время ответа, счётчики, номера шагов */
+.mono, .badge, .tl-meta, .count, .soc-count, .task-meta, .hero-steps span {
+  font-family: var(--mono); font-variant-numeric: tabular-nums; letter-spacing: .04em;
 }
-.field > span, .field > label, .opt-label, .side-extra summary, .lead, .step-lead, .task-meta, .student .label, .soc-count {
-  font-size: .66rem; font-weight: 500;
-}
-.check .lead, .step-lead { font-weight: 600; }
-/* подводка-предложение («Как надумаешь — впиши новый ответ») остаётся обычным текстом */
-.retry-entry .lead, .need-thought-lead, .takeaway-entry .aside {
-  font-family: var(--sans); text-transform: none; letter-spacing: 0; font-size: .82rem; font-weight: 500;
-}
+.task-meta, .hero-steps span { text-transform: uppercase; letter-spacing: .06em; }
 .visually-hidden { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 [hidden] { display: none !important; }
 q { quotes: "«" "»" "„" "“"; }
 
 /* общая карточка: белая, радиус 16, мягкая тень, контур едва виден */
 .panel, .page, .lesson-sheet, .side-extra details {
-  background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-lg);
+  background: var(--paper); border: 1px solid var(--edge); border-radius: var(--radius-lg); box-shadow: var(--shadow-2);
 }
 
 /* ------------------------------------------------------------ шапка */
@@ -232,7 +233,7 @@ select {
   background: var(--paper-2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5' fill='none' stroke='%2364748B' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right .8rem center / .7rem;
 }
 textarea { resize: vertical; line-height: 1.45; }
-input[type=text]:focus, select:focus, textarea:focus { outline: none; border-color: var(--pen); background-color: var(--paper); box-shadow: 0 0 0 1px var(--pen); }
+input[type=text]:focus, select:focus, textarea:focus { outline: none; border-color: var(--pen); background-color: var(--paper); box-shadow: var(--ring); }
 input[type=text]:disabled, select:disabled, textarea:disabled { background-color: var(--paper-3); color: var(--ink-soft); border-color: var(--line); cursor: not-allowed; }
 ::placeholder { color: var(--muted); opacity: .85; }
 
@@ -307,7 +308,7 @@ input[type=text]:disabled, select:disabled, textarea:disabled { background-color
 
 .side-extra { display: flex; flex-direction: column; gap: 1rem; font-size: .78rem; }
 .side-extra details { padding: .8rem 1.2rem; }
-.side-extra summary { cursor: pointer; font-weight: 500; font-size: .66rem; color: var(--ink-soft); display: flex; align-items: center; gap: .4rem; list-style: none; }
+.side-extra summary { cursor: pointer; font-weight: 600; font-size: .84rem; color: var(--ink); display: flex; align-items: center; gap: .4rem; list-style: none; }
 .side-extra summary::-webkit-details-marker { display: none; }
 .side-extra summary::after { content: ""; width: .38rem; height: .38rem; margin-left: auto; border: solid var(--muted); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg) translateY(-2px); }
 .side-extra details[open] > summary::after { transform: rotate(-135deg); }
@@ -360,39 +361,36 @@ input[type=text]:disabled, select:disabled, textarea:disabled { background-color
 .empty { margin: 0; color: var(--ink-soft); }
 .empty p { margin: 0; }
 .page-inner:has(> .welcome) { padding-top: 1.25rem; padding-bottom: 1.5rem; }
-/* баннер: тёмный, монохромный; риски по верхнему и нижнему краю, тонкая линия «пути»
-   через три узла: 01 ошибка — 02 подсказки — 03 ответ. Линия прорисовывается один раз. */
+/* баннер: тёмная карточка с мягким синим пятном-облаком (несколько размытых радиальных
+   градиентов, статично), крупное «Жол» по центру, строка-статус с зелёной точкой,
+   снизу — три шага пути. */
 .hero {
-  position: relative; overflow: hidden; display: flex; flex-direction: column;
-  padding: 1.5rem 1.6rem 1.1rem; border-radius: var(--radius-xl); color: #F4F4F5;
-  border: 1px solid var(--hero-line);
+  position: relative; overflow: hidden; isolation: isolate; display: flex; flex-direction: column; align-items: center;
+  padding: 2.4rem 1.6rem 1.2rem; border-radius: var(--radius-xl); color: #FFFFFF; text-align: center;
+  background: var(--hero); border: 1px solid var(--hero-edge); box-shadow: var(--shadow-3);
+}
+.hero::before {   /* пятно: свой рисунок из размытых эллипсов, светлое ядро и синие «крылья» */
+  content: ""; position: absolute; z-index: -1; left: 50%; top: 40%; width: 70%; height: 95%;
+  transform: translate(-50%, -50%) rotate(-5deg);
   background:
-    repeating-linear-gradient(90deg, var(--hero-line) 0 1px, transparent 1px 16px) 0 0 / 100% 6px no-repeat,
-    repeating-linear-gradient(90deg, var(--hero-line) 0 1px, transparent 1px 16px) 0 100% / 100% 6px no-repeat,
-    var(--hero);
+    radial-gradient(26% 24% at 50% 46%, rgba(170, 205, 255, .95), transparent 72%),
+    radial-gradient(36% 34% at 38% 56%, rgba(59, 130, 246, 1), transparent 72%),
+    radial-gradient(34% 30% at 64% 40%, rgba(37, 99, 235, 1), transparent 72%),
+    radial-gradient(24% 22% at 84% 60%, rgba(29, 78, 216, .9), transparent 75%),
+    radial-gradient(26% 24% at 15% 42%, rgba(30, 64, 175, .85), transparent 75%),
+    radial-gradient(18% 30% at 56% 18%, rgba(96, 150, 255, .8), transparent 75%);
+  filter: blur(22px);
 }
-.hero-name { font-size: 2.6rem; font-weight: 650; letter-spacing: -.03em; line-height: 1; }
-.hero-status { display: inline-flex; align-items: center; gap: .55rem; margin-top: .6rem !important; font-size: .64rem; color: #A1A1AA; }
-.hero-status::before { content: ""; width: 6px; height: 6px; background: #4ADE80; }
-.hero-track { position: relative; height: 3.2rem; margin: 1rem 0 .55rem; }
-.hero-track svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.hero-track path { fill: none; stroke: var(--pen); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
-.hero-node {
-  position: absolute; width: 11px; height: 11px; margin: -5.5px 0 0 -5.5px; border-radius: 50%;
-  border: 1.5px solid var(--pen); background: var(--hero);
+.hero-name { font-size: 3.4rem; font-weight: 700; letter-spacing: -.035em; line-height: 1; text-shadow: 0 2px 18px rgba(8, 20, 60, .35); }
+.hero-status { display: inline-flex; align-items: center; gap: .5rem; margin-top: .85rem !important; font-size: .78rem; font-weight: 500; color: rgba(255, 255, 255, .88); }
+.hero-status::before { content: ""; width: .45rem; height: .45rem; border-radius: 50%; background: #4ADE80; }
+.hero-steps {
+  list-style: none; align-self: stretch; margin: 2rem 0 0; padding: .9rem 0 0; border-top: 1px solid rgba(255, 255, 255, .1);
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); text-align: left;
 }
-.hero-node:nth-of-type(1) { left: 16.667%; top: 70%; }
-.hero-node:nth-of-type(2) { left: 50%; top: 50%; }
-.hero-node:nth-of-type(3) { left: 83.333%; top: 30%; border-color: #F4F4F5; background: #F4F4F5; }
-.hero-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); text-align: center; }
-.hero-steps li { display: flex; flex-direction: column; gap: .15rem; padding: 0 .4rem; }
-.hero-steps span { font-size: .64rem; color: #E4E4E7; }
-.hero-steps small { font-size: .7rem; color: #A1A1AA; line-height: 1.35; }
-@media (prefers-reduced-motion: no-preference) {
-  /* линия «прорисовывается» слева направо один раз; узлы появляются вместе с ней */
-  .hero-track { animation: draw 1.2s .1s cubic-bezier(.45, 0, .2, 1) both; }
-  @keyframes draw { from { clip-path: inset(-10px 100% -10px 0); } to { clip-path: inset(-10px -10px -10px 0); } }
-}
+.hero-steps li { display: flex; flex-direction: column; gap: .1rem; padding: 0 .9rem; border-left: 1px solid rgba(255, 255, 255, .14); }
+.hero-steps span { font-size: .62rem; color: rgba(255, 255, 255, .92); }
+.hero-steps small { font-size: .74rem; color: rgba(255, 255, 255, .62); line-height: 1.35; }
 .welcome-title {
   margin-top: 1.75rem !important; max-width: 20em;
   font-size: 2.1rem; line-height: 1.15; font-weight: 600; color: var(--ink); letter-spacing: -.02em;
@@ -416,7 +414,7 @@ input[type=text]:disabled, select:disabled, textarea:disabled { background-color
 
 .say { font-size: 1.1rem; font-weight: 600; line-height: 1.45; letter-spacing: -.01em; }
 .aside { color: var(--ink-soft); font-size: .92rem; }
-.lead { color: var(--muted); font-size: .66rem; font-weight: 500; }
+.lead { color: var(--muted); font-size: .8rem; font-weight: 550; }
 .model { font-size: 1.28rem; line-height: 1.5; font-weight: 400; color: var(--ink); letter-spacing: -.01em; }
 
 .task { margin-top: .75rem; padding: .7rem 1rem .8rem; background: var(--paper-2); border-radius: var(--radius); }
@@ -424,7 +422,7 @@ input[type=text]:disabled, select:disabled, textarea:disabled { background-color
 .task-body { font-size: 1.25rem; line-height: 1.5; margin-top: .15rem !important; letter-spacing: -.01em; }
 
 .student .body { display: flex; flex-wrap: wrap; align-items: baseline; gap: .15rem .7rem; }
-.student .label { font-size: .66rem; font-weight: 500; color: var(--muted); }
+.student .label { font-size: .8rem; font-weight: 500; color: var(--muted); }
 .student .answer { font-size: 1.28rem; font-weight: 600; color: var(--ink); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .student .thought-text { font-size: 1.02rem; font-weight: 400; color: var(--ink-soft); }
 .takeaway-saved .answer { font-size: 1.08rem; font-weight: 400; flex-basis: 100%; }
@@ -446,7 +444,7 @@ input[type=text]:disabled, select:disabled, textarea:disabled { background-color
   display: grid; place-items: center; width: 1.6rem; height: 1.3rem; border: 1px solid var(--line-strong); border-radius: var(--radius-xs);
   font-family: var(--mono); font-variant-numeric: tabular-nums; color: var(--muted); font-size: .66rem; font-weight: 500;
 }
-.step-lead { display: block; font-size: .64rem; font-weight: 600; color: var(--pen-text); line-height: 1.4; }
+.step-lead { display: block; font-size: .76rem; font-weight: 650; color: var(--pen-text); line-height: 1.4; }
 .steps li.fresh { background: var(--marker); box-shadow: none; border-radius: var(--radius-sm); }
 .steps li.fresh + li { box-shadow: none; }
 .steps.reveal li.fresh::before { background: var(--pen); border-color: var(--pen); color: var(--on-pen); }
@@ -546,7 +544,7 @@ input[type=text]:disabled, select:disabled, textarea:disabled { background-color
 .status-row li.st-active::before { background: var(--pen); }
 
 .lesson-sec { margin-top: 1.35rem; }
-.lesson-sec h3 { margin: 0 0 .45rem; font-size: .68rem; font-weight: 600; color: var(--ink-soft); }
+.lesson-sec h3 { margin: 0 0 .45rem; font-size: .86rem; font-weight: 650; color: var(--ink); }
 .plain { margin: 0; padding-left: 1.1rem; font-size: .9rem; color: var(--ink-soft); }
 .plain li { margin-bottom: .2rem; }
 .plain li::marker { color: var(--line-strong); }
@@ -624,9 +622,9 @@ dialog::backdrop { background: rgba(10, 10, 11, .45); }
   .panel { gap: .75rem; padding-top: .95rem; padding-bottom: 1rem; }
   .field { gap: .3rem; }
   #sampleBox, #customBox { gap: .4rem; }
-  .hero { padding-top: 1.2rem; }
-  .hero-name { font-size: 2.2rem; }
-  .hero-track { height: 2.6rem; margin-top: .6rem; }
+  .hero { padding-top: 1.6rem; }
+  .hero-name { font-size: 2.8rem; }
+  .hero-steps { margin-top: 1.3rem; }
   .welcome-title { margin-top: 1.3rem !important; font-size: 1.85rem; }
 
   /* левая колонка: убрать второстепенные подписи; если что-то всё же ниже края —
@@ -661,7 +659,7 @@ dialog::backdrop { background: rgba(10, 10, 11, .45); }
   :root { font-size: 21px; }
   .layout { grid-template-columns: minmax(360px, 420px) 1fr; }
   .entry .body { max-width: 54rem; }
-  .hero-track { height: 4rem; }
+  .hero { padding-top: 3.2rem; }
 }
 
 /* ------------------------------------------------------------ телефон и низкие экраны */
@@ -705,8 +703,9 @@ dialog::backdrop { background: rgba(10, 10, 11, .45); }
   /* приветствие на телефоне */
   .empty { margin: 0 0 0 1rem; }
   .page-inner:has(> .welcome) { padding: 1rem 1rem 1.25rem; }
-  .hero { padding: 1.1rem 1rem .9rem; }
-  .hero-name { font-size: 2rem; }
+  .hero { padding: 1.8rem 1rem 1rem; }
+  .hero-name { font-size: 2.6rem; }
+  .hero-steps li { padding: 0 .55rem; }
   .hero-steps small { font-size: .68rem; }
   .welcome-title { font-size: 1.45rem; margin-top: 1.1rem !important; }
   .welcome-lead { font-size: .9rem; }
