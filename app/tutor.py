@@ -141,20 +141,61 @@ def build_messages(row: dict, fewshot: list[dict]) -> list[dict]:
 
 # ---------------------------------------------------------------- разбор ответа
 
+def _balanced_objects(raw: str):
+    """Сбалансированные {...} по порядку, с учётом строк и экранирования."""
+    i = raw.find("{")
+    while i >= 0:
+        depth, in_str, esc = 0, False, False
+        for j in range(i, len(raw)):
+            ch = raw[j]
+            if in_str:
+                if esc:
+                    esc = False
+                elif ch == "\\":
+                    esc = True
+                elif ch == '"':
+                    in_str = False
+            elif ch == '"':
+                in_str = True
+            elif ch == "{":
+                depth += 1
+            elif ch == "}":
+                depth -= 1
+                if depth == 0:
+                    yield raw[i:j + 1]
+                    break
+        else:
+            return
+        i = raw.find("{", i + 1)
+
+
+def _step_text(h) -> str:
+    """Шаг — строка; число превращается в строку, прочее (null, объект, список) отбрасывается."""
+    if isinstance(h, str):
+        return h.strip()
+    if isinstance(h, (int, float)) and not isinstance(h, bool):
+        return str(h)
+    return ""
+
+
 def parse_answer(raw: str) -> TutorAnswer | None:
-    match = re.search(r"\{.*\}", raw, flags=re.S)
-    if not match:
-        return None
-    try:
-        data = json.loads(match.group(0))
-    except json.JSONDecodeError:
+    data = None
+    for chunk in _balanced_objects(str(raw)):
+        try:
+            data = json.loads(chunk)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(data, dict):
+            break
+        data = None
+    if data is None:
         return None
     hints = data.get("hint_steps", [])
     if isinstance(hints, str):
         hints = [hints]
     if not isinstance(data.get("diagnosis"), str) or not isinstance(hints, list):
         return None
-    return TutorAnswer(data["diagnosis"].strip(), [str(h).strip() for h in hints if str(h).strip()],
+    return TutorAnswer(data["diagnosis"].strip(), [t for t in map(_step_text, hints) if t],
                        str(data.get("check_question", "")).strip())
 
 
@@ -273,8 +314,12 @@ def force_language(ans: TutorAnswer, lang: str, correct: bool = False) -> TutorA
     fb = fallback_texts(lang, correct)
     if lang == "ru":
         bad = looks_kazakh
-    else:  # казахское поле без казахских букв: связный текст, а не формула
-        bad = lambda t: not looks_kazakh(t) and len(re.findall(r"[^\W\d_]{3,}", t)) >= 3  # noqa: E731
+    else:  # казахское поле без казахских букв: связный текст или частое русское слово, а не формула
+        def bad(t: str) -> bool:
+            if looks_kazakh(t):
+                return False
+            words = re.findall(r"[^\W\d_]+", str(t).lower())
+            return sum(len(w) >= 3 for w in words) >= 3 or any(w in _RU_COMMON for w in words)
     diag = fb["diagnosis"] if bad(ans.diagnosis) else ans.diagnosis
     hints = [h for h in ans.hint_steps if not bad(h)]
     for h in fb["hints"]:
@@ -284,6 +329,11 @@ def force_language(ans: TutorAnswer, lang: str, correct: bool = False) -> TutorA
     check = fb["check"] if bad(ans.check_question) else ans.check_question
     out = TutorAnswer(diag, hints[:4], check)
     return out if language_ok(out, lang) else fallback_answer(lang, correct)
+
+
+# частые русские слова: короткая фраза с ними в kk-ответе — русский текст, а не формула
+_RU_COMMON = {"ты", "не", "на", "что", "это", "как", "для", "при", "из", "или", "нужно", "найди", "забыл",
+              "проверь", "шаг", "если", "где", "ли", "чему", "почему", "сколько"}
 
 
 LANG_NOTE = {"ru": "Пиши весь ответ только на русском языке.",
@@ -323,7 +373,23 @@ def fallback_texts(lang: str, correct: bool = False) -> dict:
 
 
 def student_is_right(row: dict) -> bool:
-    return is_same_answer(row.get("student_answer", ""), row.get("correct_answer", ""))
+    student = str(row.get("student_answer") or "").strip()
+    return bool(student) and is_same_answer(student, row.get("correct_answer", ""))
+
+
+# длина полей записи: огромный ввод не должен съедать время ответа
+MAX_TASK_CHARS = 4000
+MAX_ANSWER_CHARS = 200
+
+
+def clip_row(row: dict) -> dict:
+    """Обрезает условие до MAX_TASK_CHARS, ответы — до MAX_ANSWER_CHARS символов."""
+    out = dict(row)
+    for key, limit in (("task", MAX_TASK_CHARS), ("correct_answer", MAX_ANSWER_CHARS),
+                       ("student_answer", MAX_ANSWER_CHARS)):
+        if isinstance(out.get(key), str) and len(out[key]) > limit:
+            out[key] = out[key][:limit]
+    return out
 
 
 def _norm(text: str) -> str:
@@ -444,7 +510,7 @@ class RuleBackend:
 
     def generate(self, row: dict, fewshot: list[dict]) -> str:
         kk = row["language"] == "kk"
-        if is_same_answer(row["student_answer"], row["correct_answer"]):
+        if student_is_right(row):
             ans = TutorAnswer(
                 "Жауабың дұрыс." if kk else "Ответ верный.",
                 ["Шешу қадамдарын тағы бір рет түсіндіріп көр." if kk
@@ -562,7 +628,8 @@ class Tutor:
         except Exception as exc:  # таймаут или сбой llama-server
             raw = f"backend error: {exc}"
         parsed = parse_or_repair(raw) or TutorAnswer("", [], "")
-        return fix_kk_answer(remove_leaks(parsed, row), row), raw
+        # язык проверяется на ответе до kk-правок: правки заменяют русские слова казахскими
+        return remove_leaks(parsed, row), raw
 
     def _can_retry(self, spent: float) -> bool:
         # повтор займёт примерно столько же, сколько первая генерация
@@ -574,6 +641,11 @@ class Tutor:
                 or "temperature" in inspect.signature(self.backend.generate).parameters)
 
     def answer(self, row: dict) -> tuple[TutorAnswer | None, str]:
+        row = clip_row(row)
+        ans, raw = self._answer(row)
+        return fix_kk_answer(ans, row), raw
+
+    def _answer(self, row: dict) -> tuple[TutorAnswer | None, str]:
         """Возвращает (ответ, сырой текст модели). Ответ всегда на языке записи: при другом
         языке — один повтор, если он укладывается в бюджет времени; иначе запасной текст
         в полях не на том языке. Слабый ответ (диагноз пуст или из шаблона, меньше двух
