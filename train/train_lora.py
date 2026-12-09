@@ -83,6 +83,19 @@ def eval_loss(model, items, bs, pad_id, device) -> float:
     return total / max(count, 1)
 
 
+
+def safe_eval(model, items, bs, pad_id, device, tries=4):
+    """eval_loss с повтором: сбой сети (лимит запросов к хабу) не должен ронять обучение."""
+    import time
+    for k in range(tries):
+        try:
+            return eval_loss(model, items, bs, pad_id, device)
+        except Exception as e:  # noqa: BLE001
+            print(f"eval retry {k + 1}/{tries}: {type(e).__name__}", flush=True)
+            time.sleep(30)
+    return float("nan")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", default="Qwen/Qwen3.5-0.8B")
@@ -139,7 +152,7 @@ def main() -> None:
     sched = get_cosine_schedule_with_warmup(opt, int(total_steps * 0.05), total_steps)
     scaler = torch.amp.GradScaler("cuda", enabled=device == "cuda")
 
-    print(f"eval loss before: {eval_loss(model, eval_items, args.bs, pad_id, device):.4f}")
+    print(f"eval loss before: {safe_eval(model, eval_items, args.bs, pad_id, device):.4f}")
     step, micro = 0, 0
     model.train()
     while step < total_steps:
@@ -162,12 +175,12 @@ def main() -> None:
                 print(f"step {step}/{total_steps} loss {out.loss.item():.4f}", flush=True)
             if step % steps_per_epoch == 0:
                 print(f"eval loss step {step}: "
-                      f"{eval_loss(model, eval_items, args.bs, pad_id, device):.4f}", flush=True)
+                      f"{safe_eval(model, eval_items, args.bs, pad_id, device):.4f}", flush=True)
                 model.save_pretrained(f"{args.out}-adapter")  # чекпоинт LoRA после каждой эпохи
             if step >= total_steps:
                 break
 
-    print(f"eval loss after: {eval_loss(model, eval_items, args.bs, pad_id, device):.4f}")
+    print(f"eval loss after: {safe_eval(model, eval_items, args.bs, pad_id, device):.4f}")
     merged = model.merge_and_unload()
     merged.config.use_cache = True
     merged.save_pretrained(args.out, safe_serialization=True)
@@ -176,7 +189,11 @@ def main() -> None:
     (Path(args.out) / "model.format").write_text(args.format + "\n", encoding="utf-8")
     # конвертеру GGUF нужны исходные конфиги (шаблон чата, препроцессор) — докладываем недостающие
     from huggingface_hub import snapshot_download
-    src = Path(snapshot_download(args.model, allow_patterns=["*.json", "*.jinja", "*.txt"]))
+    try:
+        src = Path(snapshot_download(args.model, allow_patterns=["*.json", "*.jinja", "*.txt"],
+                                     local_files_only=True))
+    except Exception:  # noqa: BLE001 — нет в кэше: берём из сети
+        src = Path(snapshot_download(args.model, allow_patterns=["*.json", "*.jinja", "*.txt"]))
     for f in src.iterdir():
         dst = Path(args.out) / f.name
         # веса и индекс шардов не копируем: снапшот может содержать исходные веса,
