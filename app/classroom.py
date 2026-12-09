@@ -41,6 +41,16 @@ HELP_BELOW = 0.6
 REQUIRED = ("task", "correct_answer", "student_answer")
 # отчёт тренажёра (POST /courses/{name}/report) приходит без correct_answer, но с course и id
 FROM_COURSE = ("course", "id")
+# пример класса web/teacher.demo.csv тоже приходит без correct_answer: в нём source=check и id
+# строки data/check.csv, верный ответ подставляет сервер из DEMO_ANSWERS. Хранится здесь, потому
+# что в образ попадает только data/train.csv; совпадение с data/check.csv проверяет тест.
+FROM_CHECK = ("source", "id")
+DEMO_SOURCE = "check"
+DEMO_ANSWERS = {
+    "1": "378", "23": "1215/2", "2": "90", "13": "8", "19": "4", "28": "30", "20": "2,02",
+    "14": "5", "17": "65,6", "58": "1,87", "15": "5", "7": "11", "12": "22,5", "78": "1,82",
+    "22": "8,3",
+}
 
 LABELS = {
     "ru": {
@@ -146,7 +156,8 @@ def parse_csv(text: str) -> list[dict]:
     delimiter = max((",", ";", "\t"), key=head.count)
     reader = csv.DictReader(io.StringIO(text.lstrip("﻿")), delimiter=delimiter)
     fields = [header_key(f) for f in (reader.fieldnames or [])]
-    required = [c for c in REQUIRED if not (c == "correct_answer" and all(k in fields for k in FROM_COURSE))]
+    by_id = any(all(k in fields for k in keys) for keys in (FROM_COURSE, FROM_CHECK))
+    required = [c for c in REQUIRED if not (c == "correct_answer" and by_id)]
     missing = [c for c in required if c not in fields]
     if missing:
         raise InputError(400, "err_columns", cols=", ".join(missing))
@@ -208,11 +219,22 @@ def course_answer(course, task_id) -> str:
     return next((r.get("correct_answer") or "" for r in rows if r["id"] == tid), "")
 
 
+def demo_answer(source, task_id) -> str:
+    """Верный ответ строки примера класса (source=check и id); пусто — источник или id чужие."""
+    if str(source or "").strip().lower() != DEMO_SOURCE:
+        return ""
+    return DEMO_ANSWERS.get(str(task_id if task_id is not None else "").strip(), "")
+
+
 def fill_answer(rec: dict) -> dict:
-    """Пустой correct_answer при заданных course и id — верный ответ из пакета, на сервере."""
-    if str(rec.get("correct_answer") or "").strip() or not rec.get("course"):
+    """Пустой correct_answer при заданных course и id (или source=check и id) — верный ответ
+    из пакета или примера класса, на сервере. Явно присланный ответ не трогается."""
+    if str(rec.get("correct_answer") or "").strip():
         return rec
-    found = course_answer(rec.get("course"), rec.get("id"))
+    if rec.get("course"):
+        found = course_answer(rec.get("course"), rec.get("id"))
+    else:
+        found = demo_answer(rec.get("source"), rec.get("id"))
     return {**rec, "correct_answer": found} if found else rec
 
 
