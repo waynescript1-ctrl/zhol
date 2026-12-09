@@ -264,7 +264,7 @@ python -m bench.score_ref --csv data/synth/holdout_topics.csv bench_results.json
 | `LLAMA_TIMEOUT` | `25` | таймаут запроса к `llama-server`, секунды |
 | `TUTOR_TIME_BUDGET` | `20` | общий бюджет на генерацию и повторы, секунды |
 | `TUTOR_RETRY_TEMPERATURE` | `0.4` | температура повтора слабого ответа |
-| `FEWSHOT_K` | `2` в коде, `0` в образе | число примеров в промпте |
+| `FEWSHOT_K` | `0` (модель обучена без примеров) | число примеров в промпте |
 | `FEWSHOT_MODE` | не задано | `retrieve` — подбор похожих задач вместо фиксированных |
 | `FEWSHOT_CSV` | `data/train.csv` | другой источник примеров |
 | `MODEL_ID`, `MAX_NEW_TOKENS` | `Qwen/Qwen3.5-0.8B`, `256` | только для бэкенда `hf` |
