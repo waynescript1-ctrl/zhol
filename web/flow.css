@@ -148,9 +148,9 @@ dialog.ask { width: min(28rem, calc(100vw - 1.5rem)); }
 .reply-entry .reply-form[hidden] { display: none; }
 .reply-open { padding: .15rem 0; }
 
-/* пустой лист во вкладке учителя: «слева» на широком экране, «выше» на телефоне */
+/* пустой лист во вкладке учителя: «слева» на широком экране, «выше» там, где колонки стоят одна под другой */
 .empty .on-narrow { display: none; }
-@media screen and (max-width: 800px) {
+@media screen and (max-width: 800px), screen and (max-height: 599.98px) {
   .empty .on-wide { display: none; }
   .empty .on-narrow { display: inline; }
 }
