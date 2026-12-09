@@ -1219,7 +1219,7 @@
     const lead = i === 1 ? p.diagIntro : TONE[lang].step(i - 1, steps.length, toneOf());
     const text = i === 1 ? r.data.diagnosis : steps[i - 2];
     const li = el("li", { class: "fresh" });
-    if (!(i === 1 && ownLead(text))) li.append(el("span", { class: "step-lead" }, lead), " ");
+    if (lead && !(i === 1 && ownLead(text))) li.append(el("span", { class: "step-lead" }, lead), " ");
     li.append(text);
     sheet.list.append(li);
     if (i === total) { checkEntry(r); sheet.list = null; }
