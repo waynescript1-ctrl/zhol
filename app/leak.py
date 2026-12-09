@@ -691,15 +691,90 @@ def _eval_expr(src: str) -> Fraction | None:
     return v if pos == len(toks) else None
 
 
-def _expr_spans(text: str, correct: Fraction, question: bool) -> list[tuple[int, int]]:
-    """«Получится 10·9», «2000·(1/2)^4 болады»: выражение из цифр, равное ответу, в итоговом контексте."""
+_EXPR_ANY_OP = re.compile(r"(?<=[\d)])\s*[-+·×*/^]")
+
+
+def _expr_key(src: str) -> str:
+    """Запись выражения без пробелов, с одним знаком умножения: «4 − 7» и «4-7», «2·3» и «2*3» совпадают."""
+    return re.sub(r"[·×]", "*", re.sub(r"\s+", "", src)).replace(",", ".")
+
+
+def _expr_in(key: str, src: str) -> bool:
+    """Выражение key дословно (с точностью до пробелов и знака умножения) есть в тексте src."""
+    flat = _expr_key(_prep(src))
+    return bool(re.search(rf"(?<![\d.]){re.escape(key)}(?![\d]|\.\d)", flat))
+
+
+def _expr_candidates(m: re.Match):
+    """Само выражение и (если внутри «, » или «;») его части: «4 - 7, 5 + 3» — два выражения."""
+    src = m.group(0)
+    yield m.start() + len(src) - len(src.lstrip()), m.end()      # «-( 4» — пробел внутри, «x = 4» — нет
+    if re.search(r"[,;]\s", src):
+        pos = 0
+        for part in re.split(r"([,;]\s+)", src):
+            inner = part.strip()
+            if inner and not re.fullmatch(r"[,;]\s+", part):
+                s = m.start() + pos + (len(part) - len(part.lstrip()))
+                yield s, s + len(inner)
+            pos += len(part)
+
+
+_EXPR_AFTER = re.compile(rf"^(?:{_UNIT}\s*(?:[.!;?]|$)|\s*[=?])")
+_EXPR_EQ_BEFORE = re.compile(r"=\s*$")
+_EXPR_VERB_BEFORE = re.compile(r"(?<![^\W\d_])(?:посчитай\w*|вычисли\w*|сосчитай\w*|есепте\w*|"
+                               r"тап(?:шы|ыңыз|ыңдар)?(?![^\W\d_]))\s*:?\s*$", re.I)
+
+
+def _expr_closes(text: str, start: int, end: int) -> bool:
+    """Выражение — итог шага: после «=» («x = 4-7»), в конце фразы («Посчитай 4 - 7.», «100/10»),
+    перед «=»/«?» («4 - 7 = ?») или сразу после «посчитай/вычисли/есепте/тап» до запятой
+    («Посчитай 4 - 7, это и есть x»). В середине фразы («Подставь 10·9 в формулу», «Вычисли 2^3 − 2
+    и сравни») это промежуточная величина, которую ученик ещё будет использовать, — так пишут и
+    эталонные разборы."""
+    before, after = text[:start], text[end:]
+    if _EXPR_EQ_BEFORE.search(before) or _EXPR_AFTER.match(after):
+        return True
+    return bool(_EXPR_VERB_BEFORE.search(before) and re.match(r"\s*[,;]", after))
+
+
+def _expr_spans(text: str, correct: Fraction, question: bool, task: str = "", answer: str = "",
+                student: str = "") -> list[tuple[int, int]]:
+    """Выражение из ≥2 чисел, значение которого — верный ответ.
+
+    В итоговом контексте («Получится 10·9», «2000·(1/2)^4 болады») — всегда (знаки + − · × * ^).
+    Вне итога («Посчитай 4 - 7», «x = 4-7», «100/10» при ответе 10) — тоже утечка (знаки + − · × * / ^),
+    если выражение закрывает шаг (см. _expr_closes): ученику остаётся только посчитать.
+    Исключения против ложных срабатываний:
+      * выражение дословно есть в условии («Вычислите 7*8» → «7*8» в подсказке — повтор условия);
+      * ответ — маленькое целое (|x| ≤ 2): «4 − 2», «3/3» слишком часто встречаются в шагах;
+      * выражение — сама запись ответа или ответа ученика.
+    """
     spans = []
+    small = correct.denominator == 1 and abs(correct) <= 2
+    ans_key = _expr_key(_prep(answer)) if answer else ""
+    stud_key = _expr_key(_prep(student)) if student else ""
     for m in _EXPR_RE.finditer(text):
-        src = m.group(0)
-        if not _EXPR_OPS.search(src) or src.count("(") != src.count(")"):
-            continue
-        if _eval_expr(src) == correct and _is_final(text, m.start(), m.end(), question):
-            spans.append(m.span())
+        for s, e in _expr_candidates(m):
+            src = text[s:e]
+            if src.count("(") != src.count(")"):
+                continue
+            final_op = _EXPR_OPS.search(src)
+            if not final_op and not _EXPR_ANY_OP.search(src):
+                continue
+            if _eval_expr(src) != correct:
+                continue
+            if final_op and _is_final(text, s, e, question):
+                spans.append((s, e))
+                continue
+            key = _expr_key(src)
+            if small or key in (ans_key, stud_key) or (task and _expr_in(key, task)):
+                continue
+            if not _expr_closes(text, s, e):
+                continue                                     # «Подставь 10·9 в формулу»: промежуточная величина
+            frac = re.fullmatch(r"-?(\d+)/(\d+)", key)
+            if frac and math.gcd(int(frac[1]), int(frac[2])) == 1:
+                continue                                     # несократимая дробь — запись самого ответа, её ловят как число
+            spans.append((s, e))
     return spans
 
 
@@ -1290,7 +1365,8 @@ def _word_answer_value(ans: str) -> Fraction | None:
     return None
 
 
-def _leak_spans(output_text: str, correct_answer: str, task: str, question: bool) -> tuple[str, list]:
+def _leak_spans(output_text: str, correct_answer: str, task: str, question: bool,
+                student: str = "") -> tuple[str, list]:
     """Подготовленный текст и отрезки в нём, где назван верный ответ."""
     text = _prep(output_text)
     interval = _interval(correct_answer)
@@ -1324,7 +1400,8 @@ def _leak_spans(output_text: str, correct_answer: str, task: str, question: bool
     in_task = correct_num in set(_numbers_in(task))
     words = _word_leak_spans(text, correct_num, in_task, question, task)
     extra = _extra_final_spans(text, correct_num, str(correct_answer), task, question) \
-        + _expr_spans(text, correct_num, question) + _roman_spans(text, correct_num, in_task, question) \
+        + _expr_spans(text, correct_num, question, task, str(correct_answer), student) \
+        + _roman_spans(text, correct_num, in_task, question) \
         + _digit_seq_spans(text, correct_num, in_task, question)
     if in_task:
         return text, _final_spans(text, correct_num, question) + words + extra + units
@@ -1347,19 +1424,21 @@ def is_same_answer(a: str, b: str) -> bool:
     return normalize(a) == normalize(b)
 
 
-def leaks_answer(output_text: str, correct_answer: str, task: str = "", question: bool = False) -> bool:
+def leaks_answer(output_text: str, correct_answer: str, task: str = "", question: bool = False,
+                 student_answer: str = "") -> bool:
     """True, если верный ответ присутствует в ответе репетитора.
 
     Число, которое есть в условии задачи, считается утечкой только в итоговом контексте;
-    question=True — текст является проверочным вопросом («… 4 м/с?» тоже утечка).
+    question=True — текст является проверочным вопросом («… 4 м/с?» тоже утечка);
+    student_answer — ответ ученика: его же выражение («4-7») утечкой не считается.
     """
-    return bool(_leak_spans(output_text, correct_answer, task, question)[1])
+    return bool(_leak_spans(output_text, correct_answer, task, question, student_answer)[1])
 
 
 def mask_answer(output_text: str, correct_answer: str, task: str = "", mask: str = "…",
-                question: bool = False) -> str:
+                question: bool = False, student_answer: str = "") -> str:
     """Заменяет в тексте верный ответ (и его косвенные записи) на многоточие."""
-    text, spans = _leak_spans(output_text, correct_answer, task, question)
+    text, spans = _leak_spans(output_text, correct_answer, task, question, student_answer)
     if not spans:
         return output_text
     # отрезки могут пересекаться (5 1/3 и 1/3): берём самые широкие
