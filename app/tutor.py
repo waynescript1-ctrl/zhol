@@ -303,13 +303,7 @@ def _wrong_lang(lang: str):
     """Проверка одного поля: текст не на языке записи."""
     if lang == "ru":
         return looks_kazakh
-
-    def bad(t: str) -> bool:  # казахское поле без казахских букв: связный текст или частое русское слово
-        if looks_kazakh(t):
-            return False
-        words = re.findall(r"[^\W\d_]+", str(t).lower())
-        return sum(len(w) >= 3 for w in words) >= 3 or any(w in _RU_COMMON for w in words)
-    return bad
+    return _foreign_in_kk
 
 
 def language_ok(ans: TutorAnswer, lang: str) -> bool:
@@ -321,8 +315,30 @@ def language_ok(ans: TutorAnswer, lang: str) -> bool:
         return not any(looks_kazakh(t) for t in fields)
     # в kk-поле без казахских букв бывают формулы и термины («Фотон энергиясын тап: E = hc/λ»),
     # поэтому здесь отбраковываем только явный русский: частые русские слова
-    return not any(not looks_kazakh(t) and _RU_COMMON.intersection(re.findall(r"[^\W\d_]+", t.lower()))
-                   for t in fields)
+    return not any(_foreign_in_kk(t) for t in fields)
+
+
+def _foreign_in_kk(t: str) -> bool:
+    """Поле kk-ответа без казахских букв: русский текст или связный английский (не формула)."""
+    if looks_kazakh(t):
+        return False
+    latin = re.findall(r"[A-Za-z]{3,}", str(t))
+    return looks_russian(t) or len(latin) >= 3
+
+
+# основы русских слов (первые 5 букв), которых нет в казахских эталонах train.csv и запасных текстах;
+# на 5000 казахских полях эталонов ни одного срабатывания
+_RU_STEMS = frozenset((Path(__file__).with_name("ru_stems.txt")).read_text(encoding="utf-8").split())
+
+
+def looks_russian(text: str) -> bool:
+    """Поле без казахских букв написано по-русски: частое русское слово или ≥2 русских основ / ≥половина слов."""
+    words = re.findall(r"[^\W\d_]+", str(text).lower())
+    if _RU_COMMON.intersection(words):
+        return True
+    long = [w for w in words if len(w) >= 3]
+    hits = sum(w[:5] in _RU_STEMS for w in long)
+    return len(long) >= 2 and (hits >= 2 or hits / len(long) >= 0.5)
 
 
 def fallback_answer(lang: str, correct: bool = False) -> TutorAnswer:
@@ -352,7 +368,7 @@ _RU_COMMON = {"ты", "не", "на", "что", "это", "как", "для", "�
 
 
 LANG_NOTE = {"ru": "Пиши весь ответ только на русском языке.",
-             "kk": "Жауаптың бәрін тек қазақ тілінде жаз."}
+             "kk": "Жауапты толығымен қазақ тілінде жаз."}
 
 
 FALLBACK = {
@@ -365,17 +381,17 @@ FALLBACK = {
            "hints": ["Шартты қайта оқып, не берілгенін және нені табу керектігін жаз",
                      "Осы тақырыптың ережесін немесе формуласын еске түсіріп, оны қалай қолданғаныңды тексер",
                      "Әр қадамды жеке қайта есептеп, аралық нәтижелерді салыстыр"],
-           "check": "Есепті басқа тәсілмен шығарсаң немесе қойып тексерсең, нәтиже сәйкес келе ме?"},
+           "check": "Есепті басқа тәсілмен шығарсаң немесе жауабыңды шартқа қойып тексерсең, нәтиже сәйкес келе ме?"},
 }
 
 
 # Ученик ответил верно: «есть ошибка» здесь вредит, нужен свой запасной текст (без чисел).
 FALLBACK_CORRECT = {
-    "ru": {"diagnosis": "Верно! Ответ и ход решения правильные.",
+    "ru": {"diagnosis": "Верно! Ответ соответствует условию задачи.",
            "hints": ["Проверь ответ подстановкой в условие задачи или обратным действием",
                      "Объясни своими словами, какое правило или формулу ты применил и почему"],
            "check": "Почему выбранный тобой способ решения подходит именно к этой задаче?"},
-    "kk": {"diagnosis": "Дұрыс! Жауабың да, шешу жолың да дұрыс.",
+    "kk": {"diagnosis": "Дұрыс! Жауабың есептің шартына сәйкес келеді.",
            "hints": ["Жауабыңды есептің шартына қойып немесе кері амалмен тексер",
                      "Қандай ережені немесе формуланы қолданғаныңды және неге екенін өз сөзіңмен түсіндір"],
            "check": "Таңдаған шешу тәсілің неге дәл осы есепке сәйкес келеді?"},
@@ -533,8 +549,8 @@ class RuleBackend:
         if student_is_right(row):
             ans = TutorAnswer(
                 "Жауабың дұрыс." if kk else "Ответ верный.",
-                ["Шешу қадамдарын тағы бір рет түсіндіріп көр." if kk
-                 else "Попробуй ещё раз объяснить шаги своего решения."],
+                ["Шешу қадамдарын өз сөзіңмен түсіндіріп көр." if kk
+                 else "Объясни своими словами шаги решения."],
                 "Осы тәсіл басқа сандар үшін де дұрыс бола ма?" if kk
                 else "Сработает ли твой способ с другими числами?")
         else:

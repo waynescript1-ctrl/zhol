@@ -195,6 +195,7 @@
         <h2 id="classTitle" data-i18n="classTitle"></h2>
         <div class="lesson-actions class-actions">
           <button type="button" class="ghost" id="classBack"></button>
+          <button type="button" class="ghost" id="classTeacher"></button>
           <button type="button" class="primary small" id="classCopy" data-i18n="copy"></button>
           <button type="button" class="ghost" id="classPrint" data-i18n="print"></button>
           <button type="button" class="ghost danger" id="classClear" data-i18n="classClear"></button>
@@ -218,11 +219,21 @@
 
   const isOpen = () => !view.hidden;
 
+  // Кабинет учителя (web/teacher.html) читает этот же журнал; подписи — здесь, чтобы не трогать phrases.js.
+  const TEACHER = {
+    ru: { open: "Открыть в кабинете учителя", link: "Кабинет учителя" },
+    kk: { open: "Мұғалім кабинетінде ашу", link: "Мұғалім кабинеті" }, // kk: проверить носителем
+  };
+  $("classTeacher").addEventListener("click", () => { location.href = "/web/teacher.html#lessons"; });
+
   function texts() {
     view.querySelectorAll("[data-i18n]").forEach((n) => { n.textContent = t(n.dataset.i18n); });
     lessonBtn.textContent = t("classBtn");
     profileBtn.textContent = t("classFromProfile");
     $("classBack").textContent = "← " + t("classBack");
+    $("classTeacher").textContent = TEACHER[lang()].open;
+    const link = $("teacherLink");
+    if (link) link.textContent = TEACHER[lang()].link;
   }
 
   function render() {

@@ -302,7 +302,13 @@ def _llama_args(**env) -> str:
 
 
 def test_llama_server_args_defaults_and_env():
-    assert _llama_args() == "--host 127.0.0.1 --port 8081 -t 4 -c 2048 -np 1 --log-disable".split()
+    # по умолчанию 4 потока, но не больше доступных ядер (на 2-ядерной машине CI будет 2)
+    import os
+    want = str(min(4, len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else os.cpu_count() or 4))
+    got = _llama_args()
+    assert got[:4] == ["--host", "127.0.0.1", "--port", "8081"] and got[4] == "-t"
+    assert int(got[5]) <= 4 and (got[5] == want or os.name == "nt")
+    assert got[6:] == "-c 2048 -np 1 --log-disable".split()
     got = _llama_args(LLAMA_THREADS="3", LLAMA_CTX="4096", LLAMA_PARALLEL="2", LLAMA_EXTRA="--mlock")
     assert got == "--host 127.0.0.1 --port 8081 -t 3 -c 4096 -np 2 --log-disable --mlock".split()
 

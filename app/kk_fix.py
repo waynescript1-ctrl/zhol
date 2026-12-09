@@ -175,13 +175,15 @@ def fix_calques(text: str) -> str:
 _HOMO = str.maketrans("aceopxykmtABCEHKMOPTXY", "асеорхукмтАВСЕНКМОРТХУ")
 _HOMO_SET = set("aceopxykmtABCEHKMOPTXY")
 _WORD = re.compile(r"[^\W\d_]+")
+_SURROGATE = re.compile(r"[\ud800-\udfff]")  # половинки эмодзи ломают кодирование ответа в UTF-8
 _CJK = re.compile(r"[぀-ヿ㐀-鿿가-힯豈-﫿]+")
 
 
 def _fix_word(m: re.Match) -> str:
     w = m.group(0)
     latin = [ch for ch in w if "a" <= ch.lower() <= "z"]
-    if latin and len(latin) < len(w) and all(ch in _HOMO_SET for ch in latin)             and any("Ѐ" <= ch <= "ӿ" for ch in w):
+    if (latin and len(latin) < len(w) and all(ch in _HOMO_SET for ch in latin)
+            and any("Ѐ" <= ch <= "ӿ" for ch in w)):
         return w.translate(_HOMO)
     return w
 
@@ -189,7 +191,7 @@ def _fix_word(m: re.Match) -> str:
 def fix_scripts(text: str) -> str:
     if not text:
         return text
-    text = _CJK.sub("", text)
+    text = _SURROGATE.sub("", _CJK.sub("", text))
     text = _WORD.sub(_fix_word, text)
     return re.sub(r"[ 	]{2,}", " ", text).strip()
 

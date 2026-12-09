@@ -70,7 +70,7 @@ LABELS = {
         "skipped": "тексерілмеді", "summary": "Қорытынды", "checked": "Тексерілді",
         "correct_count": "Дұрыс жауаптар", "share": "Дұрыс жауап үлесі", "total": "Барлығы",
         "by_subject": "Пәндер бойынша", "by_topic": "Тақырыптар бойынша",
-        "by_language": "Тілдер бойынша", "top_errors": "Жиі қателер",
+        "by_language": "Тілдер бойынша", "top_errors": "Жиі кездесетін қателер",
         "error_type": "Қате түрі", "count": "Саны", "students": "Оқушылар",
         "needs_help": "Көмек керек", "lang_ru": "орыс тілі", "lang_kk": "қазақ тілі",
         "math": "математика", "physics": "физика", "chemistry": "химия",
