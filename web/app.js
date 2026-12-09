@@ -234,14 +234,22 @@
     const res = x.log.filter((e) => e.k === "res");
     const diags = [];
     res.forEach((r) => { if (!r.correct && r.data && r.data.diagnosis && !diags.includes(r.data.diagnosis)) diags.push(r.data.diagnosis); });
-    // подсказки: «Сократ» — сколько открыто из скольких; «Объяснить» — показаны сразу
-    let opened = 0, total = 0, explainTurns = 0, cur = null;
+    // подсказки: «Сократ» — сколько открыто в последнем разборе; «Объяснить» — показаны сразу
+    const soc = [];
+    let explainTurns = 0, cur = null;
     x.log.forEach((e) => {
-      if (e.k === "res") { cur = e; if (!e.correct && e.data) { if (e.mode === "socrates") total += hintTotal(e); else explainTurns++; } }
-      else if (e.k === "hint" && cur && cur.mode === "socrates") opened++;
+      if (e.k === "res") {
+        cur = null;
+        if (!e.correct && e.data) {
+          if (e.mode === "socrates") { cur = { opened: 0, total: hintTotal(e) }; soc.push(cur); } else explainTurns++;
+        }
+      } else if (e.k === "hint" && cur) cur.opened++;
     });
     const hints = [];
-    if (total) hints.push(t("hintsOf")(opened, total));
+    if (soc.length) {
+      const l = soc[soc.length - 1];
+      hints.push(t("hintsOf")(l.opened, l.total) + (soc.length > 1 ? " " + t("hintsLast")(soc.length) : ""));
+    }
     if (explainTurns) hints.push(t("hintsAll"));
     const thoughts = [];
     x.log.forEach((e) => { if ((e.k === "ans" && e.thought) || e.k === "thought") thoughts.push(e.k === "ans" ? e.thought : e.text); });
@@ -286,14 +294,15 @@
       if (!topics.includes(s)) topics.push(s);
     });
     const title = (x) => shorten(oneLine(x.task), 90);
+    const full = (x) => oneLine(x.task); // в списке задач и в печати условие целиком
     const afterHints = tasks.filter((x) => x.status === "solvedAfter")
-      .map((x) => `${title(x)} (${t("attemptsN")(ownAnswers(x).length)})`);
+      .map((x) => `${full(x)} (${t("attemptsN")(ownAnswers(x).length)})`);
     const takeaways = tasks.filter((x) => x.takeaway).map((x) => ({ text: x.takeaway, of: title(x), lang: x.language }));
     const unclear = tasks.filter((x) => x.unclear).map((x) => ({ text: x.unclear, of: title(x), lang: x.language }));
     const list = tasks.map((x, i) => {
       const d = taskDetails(x);
       return {
-        n: i + 1, task: title(x), lang: x.language, st: x.status, status: t("status")[x.status],
+        n: i + 1, task: full(x), lang: x.language, st: x.status, status: t("status")[x.status],
         meta: `${t("subjects")[x.subject] || x.subject} · ${topicLabel(x)} · ${t("langs")[x.language] || x.language}`
           + (x.repeatOf ? ` · ${t("sumRepeat")(x.repeatOf)}` : ""),
         d, takeaway: x.takeaway, unclear: x.unclear,
