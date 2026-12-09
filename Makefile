@@ -3,7 +3,7 @@ PY ?= $(shell command -v python3 >/dev/null 2>&1 && python3 -c "" 2>/dev/null &&
 # базовый образ только linux/amd64: на Apple Silicon и ARM-Linux сборка и запуск идут через эмуляцию
 DOCKER_PLATFORM ?= linux/amd64
 
-.PHONY: preflight numbers install bench speed serve run-native docker-build docker-run docker-run-offline docker-bench check check-image gguf verify release-check course course-check lang-audit final-recipe
+.PHONY: preflight numbers install bench speed serve run-native docker-build docker-run docker-run-offline docker-bench check check-image gguf verify release-check course course-check lang-audit final-recipe bench-all
 
 install:            ## зависимости сервиса
 	$(PY) -m pip install -r requirements.txt
@@ -51,6 +51,12 @@ preflight:          ## перед показом: /health, /tutor ru и kk, /cla
 
 check-image:        ## перед сдачей: сборка с нуля, лимиты, evalnet, /health, полный бенч и скорость (LIMIT=10 для отладки)
 	bash scripts/check_image.sh
+
+MODEL ?= models/model.gguf
+ARGS ?=
+
+bench-all:          ## все замеры модели одним запуском -> reports/bench_all/<дата> (MODEL=..., ARGS="--quick --skip-image --skip-judge --dry-run", PREV=...)
+	PY=$(PY) bash scripts/bench_all.sh MODEL=$(MODEL) $(ARGS)
 
 REPO ?=
 TAG ?=
