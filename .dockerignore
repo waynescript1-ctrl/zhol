@@ -1,0 +1,23 @@
+# В образ идут только app/, scripts/, web/, prompts/, data/train.csv, models/model.gguf,
+# docker/entrypoint.sh (см. Dockerfile). Остальное — мимо контекста сборки.
+.git
+.github
+.claude
+.venv
+**/__pycache__
+**/*.pyc
+.pytest_cache
+docs
+reports
+bench
+tests
+kaggle
+train
+base
+data/synth
+data/check.csv
+*.gguf
+!models/model.gguf
+*.safetensors
+BENCH_REPORT.md
+bench_results.json
