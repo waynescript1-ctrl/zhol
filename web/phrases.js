@@ -40,6 +40,9 @@ window.UI = {
     obWho: "Оқушы толтырады", // kk: проверить носителем
     toneDosTr: "",
     toneUstazTr: "",
+    replyOpen: "Сұраққа жауап беру", // kk: проверить носителем
+    thoughtLabel: "Өз ойым",
+    optional: "міндетті емес",
     errNumber: "Жауапты санмен жаз.",
     exampleBtn: "Қате жауап мысалын қою", // kk: проверить носителем
     newTask: "Жаңа есеп",
@@ -202,6 +205,9 @@ window.UI = {
     obWho: "Заполняет ученик",
     toneDosTr: "друг",
     toneUstazTr: "наставник",
+    replyOpen: "Ответить на вопрос",
+    thoughtLabel: "Моя мысль",
+    optional: "необязательно",
     errNumber: "Напиши ответ числом.",
     exampleBtn: "Подставить пример ошибки",
     newTask: "Новая задача",

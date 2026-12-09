@@ -961,6 +961,7 @@
     sheet.turn = r;
     sheet.revealed = 0;
     sheet.replied = false;
+    sheet.replyOpen = false;
     // зелёный штамп с «✓» — только у верного ответа; у разбора ошибки — синий, без галочки
     let stamp = r.ms != null ? el("span", { class: "stamp" + (r.correct ? " ok" : ""), lang },
       `${r.correct ? "✓ " : ""}${fmtSec1(r.ms, lang)} · ${L.offline}`) : null;
@@ -1063,9 +1064,11 @@
     const total = hintTotal(r);
     const complete = r.mode !== "socrates" || sheet.revealed >= total;
     if (!complete) socControls(total);
-    // новый ответ и «Пропустить» — сразу после вопроса, до подсказок; поле нового ответа
-    // стоит выше необязательного ответа на проверочный вопрос
+    // одно главное действие — новый ответ; ниже, тише — необязательные поля:
+    // мысль между подсказками (не со 2-й ошибки: там «Как я думал» уже в форме ответа)
+    // и ответ на проверочный вопрос (за ссылкой)
     retryBox();
+    if (!complete && wrongOwn(x) < 2) thoughtBox();
     if (complete && r.data.check_question && !sheet.replied) replyBox();
   }
 
@@ -1088,22 +1091,28 @@
   function socControls(total) {
     const x = sheet.x, lang = x.language, L = UI[lang], p = ph(lang);
     const nextBtn = el("button", { type: "button", class: "next", lang }, sheet.revealed ? p.next : p.hintBtn);
-    const thoughtErrId = nextId("thought-err");
-    const thought = el("input", { type: "text", placeholder: L.thoughtPh, "aria-label": L.thoughtPh, maxlength: "200", lang,
-      "aria-describedby": thoughtErrId });
-    const sendBtn = el("button", { type: "submit", class: "ghost" }, L.send);
-    const form = el("form", { class: "thought" }, thought, sendBtn);
-    const thoughtErr = fieldError(thoughtErrId);
     const counter = el("span", { class: "soc-count", "aria-live": "polite" }, `${sheet.revealed} / ${total}`);
-    // со 2-го неверного ответа ниже стоит обязательное «Как думал» — второе поле мысли не показываем
-    const oneField = wrongOwn(x) >= 2;
-    tail("", "controls", el("div", { class: "soc-controls" }, nextBtn, counter, oneField ? null : form), oneField ? null : thoughtErr);
-    thought.addEventListener("input", () => { thoughtErr.textContent = ""; thought.removeAttribute("aria-invalid"); });
+    tail("", "controls", el("div", { class: "soc-controls" }, nextBtn, counter));
     nextBtn.addEventListener("click", () => {
       if (state.busy) return;
       addEvent({ k: "hint" });
       focusTail(); // после последней подсказки — в поле «Новый ответ»
     });
+  }
+
+  /* Необязательная мысль между подсказками — ниже и тише поля нового ответа, чтобы главное действие было одно. */
+  function thoughtBox() {
+    const x = sheet.x, lang = x.language, L = UI[lang];
+    const thoughtId = nextId("thought"), thoughtErrId = nextId("thought-err");
+    const thought = el("input", { type: "text", id: thoughtId, placeholder: L.thoughtPh, maxlength: "200", lang,
+      "aria-describedby": thoughtErrId });
+    const sendBtn = el("button", { type: "submit", class: "ghost" }, L.send);
+    const form = el("form", { class: "thought" }, thought, sendBtn);
+    const thoughtErr = fieldError(thoughtErrId);
+    tail("", "thought-entry-box",
+      el("label", { class: "opt-label", for: thoughtId }, L.thoughtLabel, el("span", { class: "opt" }, ` · ${L.optional}`)),
+      form, thoughtErr);
+    thought.addEventListener("input", () => { thoughtErr.textContent = ""; thought.removeAttribute("aria-invalid"); });
     form.addEventListener("submit", (e) => {
       e.preventDefault();
       const v = oneLine(thought.value);
@@ -1153,12 +1162,26 @@
     });
   }
 
+  /* Ответ на проверочный вопрос необязателен: за тихой ссылкой, раскрывается по щелчку. */
   function replyBox() {
     const lang = sheet.x.language, L = UI[lang];
     const input = el("input", { type: "text", maxlength: "200", lang, placeholder: L.checkReplyPh, "aria-label": L.checkReplyAria });
     const btn = el("button", { type: "submit", class: "ghost" }, L.takeawaySave);
     const form = el("form", { class: "thought reply-form" }, input, btn);
-    tail("", "reply-entry", form);
+    const formId = nextId("reply");
+    form.id = formId;
+    const open = el("button", { type: "button", class: "link reply-open", lang, "aria-expanded": String(!!sheet.replyOpen),
+      "aria-controls": formId }, L.replyOpen);
+    form.hidden = !sheet.replyOpen;
+    open.hidden = !!sheet.replyOpen;
+    tail("", "reply-entry", open, form);
+    open.addEventListener("click", () => {
+      sheet.replyOpen = true;
+      open.hidden = true;
+      open.setAttribute("aria-expanded", "true");
+      form.hidden = false;
+      input.focus();
+    });
     form.addEventListener("submit", (e) => {
       e.preventDefault();
       const v = oneLine(input.value);
