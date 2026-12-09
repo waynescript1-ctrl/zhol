@@ -178,6 +178,22 @@ python -m bench.score_ref --csv data/synth/holdout_topics.csv bench_results.json
 
 Все экраны и что видно на каждом — [docs/demo/README_PARTS.md](docs/demo/README_PARTS.md).
 
+## Документация
+
+| Вопрос | Файл |
+| --- | --- |
+| Как проверить всё одной командой | `make verify` ([scripts/verify.sh](scripts/verify.sh)) |
+| Соответствие требованиям | [docs/EVALUATION.md](docs/EVALUATION.md) |
+| Сверх требований | [docs/BEYOND.md](docs/BEYOND.md) |
+| История версий | [docs/MODEL_HISTORY.md](docs/MODEL_HISTORY.md) |
+| Кванты и скорость | [bench/QUANT.md](bench/QUANT.md), [bench/SPEED.md](bench/SPEED.md) |
+| Проверки и найденные ошибки | [docs/CHECKS.md](docs/CHECKS.md) |
+| Если не запускается | [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) |
+| Режим класса | [docs/CLASS_MODE.md](docs/CLASS_MODE.md) |
+| Платформы | [docs/PLATFORMS.md](docs/PLATFORMS.md) |
+| Ценность | [docs/VALUE.md](docs/VALUE.md) |
+| Самооценка по рубрике | [bench/JUDGE.md](bench/JUDGE.md) |
+
 ## Структура репозитория
 
 ```
