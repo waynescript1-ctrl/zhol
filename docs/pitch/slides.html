@@ -253,8 +253,8 @@ td.how { color: var(--muted); font-size: 20px; width: 27%; }
 }
 /* Живое облако за заголовком титульного слайда (копия web/glow.js ниже, слайды открываются как file://) */
 .slide .glow-canvas { position: absolute; inset: 0; z-index: 0; width: 100%; height: 100%; pointer-events: none; display: block; }
-.slide[data-glow] > .num, .slide[data-glow] > .brand { z-index: 1; }
-.slide[data-glow] > :not(.glow-canvas):not(.num):not(.brand) { position: relative; z-index: 1; }
+.slide[data-glow] > .num, .slide[data-glow] > .brand, .slide[data-glow] > .kicker, .slide[data-glow] > .arc { z-index: 1; }
+.slide[data-glow] > :not(.glow-canvas):not(.num):not(.brand):not(.kicker):not(.arc) { position: relative; z-index: 1; }
 @media print { .glow-canvas { display: none; } }
 </style>
 </head>
