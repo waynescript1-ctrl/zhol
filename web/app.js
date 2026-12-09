@@ -731,8 +731,8 @@
 
   function renderBackend() {
     const b = state.backend;
-    $("backendName").textContent = !b ? "" : b === "rule" ? `rule: ${t("backendRule")}` : `${b}: ${t("backendModel")}`;
-    // без модели ответы — шаблоны: говорим об этом прямо, чтобы шаблон не приняли за слабый ИИ
+    $("backendName").textContent = !b ? "" : b === "rule" ? t("backendNote") : `${b}: ${t("backendModel")}`;
+    // без модели ответы — шаблоны: говорим об этом прямо и одной фразой везде (под кнопкой, в «Времени ответа», на проекторе)
     $("backendNote").hidden = b !== "rule";
   }
 

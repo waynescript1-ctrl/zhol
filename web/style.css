@@ -1070,3 +1070,6 @@ input[type=text]:focus, select:focus, textarea:focus { border-color: var(--pen);
    сама галочка — 22 px, по центру строки */
 label.think-setting { display: flex; align-items: center; width: 100%; min-height: 44px; box-sizing: border-box; padding: .2rem 0; }
 label.think-setting input[type="checkbox"] { width: 1.375rem; height: 1.375rem; margin: 0; }
+
+/* Без модели ответы — шаблоны: на проекторе эту строку тоже видно (класс видит, что отвечает не модель) */
+:root.projector .task-panel p.backend-note:not([hidden]) { display: flex !important; }
