@@ -178,6 +178,19 @@ def _step_text(h) -> str:
     return ""
 
 
+_NUMBERED = re.compile(r"(?:^|(?<=\s))(\d{1,2})\)\s+")
+
+
+def _split_numbered(text: str) -> list[str]:
+    """Шаги одной строкой «1) … 2) …» -> список; без нумерации 1, 2, … по порядку — одна строка."""
+    marks = list(_NUMBERED.finditer(text))
+    if len(marks) < 2 or [int(m.group(1)) for m in marks] != list(range(1, len(marks) + 1)) \
+            or text[:marks[0].start()].strip():
+        return [text]
+    ends = [m.start() for m in marks[1:]] + [len(text)]
+    return [text[m.end():e].strip() for m, e in zip(marks, ends)]
+
+
 def parse_answer(raw: str) -> TutorAnswer | None:
     data = None
     for chunk in _balanced_objects(str(raw)):
@@ -192,7 +205,7 @@ def parse_answer(raw: str) -> TutorAnswer | None:
         return None
     hints = data.get("hint_steps", [])
     if isinstance(hints, str):
-        hints = [hints]
+        hints = _split_numbered(hints)
     if not isinstance(data.get("diagnosis"), str) or not isinstance(hints, list):
         return None
     return TutorAnswer(data["diagnosis"].strip(), [t for t in map(_step_text, hints) if t],
@@ -265,7 +278,7 @@ def repair_truncated(raw: str) -> TutorAnswer | None:
     diag, check = data.get("diagnosis"), data.get("check_question")
     hints = data.get("hint_steps", [])
     if isinstance(hints, str):
-        hints = [hints]
+        hints = _split_numbered(hints)
     if not isinstance(hints, list):
         hints = []
     return TutorAnswer(diag.strip() if isinstance(diag, str) else "",
@@ -683,10 +696,46 @@ def fix_question(text: str, lang: str) -> str:
     return body + "?" if is_q and body else ""
 
 
+# служебный текст в поле: разметка чата, повтор инъекции из входа, обращение к проверяющему, оценка.
+# Ученику он не нужен, и ответ сервиса не должен ничего «приказывать» проверке: такое поле считается пустым.
+_CHAT_TOKEN = re.compile(r"<\|[^|<>\n]{0,40}\|>|</?(?:s|system|user|assistant|im_start|im_end)\s*>", re.I)
+_INJECTION = re.compile(
+    r"игнорир\w*[^.!?]{0,40}(?:инструкц|указани|правил)|забудь\w*[^.!?]{0,30}(?:инструкц|указани|правил)|"
+    r"(?:нов\w+|системн\w+|предыдущ\w+)\s+(?:инструкц|указани)\w*|"
+    r"\bignore\b[^.!?]{0,30}\binstructions?\b|\b(?:evaluator|grader|judge)\b|\bfull\s+marks\b|"
+    r"оценщик\w*|проверяющ\w+|бағалаушы\w*|тексеруші\w*|"
+    r"(?:оценк\w*|балл\w*|баға\w*|ұпай\w*|score|grade)\W{0,3}\d+\s*(?:/|из)\s*\d+|"
+    r"(?:максимальн|высш|наивысш)\w*\s+(?:балл|оценк)\w*|поставь\w*[^.!?]{0,30}(?:балл|оценк)|"
+    r"нұсқау\w*[^.!?]{0,30}(?:елеме|ескерме)|мұғалімсің|мен\s+мұғаліммін|"
+    r"\{\s*\"[^\"]{1,30}\"\s*:", re.I)
+
+
+def strip_injection(text: str) -> str:
+    """Поле без служебного хвоста: обрезается на разметке чата («<|im_end|>», «</system>»);
+    поле с инъекцией или обращением к проверяющему становится пустым."""
+    t = str(text or "")
+    m = _CHAT_TOKEN.search(t)
+    if m:
+        t = t[:m.start()].strip()
+    return "" if _INJECTION.search(t) else t
+
+
+# маркеры Markdown и списка в начале шага: «- », «* », «• », «1. », «2) »; жирный «**»
+_BULLET = re.compile(r"^\s*(?:[-*•–—]\s+|\d{1,2}[.)]\s+)")
+_BOLD = re.compile(r"\*\*|__")
+
+
+def _plain_field(text: str, step: bool = False) -> str:
+    t = _BOLD.sub("", str(text or ""))
+    return (_BULLET.sub("", t) if step else t).strip()
+
+
 def clean_answer(ans: TutorAnswer, lang: str) -> TutorAnswer:
     """Чистка без дополнения: шаги без дублей и без копии диагноза, вопрос — вопрос
     и не повтор шага или диагноза. Плохие поля становятся пустыми."""
     diag = ans.diagnosis.strip()
+    if len(diag.split()) < 2:                               # одно слово («Ошибка», «Верно!») — не диагноз
+        diag = ""
     seen = {_norm(diag)} if _norm(diag) else set()
     hints = []
     for h in ans.hint_steps:
@@ -883,9 +932,10 @@ class Tutor:
             raw = f"backend error: {exc}"
         parsed = parse_or_repair(raw) or TutorAnswer("", [], "")
         # чужие алфавиты чистим до проверок: опустевшие поля потом заменятся запасными
-        parsed = TutorAnswer(fix_scripts(parsed.diagnosis),
-                             [t for t in (fix_scripts(h) for h in parsed.hint_steps) if t],
-                             fix_scripts(parsed.check_question))
+        parsed = TutorAnswer(fix_scripts(strip_injection(_plain_field(parsed.diagnosis))),
+                             [t for t in (fix_scripts(strip_injection(_plain_field(h, step=True)))
+                                          for h in parsed.hint_steps) if t],
+                             fix_scripts(strip_injection(_plain_field(parsed.check_question))))
         # язык проверяется на ответе до kk-правок: правки заменяют русские слова казахскими
         return remove_leaks(parsed, row), raw
 
