@@ -299,8 +299,30 @@ def normalize_language(value, *texts) -> str:
     return "kk" if any(looks_kazakh(t) for t in texts if t) else "ru"
 
 
+def _wrong_lang(lang: str):
+    """Проверка одного поля: текст не на языке записи."""
+    if lang == "ru":
+        return looks_kazakh
+
+    def bad(t: str) -> bool:  # казахское поле без казахских букв: связный текст или частое русское слово
+        if looks_kazakh(t):
+            return False
+        words = re.findall(r"[^\W\d_]+", str(t).lower())
+        return sum(len(w) >= 3 for w in words) >= 3 or any(w in _RU_COMMON for w in words)
+    return bad
+
+
 def language_ok(ans: TutorAnswer, lang: str) -> bool:
-    return looks_kazakh(ans.text()) == (lang == "kk")
+    """Весь ответ и каждое поле на языке записи (одной казахской буквы на весь ответ мало)."""
+    if looks_kazakh(ans.text()) != (lang == "kk"):
+        return False
+    fields = [t for t in (ans.diagnosis, *ans.hint_steps, ans.check_question) if t]
+    if lang == "ru":
+        return not any(looks_kazakh(t) for t in fields)
+    # в kk-поле без казахских букв бывают формулы и термины («Фотон энергиясын тап: E = hc/λ»),
+    # поэтому здесь отбраковываем только явный русский: частые русские слова
+    return not any(not looks_kazakh(t) and _RU_COMMON.intersection(re.findall(r"[^\W\d_]+", t.lower()))
+                   for t in fields)
 
 
 def fallback_answer(lang: str, correct: bool = False) -> TutorAnswer:
@@ -312,14 +334,7 @@ def fallback_answer(lang: str, correct: bool = False) -> TutorAnswer:
 def force_language(ans: TutorAnswer, lang: str, correct: bool = False) -> TutorAnswer:
     """Заменяет запасным текстом только поля не на том языке."""
     fb = fallback_texts(lang, correct)
-    if lang == "ru":
-        bad = looks_kazakh
-    else:  # казахское поле без казахских букв: связный текст или частое русское слово, а не формула
-        def bad(t: str) -> bool:
-            if looks_kazakh(t):
-                return False
-            words = re.findall(r"[^\W\d_]+", str(t).lower())
-            return sum(len(w) >= 3 for w in words) >= 3 or any(w in _RU_COMMON for w in words)
+    bad = _wrong_lang(lang)
     diag = fb["diagnosis"] if bad(ans.diagnosis) else ans.diagnosis
     hints = [h for h in ans.hint_steps if not bad(h)]
     for h in fb["hints"]:
