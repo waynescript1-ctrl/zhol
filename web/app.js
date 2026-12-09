@@ -255,7 +255,7 @@
     const hints = [];
     if (soc.length) {
       const sum = (k) => soc.reduce((a, c) => a + c[k], 0);
-      hints.push(t("hintsOf")(sum("opened"), sum("total")) + (soc.length > 1 ? ", " + t("hintsRounds")(soc.length) : ""));
+      hints.push(t("hintsOpened")(sum("opened"), sum("total"), soc.length));
     }
     if (explainTurns) hints.push(t("hintsAll"));
     const thoughts = [];
