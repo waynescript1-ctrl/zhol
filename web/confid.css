@@ -45,7 +45,9 @@
   .conf { gap: .2rem; margin-top: 0; }
   .answer-field .conf { margin-top: -.2rem; }
   .conf-ask { font-size: .75rem; line-height: 1.1; }
-  .conf-seg button { min-height: 30px; padding: .15rem .5rem; }
+  .conf-seg button { position: relative; min-height: 32px; padding: .15rem .5rem; }
+  /* зона нажатия 44 px — невидимая, кнопка остаётся 32 px */
+  .conf-seg button::after { content: ""; position: absolute; inset: -6px 0; }
 }
 
 /* проектор: шрифт крупнее, кнопки уже — подпись целиком (поля меньше, при нехватке места — перенос) */
