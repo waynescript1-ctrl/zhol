@@ -972,8 +972,8 @@
         add("✓", "success", takeStamp(), say(named(p.already), "say", lang));
         if (r.data) explainBlock(r, true, null);
       } else {
-        add("✓", "success", takeStamp(), say(named(p.success), "say", lang),
-          el("p", { class: "answer", lang }, pendingText(x, r)));
+        // ответ ученика уже стоит строкой выше («Попытка N»); не повторяем число под «верно»
+        add("✓", "success", takeStamp(), say(named(p.success), "say", lang));
       }
       return;
     }
@@ -982,11 +982,6 @@
     // после второй и следующих ошибок — другой вопрос: что изменилось в решении
     if (r.mode === "socrates") add("?", "soc", takeStamp(), el("p", { class: "say soc-q", lang }, sheet.own > 1 && p.socAgain ? p.socAgain : p.socOpen));
     else explainBlock(r, false, takeStamp());
-  }
-  function pendingText(x, r) {
-    const i = x.log.indexOf(r);
-    for (let j = i - 1; j >= 0; j--) if (x.log[j].k === "ans") return x.log[j].text;
-    return "";
   }
 
   /* Разбор уже начинается со своей подводки с двоеточием («Жауабың дұрыс емес: …») —
