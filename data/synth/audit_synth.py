@@ -23,6 +23,14 @@
   check_multi     в проверочном вопросе больше одного «?»
   formula_only    ученик прав, а после «Верно:/Дұрыс:» только формула, без объяснения словами
   bare_step       шаг без слов — одна формула (нечего делать ученику)
+  kk_particle     kk: вопросительная частица не того варианта («өзгереді бе?» вместо «ме»)
+  kk_suffix       kk: падежное окончание против гармонии/ассимиляции («секундтен», «газның», «санны»)
+  kk_bad_alt      kk: искажённое «әлде» в вопросе («бола ма, әлсіз?», «ме, әлді?») или пустое «Ал ше?»
+  kk_repeat       kk: сочетание из 3 слов повторено 3 раза и больше в поле
+  kk_fragment     kk: поле оборвано («тең:», «(n−)», непарные скобки)
+                  (kk_* — data/synth/kk_checks.py, по ручному разбору kk-ответов scripts/kk_review.py)
+  pipe_split      «|» внутри шага (модуль |x|): деление по голому «|» режет шаг на обрывки
+                  («zⁿ», «=», «z»); только отчёт
 
 Запуск:
   python data/synth/audit_synth.py                      # отчёт по synth_train.csv и train.csv
@@ -48,16 +56,20 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from app import tutor as T  # noqa: E402
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import kk_checks as KC  # noqa: E402
+
 SYNTH = ROOT / "data" / "synth"
 TRAIN = ROOT / "data" / "train.csv"
 PROTECTED = {"synth_final.csv", "synth_train.csv", "synth_rejected.csv", "train.csv"}
 
 # детекторы, по которым строка уходит из чистого набора (серьёзные и редкие на эталоне);
 # остальные только в отчёте
-SERIOUS = ("kk_foreign", "lang_fail", "register", "fallback", "step_computes", "diag_hedge", "markup")
+SERIOUS = ("kk_foreign", "lang_fail", "register", "fallback", "step_computes", "diag_hedge", "markup",
+           "kk_particle", "kk_suffix", "kk_bad_alt", "kk_repeat", "kk_fragment")
 # step_dup — только отчёт: параллельные шаги («сложи диагонали слева направо» / «справа налево»)
 # похожи по буквам, но не повторяют друг друга
-ALL = SERIOUS + ("step_dup", "check_multi", "formula_only", "bare_step")
+ALL = SERIOUS + ("step_dup", "check_multi", "formula_only", "bare_step", "pipe_split")
 # детектор ложный, если на эталоне срабатывает чаще этого
 FALSE_RATE = 0.03
 
@@ -261,6 +273,32 @@ def d_bare_step(row: dict, lang: str) -> str:
         if len([w for w in _words(s) if len(w) >= 3 and re.search("[а-яёәғқңөұүһі]", w)]) < 2:
             return s[:40]
     return ""
+
+
+def _kk(check):
+    def detector(row: dict, lang: str) -> str:
+        if lang != "kk":
+            return ""
+        for t in fields_of(row):
+            why = check(t)
+            if why:
+                return why
+        return ""
+    return detector
+
+
+d_kk_particle = _kk(KC.check_particle)
+d_kk_suffix = _kk(KC.check_suffix)
+d_kk_bad_alt = _kk(KC.check_bad_alt)
+d_kk_repeat = _kk(KC.check_repeat)
+d_kk_fragment = _kk(KC.check_fragment)
+
+
+def d_pipe_split(row: dict, lang: str) -> str:
+    """Шаги по « | » и по голому «|» расходятся: в шаге есть модуль или иной «|»."""
+    raw = str(row.get("ref_hints", ""))
+    bare = [s for s in raw.split("|") if s.strip()]
+    return raw[:40] if len(bare) != len(steps_of(row)) else ""
 
 
 DETECTORS = {name: globals()[f"d_{name}"] for name in ALL}
