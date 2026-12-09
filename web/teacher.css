@@ -194,6 +194,10 @@ h3 {
   left: 12px;
   top: -60px;
   z-index: 20;
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: 44px;
   padding: 8px 14px;
   border-radius: var(--radius-sm);
   background: var(--accent);
