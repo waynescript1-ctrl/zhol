@@ -135,8 +135,18 @@ dialog.ask { width: min(28rem, calc(100vw - 1.5rem)); }
 }
 .backend-note[hidden] { display: none; }
 
+/* пустой лист во вкладке учителя: «слева» на широком экране, «выше» на телефоне */
+.empty .on-narrow { display: none; }
+@media screen and (max-width: 800px) {
+  .empty .on-wide { display: none; }
+  .empty .on-narrow { display: inline; }
+}
+
 /* знакомство: кто заполняет; перевод названий тонов в русском интерфейсе */
 .ob-who { margin: -.35rem 0 0; font-size: .88rem; font-weight: 600; color: var(--pen); }
 .tone-tr { font-weight: 400; font-size: .82rem; color: var(--ink-soft); }
 .tone-tr:empty { display: none; }
 
+/* предмет без значения по умолчанию: «Выберите предмет» должно помещаться целиком */
+#customBox .row { grid-template-columns: minmax(0, 5fr) minmax(0, 3fr); }
+#customBox select { padding-left: .55rem; }

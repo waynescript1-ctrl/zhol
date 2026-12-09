@@ -491,11 +491,11 @@
     document.querySelectorAll(".lang-switch button").forEach((b) =>
       b.setAttribute("aria-pressed", String(b.dataset.lang === state.ui)));
     $("obGoal").placeholder = t("obGoalPh");
-    $("studentAnswer").placeholder = t("answerPh");
+    $("studentAnswer").placeholder = state.source === "custom" ? t("answerPhCustom") : t("answerPh");
     $("obSubmit").textContent = state.profile ? t("obUpdate") : t("obSave");
     $("profileChip").title = t("profileHint");
     $("profileChip").setAttribute("aria-label", t("profileHint"));
-    for (const opt of $("cSubject").options) opt.textContent = t("subjects")[opt.value];
+    for (const opt of $("cSubject").options) opt.textContent = opt.value ? t("subjects")[opt.value] : t("pickSubject");
     for (const opt of $("cLang").options) opt.textContent = t("langNames")[opt.value];
     maskCorrect($("cCorrect").classList.contains("is-masked"));
     if ($("obNameErr").textContent) $("obNameErr").textContent = t("errName");
@@ -696,7 +696,7 @@
     $("cCorrectShow").textContent = on ? t("showAnswer") : t("hideAnswer");
   }
   $("cCorrectShow").addEventListener("click", () => maskCorrect(!$("cCorrect").classList.contains("is-masked")));
-  ["cTask", "cCorrect"].forEach((id) => $(id).addEventListener("input", () => { $("formError").textContent = ""; }));
+  ["cTask", "cCorrect", "cSubject"].forEach((id) => $(id).addEventListener("input", () => { $("formError").textContent = ""; }));
 
   function setSource(src) {
     if (sheet && isOpen(sheet.x)) return;
@@ -714,6 +714,8 @@
     const lab = document.querySelector("label[for=studentAnswer]");
     lab.dataset.i18n = src === "custom" ? "studentAnswerCustom" : "studentAnswer";
     lab.textContent = t(lab.dataset.i18n);
+    $("studentAnswer").placeholder = src === "custom" ? t("answerPhCustom") : t("answerPh");
+    if (!sheet) renderEmpty();
     if (src === "sample") showSample();
     else if (!$("cTask").value.trim()) $("cLang").value = state.ui;
     syncForm();
@@ -809,9 +811,13 @@
   let sheet = null; // что сейчас на листе: {x, own, answers, turn, revealed, replied, list, error}
 
   function renderEmpty() {
+    // во вкладке учителя задачу не выбирают, а вписывают; «слева» — на широком экране, «выше» — на телефоне
+    const text = state.source === "custom"
+      ? el("p", null, el("span", { class: "on-wide" }, t("emptyCustomWide")), el("span", { class: "on-narrow" }, t("emptyCustomNarrow")),
+        " ", t("emptyCustomNote"))
+      : el("p", null, t("emptyPage"));
     dialog.replaceChildren(el("div", { class: "empty" },
-      el("p", { class: "empty-mark", "aria-hidden": "true" }, "?"),
-      el("p", null, t("emptyPage"))));
+      el("p", { class: "empty-mark", "aria-hidden": "true" }, "?"), text));
   }
 
   const ph = (lang) => TONE[lang][toneOf()];
@@ -1326,6 +1332,12 @@
       $("formError").textContent = state.source === "sample" ? t("errFillAnswer") : t("errFill");
       $("formError").scrollIntoView({ block: "nearest" });
       (state.source === "sample" ? $("studentAnswer") : $("cTask")).focus();
+      return;
+    }
+    if (!req.subject) {
+      $("formError").textContent = t("errSubject");
+      $("formError").scrollIntoView({ block: "nearest" });
+      $("cSubject").focus();
       return;
     }
     const example = state.source === "sample" && state.exampleFilled !== null && req.student === state.exampleFilled;
