@@ -17,6 +17,8 @@ const ASSETS = [
   '/web/projector.js',
   '/web/projector.css',
   '/web/theme.js',
+  '/web/glow.js',
+  '/web/glow.css',
   '/web/manifest.webmanifest',
   '/web/icons/icon-192.png',
   '/web/icons/icon-512.png'

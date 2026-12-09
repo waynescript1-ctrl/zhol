@@ -1,0 +1,15 @@
+/* «Живое облако» (web/glow.js): холст за текстом баннера. Холст — первый дочерний элемент,
+   растянут на весь баннер, мышь не перехватывает; текст баннера — над ним. */
+.hero[data-glow], .page-hero[data-glow] { isolation: isolate; }
+.glow-canvas {
+  position: absolute; inset: 0; z-index: 0;
+  width: 100%; height: 100%;
+  border-radius: inherit;
+  pointer-events: none;
+  display: block;
+}
+.hero[data-glow] > :not(.glow-canvas) { position: relative; z-index: 1; }
+/* в тёмной теме текст белый поверх светящегося синего — лёгкая тень для читаемости */
+.hero.glow-dark .hero-name, .page-hero.glow-dark h1 { text-shadow: 0 1px 18px rgba(8, 16, 60, .45); }
+.hero.glow-dark .hero-status, .page-hero.glow-dark .eyebrow { text-shadow: 0 1px 8px rgba(8, 16, 60, .6); }
+@media print { .glow-canvas { display: none; } }
