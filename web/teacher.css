@@ -684,7 +684,7 @@ button:hover:not(:disabled):not(.primary) {
 }
 .donut .small {
   fill: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 .kpis {
   display: grid;
@@ -1635,6 +1635,10 @@ select {
 .err-n {
   letter-spacing: 0;
   text-transform: none;
+}
+/* мелкие метки не меньше 12 px на любой ширине */
+.err-n {
+  font-size: 12px;
 }
 .file-name {
   font-family: var(--sans);

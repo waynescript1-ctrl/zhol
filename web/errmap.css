@@ -39,7 +39,7 @@
   margin: 0; padding: .5rem .75rem; border: 0; border-radius: 0; background: transparent; color: var(--em-ink);
   font: inherit; text-align: left; cursor: pointer; transform: none !important;
 }
-.em-subj { font-size: .8em; line-height: 1.3; color: var(--em-muted); }
+.em-subj { font-size: max(12px, .8em); line-height: 1.3; color: var(--em-muted); }
 .em-topic { font-weight: 500; line-height: 1.3; }
 .em-row-btn:hover { background: color-mix(in srgb, var(--em-ink) 4%, transparent); }
 

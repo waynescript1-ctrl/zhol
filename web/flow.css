@@ -208,7 +208,7 @@ dialog.ask { width: min(28rem, calc(100vw - 1.5rem)); }
 .quiet-links .link, .retry-entry .quiet-links .link { margin: 0; padding: .2rem 0; }
 .quiet-links .link[hidden] { display: none; }
 /* штамп времени — мельче и тише (тише за счёт цвета --muted, без прозрачности: иначе контраст ниже 4,5:1) */
-.stamp { padding: 0 .1rem; background: none; font-size: .6rem; letter-spacing: .03em; }
+.stamp { padding: 0 .1rem; background: none; font-size: 12px; letter-spacing: .03em; }
 .stamp.ok { background: none; }
 
 /* итог занятия и итог класса: заголовок уже говорит, что это за лист, — подпись над ним не повторяет его */

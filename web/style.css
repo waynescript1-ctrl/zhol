@@ -829,7 +829,7 @@ dialog::backdrop { background: rgba(10, 10, 11, .45); }
 }
 .theme-btn { width: var(--ctl-top); padding: 0; }
 .lesson-btn, .theme-btn, .top .proj-btn { border: 1px solid var(--line-strong); background: transparent; }
-.lesson-btn .count { height: 1.1rem; min-width: 1.1rem; font-size: .66rem; line-height: 1; }
+.lesson-btn .count { height: 1.1rem; min-width: 1.1rem; font-size: 12px; line-height: 1; }
 .top .proj-btn { padding: 0 .7rem; }
 .lang-switch {
   display: grid; grid-template-columns: 1fr 1fr; gap: 0; height: var(--ctl-top); padding: 3px;
