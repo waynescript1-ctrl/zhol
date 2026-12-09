@@ -183,9 +183,15 @@
         <div class="lessons-head-actions">
           <span class="local-pill" id="lessons-local" data-i18n="lessons_local">хранится только здесь</span>
           <button type="button" class="no-print" id="lessons-demo" data-i18n="lessons_demo">Показать на примере занятий</button>
+          <button type="button" class="no-print" id="lessons-files-add" data-i18n="lessons_files_add">Добавить журналы из файлов</button>
+          <input type="file" id="lessons-files" accept=".json,application/json" multiple hidden>
         </div>
       </div>
       <p class="muted" data-i18n="lessons_note"></p>
+      <div class="lessons-files no-print" id="lessons-files-box" hidden>
+        <p class="muted small" data-i18n="lessons_files_note"></p>
+        <div id="lessons-files-status" role="status"></div>
+      </div>
       <div id="lessons-body"></div>
     </section>
 

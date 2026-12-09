@@ -132,6 +132,18 @@
       nav_practice: 'Тренажёр',
       nav_pairs: 'Пары',
       lessons_demo: 'Показать на примере занятий',
+      lessons_files_add: 'Добавить журналы из файлов',
+      lessons_files_remove: 'Убрать добавленные',
+      lessons_files_src: 'Этот ПК + {k} {w}',
+      lessons_files_loaded: 'Загружено: {n} {wn} с {k} {wk}.',
+      lessons_files_dups: 'Повторы не учтены: {n}.',
+      lessons_files_note: 'Файлы журналов с компьютеров учеников (кнопка «Сохранить журнал в файл» в «Итоге класса»). Читаются только на этой странице: журнал этого компьютера не меняется.',
+      lessons_file_json: 'Файл «{name}» не читается: он повреждён или это не JSON.',
+      lessons_file_format: 'Файл «{name}» — не журнал «Жол». Нужен файл, сохранённый кнопкой «Сохранить журнал в файл» в «Итоге класса».',
+      lessons_file_version: 'Файл «{name}» сохранён в другой версии журнала — прочитать его не удалось.',
+      lessons_file_empty: 'В файле «{name}» нет занятий.',
+      log_files: 'Добавлены журналы из файлов: {n}',
+      log_files_off: 'Добавленные журналы убраны',
       demo_off: 'Убрать пример',
       demo_flag: 'Пример — не настоящие данные',
       demo_flag_note: 'Пять учеников с готовыми занятиями: задачи и неверные ответы взяты из проверочного набора «Жол». В журнал этого компьютера ничего не записано.',
@@ -144,6 +156,7 @@
       plan_src_file: 'ответы класса ({name})',
       plan_src_lessons: 'занятия на этом компьютере',
       plan_src_demo: 'пример занятий',
+      plan_src_files: 'журналы из файлов: {k}',
       plan_errors: '3 частые ошибки класса',
       plan_question: 'Вопрос для обсуждения',
       plan_discuss: 'Разберите с классом: {topic}',
@@ -288,6 +301,18 @@
       nav_practice: 'Жаттықтырғыш',
       nav_pairs: 'Жұптар',
       lessons_demo: 'Сабақтар үлгісін көрсету',
+      lessons_files_add: 'Журналдарды файлдардан қосу',
+      lessons_files_remove: 'Қосылғандарды алып тастау',
+      lessons_files_src: 'Осы компьютер + {k} файл',
+      lessons_files_loaded: 'Жүктелді: {k} компьютерден {n} сабақ.',
+      lessons_files_dups: 'Қайталанғандар есептелмеді: {n}.',
+      lessons_files_note: 'Оқушылар компьютерлеріндегі журнал файлдары («Сынып қорытындысы» бөліміндегі «Журналды файлға сақтау» батырмасы). Тек осы бетте оқылады: осы компьютердің журналы өзгермейді.',
+      lessons_file_json: '«{name}» файлы оқылмайды: ол бүлінген немесе JSON емес.',
+      lessons_file_format: '«{name}» файлы — «Жол» журналы емес. «Сынып қорытындысы» бөліміндегі «Журналды файлға сақтау» батырмасымен сақталған файл керек.',
+      lessons_file_version: '«{name}» файлы журналдың басқа нұсқасында сақталған — оны оқу мүмкін болмады.',
+      lessons_file_empty: '«{name}» файлында сабақ жоқ.',
+      log_files: 'Файлдардан журналдар қосылды: {n}',
+      log_files_off: 'Қосылған журналдар алынып тасталды',
       demo_off: 'Үлгіні алып тастау',
       demo_flag: 'Үлгі — нақты деректер емес',
       demo_flag_note: 'Дайын сабақтары бар бес оқушы: есептер мен қате жауаптар «Жол» тексеру жинағынан алынған. Осы компьютердің журналына ештеңе жазылмады.',
@@ -300,6 +325,7 @@
       plan_src_file: 'сынып жауаптары ({name})',
       plan_src_lessons: 'осы компьютердегі сабақтар',
       plan_src_demo: 'сабақтар үлгісі',
+      plan_src_files: 'файлдардағы журналдар: {k}',
       plan_errors: 'Сыныптың жиі кездесетін 3 қатесі',
       plan_question: 'Талқылауға сұрақ',
       plan_discuss: 'Сыныппен талдаңыз: {topic}',
@@ -331,6 +357,8 @@
     student: null, // открытый ученик
     demoRaw: null, // пример занятий (web/teacher.demo.lessons.json) — только в памяти, в localStorage не пишется
     demoLessons: null, // он же в разобранном виде, как readLessons()
+    files: [], // журналы из файлов других компьютеров: [{ name, device, lessons }] — только в памяти страницы
+    fileErrors: [], // [{ name, error }] — файлы последнего выбора, которые не удалось прочитать
     journal: [], // [{ at: Date, key, args }]
   };
 
@@ -706,6 +734,10 @@
   // в черновике идущего занятия) считаем «прервана». lessonsBroken — журнал не читается целиком.
   let lessonsBroken = false;
   function readLessons() {
+    return normalizeLessons(readLessonsRaw());
+  }
+  // Записи журнала этого компьютера как есть (с ответами и текстом задач) — для карты ошибок и слияния.
+  function readLessonsRaw() {
     lessonsBroken = false;
     let raw = null;
     try {
@@ -724,7 +756,7 @@
       lessonsBroken = true;
       return [];
     }
-    return normalizeLessons(v.entries);
+    return cleanJournalLessons(v.entries);
   }
   function normalizeLessons(list) {
     const num = (x) => (typeof x === 'number' && isFinite(x) ? x : 0);
@@ -806,7 +838,19 @@
 
   // Занятия для разделов кабинета: пример (если включён) или журнал этого компьютера.
   function lessonEntries() {
-    return state.demoLessons || readLessons();
+    return state.demoLessons || normalizeLessons(mergedLessons().lessons);
+  }
+  // Журнал этого компьютера + журналы из файлов (без повторов). Без файлов — просто журнал этого компьютера.
+  function mergedLessons() {
+    const local = readLessonsRaw();
+    if (!state.files.length) return { lessons: local, added: 0, devices: 0, dups: 0 };
+    let dev = '';
+    try {
+      dev = localStorage.getItem('tutor.device') || ''; // номер этого компьютера, если с него уже сохраняли файл
+    } catch (e) {
+      dev = '';
+    }
+    return mergeJournals({ device: dev, lessons: local }, state.files);
   }
   function renderLessons() {
     const sec = $('lessons');
@@ -814,7 +858,11 @@
     renderExtras();
     if (sec.hidden) return;
     const demo = !!state.demoLessons;
+    const nf = state.files.length;
     $('lessons-local').hidden = demo;
+    $('lessons-local').textContent = nf ? t('lessons_files_src', { k: nf, w: ruPlural(nf, 'файл', 'файла', 'файлов') }) : t('lessons_local');
+    $('lessons-files-add').hidden = demo;
+    renderFilesBox(demo);
     $('lessons-demo').textContent = t(demo ? 'demo_off' : 'lessons_demo');
     $('lessons-demo').setAttribute('aria-pressed', String(demo));
     const entries = lessonEntries();
@@ -1025,6 +1073,142 @@
   }
   /* pure:end */
 
+  // ---------- Журналы с других компьютеров: чистые функции ----------
+  // Файл пишет web/class.js (exportJournal, «Сохранить журнал в файл»). Без DOM: тест запускает этот блок в node.
+  /* journal:begin */
+  const JOURNAL_STATUSES = ['solvedFirst', 'solvedNoHints', 'solvedAfter', 'solvedRepeat', 'unsolved', 'skipped', 'interrupted'];
+  // Записи журнала → проверенный вид (как clean в class.js): битые пропускаем, лишние поля не берём,
+  // неизвестный исход — «прервана», у старых записей нет уверенности (c, w) — так и остаётся.
+  function cleanJournalLessons(list) {
+    const s = (v) => (v === null || v === undefined ? '' : String(v));
+    const n = (v) => (typeof v === 'number' && isFinite(v) ? v : 0);
+    const obj = (v) => v && typeof v === 'object' && !Array.isArray(v);
+    return (Array.isArray(list) ? list : [])
+      .filter((e) => obj(e) && Array.isArray(e.tasks) && e.tasks.some(obj) && n(e.started))
+      .map((e) => {
+        const who = obj(e.student) ? e.student : {};
+        return {
+          student: { name: s(who.name).trim(), group: s(who.group).trim() },
+          started: n(e.started),
+          ended: n(e.ended) || n(e.started),
+          draft: !!e.draft,
+          tasks: e.tasks.filter(obj).map((x) => ({
+            subject: s(x.subject), topic: s(x.topic), language: s(x.language), task: s(x.task),
+            status: JOURNAL_STATUSES.includes(x.status) ? x.status : 'interrupted',
+            answers: (Array.isArray(x.answers) ? x.answers : []).filter(obj).map((a) => {
+              const o = { t: s(a.t), ex: !!a.ex };
+              if (['sure', 'think', 'guess'].includes(a.c) && !o.ex) {
+                o.c = a.c;
+                if (a.w === true) o.w = true;
+              }
+              return o;
+            }),
+            takeaway: s(x.takeaway).trim(), unclear: s(x.unclear).trim(),
+          })),
+        };
+      });
+  }
+  // Текст файла → { ok, device, lessons } или { ok: false, error: 'json' | 'format' | 'version' | 'empty' }.
+  function parseJournal(text) {
+    let v = null;
+    try {
+      v = JSON.parse(String(text == null ? '' : text).replace(/^\uFEFF/, ''));
+    } catch (e) {
+      return { ok: false, error: 'json' };
+    }
+    if (!v || typeof v !== 'object' || Array.isArray(v) || v.format !== 'zhol-journal') return { ok: false, error: 'format' };
+    if (v.version !== 1) return { ok: false, error: 'version' };
+    const device = typeof v.device === 'string' ? v.device.trim().slice(0, 40) : '';
+    if (!device || !Array.isArray(v.lessons)) return { ok: false, error: 'format' };
+    const lessons = cleanJournalLessons(v.lessons);
+    if (!lessons.length) return { ok: false, error: 'empty' };
+    return { ok: true, device, lessons, skipped: v.lessons.length - lessons.length };
+  }
+  // Журнал этого компьютера + журналы из файлов. Одно занятие — компьютер + начало + имя: тот же файл,
+  // добавленный дважды, или два файла с одного компьютера не задваивают занятие. Из двух копий берём
+  // законченную, потом более позднюю; копия этого компьютера — всегда своя (она самая свежая).
+  // added — сколько занятий пришло из файлов, devices — со скольких компьютеров, dups — сколько повторов не учтено.
+  function mergeJournals(local, files) {
+    const key = (dev, e) => dev + '|' + e.started + '|' + e.student.name.trim().toLocaleLowerCase();
+    const map = new Map();
+    const localDev = String((local && local.device) || '') || '\u0000local';
+    cleanJournalLessons(local && local.lessons).forEach((e) => map.set(key(localDev, e), { e, dev: localDev, file: false }));
+    let dups = 0;
+    (Array.isArray(files) ? files : []).forEach((f) => {
+      const dev = String((f && f.device) || '');
+      if (!dev) return;
+      cleanJournalLessons(f.lessons).forEach((e) => {
+        const k = key(dev, e);
+        const prev = map.get(k);
+        if (!prev) {
+          map.set(k, { e, dev, file: true });
+          return;
+        }
+        dups++;
+        const better = prev.file && ((prev.e.draft && !e.draft) || (prev.e.draft === e.draft && e.ended > prev.e.ended));
+        if (better) map.set(k, { e, dev, file: true });
+      });
+    });
+    const all = [...map.values()].sort((a, b) => a.e.started - b.e.started || a.dev.localeCompare(b.dev));
+    const fromFiles = all.filter((x) => x.file);
+    return {
+      lessons: all.map((x) => x.e),
+      added: fromFiles.length,
+      devices: new Set(fromFiles.map((x) => x.dev)).size,
+      dups,
+    };
+  }
+  /* journal:end */
+
+  // ---------- Журналы из файлов на странице: только в памяти, журнал этого компьютера не меняется ----------
+  async function addJournalFiles(list) {
+    const files = Array.from(list || []);
+    if (!files.length) return;
+    const read = await Promise.all(files.map((f) =>
+      f.text().then((text) => ({ name: f.name, res: parseJournal(text) }), () => ({ name: f.name, res: { ok: false, error: 'json' } }))));
+    state.fileErrors = [];
+    let n = 0;
+    read.forEach(({ name, res }) => {
+      if (res.ok) {
+        state.files.push({ name, device: res.device, lessons: res.lessons });
+        n++;
+      } else state.fileErrors.push({ name, error: res.error });
+    });
+    if (n && state.demoLessons) {
+      state.demoRaw = null;
+      state.demoLessons = null;
+    }
+    log('log_files', { n });
+    renderLessons();
+  }
+  function removeJournalFiles() {
+    state.files = [];
+    state.fileErrors = [];
+    log('log_files_off');
+    renderLessons();
+    $('lessons-files-add').focus();
+  }
+  const FILE_ERRORS = { json: 'lessons_file_json', format: 'lessons_file_format', version: 'lessons_file_version', empty: 'lessons_file_empty' };
+  function renderFilesBox(demo) {
+    const box = $('lessons-files-box');
+    const has = state.files.length > 0;
+    box.hidden = demo || (!has && !state.fileErrors.length);
+    if (box.hidden) return;
+    let html = '';
+    if (has) {
+      const m = mergedLessons();
+      html += '<p class="lessons-files-msg">' + esc(t('lessons_files_loaded', {
+        n: m.added, k: m.devices,
+        wn: ruPlural(m.added, 'занятие', 'занятия', 'занятий'), wk: ruPlural(m.devices, 'компьютера', 'компьютеров', 'компьютеров'),
+      })) + (m.dups ? ' <span class="muted">' + esc(t('lessons_files_dups', { n: m.dups })) + '</span>' : '') + '</p>';
+    }
+    if (state.fileErrors.length) {
+      html += '<ul class="lessons-files-errors">' + state.fileErrors.map((x) => '<li>' + esc(t(FILE_ERRORS[x.error] || FILE_ERRORS.json, { name: x.name })) + '</li>').join('') + '</ul>';
+    }
+    if (has) html += '<button type="button" class="no-print" id="lessons-files-off">' + esc(t('lessons_files_remove')) + '</button>';
+    $('lessons-files-status').innerHTML = html;
+  }
+
   // ---------- Пример занятий, план и пары на странице ----------
   // Пример — web/teacher.demo.lessons.json: только в памяти страницы, журнал tutor.class не трогается.
   async function showDemoLessons() {
@@ -1077,17 +1261,23 @@
     const EM = window.ErrMap;
     if (!EM) return;
     const open = !$('lessons').hidden;
-    if (!state.demoRaw || !open) {
+    if (!open || (!state.demoRaw && !state.files.length)) {
       EM.teacher(state.data, open);
       return;
     }
+    // пример занятий или журнал этого компьютера вместе с журналами из файлов
     EM.teacher(state.data, false);
     const ui = (window.UI && window.UI[state.lang]) || {};
-    const flag = document.createElement('p');
-    flag.className = 'demo-flag';
-    flag.textContent = t('demo_flag');
-    const node = EM.render(EM.fromLessons(state.demoRaw), { title: ui.emFromLessons, lead: ui.emLeadLessons, note: ui.emNoteLessons, emptyHow: ui.emEmptyLessons });
-    $('errmap-body').append(flag, node);
+    const kids = [];
+    if (state.demoRaw) {
+      const flag = document.createElement('p');
+      flag.className = 'demo-flag';
+      flag.textContent = t('demo_flag');
+      kids.push(flag);
+    }
+    const raw = state.demoRaw || mergedLessons().lessons;
+    kids.push(EM.render(EM.fromLessons(raw), { title: ui.emFromLessons, lead: ui.emLeadLessons, note: ui.emNoteLessons, emptyHow: ui.emEmptyLessons }));
+    $('errmap-body').append(...kids);
     $('errmap').hidden = false;
   }
   const cap = (s) => String(s || '').charAt(0).toLocaleUpperCase() + String(s || '').slice(1);
@@ -1119,7 +1309,11 @@
     const p = plan(inp);
     const src = [];
     if (state.data) src.push(t('plan_src_file', { name: $('file-name').textContent }));
-    if (inp.entries.length) src.push(t(state.demoLessons ? 'plan_src_demo' : 'plan_src_lessons'));
+    if (inp.entries.length && state.demoLessons) src.push(t('plan_src_demo'));
+    else if (inp.entries.length) {
+      if (!state.files.length || readLessonsRaw().length) src.push(t('plan_src_lessons'));
+      if (state.files.length) src.push(t('plan_src_files', { k: state.files.length }));
+    }
     const none = '<p class="muted">' + esc(t('plan_nothing')) + '</p>';
     let html = state.demoLessons && inp.entries.length ? '<p class="demo-flag">' + esc(t('demo_flag')) + '</p>' : '';
     html += '<p class="muted plan-src">' + esc(t('plan_src', { src: src.join(' + ') })) + '</p>';
@@ -1177,6 +1371,11 @@
   $('lessons-demo').addEventListener('click', () => (state.demoLessons ? hideDemoLessons() : showDemoLessons()));
   $('lessons-body').addEventListener('click', (e) => { if (e.target.closest('.demo-lessons-btn')) showDemoLessons(); });
   $('demo-off').addEventListener('click', hideDemoLessons);
+  $('lessons-files-add').addEventListener('click', () => $('lessons-files').click());
+  $('lessons-files').addEventListener('change', (e) => {
+    addJournalFiles(e.target.files).finally(() => { e.target.value = ''; });
+  });
+  $('lessons-files-status').addEventListener('click', (e) => { if (e.target.closest('#lessons-files-off')) removeJournalFiles(); });
   $('plan-open').addEventListener('click', openPlan);
   $('plan-close').addEventListener('click', closePlan);
   $('plan-print').addEventListener('click', () => { log('log_print'); window.print(); });
