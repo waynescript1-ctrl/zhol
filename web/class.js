@@ -449,7 +449,10 @@
 
   // язык переключили — перерисовать (app.js уже поменял <html lang>)
   document.addEventListener("click", (e) => {
-    if (e.target.closest && e.target.closest(".lang-switch button")) { texts(); if (isOpen()) render(); }
+    if (e.target.closest && e.target.closest(".lang-switch button")) {
+      $("classStatus").textContent = ""; // сообщение на прежнем языке не оставляем
+      texts(); if (isOpen()) render();
+    }
   });
 
   texts();
