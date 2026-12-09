@@ -6,33 +6,58 @@
 
 ## Запуск
 
-1. Код берётся из приватного Kaggle Dataset `yako64/zhol-src` (`SOURCE = 'dataset'`): архив коммита и
-   `SOURCE_COMMIT.txt` с его sha. Обновить датасет под текущий коммит:
+Код берётся из публичного репозитория https://github.com/waynescript1-ctrl/zhol по полному sha `COMMIT`
+(`git fetch --depth 1 origin COMMIT` и `checkout`; если сервер не отдаёт коммит по sha — полный fetch).
+Пустой `COMMIT` — остановка в ячейке 2 с текстом «укажи SHA релиза». Полученный sha печатается (`commit:`)
+и сверяется с `COMMIT`.
+
+Запасной путь — Kaggle Dataset с выгрузкой того же коммита (`CODE_DATASET`, подключить через Add Input):
+внутри файл `COMMIT`, `VERSION` или `SOURCE_COMMIT.txt` с sha. Ноутбук берёт его, только если git не сработал,
+печатает sha из файла и останавливается, если он не равен `COMMIT`.
+
+1. Подставить параметры одной командой (main уже запушен, `model.gguf` релиза и `bench_results.json` полного
+   бенча релизной модели под рукой; нужен `pip install nbformat`):
 
    ```bash
-   d=$(mktemp -d) && git archive HEAD | tar x -C "$d" && git rev-parse HEAD > "$d/SOURCE_COMMIT.txt"
-   echo '{"id": "yako64/zhol-src", "title": "zhol-src", "licenses": [{"name": "other"}]}' > "$d/dataset-metadata.json"
-   kaggle datasets version -p "$d" -r zip -m "$(git rev-parse HEAD)"
+   python scripts/kaggle_prepare.py --model models/model.gguf --bench-json bench_results.json
    ```
 
-   Переключение на GitHub, когда репозиторий станет публичным: в первой ячейке
-   `SOURCE = 'github'`, `REPO = 'https://github.com/<владелец>/<имя>.git'`, `BRANCH = 'main'` и
-   `COMMIT = '<полный sha коммита, из которого собирается модель>'`. Ноутбук клонирует репозиторий,
-   делает `git checkout COMMIT` и печатает полученный sha (`commit:`). Датасет `dataset_sources` в
-   `kernel-metadata.json` при этом не нужен. Для финального прогона `COMMIT` задавать всегда; при
-   `SOURCE = 'dataset'` заданный `COMMIT` сверяется с `SOURCE_COMMIT.txt`, при несовпадении остановка.
-2. Ноутбук: `kaggle kernels push -p kaggle` (метаданные в `kernel-metadata.json`: T4, интернет, датасет
-   подключён) или в веб-интерфейсе Accelerator — GPU T4, Internet — On, Run All.
+   Скрипт ставит `COMMIT` = sha `origin/main` (или `--ref`), проверяет, что `data/synth/synth_final.csv` есть
+   в этом коммите (иначе ошибка), считает `EXPECTED_SYNTH_SHA256`, `EXPECTED_TRAIN_SHA256` (шаг `merge` рецепта
+   в `git archive` коммита, без GPU), `EXPECTED_SHA256` (sha256 `--model` или `--expected-sha256`),
+   `EXPECTED_METRICS` (из `--bench-json`), валидирует ноутбук nbformat, обновляет `dataset_sources` в
+   `kernel-metadata.json` и печатает команды загрузки. Сам ничего не загружает. `--check` — только проверка.
+2. Закоммитить `kaggle/train.ipynb` и `kaggle/kernel-metadata.json` (коммит ноутбука не меняет код по `COMMIT`),
+   `kaggle kernels push -p kaggle` (T4, интернет — в `kernel-metadata.json`) или в веб-интерфейсе
+   Accelerator — GPU T4, Internet — On, Run All.
 3. Результат: `kaggle kernels output yako64/ai-tutor-qwen3-5-lora -p out/`.
+
+## Синтетика: откуда и почему ошибка, а не пропуск
+
+Рецепт финальной модели — `train.csv` + синтетика модели-учителя с долей 0.3. Без файла синтетики получилась бы
+другая модель, поэтому при `SYNTH_SHARE > 0` отсутствие файла — ошибка: ячейка 2 останавливается, шаг `merge`
+запускается с `--require-synth`, после него проверяется, что синтетика взята.
+
+Источник по умолчанию — `SYNTH_SOURCE = 'repo'`: `data/synth/synth_final.csv` коммитится в репозиторий и приходит
+с клоном по `COMMIT`. Файл небольшой (принятые строки `synth_train.csv` сейчас — около 320 КБ, итоговый набор
+не больше), так что отдельный датасет не нужен, а коммит фиксирует и код, и данные одним sha.
+Альтернатива — `SYNTH_SOURCE = 'dataset'` и `SYNTH_DATASET = '<владелец>/<slug>'`
+(`kaggle_prepare.py --synth-source dataset --synth-dataset ... --synth-file <локальная копия>`); если файл есть
+и в коммите, и в датасете, они должны совпадать. `SYNTH_SHARE = 0` — обучение только на `data/train.csv`, явно.
+
 
 ## Параметры (первая ячейка)
 
 | параметр | по умолчанию | что это |
 |---|---|---|
-| `SOURCE`, `DATASET`, `REPO`, `BRANCH`, `COMMIT` | `dataset`, `yako64/zhol-src`, URL репозитория, `main`, пусто | откуда код и какой коммит (см. выше) |
-| `SYNTH_SHARE` | 0.3 | доля синтетики модели-учителя в итоговом train-файле (`data/synth/merge_train.py --synth-share`) |
-| `SYNTH_CSV` | `data/synth/synth_final.csv` | файл синтетики; если его нет в коде, обучение идёт только на `data/train.csv`, ноутбук и скрипт пишут об этом явно |
-| `SMOKE` | `False` | `True` — проверка всего конвейера: 800 строк, 1 эпоха, 40 записей eval, калибровка `SMOKE_CALIB_N`, бенч 10 записей |
+| `REPO_URL`, `COMMIT` | URL репозитория, пусто | откуда код; `COMMIT` — полный sha релиза, обязателен |
+| `CODE_DATASET` | пусто | запасной Kaggle Dataset с выгрузкой того же коммита |
+| `SYNTH_SHARE` | 0.3 | доля синтетики модели-учителя в итоговом train-файле (шаг `merge`) |
+| `SYNTH_CSV`, `SYNTH_SOURCE`, `SYNTH_DATASET` | `data/synth/synth_final.csv`, `repo`, пусто | файл синтетики и откуда он (см. выше); нет файла при `SYNTH_SHARE > 0` — ошибка |
+| `EXPECTED_SYNTH_SHA256`, `EXPECTED_TRAIN_SHA256` | пусто | sha256 синтетики и train-файла после merge; при несовпадении остановка до обучения |
+| `EXPECTED_SHA256` | пусто | sha256 `model.gguf` из релиза; сверка в последней ячейке, несовпадение — не ошибка (см. ниже) |
+| `EXPECTED_METRICS`, `METRIC_TOL` | `{}`, 0.02 | доли `json_ok`, `leak`, `lang_ok`, `fallback` релизной модели и допуск; хуже допуска — ошибка |
+| `SMOKE` | `False` | `True` — проверка всего конвейера: 800 строк, 1 эпоха, 40 записей eval, калибровка `SMOKE_CALIB_N`, бенч 10 записей; сверки train-файла и метрик пропускаются |
 | `LLAMA_TAG` | `b13075` | версия llama.cpp (конвертер и бинарники ubuntu-x64, в том числе `llama-imatrix`, `llama-quantize`, `llama-server`) |
 
 Остальной рецепт (targets `q_proj,k_proj,v_proj,o_proj,gate_proj,up_proj,down_proj`, 2 эпохи, lr 2e-4, rank 32,
@@ -76,10 +101,14 @@ python scripts/final_recipe.py all --dry-run --llama-cpp x --bin y    # толь
 
 ## Где sha
 
-- коммит кода: `SOURCE_COMMIT.txt` в датасете; печатается в ячейке 2 (`commit:`) и в последней ячейке,
-  попадает в `BENCH_REPORT.md` (строка «Версия»);
-- sha256 модели: последняя ячейка (`sha256 :`), `build_gguf.json` (`files.model-q4_0.gguf.sha256` —
-  тот же файл, что `model.gguf`) и `BENCH_REPORT.md`.
+- коммит кода: параметр `COMMIT`; печатается в ячейке 2 (`commit:`) и в последней ячейке,
+  попадает в `BENCH_REPORT.md` (строка «Версия») и `final_recipe.json`;
+- sha256 модели: последняя ячейка (`sha256 :` и сверка с `EXPECTED_SHA256`), `build_gguf.json`
+  (`files.model-q4_0.gguf.sha256` — тот же файл, что `model.gguf`) и `BENCH_REPORT.md`.
+
+Бит-в-бит совпадение `model.gguf` при прогоне на другом GPU не гарантировано (таблица выше): совпадение sha256
+доказывает идентичность, несовпадение само по себе не ошибка. Критерий эквивалентности — входы бит-в-бит
+(`COMMIT`, синтетика, train-файл) и метрики бенча в пределах `METRIC_TOL`.
 
 ## Сколько длится
 

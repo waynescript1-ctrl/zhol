@@ -31,8 +31,10 @@ def test_notebook_is_valid_nbformat():
 
 
 @pytest.mark.parametrize("name,value", [
-    ("SOURCE", "'dataset'"), ("DATASET", None), ("REPO", None), ("BRANCH", None), ("COMMIT", None),
-    ("SYNTH_SHARE", "0.3"), ("SYNTH_CSV", "'data/synth/synth_final.csv'"), ("SMOKE", "False"),
+    ("REPO_URL", "'https://github.com/waynescript1-ctrl/zhol'"), ("COMMIT", None), ("EXPECTED_SHA256", None),
+    ("EXPECTED_TRAIN_SHA256", None), ("EXPECTED_METRICS", None), ("CODE_DATASET", None),
+    ("SYNTH_SHARE", "0.3"), ("SYNTH_CSV", "'data/synth/synth_final.csv'"), ("SYNTH_SOURCE", "'repo'"),
+    ("SMOKE", "False"),
 ])
 def test_parameters_present(name, value):
     m = re.search(rf"(?m)^{name}\s*=\s*(.+?)(\s+#.*)?$", CODE)
@@ -60,9 +62,10 @@ def test_notebook_calls_single_recipe_script():
     assert "SYNTH_SHARE" in CODE and "SYNTH_CSV" in CODE
 
 
-def test_github_source_supported_and_commit_pinned():
-    assert "git clone" in CODE and "'checkout'" in CODE and "COMMIT" in CODE
-    assert "SOURCE_COMMIT.txt" in CODE
+def test_github_source_and_commit_pinned():
+    assert "'fetch'" in CODE and "'checkout'" in CODE and "REPO_URL" in CODE
+    assert "SOURCE_COMMIT.txt" in CODE and "'COMMIT'" in CODE and "'VERSION'" in CODE
+    assert "укажи SHA релиза" in CODE   # пустой COMMIT — понятная ошибка
 
 
 def test_no_secrets_or_forbidden_words():
