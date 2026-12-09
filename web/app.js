@@ -601,7 +601,8 @@
     $("sampleTask").textContent = s ? s.task : "";
     $("sampleTask").lang = s ? s.language : "";
     const btn = $("exampleBtn");
-    btn.hidden = !(s && state.exampleWrong[s.id] === true);
+    // только во вкладке «Из списка»: у задачи учителя нет «типичной ошибки» из набора
+    btn.hidden = state.source !== "sample" || !(s && state.exampleWrong[s.id] === true);
     if (s && state.exampleWrong[s.id] === undefined) {
       state.exampleWrong[s.id] = null;
       api("/demo/check", { sample_id: s.id, student_answer: s.student_answer })
@@ -620,7 +621,7 @@
   });
   $("exampleBtn").addEventListener("click", () => {
     const s = currentSample();
-    if (!s) return;
+    if (!s || state.source !== "sample") return;
     $("studentAnswer").value = s.student_answer;
     state.exampleFilled = s.student_answer;
     $("formError").textContent = "";
@@ -644,7 +645,10 @@
     $("studentAnswer").value = "";
     state.exampleFilled = null;
     if (src === "sample") showSample();
-    else if (!$("cTask").value.trim()) $("cLang").value = state.ui;
+    else {
+      $("exampleBtn").hidden = true;
+      if (!$("cTask").value.trim()) $("cLang").value = state.ui;
+    }
     syncForm();
   }
   $("srcSample").addEventListener("click", () => setSource("sample"));
