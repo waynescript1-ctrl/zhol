@@ -141,6 +141,13 @@
 
   /* ------------------------------------------------------------ элементы */
 
+  /* значок «Жол» — линия пути с двумя узлами, как в шапке сайта */
+  function markEl() {
+    const s = el("span", { class: "zt-mark", "aria-hidden": "true" });
+    s.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18 C9 18 9 6 14 6 S20 12 20 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="4" cy="18" r="2" fill="var(--zt-desk)" stroke="currentColor" stroke-width="1.5"/><circle cx="20" cy="12" r="2" fill="var(--zt-desk)" stroke="#2f5bff" stroke-width="1.5"/></svg>';
+    return s;
+  }
+
   function el(tag, attrs, ...children) {
     const node = document.createElement(tag);
     if (attrs) {
@@ -392,7 +399,7 @@
   function elapsedLabel(task) { return Math.floor(elapsedOf(task) / 1000) + " с"; }
 
   function renderTop(slide, task, lang) {
-    const brand = el("div", { class: "zt-brand" }, el("span", { class: "zt-mark", "aria-hidden": "true" }, "Ж"), "Жол");
+    const brand = el("div", { class: "zt-brand" }, markEl(), "Жол");
     top.replaceChildren(brand);
     if (task) {
       const t = T[lang];
@@ -516,7 +523,7 @@
 
   function renderCover() {
     const slide = el("div", { class: "zt-slide zt-cover" },
-      el("h1", { class: "zt-cover-title" }, el("span", { class: "zt-mark", "aria-hidden": "true" }, "Ж"), "Жол"),
+      el("h1", { class: "zt-cover-title" }, markEl(), "Жол"),
       bilingual(BOTH.tagline, "zt-tag"),
       el("p", { class: "zt-cover-lead" }, el("span", { lang: "kk" }, BOTH.lead.kk), " · ", el("span", { lang: "ru" }, BOTH.lead.ru)));
     if (state.samplesStatus === "error") {
@@ -547,7 +554,7 @@
   function renderEnd() {
     const okTimes = state.tasks.filter((t) => t.status === "ok").map((t) => t.ms);
     const slide = el("div", { class: "zt-slide zt-cover zt-end" },
-      el("h1", { class: "zt-cover-title" }, el("span", { class: "zt-mark", "aria-hidden": "true" }, "Ж"), "Жол"),
+      el("h1", { class: "zt-cover-title" }, markEl(), "Жол"),
       bilingual(BOTH.done, "zt-tag"),
       coverRows(true));
     if (okTimes.length > 1) {

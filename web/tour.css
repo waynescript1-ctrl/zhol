@@ -54,11 +54,8 @@ html dialog.zt-root:focus, html dialog.zt-root:focus-visible { outline: none; }
   font-size: clamp(15px, 1.4vw, 22px);
 }
 .zt-brand { display: flex; align-items: center; gap: .45em; font-family: var(--zt-serif); font-weight: 700; font-size: 1.3em; line-height: 1; }
-.zt-mark {
-  width: 1.5em; height: 1.5em; display: inline-grid; place-items: center; flex: none;
-  font-family: var(--zt-serif); font-weight: 700; font-size: .95em;
-  background: var(--zt-ink); color: var(--zt-paper); border-radius: 8px; box-shadow: none;
-}
+.zt-mark { width: 1.1em; height: 1.1em; display: inline-grid; place-items: center; flex: none; color: var(--zt-ink); }
+.zt-mark svg { width: 100%; height: 100%; overflow: visible; }
 .zt-meta { display: flex; align-items: center; flex-wrap: wrap; gap: .35em .8em; color: var(--zt-soft); }
 .zt-progress { color: var(--zt-ink); font-weight: 700; font-variant-numeric: tabular-nums; }
 .zt-stepno { font-variant-numeric: tabular-nums; }
@@ -187,7 +184,7 @@ html dialog.zt-root:focus, html dialog.zt-root:focus-visible { outline: none; }
   font-family: var(--zt-serif); font-weight: 700; line-height: 1;
   font-size: calc(var(--zt-fit) * clamp(44px, 7vw, 112px));
 }
-.zt-cover-title .zt-mark { box-shadow: none; border-radius: 10px; }
+.zt-cover-title .zt-mark { width: .9em; height: .9em; }
 .zt-tag { display: flex; flex-direction: column; font-size: calc(var(--zt-fit) * clamp(19px, 2.5vw, 40px)); font-weight: 600; line-height: 1.25; }
 .zt-tag .ru { color: var(--zt-soft); font-weight: 500; }
 .zt-cover-lead { color: var(--zt-soft); font-size: calc(var(--zt-fit) * clamp(14px, 1.5vw, 24px)); }
