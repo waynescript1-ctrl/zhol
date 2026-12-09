@@ -4,24 +4,10 @@
 (function () {
   "use strict";
 
-  // примеры дословно из data/check.csv (id — номер строки там)
-  var EXAMPLES = [
-    {id: 2, subject: "math", language: "ru", topic: "производная сложной функции",
-     task: "Найдите f′(2), если f(x) = (5x − 1)^2.", correct_answer: "90", student_answer: "18"},
-    {id: 56, subject: "chemistry", language: "ru", topic: "массовая доля элемента",
-     task: "Вычислите массовую долю элемента Fe в соединении Fe₂O₃ (M = 160 г/моль). Ответ в %, округлите до десятых.",
-     correct_answer: "70", student_answer: "35"},
-    {id: 85, subject: "informatics", language: "ru", topic: "маска подсети",
-     task: "Сколько узлов можно адресовать в сети 192.168.0.0/29?", correct_answer: "6", student_answer: "8"},
-    {id: 4, subject: "physics", language: "kk", topic: "формула тонкой линзы",
-     task: "Зат фокус аралығы 15 см жинағыш линзадан 58 см қашықтықта тұр. Кескін линзадан қандай қашықтықта пайда болады? Жауабын см-мен, ондыққа дейін дөңгелектеңіз.",
-     correct_answer: "20,2", student_answer: "11,9"},
-    {id: 16, subject: "math", language: "kk", topic: "тригонометрическое уравнение на отрезке",
-     task: "sin(12x) = 0 теңдеуінің [0; π] кесіндісінде неше түбірі бар?", correct_answer: "13", student_answer: "11"},
-    {id: 83, subject: "chemistry", language: "kk", topic: "массовая доля элемента",
-     task: "H₃PO₄ құрамындағы O массалық үлесі қандай? Қосылыстың молярлық массасы 98 г/моль. Жауабын пайызбен, ондыққа дейін.",
-     correct_answer: "65,3", student_answer: "16,3"}
-  ];
+  // примеры из data/check.csv приходят с сервера (GET /demo/live-examples) без верного ответа:
+  // для них страница шлёт в POST /tutor пару source="check", id=N, ответ подставляет сервер
+  var EXAMPLES = [];
+  var current = null;  // выбранный пример; null — своя задача, верный ответ вписывает ведущий
   // тексты интерфейса; казахские термины — как на главной (web/phrases.js)
   var T = {
     ru: {
@@ -31,7 +17,8 @@
       correct: "верный ответ", student: "ответ ученика", show: "показать", hide: "скрыть", run: "разобрать",
       math: "математика", physics: "физика", chemistry: "химия", informatics: "информатика",
       request: "запрос POST /tutor",
-      note: "Значки считает браузер: JSON разобран и поля на месте; верный ответ не встречается в тексте как отдельное значение; язык — по казахским буквам ә ғ қ ң ө ұ ү һ і.",
+      note: "Значки: JSON разобран и поля на месте; верный ответ не встречается в тексте как отдельное значение (для примера проверяет сервер, для своей задачи — браузер); язык — по казахским буквам ә ғ қ ң ө ұ ү һ і.",
+      hiddenAns: "скрыт на сервере",
       idleWide: "Выберите пример слева или впишите свою задачу и нажмите «разобрать».",
       idleNarrow: "Выберите пример выше или впишите свою задачу и нажмите «разобрать».",
       thinking: "> репетитор думает…",
@@ -49,7 +36,8 @@
       correct: "дұрыс жауап", student: "оқушының жауабы", show: "көрсету", hide: "жасыру", run: "талдау",
       math: "математика", physics: "физика", chemistry: "химия", informatics: "информатика",
       request: "POST /tutor сұрауы",
-      note: "Белгілерді браузер тексереді: JSON оқылды және өрістер орнында; дұрыс жауап мәтінде жеке мән ретінде кездеспейді; тіл қазақ әріптері бойынша анықталады: ә ғ қ ң ө ұ ү һ і.",
+      note: "Белгілер: JSON оқылды және өрістер орнында; дұрыс жауап мәтінде жеке мән ретінде кездеспейді (мысалды сервер, өз есебіңді браузер тексереді); тіл қазақ әріптері бойынша анықталады: ә ғ қ ң ө ұ ү һ і.",
+      hiddenAns: "серверде жасырын",
       idleWide: "Сол жақтан мысал таңдаңыз немесе өз есебіңізді жазып, «Талдау» батырмасын басыңыз.",
       idleNarrow: "Жоғарыдан мысал таңдаңыз немесе өз есебіңізді жазып, «Талдау» батырмасын басыңыз.",
       thinking: "> репетитор ойланып жатыр…",
@@ -201,6 +189,7 @@
     Array.prototype.forEach.call($("examples").children, function (b) {
       b.lastChild.textContent = t(b.dataset.subject);
     });
+    $("correct").placeholder = current ? t("hiddenAns") : "";
     showServer();
     if (lastBadges) badges(lastBadges);
     if (shown && shown.kind === "idle") idle();
@@ -217,19 +206,28 @@
   });
   if (narrow.addEventListener) narrow.addEventListener("change", function () { if (shown && shown.kind === "idle") idle(); });
 
+  // верный ответ примера в браузер не приходит: поле пустое, подпись «скрыт на сервере»
+  function setCurrent(ex) {
+    current = ex;
+    $("correct").required = !ex;
+    $("correct").placeholder = ex ? t("hiddenAns") : "";
+    $("reveal").hidden = !!ex;  // показывать нечего: поле пустое, место отдаём подписи
+  }
+
   function fill(ex) {
     $("subject").value = ex.subject;
     $("language").value = ex.language;
     $("task").value = ex.task;
-    $("correct").value = ex.correct_answer;
+    $("correct").value = "";
+    setCurrent(ex);
     $("student").value = ex.student_answer;
     $("topic").value = ex.topic || "";
     Array.prototype.forEach.call($("examples").children, function (b) {
-      b.setAttribute("aria-pressed", String(Number(b.dataset.id) === ex.id));
+      b.setAttribute("aria-pressed", String(b.dataset.id === String(ex.id)));
     });
   }
 
-  EXAMPLES.forEach(function (ex) {
+  function addExample(ex) {
     var b = el("button");
     b.type = "button";
     b.dataset.id = ex.id;
@@ -239,12 +237,14 @@
     b.title = ex.task;
     b.addEventListener("click", function () { fill(ex); ask(); });
     $("examples").append(b);
-  });
+  }
 
-  // ручная правка снимает отметку примера; topic шаблона больше не относится к задаче
-  ["task", "student", "correct", "subject"].forEach(function (k) {
+  // ручная правка условия, предмета или верного ответа делает запись своей задачей: верный ответ
+  // теперь вписывает ведущий; новый ответ ученика к примеру пример не снимает
+  ["task", "correct", "subject", "language"].forEach(function (k) {
     $(k).addEventListener("input", function () {
       $("topic").value = "";
+      setCurrent(null);
       Array.prototype.forEach.call($("examples").children, function (b) { b.setAttribute("aria-pressed", "false"); });
     });
   });
@@ -260,12 +260,15 @@
 
   async function ask() {
     var id = ++run;
+    var ex = current;
     var row = {
       subject: $("subject").value, language: $("language").value, task: $("task").value.trim(),
-      correct_answer: $("correct").value.trim(), student_answer: $("student").value.trim()
+      student_answer: $("student").value.trim()
     };
+    if (ex) { row.source = ex.source || "check"; row.id = ex.id; }
+    else row.correct_answer = $("correct").value.trim();
     if ($("topic").value) row.topic = $("topic").value;
-    if (!row.task || !row.correct_answer || !row.student_answer) return;
+    if (!row.task || !row.student_answer || (!ex && !row.correct_answer)) return;
     var lang = row.language, head = HEAD[lang] || HEAD.ru;
 
     go.disabled = true;
@@ -305,7 +308,8 @@
       typeof data.check_question === "string";
     var steps = jsonOk ? data.hint_steps.map(String) : [];
     var all = jsonOk ? [data.diagnosis].concat(steps, [data.check_question]).join("\n") : String(raw || "");
-    var leak = leaked(all, row.correct_answer);
+    var leak = ex ? (jsonOk ? await serverLeak(ex.id, data) : false) : leaked(all, row.correct_answer);
+    if (id !== run) return;
     var seen = KK.test(all) ? "kk" : (CYR.test(all) ? "ru" : "?");
 
     badges({jsonOk: jsonOk, leak: leak, seen: seen, lang: lang});
@@ -346,6 +350,19 @@
     if (id === run) go.disabled = false;
   }
 
+  // утечка в разборе примера: верный ответ знает только сервер (та же проверка, что в тренажёре)
+  async function serverLeak(exId, data) {
+    try {
+      var r = await fetch(API + "/demo/live-leak", {
+        method: "POST", headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({id: exId, diagnosis: data.diagnosis, hint_steps: data.hint_steps,
+                              check_question: data.check_question})
+      });
+      var j = r.ok ? await r.json() : null;
+      return !!(j && j.leak);
+    } catch (e) { return false; }
+  }
+
   // какой бэкенд отвечает — с сервера, как есть
   fetch(API + "/demo/info").then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); })
     .then(function (info) { server = {state: "ok", name: info.backend}; showServer(); })
@@ -356,7 +373,14 @@
 
   idle();
   applyUi();
-  var n = Number(new URLSearchParams(location.search).get("ex"));
-  if (n >= 1 && n <= EXAMPLES.length) { fill(EXAMPLES[n - 1]); ask(); }
-  else fill(EXAMPLES[0]);
+  fetch(API + "/demo/live-examples").then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); })
+    .then(function (list) {
+      EXAMPLES = Array.isArray(list) ? list : [];
+      EXAMPLES.forEach(addExample);
+      applyUi();
+      var n = Number(new URLSearchParams(location.search).get("ex"));
+      if (n >= 1 && n <= EXAMPLES.length) { fill(EXAMPLES[n - 1]); ask(); }
+      else if (EXAMPLES.length && !run) fill(EXAMPLES[0]);
+    })
+    .catch(function () { /* без сервера примеров нет; «терминал» уже показывает, как его поднять */ });
 })();

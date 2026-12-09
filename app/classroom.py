@@ -218,6 +218,8 @@ def fill_answer(rec: dict) -> dict:
 
 def check_rows(records: list, tutor, normalize_row) -> list[dict]:
     """Каждая запись — через tutor.answer, последовательно. Битые записи не останавливают класс."""
+    from app.courses_api import has_leak  # здесь: courses_api импортирует classroom
+
     out = []
     for n, rec in enumerate(records, start=1):
         if not isinstance(rec, dict):
@@ -244,7 +246,10 @@ def check_rows(records: list, tutor, normalize_row) -> list[dict]:
         right = student_is_right(row)
         try:
             parsed, _ = tutor.answer(row)
-            if parsed is None or not parsed.diagnosis or len(parsed.hint_steps) < 2:
+            # та же повторная проверка утечки, что в тренажёре (/courses/*/answer): отчёт класса
+            # и проектор видит весь класс
+            if (parsed is None or not parsed.diagnosis or len(parsed.hint_steps) < 2
+                    or has_leak(parsed, row)):
                 parsed = fallback_answer(row["language"], right, row.get("subject", ""))
         except Exception:  # noqa: BLE001 — сбой одной записи не роняет проверку класса
             log.exception("class check: row %s failed, fallback answer", n)

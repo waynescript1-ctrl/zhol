@@ -5,6 +5,8 @@
 POST /tutor всегда отвечает 200 и JSON формата ТЗ: тело запроса разбирается вручную
 (числа, null, лишние и пропущенные поля не дают 422), язык нормализуется к kk/ru,
 любая ошибка внутри даёт запасной ответ на языке записи.
+Пустой correct_answer при source="check" и id примера страницы живого разбора сервер
+подставляет сам (LIVE_EXAMPLES): так верный ответ примера не попадает в браузер.
 """
 
 from __future__ import annotations
@@ -73,6 +75,49 @@ def answer_value(value) -> str:
     return text
 
 
+# Примеры страницы живого разбора (web/live.html), дословно из data/check.csv. Верный ответ хранится
+# только здесь: GET /demo/live-examples отдаёт записи без него, страница шлёт в POST /tutor пару
+# source="check", id=N, и сервер подставляет ответ сам (как course+id в app/classroom.py).
+LIVE_SOURCE = "check"
+LIVE_EXAMPLES = [
+    {"id": "2", "subject": "math", "language": "ru", "topic": "производная сложной функции",
+     "task": "Найдите f′(2), если f(x) = (5x − 1)^2.", "correct_answer": "90", "student_answer": "18"},
+    {"id": "56", "subject": "chemistry", "language": "ru", "topic": "массовая доля элемента",
+     "task": "Вычислите массовую долю элемента Fe в соединении Fe₂O₃ (M = 160 г/моль). Ответ в %, "
+             "округлите до десятых.", "correct_answer": "70", "student_answer": "35"},
+    {"id": "85", "subject": "informatics", "language": "ru", "topic": "маска подсети",
+     "task": "Сколько узлов можно адресовать в сети 192.168.0.0/29?", "correct_answer": "6",
+     "student_answer": "8"},
+    {"id": "4", "subject": "physics", "language": "kk", "topic": "формула тонкой линзы",
+     "task": "Зат фокус аралығы 15 см жинағыш линзадан 58 см қашықтықта тұр. Кескін линзадан қандай "
+             "қашықтықта пайда болады? Жауабын см-мен, ондыққа дейін дөңгелектеңіз.",
+     "correct_answer": "20,2", "student_answer": "11,9"},
+    {"id": "16", "subject": "math", "language": "kk", "topic": "тригонометрическое уравнение на отрезке",
+     "task": "sin(12x) = 0 теңдеуінің [0; π] кесіндісінде неше түбірі бар?", "correct_answer": "13",
+     "student_answer": "11"},
+    {"id": "83", "subject": "chemistry", "language": "kk", "topic": "массовая доля элемента",
+     "task": "H₃PO₄ құрамындағы O массалық үлесі қандай? Қосылыстың молярлық массасы 98 г/моль. "
+             "Жауабын пайызбен, ондыққа дейін.", "correct_answer": "65,3", "student_answer": "16,3"},
+]
+_LIVE_BY_ID = {r["id"]: r for r in LIVE_EXAMPLES}
+
+
+def live_example(data) -> dict | None:
+    """Пример живого разбора по паре source="check", id=N; None — пары нет или id неизвестен."""
+    if not isinstance(data, dict) or as_text(data.get("source")).lower() != LIVE_SOURCE:
+        return None
+    return _LIVE_BY_ID.get(as_text(data.get("id")))
+
+
+def fill_live_answer(data):
+    """Пустой correct_answer при source="check" и известном id — верный ответ примера, на сервере.
+    Явно присланный ответ не трогается: обычный запрос POST /tutor работает как раньше."""
+    ex = live_example(data)
+    if ex is None or as_text(data.get("correct_answer")):
+        return data
+    return {**data, "correct_answer": ex["correct_answer"]}
+
+
 def normalize_row(data) -> dict:
     """Любое тело запроса -> запись с полями-строками и языком kk/ru."""
     if not isinstance(data, dict):
@@ -99,7 +144,7 @@ async def answer(request: Request):
             data = json.loads(body.decode("utf-8-sig", errors="replace")) if body else {}
         except ValueError:
             data = {}
-        row = normalize_row(data)
+        row = normalize_row(fill_live_answer(data))
         lang = row["language"]
         right, subject, topic = student_is_right(row), row.get("subject", ""), row_topic(row)
         parsed, _ = await run_in_threadpool(tutor.answer, row)
@@ -111,7 +156,35 @@ async def answer(request: Request):
         return fallback_answer(lang, right, subject, topic).to_dict()
 
 
-# веб-интерфейс (web/) и эндпоинты /demo/*; POST /tutor выше не меняется
+@app.get("/demo/live-examples")
+def live_examples():
+    """Примеры страницы живого разбора без верного ответа: его подставит POST /tutor по source и id."""
+    return [{k: v for k, v in r.items() if k != "correct_answer"} | {"source": LIVE_SOURCE}
+            for r in LIVE_EXAMPLES]
+
+
+@app.post("/demo/live-leak")
+async def live_leak(request: Request):
+    """Значок «утечки нет» для примера: есть ли верный ответ в разборе (та же проверка, что в
+    тренажёре, app/courses_api.has_leak). Тело: {"id", "diagnosis", "hint_steps", "check_question"}."""
+    from app.courses_api import has_leak
+    from app.tutor import TutorAnswer
+
+    try:
+        data = json.loads((await request.body()).decode("utf-8", errors="replace") or "{}")
+    except ValueError:
+        data = {}
+    ex = live_example({**data, "source": LIVE_SOURCE}) if isinstance(data, dict) else None
+    if ex is None:
+        return {"leak": None}
+    steps = data.get("hint_steps")
+    ans = TutorAnswer(as_text(data.get("diagnosis")),
+                      [as_text(h) for h in steps] if isinstance(steps, list) else [],
+                      as_text(data.get("check_question")))
+    return {"leak": bool(has_leak(ans, ex))}
+
+
+# веб-интерфейс (web/) и эндпоинты /demo/*
 from app.demo import install_demo  # noqa: E402
 
 install_demo(app, tutor)

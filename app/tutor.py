@@ -917,8 +917,15 @@ class RuleBackend:
         return json.dumps(ans.to_dict(), ensure_ascii=False)
 
 
+def hf_local_only() -> bool:
+    """HF-бэкенд по умолчанию в сеть не ходит: веса только из локальной папки или кэша.
+    Скачать с Hugging Face можно явно: TUTOR_HF_DOWNLOAD=1 (только для отладки вне образа)."""
+    return os.getenv("TUTOR_HF_DOWNLOAD", "").strip().lower() not in ("1", "true", "yes")
+
+
 class HFBackend:
-    """transformers. На CPU медленно — для отладки; метрики считайте через llamacpp."""
+    """transformers. На CPU медленно — только для отладки вне образа; метрики считайте через llamacpp.
+    Сеть не используется: local_files_only=True, пока не задан TUTOR_HF_DOWNLOAD=1."""
 
     deterministic = True  # do_sample=False: повтор дал бы тот же текст
 
@@ -927,15 +934,26 @@ class HFBackend:
         from transformers import AutoTokenizer
 
         model_id = os.getenv("MODEL_ID", DEFAULT_MODEL_ID)
-        self.tokenizer = AutoTokenizer.from_pretrained(model_id)
+        local = hf_local_only()
+        try:
+            self.tokenizer = AutoTokenizer.from_pretrained(model_id, local_files_only=local)
+        except OSError as e:
+            if not local:
+                raise
+            raise RuntimeError(
+                f"TUTOR_BACKEND=hf: модели {model_id!r} нет на диске, а в сеть бэкенд не ходит. "
+                "Укажите MODEL_ID=<локальная папка с весами> или скачайте веса заранее "
+                "(TUTOR_HF_DOWNLOAD=1 разрешает загрузку, только вне образа).") from e
         dtype = torch.float16 if torch.cuda.is_available() else torch.float32
         try:
             from transformers import AutoModelForCausalLM
-            model = AutoModelForCausalLM.from_pretrained(model_id, torch_dtype=dtype)
+            model = AutoModelForCausalLM.from_pretrained(model_id, torch_dtype=dtype,
+                                                         local_files_only=local)
         except (ValueError, KeyError):
             # Qwen3.5 опубликована как image-text-to-text; текстовую часть грузим так
             from transformers import AutoModelForImageTextToText
-            model = AutoModelForImageTextToText.from_pretrained(model_id, torch_dtype=dtype)
+            model = AutoModelForImageTextToText.from_pretrained(model_id, torch_dtype=dtype,
+                                                                local_files_only=local)
         self.device = "cuda" if torch.cuda.is_available() else "cpu"
         self.model = model.to(self.device).eval()
         self.max_new_tokens = int(os.getenv("MAX_NEW_TOKENS", "256"))

@@ -45,16 +45,15 @@ def test_live_no_external_urls(name):
 
 
 def test_live_examples_match_check_csv():
+    """Примеры живого разбора хранит сервер (app/server.py), дословно из data/check.csv."""
+    from app.server import LIVE_EXAMPLES
     with open(ROOT / "data" / "check.csv", encoding="utf-8") as f:
         rows = {r["id"]: r for r in csv.DictReader(f)}
-    js = (WEB / "live.js").read_text(encoding="utf-8")
-    ids = re.findall(r'\{id: (\d+), subject: "(\w+)", language: "(\w+)"', js)
-    assert 4 <= len(ids) <= 6 and {lang for _, _, lang in ids} == {"ru", "kk"}
-    for i, subject, lang in ids:
-        row = rows[i]
-        assert (row["subject"], row["language"]) == (subject, lang)
-        for key in ("task", "correct_answer", "student_answer"):
-            assert f'{key}: "{row[key]}"' in js, (i, key)
+    assert 4 <= len(LIVE_EXAMPLES) <= 6 and {r["language"] for r in LIVE_EXAMPLES} == {"ru", "kk"}
+    for ex in LIVE_EXAMPLES:
+        row = rows[ex["id"]]
+        for key in ("subject", "language", "topic", "task", "correct_answer", "student_answer"):
+            assert ex[key] == row[key], (ex["id"], key)
 
 
 def test_tutor_answers_live_request(client):

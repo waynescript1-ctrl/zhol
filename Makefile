@@ -3,7 +3,7 @@ PY ?= $(shell command -v python3 >/dev/null 2>&1 && python3 -c "" 2>/dev/null &&
 # базовый образ только linux/amd64: на Apple Silicon и ARM-Linux сборка и запуск идут через эмуляцию
 DOCKER_PLATFORM ?= linux/amd64
 
-.PHONY: preflight numbers install bench speed serve run-native docker-build docker-run docker-bench check check-image gguf verify release-check course course-check lang-audit final-recipe
+.PHONY: preflight numbers install bench speed serve run-native docker-build docker-run docker-run-offline docker-bench check check-image gguf verify release-check course course-check lang-audit final-recipe
 
 install:            ## зависимости сервиса
 	$(PY) -m pip install -r requirements.txt
@@ -23,8 +23,11 @@ run-native:         ## без Docker: llama-server из PATH или LLAMA_SERVER
 docker-build:       ## собрать образ решения (нужен models/model.gguf)
 	docker build --platform $(DOCKER_PLATFORM) -t $(IMAGE) .
 
-docker-run:         ## запустить образ как при оценке: 4 CPU, 8 ГБ, read-only, без сети
+docker-run:         ## запустить образ с лимитами оценки: 4 CPU, 8 ГБ, read-only, наружу только порт 8000
 	docker run --rm --platform $(DOCKER_PLATFORM) --cpus=4 --cpuset-cpus=0-3 --memory=8g --memory-swap=8g --read-only --tmpfs /tmp:size=512m -p 8000:8000 $(IMAGE)
+
+docker-run-offline: ## тот же запуск совсем без сети (--network none): видно, что образ стартует без сети; порт наружу при этом не пробрасывается, запросы — make check-image
+	docker run --rm --platform $(DOCKER_PLATFORM) --network none --cpus=4 --cpuset-cpus=0-3 --memory=8g --memory-swap=8g --read-only --tmpfs /tmp:size=512m $(IMAGE)
 
 docker-bench:       ## прогнать бенч против запущенного образа
 	$(PY) -m bench.run_bench --url http://localhost:8000 --csv data/check.csv
