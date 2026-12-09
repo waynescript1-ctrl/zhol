@@ -128,3 +128,10 @@ dialog.ask { width: min(28rem, calc(100vw - 1.5rem)); }
 /* поля нового ответа, мысли и ответа на вопрос — одной ширины */
 .retry, .reply-entry .reply-form, .retry-entry textarea.need-thought { max-width: 34rem; }
 .retry-entry .need-thought + .field-error { margin-bottom: .2rem; }
+/* «Без модели: ответы — шаблоны» — спокойная пометка под кнопкой, только когда бэкенд rule */
+.backend-note {
+  margin: .55rem 0 0; padding: .3rem .6rem; font-size: .84rem; line-height: 1.35; color: var(--ink-soft);
+  background: var(--desk); border: 1px dashed var(--line); border-radius: 6px;
+}
+.backend-note[hidden] { display: none; }
+

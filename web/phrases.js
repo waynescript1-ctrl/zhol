@@ -30,6 +30,7 @@ window.UI = {
     studentAnswer: "Сенің жауабың (тек сан)",
     studentAnswerCustom: "Оқушының жауабы",
     answerPh: "Өзің шығарып, жауабын жаз",
+    backendNote: "Модельсіз: жауаптар — үлгі", // kk: проверить носителем
     errNumber: "Жауапты санмен жаз.",
     exampleBtn: "Қате жауап мысалын қою", // kk: проверить носителем
     newTask: "Жаңа есеп",
@@ -182,6 +183,7 @@ window.UI = {
     studentAnswer: "Твой ответ (только число)",
     studentAnswerCustom: "Ответ ученика",
     answerPh: "Реши сам и впиши ответ",
+    backendNote: "Без модели: ответы — шаблоны",
     errNumber: "Напиши ответ числом.",
     exampleBtn: "Подставить пример ошибки",
     newTask: "Новая задача",
