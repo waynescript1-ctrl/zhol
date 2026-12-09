@@ -781,7 +781,7 @@
     if (s && state.exampleWrong[s.id] === undefined) {
       state.exampleWrong[s.id] = null;
       api("/demo/check", { sample_id: s.id, student_answer: s.student_answer })
-        .then((r) => { state.exampleWrong[s.id] = !r.correct; if (currentSample() === s) showSample(); })
+        .then((r) => { state.exampleWrong[s.id] = !r.correct; if (currentSample() === s) { showSample(); revealRun(); } })
         .catch(() => { state.exampleWrong[s.id] = undefined; });
     }
     syncForm();
@@ -811,7 +811,21 @@
     state.exampleFilled = null;
     clearRandom();
     showSample();
+    revealRun();
   });
+  /* Большой экран: левая колонка прокручивается сама (style.css, .side). Длинное условие
+     (например, Fe₂O₃) уводит «Разобрать» за нижний край — после выбора задачи колонка плавно
+     доезжает до кнопки, поле ответа остаётся выше на экране. Ещё раз — когда под полем ответа
+     появилась «Подставить пример ошибки» (ответ /demo/check) и сдвинула кнопку. Прокрутка только
+     вниз и только если кнопка за краем. Телефон не трогаем: там кнопка прилипает к низу
+     (phone.css, #runBtn.dock). */
+  function revealRun() {
+    const side = document.querySelector(".side");
+    if (isPhone() || side.scrollHeight <= side.clientHeight) return;
+    const fade = parseFloat(getComputedStyle(side).paddingBottom) || 0;  // растворяющийся нижний край
+    const over = $("runBtn").getBoundingClientRect().bottom - (side.getBoundingClientRect().bottom - fade);
+    if (over > 0) side.scrollBy({ top: over + 8, behavior: smooth() });
+  }
   $("exampleBtn").addEventListener("click", () => {
     const s = currentSample();
     if (!s || state.source !== "sample") return;
@@ -867,8 +881,15 @@
     $("studentAnswer").placeholder = answerPh();
     showSample();
     syncRandomNote();
+    revealRun();
     if (own) $("studentAnswer").focus({ preventScroll: true });
     else $("runBtn").focus({ preventScroll: true });
+  });
+  /* Enter в поле ответа — то же, что «Разобрать» (проверки и подсказка «Сначала впиши ответ.» — там же). */
+  $("studentAnswer").addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" || e.isComposing || e.shiftKey || e.altKey || e.ctrlKey || e.metaKey) return;
+    e.preventDefault();
+    if (!$("runBtn").disabled) $("runBtn").click();
   });
   $("studentAnswer").addEventListener("input", () => {
     if ($("studentAnswer").value.trim() !== state.exampleFilled) state.exampleFilled = null;
