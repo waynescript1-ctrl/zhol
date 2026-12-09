@@ -5,10 +5,10 @@ ARG BASE_IMAGE=ghcr.io/pavlentiyys/ai-hackathon-base:latest
 FROM ${BASE_IMAGE}
 
 WORKDIR /srv/tutor
-COPY requirements.txt .
-RUN pip3 install --no-cache-dir --break-system-packages -r requirements.txt
+# fastapi, uvicorn, pydantic, requests уже есть в базовом образе: сборка без сети
 
 COPY app/ app/
+COPY scripts/ scripts/
 COPY web/ web/
 COPY prompts/ prompts/
 COPY data/train.csv data/train.csv

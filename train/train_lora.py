@@ -98,6 +98,10 @@ def main() -> None:
     ap.add_argument("--rank", type=int, default=32)
     ap.add_argument("--max-len", type=int, default=768)
     ap.add_argument("--seed", type=int, default=42)
+    # 18 из 24 слоёв Qwen3.5 — линейное внимание (Gated DeltaNet): его проекции называются
+    # in_proj_qkv / in_proj_z / in_proj_a / in_proj_b / out_proj, без них эти слои не обучаются
+    ap.add_argument("--targets", default="q_proj,k_proj,v_proj,o_proj,gate_proj,up_proj,down_proj,"
+                    "in_proj_qkv,in_proj_z,in_proj_a,in_proj_b,out_proj")
     args = ap.parse_args()
 
     random.seed(args.seed)
@@ -121,8 +125,7 @@ def main() -> None:
     model.gradient_checkpointing_enable()
     model.enable_input_require_grads()
     lora = LoraConfig(r=args.rank, lora_alpha=args.rank * 2, lora_dropout=0.05, bias="none",
-                      target_modules=["q_proj", "k_proj", "v_proj", "o_proj",
-                                      "gate_proj", "up_proj", "down_proj"],
+                      target_modules=args.targets.split(","),
                       task_type="CAUSAL_LM")
     model = get_peft_model(model, lora)
     model.print_trainable_parameters()
@@ -172,6 +175,10 @@ def main() -> None:
     src = Path(snapshot_download(args.model, allow_patterns=["*.json", "*.jinja", "*.txt"]))
     for f in src.iterdir():
         dst = Path(args.out) / f.name
+        # веса и индекс шардов не копируем: снапшот может содержать исходные веса,
+        # и конвертер взял бы их вместо дообученных
+        if f.suffix not in (".json", ".jinja", ".txt") or f.name.endswith(".index.json"):
+            continue
         if f.is_file() and not dst.exists():
             dst.write_bytes(f.read_bytes())
     print(f"saved merged model to {args.out}")

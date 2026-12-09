@@ -1,24 +1,51 @@
 """HTTP-сервис репетитора: POST /tutor.
 
 Запуск: uvicorn app.server:app --host 0.0.0.0 --port 8000
+
+POST /tutor всегда отвечает 200 и JSON формата ТЗ: тело запроса разбирается вручную
+(числа, null, лишние и пропущенные поля не дают 422), язык нормализуется к kk/ru,
+любая ошибка внутри даёт запасной ответ на языке записи.
 """
 
-from fastapi import FastAPI
-from pydantic import BaseModel
+from __future__ import annotations
 
-from app.tutor import Tutor
+import json
+import logging
+
+from fastapi import FastAPI, Request
+from fastapi.concurrency import run_in_threadpool
+
+from app.tutor import Tutor, fallback_answer, normalize_language
+
+log = logging.getLogger("tutor")
 
 app = FastAPI(title="AI Tutor")
 tutor = Tutor()
 
+FIELDS = ("subject", "task", "correct_answer", "student_answer")
 
-class TutorRequest(BaseModel):
-    id: str | int | None = None
-    subject: str
-    language: str
-    task: str
-    correct_answer: str
-    student_answer: str
+
+def as_text(value) -> str:
+    if value is None:
+        return ""
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, float) and value.is_integer():
+        return str(int(value))
+    if isinstance(value, (dict, list)):
+        return json.dumps(value, ensure_ascii=False)
+    return str(value).strip()
+
+
+def normalize_row(data) -> dict:
+    """Любое тело запроса -> запись с полями-строками и языком kk/ru."""
+    if not isinstance(data, dict):
+        data = {}
+    row = {k: as_text(data.get(k)) for k in FIELDS}
+    row["id"] = data.get("id")
+    row["language"] = normalize_language(as_text(data.get("language")),
+                                         row["task"], row["student_answer"])
+    return row
 
 
 @app.get("/health")
@@ -27,12 +54,23 @@ def health():
 
 
 @app.post("/tutor")
-def answer(req: TutorRequest):
-    parsed, _ = tutor.answer(req.model_dump())
-    if parsed is None:
-        # формат сломан: возвращаем пустой ответ, проверка засчитает 0
-        return {"diagnosis": "", "hint_steps": [], "check_question": ""}
-    return parsed.to_dict()
+async def answer(request: Request):
+    lang = "ru"
+    try:
+        body = await request.body()
+        try:
+            data = json.loads(body.decode("utf-8-sig", errors="replace")) if body else {}
+        except ValueError:
+            data = {}
+        row = normalize_row(data)
+        lang = row["language"]
+        parsed, _ = await run_in_threadpool(tutor.answer, row)
+        if parsed is None or not parsed.diagnosis or len(parsed.hint_steps) < 2:
+            parsed = fallback_answer(lang)
+        return parsed.to_dict()
+    except Exception:  # noqa: BLE001 — любой сбой даёт запасной ответ, а не 500
+        log.exception("tutor failed, fallback answer")
+        return fallback_answer(lang).to_dict()
 
 
 # веб-интерфейс (web/) и эндпоинты /demo/*; POST /tutor выше не меняется
