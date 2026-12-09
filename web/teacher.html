@@ -12,15 +12,17 @@
   <a class="skip" href="#main" data-i18n="skip">К содержанию</a>
 
   <header class="topbar">
-    <a class="brand" href="/" aria-label="Жол">
-      <span class="brand-drop" aria-hidden="true"></span>
+    <a class="brand" href="/" aria-label="Жол — к репетитору" data-i18n-aria="brand_aria">
+      <svg class="brand-mark" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 18 C9 18 9 6 14 6 S20 12 20 12" fill="none" stroke="url(#g-brand)" stroke-width="2.2" stroke-linecap="round"/><circle cx="4" cy="18" r="2.2" fill="#5b9cff"/><circle cx="20" cy="12" r="2.2" fill="#8b7bff"/><defs><linearGradient id="g-brand" x1="0" x2="1"><stop offset="0" stop-color="#5b9cff"/><stop offset="1" stop-color="#8b7bff"/></linearGradient></defs></svg>
       <span class="brand-name">Жол</span>
     </a>
+    <a class="back-link" href="/" data-i18n="back">← К репетитору</a>
     <nav class="nav" aria-label="Разделы" data-i18n-aria="nav_aria">
       <a href="#summary" data-i18n="nav_summary">Сводка</a>
       <a href="#students" data-i18n="nav_students">Ученики</a>
       <a href="#rating" data-i18n="nav_rating">Рейтинг</a>
       <a href="#errors" data-i18n="nav_errors">Частые ошибки</a>
+      <a href="#lessons" data-i18n="nav_lessons">Занятия</a>
       <a href="#journal" data-i18n="nav_journal">Журнал</a>
     </nav>
     <div class="lang" role="group" aria-label="Язык интерфейса" data-i18n-aria="lang_aria">
@@ -30,10 +32,25 @@
   </header>
 
   <main id="main" class="page" tabindex="-1">
-    <section class="page-hero liquid-window" aria-labelledby="hero-title">
-      <span class="substance" aria-hidden="true"></span>
-      <span class="substance substance-2" aria-hidden="true"></span>
-      <span class="grain" aria-hidden="true"></span>
+    <section class="page-hero" aria-labelledby="hero-title">
+      <svg class="path-art" viewBox="0 0 1000 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
+        <defs>
+          <linearGradient id="g-path" x1="0" x2="1" y1="0" y2="0">
+            <stop offset="0" stop-color="#5b9cff"/>
+            <stop offset="1" stop-color="#8b7bff"/>
+          </linearGradient>
+          <filter id="f-glow" x="-20%" y="-50%" width="140%" height="200%">
+            <feGaussianBlur stdDeviation="6"/>
+          </filter>
+        </defs>
+        <path class="path-glow" d="M90 230 C 260 230, 300 90, 500 110 S 760 220, 910 70" pathLength="1" filter="url(#f-glow)"/>
+        <path class="path-line" d="M90 230 C 260 230, 300 90, 500 110 S 760 220, 910 70" pathLength="1"/>
+        <g class="path-nodes">
+          <circle class="node n1" cx="90" cy="230" r="7"/>
+          <circle class="node n2" cx="500" cy="110" r="7"/>
+          <circle class="node n3" cx="910" cy="70" r="7"/>
+        </g>
+      </svg>
       <div class="page-hero-body">
         <span class="eyebrow" data-i18n="eyebrow">кабинет учителя</span>
         <h1 id="hero-title" data-i18n="title">Кабинет учителя</h1>
@@ -41,6 +58,7 @@
         <div class="page-hero-actions no-print">
           <button type="button" class="primary" id="pick" data-i18n="upload">Загрузить CSV</button>
           <button type="button" id="demo" data-i18n="demo">Пример класса</button>
+          <button type="button" id="local" data-i18n="local">Занятия на этом компьютере</button>
         </div>
       </div>
     </section>
@@ -143,6 +161,21 @@
         <ol class="records" id="records"></ol>
       </section>
 
+    </div>
+
+    <section class="card" id="lessons" aria-labelledby="lessons-title" tabindex="-1" hidden>
+      <div class="lessons-head">
+        <div>
+          <span class="eyebrow" data-i18n="lessons_eyebrow">занятия</span>
+          <h2 id="lessons-title" data-i18n="lessons_title">Занятия на этом компьютере</h2>
+        </div>
+        <span class="local-pill" data-i18n="lessons_local">хранится только здесь</span>
+      </div>
+      <p class="muted" data-i18n="lessons_note"></p>
+      <div id="lessons-body"></div>
+    </section>
+
+    <div id="journal-wrap">
       <section class="card" id="journal" aria-labelledby="journal-title" tabindex="-1">
         <span class="eyebrow" data-i18n="journal_eyebrow">журнал</span>
         <h2 id="journal-title" data-i18n="journal_title">Журнал действий</h2>
@@ -153,6 +186,7 @@
 
   <footer class="footer" data-i18n="footer"></footer>
 
+  <script src="/web/phrases.js"></script>
   <script src="/web/teacher.js"></script>
 </body>
 </html>

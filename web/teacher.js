@@ -99,6 +99,30 @@
       s_informatics: 'информатика',
       l_ru: 'русский',
       l_kk: 'казахский',
+      brand_aria: 'Жол — к репетитору',
+      back: '← К репетитору',
+      nav_lessons: 'Занятия',
+      local: 'Занятия на этом компьютере',
+      lessons_eyebrow: 'занятия',
+      lessons_title: 'Занятия на этом компьютере',
+      lessons_local: 'хранится только здесь',
+      lessons_note: 'Готовые итоги занятий учеников, которые занимались на этом компьютере по очереди. Модель их заново не проверяет: здесь только счёт задач и их исходов.',
+      lessons_students: 'Учеников',
+      lessons_sessions: 'Занятий',
+      lessons_tasks: 'Разобрано задач',
+      lessons_period: 'Период',
+      lessons_hard: 'Где класс ошибался чаще',
+      lessons_hard_lead: 'Темы, где задачи решены после подсказок или не решены. Число — сколько таких задач.',
+      lessons_hard_none: 'Задач, решённых после подсказок или не решённых, нет.',
+      lessons_hard_item: '{n} · учеников: {s}',
+      lessons_by_student: 'Ученики',
+      lessons_col_sessions: 'Занятий',
+      lessons_col_tasks: 'Задач',
+      lessons_empty: 'На этом компьютере пока нет ни одного занятия.',
+      lessons_how: 'Журнал наполняется сам: ученик решает задачи у репетитора, и когда он нажимает «Новое занятие» или меняет имя в профиле, итог его занятия сохраняется на этом компьютере. Занятия без задач не записываются.',
+      lessons_open_tutor: 'Открыть репетитора',
+      log_lessons: 'Открыты занятия на этом компьютере: {n}',
+      place_shared: 'общее {n} место',
     },
     kk: {
       skip: 'Мазмұнға өту',
@@ -194,6 +218,30 @@
       s_informatics: 'информатика',
       l_ru: 'орыс тілі',
       l_kk: 'қазақ тілі',
+      brand_aria: 'Жол — репетиторға', // kk: проверить носителем
+      back: '← Репетиторға', // kk: проверить носителем
+      nav_lessons: 'Сабақтар', // kk: проверить носителем
+      local: 'Осы компьютердегі сабақтар', // kk: проверить носителем
+      lessons_eyebrow: 'сабақтар', // kk: проверить носителем
+      lessons_title: 'Осы компьютердегі сабақтар', // kk: проверить носителем
+      lessons_local: 'тек осында сақталады', // kk: проверить носителем
+      lessons_note: 'Осы компьютерде кезекпен оқыған оқушылардың дайын сабақ қорытындылары. Модель оларды қайта тексермейді: мұнда тек есептер мен олардың нәтижелері саналады.', // kk: проверить носителем
+      lessons_students: 'Оқушылар', // kk: проверить носителем
+      lessons_sessions: 'Сабақтар', // kk: проверить носителем
+      lessons_tasks: 'Талданған есептер', // kk: проверить носителем
+      lessons_period: 'Кезең', // kk: проверить носителем
+      lessons_hard: 'Сынып жиі қателескен тақырыптар', // kk: проверить носителем
+      lessons_hard_lead: 'Есептері кеңестерден кейін шешілген немесе шешілмеген тақырыптар. Сан — осындай есептердің саны.', // kk: проверить носителем
+      lessons_hard_none: 'Кеңестерден кейін шешілген немесе шешілмеген есеп жоқ.', // kk: проверить носителем
+      lessons_hard_item: '{n} · оқушы: {s}', // kk: проверить носителем
+      lessons_by_student: 'Оқушылар', // kk: проверить носителем
+      lessons_col_sessions: 'Сабақ', // kk: проверить носителем
+      lessons_col_tasks: 'Есеп', // kk: проверить носителем
+      lessons_empty: 'Бұл компьютерде әзірге бірде-бір сабақ жоқ.', // kk: проверить носителем
+      lessons_how: 'Журнал өздігінен толады: оқушы репетитормен есеп шығарады, ол «Жаңа сабақ» батырмасын басқанда немесе профильде атын өзгерткенде, сабағының қорытындысы осы компьютерде сақталады. Есепсіз сабақтар жазылмайды.', // kk: проверить носителем
+      lessons_open_tutor: 'Репетиторды ашу', // kk: проверить носителем
+      log_lessons: 'Осы компьютердегі сабақтар ашылды: {n}', // kk: проверить носителем
+      place_shared: '{n}-орын, ортақ', // kk: проверить носителем
     },
   };
 
@@ -253,6 +301,7 @@
     });
     document.title = t('title') + ' · Жол';
     if (state.data) render();
+    renderLessons();
     renderJournal();
   }
   function setLang(lang) {
@@ -274,6 +323,7 @@
     renderJournal();
   }
   function renderJournal() {
+    $('journal-wrap').hidden = state.journal.length === 0;
     $('journal-list').innerHTML = state.journal
       .map((j) => {
         const hh = String(j.at.getHours()).padStart(2, '0');
@@ -386,6 +436,7 @@
     // SVG вставляется как HTML-разметка: пространство имён браузер задаёт сам.
     $('donut').innerHTML =
       '<svg viewBox="0 0 180 180" role="img" aria-label="' + esc(t('donut_label', { p: pct(share) })) + '">' +
+      '<defs><linearGradient id="g-donut" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5b9cff"/><stop offset="1" stop-color="#8b7bff"/></linearGradient></defs>' +
       '<circle class="track" cx="90" cy="90" r="' + r + '" fill="none" stroke-width="16"/>' +
       '<circle class="value" cx="90" cy="90" r="' + r + '" fill="none" stroke-width="16" stroke-linecap="round" ' +
       'stroke-dasharray="' + on + ' ' + len.toFixed(2) + '" transform="rotate(-90 90 90)"/>' +
@@ -440,12 +491,15 @@
       .join('');
   }
 
-  // Места как в рейтинге Bitlyn: равная доля — равное место.
+  // Равная доля и равное число верных — общее место; следующее место идёт после всех, кто его делит (1, 2, 3, 3, 5).
   function ranked(students) {
     const list = students.slice().sort((a, b) => b.share - a.share || b.correct - a.correct);
     list.forEach((x, i) => {
       const prev = list[i - 1];
       x.place = i > 0 && prev.share === x.share && prev.correct === x.correct ? prev.place : i + 1;
+    });
+    list.forEach((x) => {
+      x.shared = list.filter((y) => y.place === x.place).length > 1;
     });
     return list;
   }
@@ -462,7 +516,7 @@
       .slice(0, 3)
       .map(
         (st) =>
-          '<li class="' + (st.place === 1 ? 'first' : '') + '"><span class="place">' + esc(t('place', { n: st.place })) + '</span>' +
+          '<li class="' + (st.place === 1 ? 'first' : '') + '"><span class="place">' + esc(t(st.shared ? 'place_shared' : 'place', { n: st.place })) + '</span>' +
           '<span class="who">' + esc(personName(st.key)) + '</span><span class="pts">' + pct(st.share) + '</span>' +
           '<span class="muted">' + esc(t('of', { c: st.correct, t: st.total })) + '</span></li>',
       )
@@ -471,7 +525,8 @@
       .slice(3)
       .map(
         (st) =>
-          '<li><span class="rank-n">' + st.place + '</span><span>' + esc(personName(st.key)) + '</span>' +
+          '<li><span class="rank-n">' + st.place + '</span><span>' + esc(personName(st.key)) +
+          (st.shared ? ' <span class="muted tie">· ' + esc(t('place_shared', { n: st.place })) + '</span>' : '') + '</span>' +
           statusChip(st) + '<span class="rank-share">' + pct(st.share) + '</span></li>',
       )
       .join('');
@@ -569,6 +624,118 @@
     if (btn) btn.focus();
   }
 
+  // ---------- Занятия на этом компьютере (localStorage tutor.class, пишет web/class.js) ----------
+  // Это уже готовые итоги занятий: модель их заново не проверяет, мы только считаем задачи по исходам.
+  const CLASS_KEY = 'tutor.class';
+  const ST_ORDER = ['solvedFirst', 'solvedNoHints', 'solvedAfter', 'solvedRepeat', 'unsolved', 'skipped', 'interrupted'];
+  const ST_ALWAYS = ['solvedFirst', 'solvedAfter', 'unsolved', 'skipped'];
+  const ST_HARD = ['solvedAfter', 'unsolved'];
+
+  function readLessons() {
+    try {
+      const v = JSON.parse(localStorage.getItem(CLASS_KEY) || 'null');
+      return v && v.v === 1 && Array.isArray(v.entries) ? v.entries.filter((e) => e && e.student && Array.isArray(e.tasks)) : [];
+    } catch (e) {
+      return [];
+    }
+  }
+  // Подписи исходов — те же, что на сайте репетитора (web/phrases.js).
+  function stLabel(st) {
+    const ui = window.UI && window.UI[state.lang];
+    return (ui && ui.classCols && ui.classCols[st]) || st;
+  }
+  function lessonTopic(x) {
+    const ui = (window.UI && window.UI[state.lang]) || {};
+    const subj = (ui.subjects || {})[x.subject] || x.subject || '';
+    let topic = x.topic || ui.customTask || '';
+    if (x.topic && state.lang === 'kk') topic = (window.TOPIC_KK || {})[x.topic] || x.topic;
+    return subj ? subj + ': ' + topic : topic;
+  }
+  const pad2 = (n) => String(n).padStart(2, '0');
+  function fmtDay(ts) {
+    const d = new Date(ts);
+    return pad2(d.getDate()) + '.' + pad2(d.getMonth() + 1) + '.' + d.getFullYear();
+  }
+  function fmtPeriod(a, b) {
+    const hm = (ts) => { const d = new Date(ts); return pad2(d.getHours()) + ':' + pad2(d.getMinutes()); };
+    return fmtDay(a) === fmtDay(b) ? fmtDay(a) + ', ' + hm(a) + '–' + hm(b) : fmtDay(a) + ' ' + hm(a) + ' – ' + fmtDay(b) + ' ' + hm(b);
+  }
+
+  function lessonsSummary(entries) {
+    const who = (e) => String(e.student.name || '').trim().toLowerCase() + '|' + String(e.student.group || '').trim().toLowerCase();
+    const tasks = entries.flatMap((e) => e.tasks);
+    const count = (list, st) => list.filter((x) => x.status === st).length;
+    const cols = ST_ORDER.filter((st) => ST_ALWAYS.includes(st) || count(tasks, st) > 0);
+    const people = new Map();
+    entries.forEach((e) => {
+      const k = who(e);
+      const p = people.get(k) || { name: String(e.student.name || '').trim(), group: String(e.student.group || '').trim(), sessions: 0, tasks: [] };
+      p.sessions++;
+      p.tasks.push(...e.tasks);
+      people.set(k, p);
+    });
+    const hard = new Map();
+    entries.forEach((e) => e.tasks.forEach((x) => {
+      if (!ST_HARD.includes(x.status)) return;
+      const k = lessonTopic(x);
+      const h = hard.get(k) || { topic: k, n: 0, by: {}, who: new Set() };
+      h.n++;
+      h.by[x.status] = (h.by[x.status] || 0) + 1;
+      h.who.add(who(e));
+      hard.set(k, h);
+    }));
+    const hardList = [...hard.values()].sort((a, b) => b.n - a.n || b.who.size - a.who.size || a.topic.localeCompare(b.topic));
+    const from = Math.min(...entries.map((e) => e.started || Date.now()));
+    const to = Math.max(...entries.map((e) => e.ended || e.started || Date.now()));
+    return { tasks, cols, people: [...people.values()], hardList, from, to, count };
+  }
+
+  function renderLessons() {
+    const sec = $('lessons');
+    if (sec.hidden) return;
+    const entries = readLessons();
+    const body = $('lessons-body');
+    if (!entries.length) {
+      body.innerHTML = '<div class="lessons-empty"><p class="lessons-empty-title">' + esc(t('lessons_empty')) + '</p>' +
+        '<p class="muted">' + esc(t('lessons_how')) + '</p><a class="btn-link" href="/">' + esc(t('lessons_open_tutor')) + ' →</a></div>';
+      return;
+    }
+    const s = lessonsSummary(entries);
+    const kpis = [['lessons_students', s.people.length]];
+    if (entries.length !== s.people.length) kpis.push(['lessons_sessions', entries.length]);
+    kpis.push(['lessons_tasks', s.tasks.length]);
+    let html = '<dl class="kpis lessons-kpis">' + kpis.map(([k, v]) => '<div><dt>' + esc(t(k)) + '</dt><dd>' + esc(v) + '</dd></div>').join('') +
+      '<div class="period"><dt>' + esc(t('lessons_period')) + '</dt><dd>' + esc(fmtPeriod(s.from, s.to)) + '</dd></div></dl>';
+    html += '<ul class="st-row">' + s.cols.map((st) => '<li class="st-' + st + '"><b>' + s.count(s.tasks, st) + '</b> ' + esc(stLabel(st)) + '</li>').join('') + '</ul>';
+    html += '<h3>' + esc(t('lessons_hard')) + '</h3><p class="muted small">' + esc(t('lessons_hard_lead')) + '</p>';
+    html += s.hardList.length
+      ? '<ol class="hard-list">' + s.hardList.map((h) => '<li><span class="hard-topic">' + esc(h.topic) + '</span><span class="hard-n">' +
+          esc(t('lessons_hard_item', { n: h.n, s: h.who.size })) + '</span><span class="muted hard-by">' +
+          esc(ST_HARD.filter((st) => h.by[st]).map((st) => stLabel(st) + ': ' + h.by[st]).join(', ')) + '</span></li>').join('') + '</ol>'
+      : '<p class="muted">' + esc(t('lessons_hard_none')) + '</p>';
+    html += '<h3>' + esc(t('lessons_by_student')) + '</h3><div class="table-wrap"><table class="students-table lessons-table"><thead><tr>' +
+      '<th scope="col">' + esc(t('col_student')) + '</th><th scope="col" class="num">' + esc(t('lessons_col_tasks')) + '</th>' +
+      s.cols.map((st) => '<th scope="col" class="num">' + esc(stLabel(st)) + '</th>').join('') + '</tr></thead><tbody>' +
+      s.people.map((p) => '<tr><td class="name">' + esc(p.name || t('no_name')) + (p.group ? ' <span class="muted">· ' + esc(p.group) + '</span>' : '') +
+        (p.sessions > 1 ? ' <span class="muted">· ' + esc(t('lessons_col_sessions')) + ': ' + p.sessions + '</span>' : '') + '</td>' +
+        '<td class="num" data-label="' + esc(t('lessons_col_tasks')) + '">' + p.tasks.length + '</td>' +
+        s.cols.map((st) => { const n = s.count(p.tasks, st); return '<td class="num' + (n ? '' : ' zero') + '" data-label="' + esc(stLabel(st)) + '">' + n + '</td>'; }).join('') +
+        '</tr>').join('') + '</tbody></table></div>';
+    body.innerHTML = html;
+  }
+
+  function openLessons(scroll) {
+    const sec = $('lessons');
+    sec.hidden = false;
+    $('empty').hidden = true;
+    renderLessons();
+    log('log_lessons', { n: readLessons().length });
+    if (scroll !== false) {
+      sec.scrollIntoView({ block: 'start' });
+      sec.focus({ preventScroll: true });
+    }
+  }
+
   // ---------- Отчёт CSV и печать ----------
   async function exportCsv() {
     if (!state.input) return;
@@ -601,29 +768,13 @@
     }
   }
 
-  // ---------- Зерно поверх «вещества»: шум в canvas, без файлов ----------
-  function makeGrain() {
-    try {
-      const c = document.createElement('canvas');
-      c.width = c.height = 160;
-      const g = c.getContext('2d');
-      const img = g.createImageData(160, 160);
-      for (let i = 0; i < img.data.length; i += 4) {
-        const v = Math.random() * 255;
-        img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
-        img.data[i + 3] = 90;
-      }
-      g.putImageData(img, 0, 0);
-      document.documentElement.style.setProperty('--grain', 'url(' + c.toDataURL('image/png') + ')');
-    } catch (e) {
-      /* без зерна */
-    }
-  }
-
   // ---------- События ----------
   document.querySelectorAll('.lang button').forEach((b) => b.addEventListener('click', () => setLang(b.dataset.lang)));
   $('pick').addEventListener('click', () => $('file').click());
   $('demo').addEventListener('click', loadDemo);
+  $('local').addEventListener('click', () => openLessons());
+  // журнал мог пополниться на соседней вкладке репетитора
+  window.addEventListener('storage', (e) => { if (e.key === CLASS_KEY) renderLessons(); });
   $('file').addEventListener('change', (e) => {
     takeFile(e.target.files && e.target.files[0]);
     e.target.value = '';
@@ -659,6 +810,6 @@
     window.print();
   });
 
-  makeGrain();
   applyLang();
+  if (location.hash === '#lessons') openLessons();
 })();

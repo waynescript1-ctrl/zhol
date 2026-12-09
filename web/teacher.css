@@ -1,30 +1,36 @@
 /* Кабинет учителя. Тёмная графитовая тема, карточки с тонкой рамкой, один синий акцент,
    крупный заголовок над живым синим «веществом». Только системные шрифты, ничего из сети. */
 :root {
-  --bg: #0d0e11;
-  --card: #15171b;
-  --cover: #111215;
-  --text: #eceef2;
-  --muted: #9aa0ac;
-  --strong: #c6c9d1;
-  --line: #24272e;
-  --line-strong: #353943;
-  --field: #111317;
-  --chip: #1d2026;
+  /* Токены кабинета. Дизайнер основного сайта сведёт их со своими — меняйте здесь, а не по файлу. */
+  --bg: #0b0c10;
+  --card: #13151b;
+  --cover: #0f1116;
+  --text: #eef0f5;
+  --muted: #a3a9b6;
+  --strong: #cdd1da;
+  --line: #23262e;
+  --line-strong: #363a45;
+  --field: #0f1115;
+  --chip: #1c1f26;
   --accent: #5b9cff;
-  --accent-hover: #78afff;
-  --accent-soft: #172235;
-  --accent-line: #2a4370;
-  --accent-text: #b9d3ff;
-  --button: #2f6fe0;
-  --button-hover: #3b7bf0;
+  --accent-2: #8b7bff;
+  --accent-grad: linear-gradient(90deg, var(--accent), var(--accent-2));
+  --accent-hover: #7aaeff;
+  --accent-soft: #161f33;
+  --accent-line: #2c4373;
+  --accent-text: #bcd3ff;
+  --glow: 0 0 0 3px rgba(91, 156, 255, 0.28), 0 0 18px rgba(139, 123, 255, 0.28);
   --ok: #34d399;
   --ok-soft: #0f2a22;
   --warn: #fbbf24;
   --warn-soft: #2b2312;
   --warn-text: #fcd58a;
   --radius: 14px;
-  --mono: ui-monospace, 'Cascadia Code', Consolas, monospace;
+  --radius-sm: 10px;
+  --radius-lg: 20px;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+  --sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   color-scheme: dark;
   accent-color: #5b9cff;
 }
@@ -45,7 +51,7 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font: 15px/1.55 'Onest', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font: 16px/1.55 var(--sans);
   letter-spacing: -0.1px;
   -webkit-font-smoothing: antialiased;
 }
@@ -78,6 +84,7 @@ h3 {
 :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+  box-shadow: var(--glow);
 }
 .visually-hidden {
   position: absolute !important;
@@ -94,7 +101,7 @@ h3 {
   z-index: 20;
   padding: 8px 14px;
   border-radius: 10px;
-  background: var(--button);
+  background: var(--accent-grad);
   color: #fff;
 }
 .skip:focus {
@@ -110,8 +117,9 @@ h3 {
   align-items: center;
   gap: 16px;
   padding: 10px 24px;
-  background: rgba(13, 14, 17, 0.82);
-  backdrop-filter: saturate(160%) blur(12px);
+  background: rgba(11, 12, 16, 0.72);
+  -webkit-backdrop-filter: saturate(160%) blur(14px);
+  backdrop-filter: saturate(160%) blur(14px);
   border-bottom: 1px solid var(--line);
 }
 .brand {
@@ -127,18 +135,25 @@ h3 {
 .brand:hover {
   text-decoration: none;
 }
-.brand-drop {
-  position: absolute;
-  z-index: -1;
-  left: 50%;
-  top: 50%;
-  width: 56px;
-  height: 30px;
-  translate: -50% -50%;
-  border-radius: 46% 54% 60% 40% / 52% 44% 56% 48%;
-  background: radial-gradient(ellipse 60% 60% at 50% 50%, #2a86ff, rgba(28, 90, 209, 0) 75%);
-  filter: blur(8px);
-  opacity: 0.9;
+.brand {
+  gap: 8px;
+}
+.brand-mark {
+  display: block;
+  filter: drop-shadow(0 0 6px rgba(91, 156, 255, 0.45));
+}
+.back-link {
+  padding: 6px 10px;
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: 14px;
+  white-space: nowrap;
+  transition: color 0.18s var(--ease), background-color 0.18s var(--ease);
+}
+.back-link:hover {
+  color: var(--text);
+  background: var(--chip);
+  text-decoration: none;
 }
 .nav {
   display: flex;
@@ -179,9 +194,9 @@ h3 {
   color: var(--muted);
 }
 .lang button[aria-pressed='true'] {
-  background: var(--chip);
+  background: var(--accent-soft);
   color: var(--text);
-  box-shadow: inset 0 0 0 1px var(--line-strong);
+  box-shadow: inset 0 0 0 1px var(--accent-line);
 }
 
 /* ---------- Кнопки ---------- */
@@ -195,7 +210,7 @@ button {
   border: 1px solid var(--line);
   background: var(--card);
   color: var(--strong);
-  transition: background-color 0.15s, border-color 0.15s, color 0.15s, transform 0.1s;
+  transition: background-color 0.18s var(--ease), border-color 0.18s var(--ease), color 0.18s var(--ease), transform 0.18s var(--ease), box-shadow 0.18s var(--ease);
 }
 button:hover:not(:disabled) {
   border-color: var(--line-strong);
@@ -209,14 +224,18 @@ button:disabled {
   cursor: progress;
 }
 button.primary {
-  background: var(--button);
-  border-color: var(--button);
+  background: var(--accent-grad);
+  border-color: transparent;
   color: #fff;
+  font-weight: 600;
+  box-shadow: 0 6px 20px -8px rgba(110, 130, 255, 0.7);
 }
 button.primary:hover:not(:disabled) {
-  background: var(--button-hover);
-  border-color: var(--button-hover);
+  background: var(--accent-grad);
+  border-color: transparent;
   color: #fff;
+  transform: translateY(-1px);
+  box-shadow: 0 10px 26px -8px rgba(120, 130, 255, 0.85);
 }
 
 /* ---------- Страница и карточки ---------- */
@@ -234,6 +253,13 @@ button.primary:hover:not(:disabled) {
   border-radius: var(--radius);
   padding: 22px 24px;
   margin-bottom: 18px;
+  animation: card-in 0.24s var(--ease) both;
+}
+@keyframes card-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
 }
 .card:focus {
   outline: none;
@@ -243,6 +269,8 @@ button.primary:hover:not(:disabled) {
   margin-bottom: 6px;
   font-family: var(--mono);
   font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
   color: var(--muted);
 }
 .eyebrow::before {
@@ -250,155 +278,117 @@ button.primary:hover:not(:disabled) {
   color: var(--accent);
 }
 
-/* ---------- Окно с «веществом» и крупным заголовком ---------- */
-.liquid-window {
+/* ---------- Баннер: «путь» — светящаяся линия через три узла (SVG, без картинок) ---------- */
+.page-hero {
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  background: var(--cover);
-  border: 1px solid var(--line);
-  border-radius: 20px;
-}
-.liquid-window > :not(.substance):not(.grain) {
-  position: relative;
-  z-index: 1;
-}
-.page-hero {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 270px;
+  min-height: 280px;
   margin: 8px 0 22px;
-  padding: 36px 24px;
+  padding: 40px 24px;
   text-align: center;
-  color: #fff;
+  background: linear-gradient(180deg, #10131b 0%, var(--cover) 100%);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
 }
 .page-hero-body {
-  max-width: 640px;
+  position: relative;
+  z-index: 1;
+  max-width: 660px;
+}
+.path-art {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.path-line,
+.path-glow {
+  fill: none;
+  stroke: url(#g-path);
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: path-draw 1.6s var(--ease) 0.15s forwards;
+}
+.path-line {
+  stroke-width: 2;
+  opacity: 0.9;
+}
+.path-glow {
+  stroke-width: 8;
+  opacity: 0.45;
+}
+.node {
+  fill: var(--bg);
+  stroke: var(--accent);
+  stroke-width: 2.5;
+  opacity: 0;
+  animation: node-in 0.25s var(--ease) forwards;
+}
+.node.n1 {
+  animation-delay: 0.15s;
+}
+.node.n2 {
+  stroke: #7690ff;
+  animation-delay: 0.9s;
+}
+.node.n3 {
+  stroke: var(--accent-2);
+  fill: var(--accent-2);
+  animation-delay: 1.65s;
+  filter: drop-shadow(0 0 8px rgba(139, 123, 255, 0.9));
+}
+@keyframes path-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes node-in {
+  to {
+    opacity: 1;
+  }
 }
 .page-hero .eyebrow {
-  color: rgba(255, 255, 255, 0.8);
-}
-.page-hero .eyebrow::before {
-  color: #bcd6ff;
+  color: var(--accent-text);
 }
 .page-hero h1 {
   margin: 6px 0 0;
-  font-size: 46px;
+  font-size: 48px;
   font-weight: 800;
   letter-spacing: -1.5px;
   line-height: 1.05;
   color: #fff;
-  text-shadow: 0 2px 30px rgba(4, 18, 70, 0.5);
 }
 .page-hero-sub {
-  margin: 12px auto 0;
-  max-width: 540px;
-  font-size: 15px;
-  font-weight: 500;
+  margin: 14px auto 0;
+  max-width: 560px;
+  font-size: 17px;
   line-height: 1.5;
-  color: rgba(255, 255, 255, 0.92);
-  text-shadow: 0 1px 2px rgba(2, 8, 28, 0.55), 0 1px 16px rgba(2, 8, 28, 0.7);
+  color: var(--strong);
 }
 .page-hero-actions {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
   gap: 10px;
-  margin-top: 18px;
+  margin-top: 20px;
 }
 .page-hero-actions button:not(.primary) {
-  background: rgba(8, 14, 32, 0.62);
-  border-color: rgba(255, 255, 255, 0.22);
-  color: #fff;
+  background: rgba(19, 21, 27, 0.8);
+  border-color: var(--line-strong);
+  color: var(--text);
+  -webkit-backdrop-filter: blur(8px);
   backdrop-filter: blur(8px);
 }
-.substance {
-  position: absolute;
-  z-index: 0;
-  left: 50%;
-  top: 50%;
-  width: 720px;
-  height: 320px;
-  max-width: 130vw;
-  translate: -50% -50%;
-  border-radius: 46% 54% 60% 40% / 52% 44% 56% 48%;
-  background:
-    radial-gradient(ellipse 30% 36% at 54% 66%, #8fe0ff 0%, rgba(143, 224, 255, 0) 70%),
-    radial-gradient(ellipse 34% 40% at 30% 40%, rgba(64, 150, 255, 0.95) 0%, rgba(64, 150, 255, 0) 70%),
-    radial-gradient(ellipse 60% 66% at 50% 52%, #2a86ff 0%, #1c5ad1 42%, rgba(14, 46, 130, 0.5) 70%, rgba(14, 46, 130, 0) 86%);
-  filter: blur(24px);
-  opacity: 0.85;
-  animation: substance-morph 16s ease-in-out infinite alternate, substance-turn 28s ease-in-out infinite alternate;
-}
-.substance-2 {
-  width: 440px;
-  height: 230px;
-  translate: calc(-50% + 170px) calc(-50% - 36px);
-  border-radius: 60% 40% 45% 55% / 40% 60% 40% 60%;
-  background: radial-gradient(ellipse 55% 55% at 50% 50%, rgba(40, 120, 255, 0.85), rgba(40, 120, 255, 0) 72%);
-  filter: blur(34px);
-  opacity: 0.8;
-  animation: substance-morph 22s ease-in-out infinite alternate-reverse, substance-turn 34s ease-in-out infinite alternate-reverse;
-}
-/* Зерно рисуется скриптом в canvas и подставляется как картинка: без файлов и без сети. */
-.grain {
-  position: absolute;
-  z-index: 0;
-  left: 50%;
-  top: 50%;
-  width: 820px;
-  height: 380px;
-  max-width: 140vw;
-  translate: -50% -50%;
-  pointer-events: none;
-  background-image: var(--grain, none);
-  background-size: 160px 160px;
-  mask-image: radial-gradient(ellipse 46% 48% at 52% 52%, #000 30%, transparent 74%);
-  -webkit-mask-image: radial-gradient(ellipse 46% 48% at 52% 52%, #000 30%, transparent 74%);
-  opacity: 0.5;
-  mix-blend-mode: overlay;
-  animation: grain-shift 1.2s steps(4) infinite;
-}
-@keyframes substance-morph {
-  0% {
-    border-radius: 46% 54% 60% 40% / 52% 44% 56% 48%;
-    scale: 1 1;
-  }
-  33% {
-    border-radius: 58% 42% 38% 62% / 40% 58% 42% 60%;
-    scale: 1.06 0.94;
-  }
-  66% {
-    border-radius: 40% 60% 55% 45% / 60% 40% 60% 40%;
-    scale: 0.95 1.05;
-  }
-  100% {
-    border-radius: 52% 48% 44% 56% / 46% 54% 46% 54%;
-    scale: 1.03 0.98;
-  }
-}
-@keyframes substance-turn {
-  from {
-    rotate: -8deg;
-  }
-  to {
-    rotate: 10deg;
-  }
-}
-@keyframes grain-shift {
-  0% {
-    background-position: 0 0;
-  }
-  25% {
-    background-position: -40px 20px;
-  }
-  50% {
-    background-position: 30px -30px;
-  }
-  75% {
-    background-position: -20px -40px;
-  }
+.page-hero-actions button:not(.primary):hover:not(:disabled) {
+  border-color: var(--accent-line);
+  transform: translateY(-1px);
 }
 
 /* ---------- Загрузка ---------- */
@@ -524,7 +514,7 @@ button.primary:hover:not(:disabled) {
   stroke: var(--chip);
 }
 .donut .value {
-  stroke: var(--accent);
+  stroke: url(#g-donut);
   transition: stroke-dasharray 0.6s ease;
 }
 .donut .big {
@@ -596,7 +586,7 @@ button.primary:hover:not(:disabled) {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: var(--accent);
+  background: var(--accent-grad);
 }
 .meter.low > span {
   background: var(--warn);
@@ -877,6 +867,135 @@ td .meter {
   color: var(--muted);
 }
 
+/* ---------- Занятия на этом компьютере ---------- */
+.lessons-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+.local-pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid #1d4a3b;
+  background: var(--ok-soft);
+  color: var(--ok);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.lessons-kpis {
+  margin: 14px 0;
+}
+.lessons-kpis .period dd {
+  font-size: 17px;
+  letter-spacing: 0;
+  font-weight: 700;
+  line-height: 1.6;
+}
+.st-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 20px;
+  padding: 0;
+  list-style: none;
+}
+.st-row li {
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--field);
+  color: var(--strong);
+  font-size: 14px;
+}
+.st-row b {
+  color: var(--text);
+  font-size: 16px;
+}
+.st-row .st-solvedFirst b {
+  color: var(--ok);
+}
+.st-row .st-solvedAfter b,
+.st-row .st-unsolved b {
+  color: var(--warn);
+}
+.small {
+  font-size: 14px;
+}
+.hard-list {
+  margin: 0 0 22px;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 8px;
+}
+.hard-list li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--field);
+}
+.hard-topic {
+  font-weight: 600;
+}
+.hard-n {
+  font-weight: 700;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.hard-by {
+  grid-column: 1 / -1;
+  font-size: 14px;
+}
+.lessons-table td.zero {
+  color: var(--muted);
+  opacity: 0.6;
+}
+.lessons-empty {
+  padding: 18px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 12px;
+}
+.lessons-empty-title {
+  margin: 0 0 6px;
+  font-size: 17px;
+  font-weight: 700;
+}
+.lessons-empty .muted {
+  margin: 0 0 12px;
+  max-width: 62ch;
+}
+.btn-link {
+  font-weight: 600;
+}
+.tie {
+  font-size: 13px;
+}
+
+/* ---------- Микро-движение: подъём при наведении ---------- */
+.kpis div,
+.top-errors li,
+.top-strip li,
+.hard-list li {
+  transition: transform 0.2s var(--ease), border-color 0.2s var(--ease);
+}
+.kpis div:hover,
+.top-errors li:hover,
+.top-strip li:hover,
+.hard-list li:hover {
+  transform: translateY(-2px);
+  border-color: var(--line-strong);
+}
+.nav a:focus-visible,
+.back-link:focus-visible {
+  outline-offset: 0;
+}
+
 /* ---------- Телефон: 360 px ---------- */
 @media (max-width: 720px) {
   .topbar {
@@ -893,6 +1012,15 @@ td .meter {
   .lang {
     margin-left: auto;
   }
+  .back-link {
+    padding: 6px 4px;
+  }
+  .page-hero-actions button {
+    flex: 1 1 100%;
+  }
+  .lessons-table td.name {
+    font-size: 16px;
+  }
   .page {
     padding: 12px 14px 32px;
   }
@@ -904,8 +1032,11 @@ td .meter {
     padding: 28px 16px;
   }
   .page-hero h1 {
-    font-size: 34px;
+    font-size: 36px;
     letter-spacing: -1px;
+  }
+  .page-hero-sub {
+    font-size: 16px;
   }
   .summary-grid,
   .bars-grid {
@@ -995,6 +1126,7 @@ td .meter {
     --field: #fff;
     --chip: #e6e6e6;
     --accent: #1d4ed8;
+    --accent-2: #4f46e5;
     --accent-soft: #fff;
     --accent-text: #1d4ed8;
     --ok: #0f6b33;
@@ -1012,8 +1144,7 @@ td .meter {
   .topbar,
   .skip,
   .no-print,
-  .substance,
-  .grain,
+  .path-art,
   .empty,
   .footer {
     display: none !important;
@@ -1021,6 +1152,9 @@ td .meter {
   .page {
     max-width: none;
     padding: 0;
+  }
+  .card {
+    animation: none;
   }
   .page-hero {
     min-height: 0;
