@@ -93,3 +93,40 @@ def test_demo_class_check(client):
     rep = client.post("/class/check?format=csv&sep=semicolon&ui_lang=kk", content=raw,
                       headers={"Content-Type": "text/csv"})
     assert rep.status_code == 200 and rep.content.startswith(b"\xef\xbb\xbf")
+
+
+def test_linked_with_tutor_site():
+    """Кабинет и репетитор — один продукт: переходы в обе стороны."""
+    html = (WEB / "teacher.html").read_text(encoding="utf-8")
+    assert 'class="brand" href="/"' in html and 'class="back-link" href="/"' in html
+    assert 'href="/web/teacher.html"' in (WEB / "index.html").read_text(encoding="utf-8")
+    assert "/web/teacher.html#lessons" in (WEB / "class.js").read_text(encoding="utf-8")
+
+
+def test_lessons_journal_reads_class_log():
+    """«Занятия на этом компьютере» читают журнал class.js и знают те же исходы задач."""
+    js = (WEB / "teacher.js").read_text(encoding="utf-8")
+    cls = (WEB / "class.js").read_text(encoding="utf-8")
+    assert "const CLASS_KEY = 'tutor.class'" in js and 'const KEY = "tutor.class"' in cls
+    ours = re.search(r"const ST_ORDER = \[(.*?)\]", js).group(1).replace("'", '"')
+    theirs = re.search(r"const STATUSES = \[(.*?)\]", cls).group(1)
+    assert ours.replace(" ", "") == theirs.replace(" ", "")
+    # готовые итоги не отправляются на проверку: в блоке занятий нет запросов к серверу
+    block = js[js.index("// ---------- Занятия на этом компьютере"):js.index("// ---------- Отчёт CSV и печать")]
+    assert "fetch(" not in block
+    assert '<script src="/web/phrases.js"></script>' in (WEB / "teacher.html").read_text(encoding="utf-8")
+
+
+def test_design_tokens_and_motion():
+    css = (WEB / "teacher.css").read_text(encoding="utf-8")
+    root = css[css.index(":root {"):css.index("}", css.index(":root {"))]
+    for token in ("--bg", "--card", "--text", "--muted", "--accent", "--accent-2", "--ok", "--warn", "--radius"):
+        assert token + ":" in root, token
+    assert "Menlo" in root and "SFMono-Regular" in root, "кикеры — системный моноширинный стек"
+    assert "prefers-reduced-motion" in css and "@media print" in css
+    assert "substance" not in css and "brand-drop" not in css
+
+
+def test_shared_place_wording():
+    d = dictionaries()
+    assert "place_shared" in d["ru"] and "place_shared" in d["kk"]
