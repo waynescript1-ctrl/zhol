@@ -200,7 +200,7 @@ h3 {
   min-height: 44px;
   padding: 8px 14px;
   border-radius: var(--radius-sm);
-  background: var(--accent);
+  background: var(--cta); /* белый текст 5,2:1 в обеих темах (--accent тёмной темы даёт 4,4:1) */
   color: #fff;
 }
 .skip:focus {
@@ -771,7 +771,7 @@ button:hover:not(:disabled):not(.primary) {
 .err-n {
   font-family: var(--mono);
   font-size: 12px;
-  color: var(--accent);
+  color: var(--accent-text); /* --accent на тёмном фоне — 4,4:1, текстовый синий — выше 4,5:1 в обеих темах */
 }
 .err-key {
   display: block;
@@ -1162,8 +1162,11 @@ td .meter {
   border-color: var(--line-strong);
 }
 .nav a:focus-visible,
-.back-link:focus-visible {
-  outline-offset: 0;
+.back-link:focus-visible,
+.site-link:focus-visible {
+  /* .nav прокручивается по горизонтали (overflow-x: auto) и обрезает внешнее кольцо сверху и снизу —
+     рисуем его внутри ссылки (с запасом в 1 px: на телефоне ссылка сдвинута на 1 px вниз) */
+  outline-offset: -3px;
 }
 
 /* ---------- Телефон: 360 px ---------- */

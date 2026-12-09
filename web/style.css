@@ -1101,3 +1101,14 @@ label.think-setting input[type="checkbox"] { width: 1.375rem; height: 1.375rem; 
   .task-fold-edit { flex: none; color: var(--pen-text); text-decoration: underline; text-underline-offset: 2px; }
   .task-fold-edit::before { content: "· "; color: var(--muted); text-decoration: none; display: inline-block; margin-right: .2rem; }
 }
+
+/* ------------------------------------------------------------ меньше движения */
+/* Страховка для всех слоёв главной (style, motion, tour, think, flow…): при prefers-reduced-motion: reduce
+   анимаций и переходов нет — как в кабинете (teacher.css). Скрипты страницы не ждут animationend/transitionend. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
