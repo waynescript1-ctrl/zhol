@@ -125,7 +125,8 @@
      без подсказок»; в «Объяснить» путь показан сразу — «после подсказок». */
   function solvedStatus(x) {
     const all = answersOf(x);
-    if (all.length === 1 && !all[0].example) return "solvedFirst";
+    // задача уже была в этом занятии (прервана, пропущена, решена): ответ видели — не «с первой попытки»
+    if (all.length === 1 && !all[0].example) return x.repeatOf ? "solvedRepeat" : "solvedFirst";
     const turns = x.log.filter((e) => e.k === "res" && !e.correct && e.data);
     if (turns.every((r) => r.mode === "socrates") && !x.log.some((e) => e.k === "hint")) return "solvedNoHints";
     return "solvedAfter";
@@ -136,7 +137,7 @@
   function startTask(req) {
     const now = Date.now();
     if (!lesson.started) lesson.started = now;
-    const prev = lesson.tasks.findIndex((y) => y.task === req.task);
+    const prev = lesson.tasks.findIndex((y) => (req.sampleId ? y.sampleId === req.sampleId : y.task === req.task));
     lesson.tasks.push({
       sampleId: req.sampleId || null, subject: req.subject, language: req.language,
       topic: req.topic || "", task: req.task, correct: req.sampleId ? null : req.correct,
@@ -178,6 +179,7 @@
         el("div", { class: "h-top" },
           el("span", { class: "h-num" }, `${i + 1}.`),
           el("span", { class: "h-subj" }, `${t("subjects")[x.subject] || ""} · ${t("langs")[x.language] || ""}`),
+          x.repeatOf ? el("span", { class: "h-rep", title: t("sumRepeat")(x.repeatOf) }, t("repeatTag")) : null,
           el("span", { class: "badge" }, t("status")[x.status])),
         el("div", { class: "h-task", lang: x.language }, shorten(x.task, 70)),
         x.log.length ? answers : null,

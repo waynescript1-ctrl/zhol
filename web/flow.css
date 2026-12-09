@@ -31,6 +31,9 @@ input:disabled, select:disabled, textarea:disabled { cursor: not-allowed; color:
 /* верхняя кнопка, пока идёт разбор: «Новая задача» — второстепенная */
 #runBtn.run-new { width: 100%; color: var(--ink-soft); }
 
+/* повторно взятая задача в «Истории занятия» */
+.h-rep { padding: 0 .4rem; border: 1px dashed var(--field); border-radius: 999px; font-size: .74rem; font-weight: 700; color: var(--ink-soft); }
+
 /* пример ошибки в диалоге и в истории */
 .student.is-example .body { border-left-style: dashed; }
 .student.is-example .label { font-style: italic; }
