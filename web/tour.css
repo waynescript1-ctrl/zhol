@@ -86,7 +86,7 @@ html dialog.zt-root:focus, html dialog.zt-root:focus-visible { outline: none; }
 /* ------------------------------------------------------------ лист */
 
 .zt-stage {
-  position: relative; overflow: auto; cursor: pointer; touch-action: pan-y;
+  position: relative; overflow: auto; touch-action: pan-y;
   padding: clamp(16px, 4vh, 40px) clamp(16px, 4vw, 64px) clamp(16px, 3vh, 32px) clamp(46px, 8.5vw, 130px);
   background-color: var(--zt-paper);
   background-image:

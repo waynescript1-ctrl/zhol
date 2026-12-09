@@ -135,7 +135,6 @@
     })),
   };
   let lastKey = "";
-  let swipedAt = 0;
   let timer = 0;
   let raising = false;
   let active = false;
@@ -378,15 +377,16 @@
     return b === "rule" ? `rule · ${T[lang].backendRule}` : `${b} · ${T[lang].backendModel}`;
   }
 
-  function statusText(task, lang) {
-    const t = T[lang];
-    if (task.status === "ok") return el("span", { class: "zt-st ok" }, `${t.ready} · ${fmtSec(task.ms)}`);
-    if (task.status === "error") return el("span", { class: "zt-st err" }, t.failed);
+  /* Последний слайд общий для двух языков — статусы тоже на двух языках. */
+  function statusText(task) {
+    const both = (k) => `${T.kk[k]} · ${T.ru[k]}`;
+    if (task.status === "ok") return el("span", { class: "zt-st ok" }, `✓ ${both("ready")} · ${fmtSec(task.ms)}`);
+    if (task.status === "error") return el("span", { class: "zt-st err" }, both("failed"));
     if (task.status === "pending") {
-      return el("span", { class: "zt-st wait" }, `${t.pending} `,
+      return el("span", { class: "zt-st wait" }, `${both("pending")} `,
         el("span", { "data-zt-elapsed": task.id }, elapsedLabel(task)));
     }
-    return el("span", { class: "zt-st wait" }, t.notRun);
+    return el("span", { class: "zt-st wait" }, both("notRun"));
   }
 
   function elapsedLabel(task) { return Math.floor(elapsedOf(task) / 1000) + " с"; }
@@ -504,7 +504,7 @@
       return el("li", { lang: l, class: "zt-row" },
         el("span", { class: "zt-row-n" }, String(k + 1)),
         el("span", { class: "zt-row-subj" }, subj),
-        withStatus ? statusText(task, l) : null);
+        withStatus ? statusText(task) : null);
     }));
   }
 
@@ -670,14 +670,7 @@
     if (handled) { e.preventDefault(); e.stopPropagation(); }
   }
 
-  function onStageClick(e) {
-    if (Date.now() - swipedAt < 500) return;
-    if (e.target.closest("button, a")) return;
-    const sel = window.getSelection && String(window.getSelection());
-    if (sel) return;
-    const r = stage.getBoundingClientRect();
-    if (e.clientX - r.left < r.width * 0.25) prev(); else next();
-  }
+  /* Щелчок мышью по странице показа ничего не листает: только клавиши, кнопки и свайп. */
 
   let touchX = null;
   let touchY = null;
@@ -689,7 +682,6 @@
     const dy = p.clientY - touchY;
     touchX = null;
     if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) {
-      swipedAt = Date.now();
       if (dx < 0) next(); else prev();
     }
   }
@@ -744,7 +736,6 @@
     root.addEventListener("cancel", (e) => { e.preventDefault(); exit(); });
     window.addEventListener("keydown", onKey, true);
     window.addEventListener("resize", onResize);
-    stage.addEventListener("click", onStageClick);
     stage.addEventListener("touchstart", onTouchStart, { passive: true });
     stage.addEventListener("touchend", onTouchEnd, { passive: true });
     observer.observe(document.body, { subtree: true, attributes: true, attributeFilter: ["open"] });
