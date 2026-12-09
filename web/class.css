@@ -7,54 +7,52 @@ body.class-open #workView, body.class-open #lessonView, body.class-open #lessonB
 .class-sheet { max-width: 72rem; }
 .class-sheet h2:focus { outline: none; }
 .class-local {
-  display: inline-block; margin: .5rem 0 0; padding: .2rem .65rem; border-radius: 999px;
-  background: var(--ok-tint); color: var(--ok); font-size: .85rem; font-weight: 700;
+  display: inline-flex; align-items: center; gap: .4rem; margin: .5rem 0 0;
+  color: var(--muted); font-size: .8rem; font-weight: 550;
 }
-.class-empty { margin-top: 1rem; max-width: 46rem; color: var(--ink-soft); }
+.class-local::before { content: ""; width: .45rem; height: .45rem; border-radius: 50%; background: var(--ok); }
+.class-empty { margin-top: 1.25rem; max-width: 42rem; color: var(--muted); line-height: 1.55; }
 .class-empty p { margin: .5rem 0 0; }
-.class-sub { margin: 0 0 .5rem; font-size: .9rem; color: var(--muted); }
+.class-sub { margin: 0 0 .5rem; font-size: .8rem; color: var(--muted); }
 .class-ob-link { align-self: flex-start; margin-top: -.2rem; }
 
 /* таблица по ученикам */
 .class-table-wrap { overflow-x: auto; }
 .class-table { width: 100%; border-collapse: collapse; font-size: .95rem; }
-.class-table th, .class-table td { padding: .5rem .55rem; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
-.class-table thead th { font-size: .78rem; font-weight: 700; color: var(--muted); line-height: 1.25; vertical-align: bottom; background: #F7F9FC; }
+.class-table th, .class-table td { padding: .6rem .6rem; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
+.class-table thead th { font-size: .74rem; font-weight: 550; color: var(--muted); line-height: 1.3; vertical-align: bottom; background: transparent; }
 .class-table .num { text-align: center; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .class-table thead th.num { white-space: normal; min-width: 4.5rem; }
-.class-table td.num { font-weight: 700; font-size: 1.05rem; }
-.class-table td.zero { color: #A2ABBB; font-weight: 400; }
+.class-table td.num { font-weight: 600; font-size: 1rem; }
+.class-table td.zero { color: var(--line-strong); font-weight: 400; }
 .class-table td.st-solvedFirst:not(.zero), .class-table td.st-solvedNoHints:not(.zero),
 .class-table td.st-solvedRepeat:not(.zero) { color: var(--ok); }
 .class-table td.st-solvedAfter:not(.zero) { color: var(--warn); }
 .class-table td.st-unsolved:not(.zero) { color: var(--margin); }
 .class-table .who { min-width: 9rem; }
-.who-name { display: block; font-weight: 700; color: var(--ink); overflow-wrap: anywhere; }
-.who-group { display: inline-block; margin-right: .4rem; font-size: .85rem; color: var(--ink-soft); font-weight: 600; }
+.who-name { display: block; font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+.who-group { display: inline-block; margin-right: .4rem; font-size: .8rem; color: var(--muted); font-weight: 500; }
 .who-time { display: inline-block; white-space: nowrap; font-size: .8rem; color: var(--muted); font-weight: 400; }
 .class-table .topics { color: var(--ink-soft); min-width: 12rem; overflow-wrap: anywhere; }
 .class-table .toggle-col { text-align: right; white-space: nowrap; }
 .class-toggle { padding: 0; }
-.class-toggle::after { content: "▾"; margin-left: .3rem; text-decoration: none; display: inline-block; }
-.class-toggle[aria-expanded="true"]::after { content: "▴"; }
-.class-detail > td { background: #FBFCFE; padding-top: .2rem; }
+.class-toggle::after { content: ""; width: .35rem; height: .35rem; margin: 0 .15rem .2rem .45rem; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); display: inline-block; }
+.class-toggle[aria-expanded="true"]::after { transform: rotate(-135deg); margin-bottom: -.05rem; }
+.class-detail > td { background: var(--desk); padding-top: .5rem; padding-bottom: .7rem; }
 
 .class-tasks { margin: 0; padding: 0; list-style: none; display: grid; gap: .45rem; }
-.class-tasks > li { padding: .45rem .65rem; border-radius: 8px; background: #fff; border: 1px solid var(--line); border-left: 3px solid var(--line); overflow-wrap: anywhere; }
-.class-tasks > li[class*="st-solved"] { border-left-color: var(--ok); }
-.class-tasks > li.st-unsolved { border-left-color: var(--margin); }
-.class-tasks > li.st-skipped { border-left-color: #A2ABBB; }
-.ct-meta { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; font-size: .85rem; font-weight: 600; color: var(--ink-soft); }
+.class-tasks > li { padding: .55rem .75rem; border-radius: var(--radius-sm); background: var(--paper); box-shadow: var(--shadow-1); overflow-wrap: anywhere; }
+.ct-meta { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; font-size: .76rem; font-weight: 500; color: var(--muted); }
 .ct-task { margin-top: .15rem; line-height: 1.35; }
-.ct-row { margin-top: .15rem; font-size: .92rem; color: var(--ink-soft); }
+.ct-row { margin-top: .15rem; font-size: .88rem; color: var(--ink-soft); }
 .ct-row b { color: var(--ink); font-weight: 600; }
 
 /* «Где класс ошибался чаще всего» */
 .class-hard { margin: 0; padding-left: 1.4rem; display: grid; gap: .3rem; }
 .class-hard li { overflow-wrap: anywhere; }
-.hard-topic { font-weight: 700; }
-.hard-n { margin-left: .5rem; padding: .05rem .5rem; border-radius: 999px; background: var(--warn-tint); color: var(--warn); font-size: .85rem; font-weight: 700; white-space: nowrap; }
-.hard-by { display: block; font-size: .85rem; }
+.hard-topic { font-weight: 600; }
+.hard-n { margin-left: .5rem; color: var(--muted); font-size: .8rem; font-weight: 550; white-space: nowrap; }
+.hard-by { display: block; font-size: .8rem; color: var(--muted); }
 
 /* телефон: строка таблицы — карточка */
 @media screen and (max-width: 800px) {
@@ -62,24 +60,24 @@ body.class-open #workView, body.class-open #lessonView, body.class-open #lessonB
   .class-table, .class-table tbody, .class-table tr, .class-table th, .class-table td { display: block; }
   .class-table thead { display: none; }
   .class-table tr.class-row {
-    display: flex; flex-wrap: wrap; gap: .3rem .5rem; margin-top: .7rem; padding: .6rem .7rem;
-    border: 1px solid var(--line); border-radius: 8px 8px 0 0; background: #F7F9FC;
+    display: flex; flex-wrap: wrap; gap: .3rem .5rem; margin-top: .7rem; padding: .7rem .8rem;
+    border: 1px solid var(--line); border-radius: var(--radius) var(--radius) 0 0; background: var(--paper);
   }
   .class-table tr.class-row + tr.class-detail[hidden] { display: none; }
   .class-table th, .class-table td { border: 0; padding: 0; }
   .class-table .who { flex-basis: 100%; min-width: 0; }
   .class-table td.num {
-    display: inline-flex; gap: .3rem; align-items: baseline; padding: .1rem .5rem; border-radius: 999px;
-    background: #fff; border: 1px solid var(--line); font-size: .95rem;
+    display: inline-flex; gap: .3rem; align-items: baseline; padding: .1rem .55rem; border-radius: var(--radius-xs);
+    background: var(--paper-2); font-size: .9rem;
   }
   .class-table td.num::before { content: attr(data-label); font-size: .8rem; font-weight: 600; color: var(--muted); }
   .class-table td.zero { display: none; }
   .class-table .topics { flex-basis: 100%; min-width: 0; font-size: .9rem; }
-  .class-table .topics::before { content: attr(data-label) ": "; font-weight: 600; color: var(--muted); }
+  .class-table .topics::before { content: attr(data-label) ": "; font-weight: 500; color: var(--muted); }
   .class-table .toggle-col { flex-basis: 100%; text-align: left; }
   .class-toggle { padding: .35rem 0; min-height: 2.2rem; }
-  .class-detail > td { padding: .5rem .5rem .6rem; border: 1px solid var(--line); border-top: 0; border-radius: 0 0 8px 8px; }
-  .class-table tr.class-row:has(+ tr.class-detail[hidden]) { border-radius: 8px; }
+  .class-detail > td { padding: .5rem .5rem .6rem; border: 1px solid var(--line); border-top: 0; border-radius: 0 0 var(--radius) var(--radius); }
+  .class-table tr.class-row:has(+ tr.class-detail[hidden]) { border-radius: var(--radius); }
 }
 
 /* печать: всё раскрыто, без кнопок */
@@ -93,5 +91,5 @@ body.class-open #workView, body.class-open #lessonView, body.class-open #lessonB
   .class-detail[hidden] { display: table-row !important; }
   .class-detail > td { background: #fff !important; }
   .class-tasks > li { break-inside: avoid; }
-  .class-local { background: #fff !important; border: 1px solid #999; }
+  .class-local::before { border: 1px solid #000; }
 }
