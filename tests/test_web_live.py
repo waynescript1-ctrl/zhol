@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient
 ROOT = Path(__file__).resolve().parents[1]
 WEB = ROOT / "web"
 FILES = ["live.html", "live.js", "live.css"]
+CR, LF = chr(13), chr(10)
 # любой http(s)-адрес, кроме локального сервиса, и протокол-относительные «//host/…» в src/href/url()
 EXTERNAL = re.compile(r"https?://(?!localhost[:/]|127\.0\.0\.1[:/])|(?:src|href)=[\"']//|url\(\s*[\"']?//", re.I)
 
@@ -27,9 +28,7 @@ def client():
 def test_live_files_served(client, name):
     r = client.get(f"/web/{name}")
     assert r.status_code == 200
-    assert r.text.replace("
-", "
-") == (WEB / name).read_text(encoding="utf-8")
+    assert r.text.replace(CR + LF, LF) == (WEB / name).read_text(encoding="utf-8")
 
 
 def test_live_page_links_own_assets():
