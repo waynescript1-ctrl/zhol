@@ -1,7 +1,7 @@
 IMAGE ?= ai-tutor:dev
 PY ?= python3
 
-.PHONY: install bench speed serve docker-build docker-run docker-bench check
+.PHONY: numbers install bench speed serve docker-build docker-run docker-bench check
 
 install:            ## зависимости сервиса
 	$(PY) -m pip install -r requirements.txt
@@ -26,3 +26,6 @@ docker-bench:       ## прогнать бенч против запущенно
 
 check:              ## быстрая проверка, что всё на месте
 	$(PY) -m bench.run_bench --limit 5 --examples 1
+
+numbers:            ## проверить, что цифры в README и docs совпадают с docs/numbers.json
+	$(PY) scripts/project_numbers.py --check
