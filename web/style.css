@@ -389,8 +389,9 @@ input[type=text]:disabled, select:disabled, textarea:disabled { background-color
 .hero-steps span { font-size: .64rem; color: #E4E4E7; }
 .hero-steps small { font-size: .7rem; color: #A1A1AA; line-height: 1.35; }
 @media (prefers-reduced-motion: no-preference) {
-  .hero-track path { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw 1.2s .1s cubic-bezier(.45, 0, .2, 1) forwards; }
-  @keyframes draw { to { stroke-dashoffset: 0; } }
+  /* линия «прорисовывается» слева направо один раз; узлы появляются вместе с ней */
+  .hero-track { animation: draw 1.2s .1s cubic-bezier(.45, 0, .2, 1) both; }
+  @keyframes draw { from { clip-path: inset(-10px 100% -10px 0); } to { clip-path: inset(-10px -10px -10px 0); } }
 }
 .welcome-title {
   margin-top: 1.75rem !important; max-width: 20em;

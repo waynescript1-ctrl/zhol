@@ -89,12 +89,7 @@ html dialog.zt-root:focus, html dialog.zt-root:focus-visible { outline: none; }
   position: relative; overflow: auto; touch-action: pan-y;
   padding: clamp(16px, 4vh, 40px) clamp(16px, 4vw, 64px) clamp(16px, 3vh, 32px) clamp(46px, 8.5vw, 130px);
   background-color: var(--zt-paper);
-  background-image:
-    linear-gradient(90deg, transparent clamp(30px, 5.6vw, 86px), var(--zt-margin) clamp(30px, 5.6vw, 86px), var(--zt-margin) calc(clamp(30px, 5.6vw, 86px) + 2px), transparent calc(clamp(30px, 5.6vw, 86px) + 2px)),
-    linear-gradient(var(--zt-grid) 1px, transparent 1px),
-    linear-gradient(90deg, var(--zt-grid) 1px, transparent 1px);
-  background-size: 100% 100%, 28px 28px, 28px 28px;
-  background-attachment: local, local, local;
+  background-image: none;
 }
 /* Слайды задачи прижаты к верху с одинаковым отступом: полоса условия стоит на одном месте
    на всех шагах и во время ожидания, а низ экрана (в зале его часто закрывают головы) свободен.
@@ -119,20 +114,20 @@ html dialog.zt-root:focus, html dialog.zt-root:focus-visible { outline: none; }
 .zt-answer {
   font-family: var(--zt-serif); font-style: italic; font-weight: 700; color: var(--zt-pen);
   font-size: calc(var(--zt-fit) * clamp(28px, 4.2vw, 68px)); line-height: 1.15;
-  text-decoration: underline wavy var(--zt-margin); text-decoration-thickness: 2px; text-underline-offset: .18em;
+  text-decoration: line-through var(--zt-margin); text-decoration-thickness: 2px;
 }
 .zt-note { font-size: max(12px, calc(var(--zt-fit) * clamp(13px, 1.3vw, 20px))); color: var(--zt-soft); }
 
 .zt-strip {
   display: flex; align-items: baseline; flex-wrap: wrap; gap: .3em 1.2em; width: 100%;
-  padding: .5em .8em; background: rgba(255, 255, 255, .9); border: 1px solid var(--zt-line); border-radius: 10px;
+  padding: .5em .8em; background: var(--zt-paper); border: 1px solid var(--zt-line); border-radius: 10px;
   font-size: max(12px, calc(var(--zt-fit) * clamp(14px, 1.55vw, 25px))); color: var(--zt-soft);
 }
 .zt-strip-task { flex: 1 1 24em; color: var(--zt-ink); }
 .zt-strip-ans { white-space: nowrap; }
 .zt-strip-ans b {
   font-family: var(--zt-serif); font-style: italic; color: var(--zt-pen);
-  text-decoration: underline wavy var(--zt-margin); text-underline-offset: .2em;
+  text-decoration: line-through var(--zt-margin);
 }
 
 .zt-model {
