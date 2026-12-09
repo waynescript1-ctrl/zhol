@@ -166,6 +166,46 @@ def test_judge_cli_refuses_without_judge(tmp_path):
     assert not (tmp_path / "rep").exists()
 
 
+def test_by_topic_and_items_csv(tmp_path):
+    rows_l = [row(i, "ru" if i % 2 else "kk") for i in range(1, 13)]
+    for r in rows_l:
+        r["subject"], r["topic"] = ("physics", "закон Кулона") if int(r["id"]) <= 6 else ("math", "объём конуса")
+    csv_path = write_rows(tmp_path / "set.csv", rows_l)
+    rows = jl.load_rows(csv_path)
+    ids = jl.select_ids(rows, None, 0)
+    run_b = run_file(rows_l, 3)
+    run_b.update(run_file(rows_l[6:], 1))  # по математике B не лучше A
+    res = rc.compare(rows, ids, "F1", run_file(rows_l, 1), "F2", run_b, FakeJudge(),
+                     jl.Cache(tmp_path / "cache.jsonl"), seed=0, workers=1, n_boot=100)
+    topics = {t["topic"]: t for t in res["by_topic"]}
+    assert set(topics) == {"закон Кулона", "объём конуса"}
+    assert topics["закон Кулона"]["n"] == 6 and topics["закон Кулона"]["n_kk"] == 3
+    assert topics["закон Кулона"]["diff"] > 0 and topics["объём конуса"]["diff"] == 0
+    assert res["by_topic"][0]["topic"] == "объём конуса"  # слабая тема первой
+    assert {s["subject"] for s in res["by_subject"]} == {"physics", "math"}
+
+    res["verdict"] = "v"
+    res["meta"] = {"date": "d", "csv": "c", "csv_sha256": "0" * 64, "records": 12, "seed": 0, "judge_url": "u",
+                   "judge_model": "m", "strict_lang": False, "n_boot": 100, "runs": {}}
+    jp, mp = rc.write_report(res, tmp_path / "rep", "2026-12-10", "main")
+    ip = rc.items_path(jp)
+    assert ip.name == "2026-12-10_F1_vs_F2_main_items.csv"
+    items = list(csv.DictReader(open(ip, encoding="utf-8")))
+    assert len(items) == 12 and list(items[0]) == rc.ITEM_COLS
+    assert all(float(x["score_b"]) >= float(x["score_a"]) for x in items)
+    data = json.loads(jp.read_text(encoding="utf-8"))
+    assert "items" not in data and len(data["by_topic"]) == 2 and len(data["records"]) == 12
+    md = mp.read_text(encoding="utf-8")
+    assert "## По теме" in md and "| physics | закон Кулона |" in md and "## По предмету" in md
+    assert "десятки" not in ip.read_text(encoding="utf-8")
+
+
+def test_topic_falls_back_to_course_and_id():
+    assert rc.topic_of({"id": "1", "topic": " t ", "course": "c"}) == "t"
+    assert rc.topic_of({"id": "1", "topic": "", "course": "c"}) == "c"
+    assert rc.topic_of({"id": "ohm_17"}) == "ohm"
+
+
 def test_night_loop_parses():
     import shutil
     bash = shutil.which("bash")
