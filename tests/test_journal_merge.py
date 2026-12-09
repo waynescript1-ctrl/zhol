@@ -164,6 +164,19 @@ def test_teacher_page_keeps_files_in_memory():
     assert 'id="lessons-files"' in html and 'multiple' in html and 'accept=".json' in html
 
 
+def test_file_counter_ignores_the_same_file_added_twice():
+    """«Этот ПК + N файлов» считает разные файлы: тот же журнал, добавленный ещё раз, — повтор
+    (как и в строке «Повторы не учтены»), а не новый файл."""
+    assert "sig: JSON.stringify([res.device, res.lessons])" in TEACHER_JS
+    fn = TEACHER_JS[TEACHER_JS.index("function fileCount()"):]
+    fn = fn[: fn.index("\n  }\n")]
+    assert "new Set(state.files.map((f) => f.sig)).size" in fn
+    # все счётчики файлов на странице идут через fileCount, а не через state.files.length
+    assert TEACHER_JS.count("const nf = fileCount();") == 2
+    assert "{ k: fileCount() }" in TEACHER_JS
+    assert "k: state.files.length" not in TEACHER_JS and "const nf = state.files.length" not in TEACHER_JS
+
+
 def test_texts_in_both_languages():
     from tests.test_teacher_page import dictionaries
 
