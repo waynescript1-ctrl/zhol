@@ -91,6 +91,12 @@
   const newLesson = () => ({ v: 2, started: null, tasks: [], shown: null });
   let lesson = sstore.get(LESSON_KEY, null);
   if (!lesson || lesson.v !== 2 || !Array.isArray(lesson.tasks)) lesson = newLesson();
+  /* Верный ответ «Задачи учителя» живёт только в памяти страницы (задача → ответ): в sessionStorage,
+     localStorage и журнал класса он не попадает. После перезагрузки его нет — открытая задача учителя
+     становится «прерванной», а форма предлагает вписать ответ ещё раз (restoreSheet). */
+  const customCorrect = new WeakMap();
+  const correctOf = (x) => (x && customCorrect.get(x)) || "";
+  lesson.tasks.forEach((x) => { if (x && "correct" in x) delete x.correct; }); // запись старого вида
   // черновик занятия — сразу и в журнал класса (web/class.js): вкладку могут закрыть без «Нового занятия»
   const saveLesson = () => { sstore.set(LESSON_KEY, lesson); if (window.JolClass) window.JolClass.draft(lesson); };
 
@@ -151,7 +157,7 @@
     const prev = lesson.tasks.findIndex((y) => (req.sampleId ? y.sampleId === req.sampleId : y.task === req.task));
     lesson.tasks.push({
       sampleId: req.sampleId || null, subject: req.subject, language: req.language,
-      topic: req.topic || "", task: req.task, correct: req.sampleId ? null : req.correct,
+      topic: req.topic || "", task: req.task,
       status: "active", started: now, ended: null, takeaway: "", unclear: "",
       repeatOf: prev >= 0 ? prev + 1 : null, log: [],
       // «Закрепить: похожая задача» (web/similar.js): номер задачи, к которой взята похожая
@@ -159,6 +165,7 @@
     });
     state.similar = null;
     lesson.shown = lesson.tasks.length - 1;
+    if (!req.sampleId) customCorrect.set(lesson.tasks[lesson.shown], req.correct);
     saveLesson();
     renderHistory();
     return lesson.tasks[lesson.shown];
@@ -357,7 +364,7 @@
     const who = lesson.student || state.profile;
     const secrets = [];
     lesson.tasks.forEach((x) => {
-      if (x.correct) secrets.push(oneLine(x.correct));
+      if (correctOf(x)) secrets.push(oneLine(correctOf(x)));
       const a = answersOf(x);
       if (isSolved(x) && a.length) secrets.push(oneLine(a[a.length - 1].text));
     });
@@ -1030,11 +1037,13 @@
       return { sampleId: s.id, subject: s.subject, topic: s.topic, language: s.language, task: s.task, student };
     }
     const task = $("cTask").value.trim();
-    const correct = $("cCorrect").value.trim();
+    // поле верного ответа очищается после «Разобрать»; та же задача ещё раз — ответ из памяти страницы
+    const same = sheet && !sheet.x.sampleId && sheet.x.task === task ? correctOf(sheet.x) : "";
+    const correct = $("cCorrect").value.trim() || same;
     if (!task || !correct || !student) return null;
     return { subject: $("cSubject").value, topic: "", language: $("cLang").value, task, correct, student };
   }
-  const reqOf = (x) => ({ sampleId: x.sampleId, subject: x.subject, language: x.language, topic: x.topic, task: x.task, correct: x.correct });
+  const reqOf = (x) => ({ sampleId: x.sampleId, subject: x.subject, language: x.language, topic: x.topic, task: x.task, correct: correctOf(x) });
 
   function askTutor(req, student) {
     if (req.sampleId) return api("/demo/tutor", { sample_id: req.sampleId, student_answer: student }, "tutor");
@@ -1703,6 +1712,8 @@
     const example = state.source === "sample" && state.exampleFilled !== null && req.student === state.exampleFilled;
     clearRandom();
     const x = startTask(req);
+    // верный ответ учителя — уже в памяти страницы; в поле (и в DOM) его больше нет, на месте поля — «••••»
+    if (!req.sampleId) { $("cCorrect").value = ""; syncDots(); }
     state.unfolded = false; // новая задача — блок выбора снова свёрнут (на телефоне)
     maskCorrect(true);
     openSheet(x);
@@ -1733,6 +1744,19 @@
       $("cLang").value = x.language;
       $("cTask").value = x.task;
       { $("cCorrect").value = ""; syncDots(); }
+      if (!correctOf(x)) {
+        // страница перезагружена: верного ответа учителя больше нет — задачу не продолжаем, а
+        // честно отмечаем прерванной; условие уже в форме, ответ учитель впишет заново
+        const open = isOpen(x);
+        if (open) { x.status = "interrupted"; x.ended = Date.now(); }
+        lesson.shown = null;
+        saveLesson();
+        renderHistory();
+        renderEmpty();
+        syncForm();
+        if (open) $("formError").textContent = t("errReCorrect");
+        return;
+      }
     }
     // идёт разбор — в закрытом верхнем поле первый ответ; задача закончена — поле пустое для новой
     const first = answersOf(x)[0];

@@ -1998,3 +1998,26 @@ body.plan-open {
 .meter.low > span {
   background: var(--accent);
 }
+
+/* ---------- Узкий телефон: темы в «Занятиях» не шире экрана ---------- */
+/* длинное название темы (особенно на казахском) переносится, а не раздвигает карточку */
+.hard-list li {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.hard-topic,
+.hard-by {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 400px) {
+  .hard-list li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .hard-n {
+    white-space: normal;
+  }
+}
+
+/* «хранится только здесь», «Этот ПК + 1 файл»: на телефоне не мельче 12 px */
+.local-pill {
+  font-size: 12px;
+}
