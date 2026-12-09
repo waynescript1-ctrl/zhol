@@ -169,6 +169,31 @@ def fix_calques(text: str) -> str:
     return text
 
 
+# Смешение алфавитов: малая модель иногда вставляет латинские буквы-двойники внутрь
+# кириллических слов («ыдыrau», «Kатализатор») и иероглифы. Двойники меняем на кириллицу
+# только в словах, где уже есть кириллица и все латинские буквы — двойники; иероглифы убираем.
+_HOMO = str.maketrans("aceopxykmtABCEHKMOPTXY", "асеорхукмтАВСЕНКМОРТХУ")
+_HOMO_SET = set("aceopxykmtABCEHKMOPTXY")
+_WORD = re.compile(r"[^\W\d_]+")
+_CJK = re.compile(r"[぀-ヿ㐀-鿿가-힯豈-﫿]+")
+
+
+def _fix_word(m: re.Match) -> str:
+    w = m.group(0)
+    latin = [ch for ch in w if "a" <= ch.lower() <= "z"]
+    if latin and len(latin) < len(w) and all(ch in _HOMO_SET for ch in latin)             and any("Ѐ" <= ch <= "ӿ" for ch in w):
+        return w.translate(_HOMO)
+    return w
+
+
+def fix_scripts(text: str) -> str:
+    if not text:
+        return text
+    text = _CJK.sub("", text)
+    text = _WORD.sub(_fix_word, text)
+    return re.sub(r"[ 	]{2,}", " ", text).strip()
+
+
 def fix_kk_text(text: str) -> str:
     if not text:
         return text
@@ -177,8 +202,13 @@ def fix_kk_text(text: str) -> str:
 
 def fix_kk_answer(ans, row: dict):
     """Применяет правки к полям ответа; только для записей на казахском."""
-    if ans is None or row.get("language") != "kk":
+    if ans is None:
         return ans
+    if row.get("language") != "kk":  # иероглифы и двойники встречаются и в русском
+        return type(ans)(fix_scripts(ans.diagnosis), [fix_scripts(h) for h in ans.hint_steps],
+                         fix_scripts(ans.check_question))
+    ans = type(ans)(fix_scripts(ans.diagnosis), [fix_scripts(h) for h in ans.hint_steps],
+                    fix_scripts(ans.check_question))
     return type(ans)(fix_kk_text(ans.diagnosis),
                      [fix_kk_text(h) for h in ans.hint_steps],
                      fix_kk_text(ans.check_question))
