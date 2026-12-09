@@ -67,7 +67,7 @@ def test_sw_does_not_cache_api():
     assets = _assets()
     assert assets
     for a in assets:
-        assert a.startswith("/web/"), a
+        assert a == "/" or a.startswith("/web/"), a
         for api in API_PATHS:
             assert not a.startswith(api), a
     src = (WEB / "sw.js").read_text(encoding="utf-8")
@@ -77,16 +77,44 @@ def test_sw_does_not_cache_api():
 
 def test_sw_assets_exist_and_pages_cached():
     for a in _assets():
+        if a == "/":  # главная: сервер отдаёт web/index.html
+            continue
         assert (ROOT / a.lstrip("/")).is_file(), a
     assert {"/web/teacher.html", "/web/practice.html", "/web/teacher.demo.csv"} <= set(_assets())
 
 
-@pytest.mark.parametrize("page", ["teacher.html", "practice.html"])
+@pytest.mark.parametrize("page", ["index.html", "teacher.html", "practice.html", "ready.html"])
 def test_pages_link_manifest_and_register_sw(page):
     html = (WEB / page).read_text(encoding="utf-8")
     assert '<link rel="manifest" href="/web/manifest.webmanifest">' in html
     assert '/web/pwa.js' in html
-    assert "register('/web/sw.js', { scope: '/web/' })" in (WEB / "pwa.js").read_text(encoding="utf-8")
+    pwa = (WEB / "pwa.js").read_text(encoding="utf-8")
+    assert "register('/sw.js', { scope: '/' })" in pwa
+
+
+def test_old_web_scope_removed_only_after_root_is_active():
+    pwa = (WEB / "pwa.js").read_text(encoding="utf-8")
+    # прежняя регистрация (область /web/) снимается после активации новой, не раньше
+    assert "getRegistrations()" in pwa and "unregister()" in pwa and "\\/web\\/$" in pwa
+    assert pwa.index("active(reg)") < pwa.index("getRegistrations()") < pwa.index("unregister()")
+
+
+def test_root_cached_and_api_not_intercepted():
+    src = (WEB / "sw.js").read_text(encoding="utf-8")
+    assert "/" in _assets() and "/web/index.html" in _assets()
+    # область «/»: перехват только для путей из ASSETS, API туда не попадает
+    for api in ["/demo/samples", "/demo/tutor", "/tutor", "/class/check", "/courses", "/health", "/sw.js"]:
+        assert api not in _assets(), api
+    assert "ASSETS.indexOf(url.pathname) === -1) return;" in src
+
+
+def test_root_sw_served_with_scope_header(client):
+    r = client.get("/sw.js")
+    assert r.status_code == 200
+    assert r.headers["service-worker-allowed"] == "/"
+    assert "javascript" in r.headers["content-type"]
+    assert "no-cache" in r.headers["cache-control"]
+    assert r.content == (WEB / "sw.js").read_bytes()
 
 
 @pytest.mark.parametrize("name", PWA_FILES)
@@ -96,6 +124,6 @@ def test_no_external_urls(name):
 
 
 def test_served(client):
-    for path in ["/web/manifest.webmanifest", "/web/sw.js", "/web/pwa.js",
+    for path in ["/", "/sw.js", "/web/manifest.webmanifest", "/web/sw.js", "/web/pwa.js",
                  "/web/icons/icon-192.png", "/web/icons/icon-512.png"]:
         assert client.get(path).status_code == 200, path

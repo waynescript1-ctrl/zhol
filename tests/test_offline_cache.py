@@ -37,7 +37,10 @@ def _page_refs(page: str) -> set[str]:
 def test_assets_exist_on_disk_and_unique():
     a = _assets()
     assert len(a) == len(set(a)), "повтор в ASSETS"
+    assert "/" in a, "главная по адресу / должна открываться без сервера"
     for path in a:
+        if path == "/":  # сервер отдаёт по корню web/index.html (app/demo.py)
+            continue
         assert path.startswith("/web/"), path
         assert (ROOT / path.lstrip("/")).is_file(), path
 
@@ -57,7 +60,7 @@ def test_page_tags_are_local(page):
 
 
 def test_no_extra_assets():
-    used = set(NOT_FROM_TAGS)
+    used = set(NOT_FROM_TAGS) | {"/"}
     for page in PAGES:
         used |= {"/web/" + page} | _page_refs(page)
     extra = sorted(set(_assets()) - used)

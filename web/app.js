@@ -746,6 +746,14 @@
 
   /* ------------------------------------------------------------ задачи */
 
+  async function loadSamples() {
+    const [info, samples] = await Promise.all([api("/demo/info"), api("/demo/samples")]);
+    state.backend = info.backend;
+    state.samples = samples;
+    renderSamples();
+    renderBackend();
+  }
+
   function renderSamples() {
     const sel = $("sampleSelect");
     let keep = sel.value;
@@ -1721,6 +1729,17 @@
       $("cSubject").focus();
       return;
     }
+    if (state.source === "sample" && !state.samples.length) {
+      // список задач не пришёл (сервер был недоступен, страница открыта из кэша): пробуем ещё раз,
+      // а если сервера по-прежнему нет — говорим про сервер, а не про ответ
+      try {
+        await loadSamples();
+      } catch (e) {
+        $("formError").textContent = t("errNet");
+        $("formError").scrollIntoView({ block: "nearest" });
+        return;
+      }
+    }
     const req = buildRequest();
     if (!req) {
       $("formError").textContent = state.source === "sample" ? t("errFillAnswer") : t("errFill");
@@ -1816,11 +1835,7 @@
     // оно откроется при первом действии (кнопка «Разобрать») или при обычном заходе
     if (!state.profile && new URLSearchParams(location.search).get("tour") !== "1") openOnboarding();
     try {
-      const [info, samples] = await Promise.all([api("/demo/info"), api("/demo/samples")]);
-      state.backend = info.backend;
-      state.samples = samples;
-      renderSamples();
-      renderBackend();
+      await loadSamples();
       setSource("sample");
       restoreSheet();
     } catch (e) {
