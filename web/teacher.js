@@ -614,6 +614,7 @@
     renderRating(s.students || []);
     renderStudents(s.students || []);
     renderStudentCard();
+    if (window.ErrMap) window.ErrMap.teacher(state.data, !$('lessons').hidden); // карта ошибок: web/errmap.js
   }
 
   function openStudent(i) {
@@ -740,6 +741,7 @@
 
   function renderLessons() {
     const sec = $('lessons');
+    if (window.ErrMap) window.ErrMap.teacher(state.data, !sec.hidden); // карта ошибок: web/errmap.js
     if (sec.hidden) return;
     const entries = readLessons();
     const body = $('lessons-body');
