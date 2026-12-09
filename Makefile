@@ -1,9 +1,9 @@
 IMAGE ?= ai-tutor:dev
-PY ?= python3
+PY ?= $(shell command -v python3 >/dev/null 2>&1 && python3 -c "" 2>/dev/null && echo python3 || echo python)
 # базовый образ только linux/amd64: на Apple Silicon и ARM-Linux сборка и запуск идут через эмуляцию
 DOCKER_PLATFORM ?= linux/amd64
 
-.PHONY: preflight numbers install bench speed serve run-native docker-build docker-run docker-bench check check-image gguf verify release-check course course-check lang-audit
+.PHONY: preflight numbers install bench speed serve run-native docker-build docker-run docker-bench check check-image gguf verify release-check course course-check lang-audit final-recipe
 
 install:            ## зависимости сервиса
 	$(PY) -m pip install -r requirements.txt
@@ -76,3 +76,9 @@ course:             ## учебный пакет -> обновлённый ре�
 course-check:       ## без модели и GPU: валидатор пакета, план сборки и прогон до обучения на заглушке учителя
 	$(PY) scripts/course.py validate $(COURSE)
 	$(PY) scripts/course.py build $(COURSE) --run --teacher stub --stop-before train --fresh
+
+WORK ?= build
+FINAL_ARGS ?=
+
+final-recipe:       ## финальная сборка: merge (train.csv + синтетика) -> LoRA -> GGUF (LLAMA_CPP=..., LLAMA_BIN_DIR=...; WORK=build; FINAL_ARGS="--require-synth"); тот же скрипт запускает Kaggle-ноутбук
+	$(PY) scripts/final_recipe.py all --work $(WORK) --llama-cpp $(LLAMA_CPP) --bin $(LLAMA_BIN_DIR) $(FINAL_ARGS)

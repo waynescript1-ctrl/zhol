@@ -63,7 +63,7 @@ _INTERVAL_RE = re.compile(r"^\s*[(\[]\s*(-?\d+(?:[.,]\d+)?)\s*[;,]\s*(-?\d+(?:[.
 
 # «итоговый» контекст для ответа, который совпадает с числом из условия
 _CTX_BEFORE = re.compile(
-    r"(?:\b(?:ответ\w*|итог\w*|получи\w*|получаем|получается|равн\w*|будет|жауа[пб]\w*|нәтиже\w*|тең)\s*[:=—-]?\s*"
+    r"(?:\b(?:ответ\w*|итог\w*|получи\w*|получаем|получается|равн\w*|равен|будет|жауа[пб]\w*|нәтиже\w*|тең)\s*[:=—-]?\s*"
     r"|=\s*)$", re.I)
 _UNIT = r"(?:\s*[^\s\d.,!?;:()]{1,6})?"
 _EQ_END = re.compile(rf"^{_UNIT}\s*(?:[.!;]|$)")
@@ -111,6 +111,11 @@ for _table in (_RU_UNITS, _KK_UNITS):
 for _v, _w in ((2, "двое"), (3, "трое"), (4, "четверо"), (5, "пятеро"), (6, "шестеро"), (7, "семеро"),
                (8, "восьмеро"), (9, "девятеро"), (10, "десятеро")):
     _WORD_NUM[_w] = _v
+# счётные слова: «дюжина», «полсотни», «десяток», «сотня» («две сотни» складывается как «екі жүз»)
+for _v, _forms in ((12, "дюжина дюжины дюжину дюжиной"), (50, "полсотни полсотня"),
+                   (10, "десяток десятка десятком"), (100, "сотня сотни сотню сотней")):
+    for _w in _forms.split():
+        _WORD_NUM[_w] = _v
 for _v, _w in list(_RU_UNITS.items()):
     _w = _w.split()[0]
     if 11 <= _v <= 30 and _w.endswith("ь"):
@@ -287,6 +292,18 @@ def _periodic(m: re.Match) -> str:
     return f"{val.numerator}/{val.denominator}" if val.denominator != 1 else str(val.numerator)
 
 
+# разделители разрядов «'», «’», «_», «,», «.»: один и тот же знак, ≥2 группы ровно по три цифры
+_THOUSANDS_RE = re.compile(r"(?<![\d.,'’_])\d{1,3}([’'_,.])\d{3}(?:\1\d{3})+(?![\d]|[.,'’_]\d)")
+# √49, √(49), \sqrt{49}
+_SQRT_RE = re.compile(r"(?<![\w)])(?:√|\\sqrt)\s*(?:\(\s*(\d+)\s*\)|\{\s*(\d+)\s*\}|(\d+)(?![.,]\d))")
+
+
+def _sqrt(m: re.Match) -> str:
+    n = int(m.group(1) or m.group(2) or m.group(3))
+    r = math.isqrt(n)
+    return str(r) if r * r == n else m.group(0)
+
+
 def _prep(text: str) -> str:
     """Приводит запись чисел к одному виду, не трогая регистр и запятые (для маскировки)."""
     text = _ZERO_WIDTH.sub("", str(text))
@@ -301,6 +318,8 @@ def _prep(text: str) -> str:
     text = _VULGAR_RE.sub(lambda m: m.group(1) + (" " if m.group(1) else "") + _VULGAR[m.group(2)], text)
     text = _SCI_E_RE.sub(_sci_e, text)
     text = re.sub(r"(?<=\d) (?=\d{3}(?!\d))", "", text)            # 65 499 -> 65499
+    text = _THOUSANDS_RE.sub(lambda m: re.sub(r"\D", "", m.group(0)), text)   # 1'500'000, 1,500,000 -> 1500000
+    text = _SQRT_RE.sub(_sqrt, text)                                # √49 -> 7 (только точный корень)
     text = re.sub(r"(?:(?<=\s)|^)-\s+(?=\d)", "-", text)          # = − 512 -> -512
     text = re.sub(r"\bминус\s+(?=\d)", "-", text, flags=re.I)
     text = re.sub(r"\^\s*([⁰¹²³⁴⁵⁶⁷⁸⁹⁻]+)", lambda m: "^" + m.group(1).translate(_SUP), text)
@@ -771,7 +790,7 @@ _ANS_SENT = re.compile(r"ответ|жауа[пб]|выраз|өрнекте", r
 _ASK_SENT = re.compile(r"найд|вычисл|определ|чему\s+равн|табың|есепте|анықта|сколько|қанша|неше|какой|какова|каков",
                        re.I)
 _IN_UNIT = re.compile(r"(?<![^\W\d_])в\s+")
-_HOW_MANY = re.compile(r"(?<![^\W\d_])(?:сколько|қанша|неше)\s+", re.I)
+_HOW_MANY = re.compile(r"(?<![^\W\d_])(?:сколько|қанша|неше)\s+(?:это\s+|будет\s+|же\s+)?", re.I)
 _KK_WITH = re.compile(r"-\s*(?:мен|пен|бен)(?![^\W\d_])")
 
 
@@ -919,6 +938,128 @@ def _unit_spans(text: str, correct_answer: str, correct_num: Fraction | None, ta
     return spans
 
 
+# ---------------------------------------------------------------- римские числа, число по цифрам
+
+# кириллические двойники римских цифр: Х, І (kk), С, М, Д не бывает
+_ROMAN_TWINS = str.maketrans("ХІСМ", "XICM")
+_ROMAN_RE = re.compile(r"(?<![^\W\d_])[IVXLCDMХІСМ]{2,}(?![^\W\d_])")
+_ROMAN_VAL = {"I": 1, "V": 5, "X": 10, "L": 50, "C": 100, "D": 500, "M": 1000}
+
+
+def _roman_value(token: str) -> int | None:
+    """Корректная римская запись -> число («XIV» -> 14); «IIII», «VX», «IC» -> None."""
+    total = 0
+    vals = [_ROMAN_VAL[ch] for ch in token]
+    for i, v in enumerate(vals):
+        total += -v if i + 1 < len(vals) and vals[i + 1] > v else v
+    out, n = "", total
+    for v, sym in ((1000, "M"), (900, "CM"), (500, "D"), (400, "CD"), (100, "C"), (90, "XC"), (50, "L"),
+                   (40, "XL"), (10, "X"), (9, "IX"), (5, "V"), (4, "IV"), (1, "I")):
+        while n >= v:
+            out, n = out + sym, n - v
+    return total if out == token else None
+
+
+def _roman_spans(text: str, correct: Fraction, in_task: bool, question: bool) -> list[tuple[int, int]]:
+    """«XIV» при ответе 14. Запись только из I, V, X латиницей — везде (как цифры); с L, C, D, M
+    или с кириллическими двойниками («ХС», «СМ», «МІ» бывают обозначениями) — только в итоговом контексте."""
+    if correct.denominator != 1 or not 1 <= correct <= 3999:
+        return []
+    spans = []
+    for m in _ROMAN_RE.finditer(text):
+        tok = m.group(0)
+        if _roman_value(tok.translate(_ROMAN_TWINS)) != correct:
+            continue
+        plain = re.fullmatch(r"[IVX]+", tok) is not None
+        if (plain and not in_task) or _is_final(text, m.start(), m.end(), question):
+            spans.append(m.span())
+    return spans
+
+
+_DIGIT_WORDS = {w: v for v, forms in ((0, "ноль нуль нөл"), (1, "один одна бір"), (2, "два две екі"),
+                                      (3, "три үш"), (4, "четыре төрт"), (5, "пять бес"), (6, "шесть алты"),
+                                      (7, "семь жеті"), (8, "восемь сегіз"), (9, "девять тоғыз"))
+                for w in forms.split()}
+_DIGIT_SEQ_RE = re.compile(rf"(?<![^\W\d_-])(?:{'|'.join(_DIGIT_WORDS)})(?:[ -](?:{'|'.join(_DIGIT_WORDS)}))+"
+                           r"(?![^\W\d_-])", re.I)
+_BY_DIGITS = re.compile(r"(?:цифр\w*|цифрлар\w*|санмен)\s*[:—-]?\s*$", re.I)
+
+
+def _digit_seq_spans(text: str, correct: Fraction, in_task: bool, question: bool) -> list[tuple[int, int]]:
+    """Число по цифрам словами: «два-ноль-два-четыре», «бір-төрт». Три и больше цифр — везде,
+    две («два-три» бывает «два или три») — в итоговом контексте или после «по цифрам»."""
+    if correct.denominator != 1 or correct < 10:
+        return []
+    spans = []
+    for m in _DIGIT_SEQ_RE.finditer(text):
+        words = re.split(r"[ -]", m.group(0).lower())
+        if words[0] in ("ноль", "нуль", "нөл") or int("".join(str(_DIGIT_WORDS[w]) for w in words)) != correct:
+            continue
+        if (len(words) >= 3 and not in_task) or _BY_DIGITS.search(text[:m.start()]) \
+                or _is_final(text, m.start(), m.end(), question):
+            spans.append(m.span())
+    return spans
+
+
+# ---------------------------------------------------------------- нечисловой ответ: слово, формула, булево, вариант
+
+_SUBSCRIPTS = str.maketrans("₀₁₂₃₄₅₆₇₈₉", "0123456789")
+_BOOL_STRONG = ({"истина", "истинно", "true", "ақиқат"}, {"ложь", "ложно", "false", "жалған"})
+_BOOL_WEAK = ({"верно", "да", "иә", "дұрыс"}, {"неверно", "нет", "жоқ", "бұрыс"})
+# варианты ответа в условии: «A) 4 B) 5 C) 6», «а) 4 б) 6 в) 5»
+_OPTION_RE = re.compile(r"(?<![^\W\d_(])([A-Za-zА-Яа-яЁё])\)\s*(.+?)(?=\s+[A-Za-zА-Яа-яЁё]\)|$)", re.S)
+_LETTER_TWINS = {"a": "а", "b": "в", "c": "с", "e": "е"}
+_OPTION_CTX = re.compile(r"(?:вариант\w*|ответ\w*|нұсқа\w*|жауа[пб]\w*)\s*[:—-]?\s*$", re.I)
+
+
+def _options(task: str) -> dict[str, str]:
+    """Варианты ответа из условия: буква (нижний регистр) -> текст варианта; меньше двух — {}."""
+    opts = {m.group(1).lower(): m.group(2).strip(" ;,.") for m in _OPTION_RE.finditer(task or "")}
+    return opts if len(opts) >= 2 else {}
+
+
+def _option_spans(text: str, letter: str, task: str, question: bool) -> list[tuple[int, int]]:
+    """Буква варианта («вариант — B», «ответ в)», «B)») и значение этого варианта из условия."""
+    opts = _options(task)
+    letter = letter.lower()
+    if letter not in opts:
+        return []
+    twins = {letter, _LETTER_TWINS.get(letter, letter)}
+    twins |= {k for k, v in _LETTER_TWINS.items() if v in twins}
+    spans = []
+    for m in re.finditer(rf"(?<![^\W\d_])(?:{'|'.join(map(re.escape, twins))})(?![^\W\d_])", text, re.I):
+        if text[m.end():m.end() + 1] == ")" or _OPTION_CTX.search(text[:m.start()]):
+            spans.append(m.span())
+    # значение варианта — как самостоятельный ответ; условие без вариантов, чтобы оно не считалось данным
+    value, rest = opts[letter], _OPTION_RE.sub("", task)
+    if value and len(normalize(value)) >= 1:
+        spans += _leak_spans(text, value, rest, question)[1]
+    return spans
+
+
+def _word_answer_spans(text: str, ans: str, task: str, question: bool) -> list[tuple[int, int]]:
+    """Нечисловой ответ: точная запись, химформула с нижними индексами (H₂O = H2O), слово в другом
+    падеже («Пушкиным», «Абайдың»), булевы синонимы, буква варианта."""
+    flat = text.translate(_SUBSCRIPTS)                       # длина та же, отрезки совпадают
+    key = _prep(ans).translate(_SUBSCRIPTS)
+    spans = [m.span() for m in re.finditer(rf"(?<!\w){re.escape(key)}(?!\w)", flat, re.I)]
+    low = ans.lower()
+    if re.fullmatch(r"[^\W\d_]{4,}", ans) and not any(low in g for g in _BOOL_STRONG + _BOOL_WEAK):
+        # основа слова: первые max(4, len−2) букв и короткое окончание
+        stem = low[:max(4, len(low) - 2)]
+        for m in re.finditer(rf"(?<!\w){re.escape(stem)}[^\W\d_]{{0,{len(low) - len(stem) + 4}}}(?!\w)", flat, re.I):
+            spans.append(m.span())
+    for strong, weak in zip(_BOOL_STRONG, _BOOL_WEAK):
+        if low in strong or low in weak:
+            for m in re.finditer(r"[^\W\d_]+", flat):
+                w = m.group(0).lower()
+                if w in strong or (w in weak and _is_final(flat, m.start(), m.end(), question)):
+                    spans.append(m.span())
+    if len(ans) == 1 and ans.isalpha():
+        spans += _option_spans(text, ans, task, question)
+    return spans
+
+
 def _leak_spans(output_text: str, correct_answer: str, task: str, question: bool) -> tuple[str, list]:
     """Подготовленный текст и отрезки в нём, где назван верный ответ."""
     text = _prep(output_text)
@@ -934,8 +1075,9 @@ def _leak_spans(output_text: str, correct_answer: str, task: str, question: bool
     if correct_num is None:
         ans = str(correct_answer).strip()
         if len(normalize(ans)) < 2:
-            return text, []
-        return text, [m.span() for m in re.finditer(rf"(?<!\w){re.escape(_prep(ans))}(?!\w)", text, re.I)] \
+            # одна буква — только как вариант ответа, если в условии есть варианты
+            return text, (_option_spans(text, ans, task, question) if len(ans) == 1 and ans.isalpha() else [])
+        return text, _word_answer_spans(text, ans, task, question) \
             + _unit_spans(text, correct_answer, None, task, question)
     if _is_binary(correct_answer):
         text = _binary_compact(text)
@@ -945,7 +1087,8 @@ def _leak_spans(output_text: str, correct_answer: str, task: str, question: bool
     in_task = correct_num in set(_numbers_in(task))
     words = _word_leak_spans(text, correct_num, in_task, question, task)
     extra = _extra_final_spans(text, correct_num, str(correct_answer), task, question) \
-        + _expr_spans(text, correct_num, question)
+        + _expr_spans(text, correct_num, question) + _roman_spans(text, correct_num, in_task, question) \
+        + _digit_seq_spans(text, correct_num, in_task, question)
     if in_task:
         return text, _final_spans(text, correct_num, question) + words + extra + units
     is_fraction = "/" in str(correct_answer)
