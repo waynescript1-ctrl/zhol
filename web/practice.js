@@ -75,7 +75,7 @@
       ph_student: 'Мысалы, Айгерім',
       all_topics: 'Барлық тақырыптар',
       task_eyebrow: 'есеп',
-      task_count: '{total} ішінен {n}',
+      task_count: '{n} / {total}',
       f_answer: 'Сенің жауабың',
       ph_answer: 'Сенің жауабың',
       check: 'Тексеру',
