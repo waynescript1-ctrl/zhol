@@ -13,7 +13,7 @@
 
   <header class="topbar">
     <a class="brand" href="/" aria-label="Жол — к репетитору" data-i18n-aria="brand_aria">
-      <svg class="brand-mark" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 18 C9 18 9 6 14 6 S20 12 20 12" fill="none" stroke="url(#g-brand)" stroke-width="2.2" stroke-linecap="round"/><circle cx="4" cy="18" r="2.2" fill="#5b9cff"/><circle cx="20" cy="12" r="2.2" fill="#8b7bff"/><defs><linearGradient id="g-brand" x1="0" x2="1"><stop offset="0" stop-color="#5b9cff"/><stop offset="1" stop-color="#8b7bff"/></linearGradient></defs></svg>
+      <svg class="brand-mark" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 18 C9 18 9 6 14 6 S20 12 20 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="4" cy="18" r="2" fill="#0a0a0b" stroke="currentColor" stroke-width="1.5"/><circle cx="20" cy="12" r="2" fill="#0a0a0b" stroke="#2f5bff" stroke-width="1.5"/></svg>
       <span class="brand-name">Жол</span>
     </a>
     <a class="back-link" href="/" data-i18n="back">← К репетитору</a>
@@ -33,22 +33,12 @@
 
   <main id="main" class="page" tabindex="-1">
     <section class="page-hero" aria-labelledby="hero-title">
-      <svg class="path-art" viewBox="0 0 1000 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
-        <defs>
-          <linearGradient id="g-path" x1="0" x2="1" y1="0" y2="0">
-            <stop offset="0" stop-color="#5b9cff"/>
-            <stop offset="1" stop-color="#8b7bff"/>
-          </linearGradient>
-          <filter id="f-glow" x="-20%" y="-50%" width="140%" height="200%">
-            <feGaussianBlur stdDeviation="6"/>
-          </filter>
-        </defs>
-        <path class="path-glow" d="M90 230 C 260 230, 300 90, 500 110 S 760 220, 910 70" pathLength="1" filter="url(#f-glow)"/>
-        <path class="path-line" d="M90 230 C 260 230, 300 90, 500 110 S 760 220, 910 70" pathLength="1"/>
+      <svg class="path-art" viewBox="0 0 1000 300" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+        <path class="path-line" d="M70 250 C 80 150, 100 80, 140 64 C 300 0, 700 0, 860 40 C 910 55, 930 100, 930 140" pathLength="1"/>
         <g class="path-nodes">
-          <circle class="node n1" cx="90" cy="230" r="7"/>
-          <circle class="node n2" cx="500" cy="110" r="7"/>
-          <circle class="node n3" cx="910" cy="70" r="7"/>
+          <circle class="node n1" cx="70" cy="250" r="5"/>
+          <circle class="node n2" cx="140" cy="64" r="5"/>
+          <circle class="node n3" cx="930" cy="140" r="5"/>
         </g>
       </svg>
       <div class="page-hero-body">
