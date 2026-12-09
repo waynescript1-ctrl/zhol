@@ -41,11 +41,42 @@ def as_text(value) -> str:
     return _SURROGATE.sub("", str(value)).strip()
 
 
+# HTML-теги в верном ответе («<b>42</b>»); «2 < x < 5» тегом не считается: после «<» сразу имя тега
+_TAG = re.compile(r"</?(?:b|i|u|s|em|strong|span|div|p|br|code|font|mark|small|big)(?:\s[^<>]*)?/?>", re.I)
+_SUP_TAG = re.compile(r"<sup>\s*([^<>]*?)\s*</sup>", re.I)
+_SUB_TAG = re.compile(r"</?sub>", re.I)
+
+
+def answer_value(value) -> str:
+    """Верный ответ без обёртки: HTML-теги снимаются, из JSON-объекта или списка с единственным
+    скаляром ({"answer": 42}, [42], '["42"]') берётся этот скаляр. Интервал «[2; 5]», множество «{1;3}»
+    и список из нескольких значений не трогаются."""
+    if isinstance(value, dict) and len(value) == 1:
+        value = next(iter(value.values()))
+    elif isinstance(value, list) and len(value) == 1:
+        value = value[0]
+    text = as_text(value)
+    if text[:1] in "[{" and text[-1:] in "]}":
+        try:
+            parsed = json.loads(text)
+        except ValueError:
+            parsed = None
+        if isinstance(parsed, (dict, list)) and len(parsed) == 1:
+            inner = next(iter(parsed.values())) if isinstance(parsed, dict) else parsed[0]
+            if not isinstance(inner, (dict, list)) and inner is not None:
+                text = as_text(inner)
+    if "<" in text:
+        text = _SUB_TAG.sub("", _SUP_TAG.sub(r"^\1", text))
+        text = _TAG.sub("", text).strip()
+    return text
+
+
 def normalize_row(data) -> dict:
     """Любое тело запроса -> запись с полями-строками и языком kk/ru."""
     if not isinstance(data, dict):
         data = {}
-    row = clip_row({k: as_text(data.get(k)) for k in FIELDS})
+    row = clip_row({k: answer_value(data.get(k)) if k == "correct_answer" else as_text(data.get(k))
+                    for k in FIELDS})
     row["id"] = data.get("id")
     row["language"] = normalize_language(as_text(data.get("language")),
                                          row["task"], row["student_answer"])
