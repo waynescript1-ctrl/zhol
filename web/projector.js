@@ -32,6 +32,7 @@
     root.classList.toggle("projector", on);
     try { localStorage.setItem(KEY, on ? "1" : "0"); } catch (e) { /* приватный режим: только на эту вкладку */ }
     sync();
+    window.dispatchEvent(new Event("resize"));   // размеры меняются: пусть страница пересчитает свои
   }
 
   btn.addEventListener("click", () => set(!on));

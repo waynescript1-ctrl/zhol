@@ -59,12 +59,7 @@
   :root.projector .topbar ~ .footer { zoom: 1.28; }
   :root.projector .topbar ~ .page { max-width: none; padding-left: 24px; padding-right: 24px; }
   :root.projector .nav a { font-size: 16px; }
-  @media (min-width: 1100px) {
-    /* боковое меню 232px не масштабируется — отступ содержимого делим на коэффициент */
-    :root.projector .topbar ~ .page, :root.projector .topbar ~ .footer { margin-left: calc(232px / 1.28); }
-  }
   :root.projector .card { border-width: 2px; }
-  :root.projector .nav-foot,
   :root.projector .footer,
   :root.projector .drop-hint,
   :root.projector .page-hero-sub,
