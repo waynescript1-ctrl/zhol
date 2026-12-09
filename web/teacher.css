@@ -1,6 +1,6 @@
 /* Кабинет учителя и тренажёр. Строгий стиль, общий с главной (web/style.css): почти чёрный фон,
    карточки с рамкой 1px и тихим верхним бликом, моноширинные метки ВЕРХНИМ РЕГИСТРОМ, главная
-   кнопка — белая на тёмном (чёрная на светлом), синий — фокус, активный пункт и ссылки.
+   кнопка — сплошная синяя, второстепенные — тёмные с рамкой; синий — ещё фокус, активный пункт и ссылки.
    Только системные шрифты, ничего из сети. */
 :root {
   /* светлая тема: белый/#FAFAFA, чёрный текст, те же линии и метки */
@@ -24,8 +24,8 @@
   --accent-text: #2448e0;
   --accent-soft: #f0f3ff;
   --accent-line: #c9d5ff;
-  --cta: #0a0a0b;
-  --cta-hover: #27272a;
+  --cta: #2f5bff;
+  --cta-hover: #2448e0;
   --on-cta: #ffffff;
   --ok: #157f3c;
   --ok-soft: #f0faf3;
@@ -35,8 +35,10 @@
   --header: #fafafa;
   --shadow: 0 1px 2px rgba(10, 10, 11, 0.04), 0 8px 24px rgba(10, 10, 11, 0.04);
   --shadow-lg: 0 1px 2px rgba(10, 10, 11, 0.04), 0 8px 24px rgba(10, 10, 11, 0.05);
-  --title-fill: #0a0a0b;
-  --dust: none;
+  --glow: radial-gradient(48% 70% at 50% 0%, rgba(47, 91, 255, 0.08), transparent 72%);
+  --hero-shadow: 0 1px 2px rgba(10, 10, 11, 0.04), 0 18px 48px -20px rgba(47, 91, 255, 0.18);
+  --arc-curve: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 300' preserveAspectRatio='none'%3E%3Cpath d='M55 270 C 62 160, 72 90, 90 60 C 130 22, 300 12, 520 12 C 760 12, 880 20, 915 60 C 935 85, 940 120, 940 156' fill='none' stroke='rgba(10,10,11,.2)' stroke-width='1.25' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
+  --arc-node: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12'%3E%3Ccircle cx='6' cy='6' r='4.5' fill='%23FFFFFF' stroke='rgba(10,10,11,.4)' stroke-width='1.5'/%3E%3C/svg%3E");
   --radius: 10px;
   --radius-sm: 8px;
   --radius-lg: 12px;
@@ -50,89 +52,81 @@
 /* тёмная тема: выбор с главной страницы (localStorage tutor.theme) или системы. Только на экране. */
 @media screen {
   :root[data-theme='dark'] {
-    --bg: #050505;
-    --card: #0e0e10;
-    --card-top: #111113;
-    --card-bottom: #0a0a0b;
-    --cover: #0a0a0b;
+    --bg: #08090b;
+    --card: #0f1013;
+    --card-top: #121317;
+    --card-bottom: #0d0e11;
+    --cover: #0d0e11;
     --cover-ink: #ffffff;
-    --cover-muted: #a9a9b2;
-    --cover-line: rgba(255, 255, 255, 0.12);
-    --text: #f2f2f4;
-    --muted: #a9a9b2;
-    --strong: #d4d4d8;
-    --line: rgba(255, 255, 255, 0.1);
-    --line-strong: rgba(255, 255, 255, 0.18);
-    --field: #0a0a0b;
-    --chip: #1a1a1e;
+    --cover-muted: #a7adb8;
+    --cover-line: rgba(255, 255, 255, 0.14);
+    --text: #f2f3f5;
+    --muted: #a7adb8;
+    --strong: #d5d8de;
+    --line: rgba(255, 255, 255, 0.13);
+    --line-strong: rgba(255, 255, 255, 0.22);
+    --field: #0b0c0e;
+    --chip: #1a1c21;
     --accent: #3d6bff;
     --accent-2: #2f5bff;
     --accent-text: #93adff;
     --accent-soft: rgba(61, 107, 255, 0.14);
     --accent-line: rgba(61, 107, 255, 0.45);
-    --cta: #ffffff;
-    --cta-hover: #e4e4e7;
-    --on-cta: #0a0a0b;
+    --cta: #2f5bff;
+    --cta-hover: #2448e0;
+    --on-cta: #ffffff;
     --ok: #4ade80;
     --ok-soft: rgba(74, 222, 128, 0.1);
     --warn: #f5b544;
     --warn-soft: rgba(245, 181, 68, 0.1);
     --warn-text: #f5cd80;
-    --header: #050505;
-    --shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 8px 24px rgba(0, 0, 0, 0.35);
-    --shadow-lg: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 8px 24px rgba(0, 0, 0, 0.35);
-    --title-fill: linear-gradient(180deg, #ffffff 15%, #a1a1aa 100%);
-    --dust:
-      radial-gradient(1px 1px at 23px 31px, rgba(255, 255, 255, 0.35), transparent 60%),
-      radial-gradient(1px 1px at 131px 87px, rgba(255, 255, 255, 0.22), transparent 60%),
-      radial-gradient(1px 1px at 71px 151px, rgba(255, 255, 255, 0.28), transparent 60%),
-      radial-gradient(1px 1px at 197px 19px, rgba(255, 255, 255, 0.16), transparent 60%),
-      radial-gradient(1px 1px at 251px 173px, rgba(255, 255, 255, 0.3), transparent 60%),
-      radial-gradient(1px 1px at 167px 211px, rgba(255, 255, 255, 0.18), transparent 60%);
+    --header: #08090b;
+    --shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 8px 24px rgba(0, 0, 0, 0.35);
+    --shadow-lg: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 8px 24px rgba(0, 0, 0, 0.35);
+    --glow: radial-gradient(46% 72% at 50% 0%, rgba(61, 107, 255, 0.17), rgba(61, 107, 255, 0.05) 55%, transparent 78%);
+    --hero-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 24px 64px -28px rgba(47, 91, 255, 0.35), 0 12px 32px rgba(0, 0, 0, 0.45);
+    --arc-curve: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 300' preserveAspectRatio='none'%3E%3Cpath d='M55 270 C 62 160, 72 90, 90 60 C 130 22, 300 12, 520 12 C 760 12, 880 20, 915 60 C 935 85, 940 120, 940 156' fill='none' stroke='rgba(255,255,255,.26)' stroke-width='1.25' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
+    --arc-node: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12'%3E%3Ccircle cx='6' cy='6' r='4.5' fill='%230D0E11' stroke='rgba(255,255,255,.5)' stroke-width='1.5'/%3E%3C/svg%3E");
     color-scheme: dark;
   }
 }
 @media screen and (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
-    --bg: #050505;
-    --card: #0e0e10;
-    --card-top: #111113;
-    --card-bottom: #0a0a0b;
-    --cover: #0a0a0b;
+    --bg: #08090b;
+    --card: #0f1013;
+    --card-top: #121317;
+    --card-bottom: #0d0e11;
+    --cover: #0d0e11;
     --cover-ink: #ffffff;
-    --cover-muted: #a9a9b2;
-    --cover-line: rgba(255, 255, 255, 0.12);
-    --text: #f2f2f4;
-    --muted: #a9a9b2;
-    --strong: #d4d4d8;
-    --line: rgba(255, 255, 255, 0.1);
-    --line-strong: rgba(255, 255, 255, 0.18);
-    --field: #0a0a0b;
-    --chip: #1a1a1e;
+    --cover-muted: #a7adb8;
+    --cover-line: rgba(255, 255, 255, 0.14);
+    --text: #f2f3f5;
+    --muted: #a7adb8;
+    --strong: #d5d8de;
+    --line: rgba(255, 255, 255, 0.13);
+    --line-strong: rgba(255, 255, 255, 0.22);
+    --field: #0b0c0e;
+    --chip: #1a1c21;
     --accent: #3d6bff;
     --accent-2: #2f5bff;
     --accent-text: #93adff;
     --accent-soft: rgba(61, 107, 255, 0.14);
     --accent-line: rgba(61, 107, 255, 0.45);
-    --cta: #ffffff;
-    --cta-hover: #e4e4e7;
-    --on-cta: #0a0a0b;
+    --cta: #2f5bff;
+    --cta-hover: #2448e0;
+    --on-cta: #ffffff;
     --ok: #4ade80;
     --ok-soft: rgba(74, 222, 128, 0.1);
     --warn: #f5b544;
     --warn-soft: rgba(245, 181, 68, 0.1);
     --warn-text: #f5cd80;
-    --header: #050505;
-    --shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 8px 24px rgba(0, 0, 0, 0.35);
-    --shadow-lg: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 8px 24px rgba(0, 0, 0, 0.35);
-    --title-fill: linear-gradient(180deg, #ffffff 15%, #a1a1aa 100%);
-    --dust:
-      radial-gradient(1px 1px at 23px 31px, rgba(255, 255, 255, 0.35), transparent 60%),
-      radial-gradient(1px 1px at 131px 87px, rgba(255, 255, 255, 0.22), transparent 60%),
-      radial-gradient(1px 1px at 71px 151px, rgba(255, 255, 255, 0.28), transparent 60%),
-      radial-gradient(1px 1px at 197px 19px, rgba(255, 255, 255, 0.16), transparent 60%),
-      radial-gradient(1px 1px at 251px 173px, rgba(255, 255, 255, 0.3), transparent 60%),
-      radial-gradient(1px 1px at 167px 211px, rgba(255, 255, 255, 0.18), transparent 60%);
+    --header: #08090b;
+    --shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 8px 24px rgba(0, 0, 0, 0.35);
+    --shadow-lg: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 8px 24px rgba(0, 0, 0, 0.35);
+    --glow: radial-gradient(46% 72% at 50% 0%, rgba(61, 107, 255, 0.17), rgba(61, 107, 255, 0.05) 55%, transparent 78%);
+    --hero-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 24px 64px -28px rgba(47, 91, 255, 0.35), 0 12px 32px rgba(0, 0, 0, 0.45);
+    --arc-curve: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 300' preserveAspectRatio='none'%3E%3Cpath d='M55 270 C 62 160, 72 90, 90 60 C 130 22, 300 12, 520 12 C 760 12, 880 20, 915 60 C 935 85, 940 120, 940 156' fill='none' stroke='rgba(255,255,255,.26)' stroke-width='1.25' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
+    --arc-node: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12'%3E%3Ccircle cx='6' cy='6' r='4.5' fill='%230D0E11' stroke='rgba(255,255,255,.5)' stroke-width='1.5'/%3E%3C/svg%3E");
     color-scheme: dark;
   }
 }
@@ -326,19 +320,18 @@ h3 {
   color: var(--muted);
 }
 .lang button[aria-pressed='true'] {
-  background: var(--text);
-  color: var(--bg);
+  background: var(--accent-soft);
+  color: var(--text);
   font-weight: 600;
+  box-shadow: inset 0 0 0 1px var(--accent-line);
 }
-.lang,
-.lang button {
-  border-radius: 999px;
+.lang {
+  border-color: var(--line-strong);
+  border-radius: 10px;
 }
 .lang button {
-  font-family: var(--mono);
-  font-size: 12px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  border-radius: 7px;
+  font-size: 15px;
 }
 
 /* ---------- Меню разделов: на широком экране — боковая панель приложения, на узком — капсулы ---------- */
@@ -377,8 +370,9 @@ h3 {
   display: none;
 }
 .nav a[aria-current='true'] {
-  background: var(--text);
-  color: var(--bg);
+  background: var(--accent-soft);
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--accent-line);
 }
 .nav a[aria-current='true'] .nav-count {
   border-color: transparent;
@@ -537,8 +531,8 @@ button:hover:not(:disabled):not(.primary) {
   color: var(--muted);
 }
 
-/* ---------- Баннер: карточка с рамкой 1px, тихая «звёздная пыль» (тёмная тема), моноширинная метка,
-   крупный серебряный заголовок; по низу — линия пути через три узла (01 ОШИБКА — 02 ПОДСКАЗКИ — 03 ОТВЕТ) ---------- */
+/* ---------- Баннер: карточка с рамкой 1px и верхним бликом, мягкая тень, синее размытое пятно и линия-дуга
+   пути с узлами за текстом, моноширинная метка, крупный белый заголовок; по низу — линия пути через три узла (01 ОШИБКА — 02 ПОДСКАЗКИ — 03 ОТВЕТ) ---------- */
 .page-hero {
   position: relative;
   display: flex;
@@ -550,11 +544,25 @@ button:hover:not(:disabled):not(.primary) {
   text-align: center;
   color: var(--cover-ink);
   background-color: var(--cover);
-  background-image: var(--dust);
-  background-size: 283px 233px;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12'%3E%3Ccircle cx='6' cy='6' r='4.5' fill='none' stroke='%232F5BFF' stroke-width='1.5'/%3E%3C/svg%3E"),
+    var(--arc-node),
+    var(--arc-node),
+    var(--arc-curve),
+    var(--glow);
+  background-size: 12px 12px, 12px 12px, 12px 12px, 100% 100%, 100% 100%;
+  background-position: calc(94% + 5.3px) calc(52% + 0.2px), calc(9% - 4.9px) calc(20% - 3.6px), calc(5.5% - 5.3px) calc(90% + 4.8px), 0 0, 0 0;
+  background-repeat: no-repeat;
   border: 1px solid var(--cover-line);
   border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-lg);
+  box-shadow: var(--hero-shadow);
+}
+@media (max-width: 640px) {
+  .page-hero {
+    background-image: var(--glow);
+    background-size: 100% 100%;
+    background-position: 0 0;
+  }
 }
 .page-hero-body {
   position: relative;
@@ -571,10 +579,6 @@ button:hover:not(:disabled):not(.primary) {
   letter-spacing: -0.04em;
   line-height: 1.05;
   color: var(--cover-ink);
-  background: var(--title-fill);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
 }
 .page-hero-sub {
   margin: 16px auto 0;
@@ -668,9 +672,6 @@ button:hover:not(:disabled):not(.primary) {
   .path-line li:nth-child(3) { animation-delay: 1.05s; }
   @keyframes zh-draw { from { transform: scaleX(0); } to { transform: none; } }
   @keyframes zh-in { from { opacity: 0; } to { opacity: 1; } }
-}
-@media (forced-colors: active) {
-  .page-hero h1 { -webkit-text-fill-color: CanvasText; }
 }
 
 /* ---------- Загрузка ---------- */
