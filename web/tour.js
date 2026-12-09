@@ -37,7 +37,7 @@
     ru: {
       langName: "по-русски",
       task: (n, total) => `Задача ${n} / ${total}`,
-      step: (i, n) => `шаг ${i} / ${n}`,
+      step: (i, n) => `${i} / ${n}`,
       condition: "Условие задачи",
       student: "Ответ ученика",
       hidden: "Верный ответ знает только репетитор, на экран он не попадает.",
@@ -69,7 +69,7 @@
     kk: {
       langName: "қазақша",
       task: (n, total) => `Есеп ${n} / ${total}`,
-      step: (i, n) => `${i} / ${n}`,                        // без «қадам»: в приложении это шаг-подсказка
+      step: (i, n) => `${i} / ${n}`,
       condition: "Есептің шарты",
       student: "Оқушының жауабы",
       hidden: "Дұрыс жауапты репетитор біледі, бірақ экранға шығармайды.",
@@ -117,7 +117,7 @@
       kk: ["Бастау үшін ", ["Әрі қарай"], " батырмасын басыңыз"],                     // kk: проверить носителем
       ru: ["Нажмите ", ["Дальше"], ", чтобы начать"],
     },
-    service: { kk: "Қызмет", ru: "Сервис" },                                          // kk: проверить носителем
+    service: { kk: "Жүйе", ru: "Сервис" },                                            // kk: проверить носителем
     done: { kk: "Көрсетілім аяқталды", ru: "Показ окончен" },                       // kk: проверить носителем
     avg: { kk: "Орташа жауап уақыты", ru: "Среднее время ответа" },               // kk: проверить носителем
   };
@@ -173,9 +173,11 @@
 
   /* ------------------------------------------------------------ сеть */
 
+  /* Время — везде одним форматом: один знак после запятой, меньше 0,1 с — «< 0,1 с». */
   function fmtSec(ms) {
     const s = ms / 1000;
-    return (s < 10 ? s.toFixed(2) : s.toFixed(1)).replace(".", ",") + " с";
+    if (s < 0.1) return "< 0,1 с";
+    return s.toFixed(1).replace(".", ",") + " с";
   }
 
   function elapsedOf(task) { return performance.now() - task.started; }
@@ -395,11 +397,14 @@
     if (task) {
       const t = T[lang];
       const slides = slidesOf(state.seg);
-      const dots = el("span", { class: "zt-dots", "aria-hidden": "true" },
-        slides.map((_, k) => el("i", { class: k === state.i ? "on" : k < state.i ? "done" : "" })));
+      /* Сколько шагов в задаче, известно только после ответа модели — до него шаги не показываем,
+         чтобы «шаг 2 / 2» не превращалось в «шаг 2 / 7». */
+      const known = task.status === "ok";
+      const dots = known ? el("span", { class: "zt-dots", "aria-hidden": "true" },
+        slides.map((_, k) => el("i", { class: k === state.i ? "on" : k < state.i ? "done" : "" }))) : null;
       top.append(el("div", { class: "zt-meta", lang },
         el("span", { class: "zt-progress" }, t.task(state.seg, TASK_IDS.length)),
-        el("span", { class: "zt-stepno" }, t.step(state.i + 1, slides.length)),
+        known ? el("span", { class: "zt-stepno" }, t.step(state.i + 1, slides.length)) : null,
         dots,
         task.sample ? el("span", { class: "zt-subject" }, `${SUBJECTS[task.sample.subject] || task.sample.subject} · ${t.langName}`) : null));
       const chips = el("div", { class: "zt-chips", lang });
@@ -430,11 +435,20 @@
     btnPrev.disabled = state.seg === 0 && state.i === 0;
     btnNext.disabled = state.seg === END;
     const keys = t.keys;
+    const kbds = (list) => list.map((x, j) => [j ? " / " : "", el("kbd", null, x)]);
     const parts = [];
     for (let k = 0; k < keys.length; k += 2) {
       if (keys[k][0] === "R" && !canRetry()) continue;
-      const word = lang === "both" ? `${tk.keys[k + 1]} · ${keys[k + 1]}` : keys[k + 1];
-      parts.push(el("span", { class: "zt-key" }, keys[k].map((x, j) => [j ? " / " : "", el("kbd", null, x)]), " ", word));
+      if (lang === "both") {
+        /* Каждая половина на своём языке: «[→] / [бос орын] әрі қарай · [пробел] дальше».
+           Клавиши, одинаковые в обоих языках (стрелки, Esc), — один раз, в казахской половине. */
+        const ruOnly = keys[k].filter((x) => !tk.keys[k].includes(x));
+        parts.push(el("span", { class: "zt-key" },
+          el("span", { lang: "kk" }, kbds(tk.keys[k]), " ", tk.keys[k + 1]), " · ",
+          el("span", { lang: "ru" }, ruOnly.length ? [kbds(ruOnly), " "] : null, keys[k + 1])));
+      } else {
+        parts.push(el("span", { class: "zt-key" }, kbds(keys[k]), " ", keys[k + 1]));
+      }
     }
     keysHint.replaceChildren(...parts);
     keysHint.lang = lang === "both" ? "ru" : lang;
@@ -540,7 +554,7 @@
       const avg = okTimes.reduce((a, b) => a + b, 0) / okTimes.length;
       slide.append(el("p", { class: "zt-avg" }, `${BOTH.avg.kk} · ${BOTH.avg.ru}: `, el("b", null, fmtSec(avg))));
     }
-    slide.append(el("p", { class: "zt-start" },
+    slide.append(el("p", { class: "zt-start zt-esc-hint" },
       el("span", null, el("kbd", null, "Esc"), ` — ${T.kk.exit} · ${T.ru.exit}`)));
     return slide;
   }
