@@ -158,4 +158,11 @@ def install_demo(app: FastAPI, tutor) -> None:
         def index():
             return FileResponse(WEB_DIR / "index.html")
 
+        # Тот же service worker, но с корня сайта: его область — весь сайт, поэтому главная `/`
+        # тоже открывается без сервера. Браузер проверяет обновление при каждом визите (no-cache).
+        @app.get("/sw.js", include_in_schema=False)
+        def service_worker():
+            return FileResponse(WEB_DIR / "sw.js", media_type="text/javascript",
+                                headers={"Service-Worker-Allowed": "/", "Cache-Control": "no-cache"})
+
         app.mount("/web", StaticFiles(directory=WEB_DIR), name="web")
