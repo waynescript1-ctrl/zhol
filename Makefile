@@ -3,7 +3,7 @@ PY ?= python3
 # базовый образ только linux/amd64: на Apple Silicon и ARM-Linux сборка и запуск идут через эмуляцию
 DOCKER_PLATFORM ?= linux/amd64
 
-.PHONY: preflight numbers install bench speed serve run-native docker-build docker-run docker-bench check check-image gguf verify course course-check
+.PHONY: preflight numbers install bench speed serve run-native docker-build docker-run docker-bench check check-image gguf verify release-check course course-check
 
 install:            ## зависимости сервиса
 	$(PY) -m pip install -r requirements.txt
@@ -42,6 +42,13 @@ preflight:          ## перед показом: /health, /tutor ru и kk, /cla
 
 check-image:        ## перед сдачей: сборка с нуля, лимиты, evalnet, /health, полный бенч и скорость (LIMIT=10 для отладки)
 	bash scripts/check_image.sh
+
+REPO ?=
+TAG ?=
+KAGGLE ?=
+
+release-check:     ## перед отправкой: локальные и публичные пункты, итог ✓/✗/⚠ (REPO=owner/name TAG=v1.0 KAGGLE=user/slug; без них только локальные, OFFLINE=1 — без сети)
+	$(PY) scripts/release_check.py $(if $(REPO),--repo $(REPO)) $(if $(TAG),--tag $(TAG)) $(if $(KAGGLE),--kaggle $(KAGGLE)) $(if $(OFFLINE),--offline)
 
 MERGED ?= merged
 LLAMA_CPP ?= llama.cpp
