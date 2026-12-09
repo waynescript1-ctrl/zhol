@@ -147,7 +147,7 @@ _XFAIL = pytest.mark.xfail(strict=False, reason="kk-ответ с русским
 
 
 @pytest.mark.parametrize("i", [pytest.param(i, id=f"case-{i}",
-                                            marks=[_XFAIL] if i in KNOWN_KK_RUSSIAN_FIELD else [])
+                                            marks=[])
                                for i in range(CASES)])
 def test_random_case_invariants(client, monkeypatch, i):
     from app import server

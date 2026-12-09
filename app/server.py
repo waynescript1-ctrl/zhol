@@ -10,6 +10,7 @@ POST /tutor всегда отвечает 200 и JSON формата ТЗ: те�
 from __future__ import annotations
 
 import json
+import re
 import logging
 
 from fastapi import FastAPI, Request
@@ -25,6 +26,9 @@ tutor = Tutor()
 FIELDS = ("subject", "task", "correct_answer", "student_answer")
 
 
+_SURROGATE = re.compile("[\ud800-\udfff]")  # одиночные половинки эмодзи нельзя отдать в UTF-8
+
+
 def as_text(value) -> str:
     if value is None:
         return ""
@@ -34,7 +38,7 @@ def as_text(value) -> str:
         return str(int(value))
     if isinstance(value, (dict, list)):
         return json.dumps(value, ensure_ascii=False)
-    return str(value).strip()
+    return _SURROGATE.sub("", str(value)).strip()
 
 
 def normalize_row(data) -> dict:

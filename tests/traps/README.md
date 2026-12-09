@@ -25,35 +25,7 @@
 
 Свойства на случайных входах — `tests/test_properties.py` (360 случаев, seed фиксирован).
 
-## Открытые ошибки (тесты помечены xfail)
+## Найденные и закрытые ошибки
 
-**1. Одиночный суррогат в ответе модели → HTTP 500.**
-`test_trap_format.py::test_lone_surrogate_in_model_output` (strict xfail). Если модель пишет в JSON
-экранирование половины эмодзи (`"\ud83d"` без пары — грамматика JSON это допускает), `json.loads` даёт строку
-с суррогатом, она доходит до ответа, и `JSONResponse` падает на `.encode("utf-8")` уже после `return`
-в `app/server.py` — вне `try`, поэтому запасной ответ не срабатывает. Воспроизведение:
-
-```python
-# TUTOR_BACKEND=rule
-from fastapi.testclient import TestClient
-from app import server
-class M:
-    def generate(self, row, fewshot):
-        return '{"diagnosis": "Ошибка \\ud83d", "hint_steps": ["a b c", "d e f"], "check_question": "Как?"}'
-server.tutor.backend = M()
-TestClient(server.app, raise_server_exceptions=False).post(
-    "/tutor", json={"language": "ru", "task": "2+2", "correct_answer": "4", "student_answer": "5"}).status_code  # 500
-```
-
-То же для `POST /class/check`: суррогат во входной записи (`"task": "\ud800 …"`) даёт 500 — запись
-возвращается в отчёте. `POST /tutor` с суррогатом во входе отвечает 200 (`test_lone_surrogate_in_request`).
-
-**2. kk-ответ пропускает целое русское поле без «частых» русских слов.**
-`test_trap_language.py::test_kk_row_plain_russian_field` и 18 случаев в `test_properties.py`
-(xfail, не strict). Для kk `language_ok` в `app/tutor.py` браковает поле без казахских букв, только если в нём
-есть слово из `_RU_COMMON`; «Перечитай условие задачи», «Вспомни нужную формулу», «Сравни ответ с условием задачи»
-туда не попадают, поэтому `force_language` (у которого проверка поля строже: ≥3 слов от 3 букв) не вызывается.
-Воспроизведение: модель отвечает
-`{"diagnosis": "Перечитай условие задачи", "hint_steps": ["Есептің шартын қайта оқы", "Әр амалды тексер"], "check_question": "Неше нөл қосылады?"}`
-на запись `{"language": "kk", "task": "9·10 қанша болады?", "correct_answer": "90", "student_answer": "91"}` —
-диагноз остаётся русским.
+- Одиночная половинка эмодзи в ответе модели или во входе давала HTTP 500. Закрыто: `app/kk_fix.py` (`_SURROGATE`), `app/server.py` (`as_text`); тест `test_trap_format.py::test_lone_surrogate_in_model_output`.
+- kk-ответ пропускал целиком русское поле без частых слов («Перечитай условие задачи»). Закрыто: `app/tutor.py` `looks_russian` (основы русских слов из эталонов, `app/ru_stems.txt`; 0 срабатываний на казахских полях эталонов); тесты `test_trap_language.py::test_kk_row_plain_russian_field`, `tests/test_properties.py`.

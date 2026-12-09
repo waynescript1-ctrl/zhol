@@ -66,7 +66,6 @@ RU_PLAIN = {"reread-task": "Перечитай условие задачи", "re
             "check-answer": "Сравни ответ с условием задачи"}
 
 
-@pytest.mark.xfail(strict=False, reason="kk-ответ с русским полем без частых слов проходит language_ok")
 @pytest.mark.parametrize("place", ["diagnosis", "step"])
 @pytest.mark.parametrize("text", RU_PLAIN.values(), ids=RU_PLAIN.keys())
 def test_kk_row_plain_russian_field(ask, text, place):

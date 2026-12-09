@@ -303,13 +303,7 @@ def _wrong_lang(lang: str):
     """Проверка одного поля: текст не на языке записи."""
     if lang == "ru":
         return looks_kazakh
-
-    def bad(t: str) -> bool:  # казахское поле без казахских букв: связный текст или частое русское слово
-        if looks_kazakh(t):
-            return False
-        words = re.findall(r"[^\W\d_]+", str(t).lower())
-        return sum(len(w) >= 3 for w in words) >= 3 or any(w in _RU_COMMON for w in words)
-    return bad
+    return _foreign_in_kk
 
 
 def language_ok(ans: TutorAnswer, lang: str) -> bool:
@@ -321,8 +315,30 @@ def language_ok(ans: TutorAnswer, lang: str) -> bool:
         return not any(looks_kazakh(t) for t in fields)
     # в kk-поле без казахских букв бывают формулы и термины («Фотон энергиясын тап: E = hc/λ»),
     # поэтому здесь отбраковываем только явный русский: частые русские слова
-    return not any(not looks_kazakh(t) and _RU_COMMON.intersection(re.findall(r"[^\W\d_]+", t.lower()))
-                   for t in fields)
+    return not any(_foreign_in_kk(t) for t in fields)
+
+
+def _foreign_in_kk(t: str) -> bool:
+    """Поле kk-ответа без казахских букв: русский текст или связный английский (не формула)."""
+    if looks_kazakh(t):
+        return False
+    latin = re.findall(r"[A-Za-z]{3,}", str(t))
+    return looks_russian(t) or len(latin) >= 3
+
+
+# основы русских слов (первые 5 букв), которых нет в казахских эталонах train.csv и запасных текстах;
+# на 5000 казахских полях эталонов ни одного срабатывания
+_RU_STEMS = frozenset((Path(__file__).with_name("ru_stems.txt")).read_text(encoding="utf-8").split())
+
+
+def looks_russian(text: str) -> bool:
+    """Поле без казахских букв написано по-русски: частое русское слово или ≥2 русских основ / ≥половина слов."""
+    words = re.findall(r"[^\W\d_]+", str(text).lower())
+    if _RU_COMMON.intersection(words):
+        return True
+    long = [w for w in words if len(w) >= 3]
+    hits = sum(w[:5] in _RU_STEMS for w in long)
+    return len(long) >= 2 and (hits >= 2 or hits / len(long) >= 0.5)
 
 
 def fallback_answer(lang: str, correct: bool = False) -> TutorAnswer:

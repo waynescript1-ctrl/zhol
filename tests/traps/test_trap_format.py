@@ -112,8 +112,6 @@ def test_bad_model_output(ask, lang, name):
     '{"diagnosis": "Ошибка в знаке.", "hint_steps": ["Раскрой скобки \\udc00", "Проверь знак"], '
     '"check_question": "Какой знак у слагаемого?"}',
 ], ids=["lone-high-surrogate", "lone-low-surrogate"])
-@pytest.mark.xfail(reason="открытая ошибка: суррогат доходит до JSONResponse, кодирование в UTF-8 падает "
-                          "вне try в app/server.py -> 500 (см. tests/traps/README.md)")
 def test_lone_surrogate_in_model_output(ask, raw):
     """JSON допускает «\\ud83d» без пары; такой символ нельзя закодировать в UTF-8."""
     row = ROWS["ru"]
