@@ -172,6 +172,10 @@ def main() -> None:
     src = Path(snapshot_download(args.model, allow_patterns=["*.json", "*.jinja", "*.txt"]))
     for f in src.iterdir():
         dst = Path(args.out) / f.name
+        # веса и индекс шардов не копируем: снапшот может содержать исходные веса,
+        # и конвертер взял бы их вместо дообученных
+        if f.suffix not in (".json", ".jinja", ".txt") or f.name.endswith(".index.json"):
+            continue
         if f.is_file() and not dst.exists():
             dst.write_bytes(f.read_bytes())
     print(f"saved merged model to {args.out}")
