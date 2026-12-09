@@ -6,7 +6,7 @@
 .h-answers .ans, .tl-rows dd, .student .answer, .success .answer, .h-task, .h-take, .takeaways q { overflow-wrap: anywhere; }
 .h-answers { min-width: 0; }
 .h-answers .ans { max-width: 100%; }
-@media (max-width: 800px) {
+@media screen and (max-width: 800px) {
   .layout { grid-template-columns: minmax(0, 1fr); }
   .page { min-height: 0; }
 }
@@ -61,7 +61,7 @@ input:disabled, select:disabled, textarea:disabled { cursor: not-allowed; color:
 }
 .stamp.ok { border-color: var(--ok); color: var(--ok); }
 .entry .body > .stamp { float: right; margin: .1rem 0 .4rem .9rem; }
-@media (max-width: 800px), (max-height: 599.98px) {
+@media screen and (max-width: 800px), screen and (max-height: 599.98px) {
   .entry .body > .stamp { float: none; display: table; font-size: .85rem; margin: 0 0 .4rem; }
 }
 
@@ -99,10 +99,26 @@ input:disabled, select:disabled, textarea:disabled { cursor: not-allowed; color:
 .tl-row.is-guess dt { display: none; }
 .tl-row.is-guess dd { color: var(--warn); font-weight: 600; }
 .task-list > li.st-interrupted { border-left-style: dashed; }
-@media (max-width: 800px) {
+@media screen and (max-width: 800px) {
   .tl-row { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .tl-row + .tl-row { margin-top: .2rem; }
 }
 @media print {
   .tl-row { break-inside: avoid; }
 }
+
+/* подтверждение на языке интерфейса */
+dialog.ask { width: min(28rem, calc(100vw - 1.5rem)); }
+.ask-form { padding: 1.2rem 1.3rem 1.1rem; display: flex; flex-direction: column; gap: 1rem; }
+.ask-form p { margin: 0; font-size: 1.05rem; line-height: 1.45; }
+.ask-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; }
+.ask-actions .primary { padding: .5rem 1.1rem; font-size: 1rem; }
+
+/* длинное имя в чипе профиля — с «…», аватар не обрезается */
+.profile-chip { min-width: 0; }
+.chip-avatar { flex: none; }
+.chip-name { min-width: 0; max-width: 12rem; overflow: hidden; text-overflow: ellipsis; }
+
+/* поля нового ответа, мысли и ответа на вопрос — одной ширины */
+.retry, .reply-entry .reply-form, .retry-entry textarea.need-thought { max-width: 34rem; }
+.retry-entry .need-thought + .field-error { margin-bottom: .2rem; }
