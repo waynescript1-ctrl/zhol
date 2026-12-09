@@ -104,7 +104,7 @@
     "text": "168",
     "source": {
       "file": "courses/electricity/tasks.csv",
-      "sha256": "693faed40bf76035c32df871b1ead6759e04f576c69512a226a62ff933959c58",
+      "sha256": "1381ce75d0e0850722c9742b3c4ead3531f1ca9bfb14fcb258d5c8c27ddc7aff",
       "date": "2026-12-09"
     }
   },
@@ -113,7 +113,7 @@
     "text": "84",
     "source": {
       "file": "courses/electricity/tasks.csv",
-      "sha256": "693faed40bf76035c32df871b1ead6759e04f576c69512a226a62ff933959c58",
+      "sha256": "1381ce75d0e0850722c9742b3c4ead3531f1ca9bfb14fcb258d5c8c27ddc7aff",
       "date": "2026-12-09"
     }
   },
@@ -122,7 +122,7 @@
     "text": "84",
     "source": {
       "file": "courses/electricity/tasks.csv",
-      "sha256": "693faed40bf76035c32df871b1ead6759e04f576c69512a226a62ff933959c58",
+      "sha256": "1381ce75d0e0850722c9742b3c4ead3531f1ca9bfb14fcb258d5c8c27ddc7aff",
       "date": "2026-12-09"
     }
   },
@@ -131,7 +131,7 @@
     "text": "132",
     "source": {
       "file": "courses/numsys/tasks.csv",
-      "sha256": "ef3a9afebd8cbb10df67eaccfab37d50acf77eac45ab300ffdd265ae0c050372",
+      "sha256": "31a6287ad42b2af09e299ba4c0c39814462430acfed5f9a8403c6b69bc0fb7ec",
       "date": "2026-12-09"
     }
   },
@@ -140,7 +140,7 @@
     "text": "66",
     "source": {
       "file": "courses/numsys/tasks.csv",
-      "sha256": "ef3a9afebd8cbb10df67eaccfab37d50acf77eac45ab300ffdd265ae0c050372",
+      "sha256": "31a6287ad42b2af09e299ba4c0c39814462430acfed5f9a8403c6b69bc0fb7ec",
       "date": "2026-12-09"
     }
   },
@@ -149,7 +149,7 @@
     "text": "66",
     "source": {
       "file": "courses/numsys/tasks.csv",
-      "sha256": "ef3a9afebd8cbb10df67eaccfab37d50acf77eac45ab300ffdd265ae0c050372",
+      "sha256": "31a6287ad42b2af09e299ba4c0c39814462430acfed5f9a8403c6b69bc0fb7ec",
       "date": "2026-12-09"
     }
   },
@@ -158,7 +158,7 @@
     "text": "140",
     "source": {
       "file": "courses/stoich/tasks.csv",
-      "sha256": "e7ff618d841ea27bbe85f757512d45a4a76584b49f623ad74e1310329242b16a",
+      "sha256": "17ea9e9a8ea5134ef390a273c627abb65e70744d1caf64a95e04de1da889459c",
       "date": "2026-12-09"
     }
   },
@@ -167,7 +167,7 @@
     "text": "70",
     "source": {
       "file": "courses/stoich/tasks.csv",
-      "sha256": "e7ff618d841ea27bbe85f757512d45a4a76584b49f623ad74e1310329242b16a",
+      "sha256": "17ea9e9a8ea5134ef390a273c627abb65e70744d1caf64a95e04de1da889459c",
       "date": "2026-12-09"
     }
   },
@@ -176,7 +176,7 @@
     "text": "70",
     "source": {
       "file": "courses/stoich/tasks.csv",
-      "sha256": "e7ff618d841ea27bbe85f757512d45a4a76584b49f623ad74e1310329242b16a",
+      "sha256": "17ea9e9a8ea5134ef390a273c627abb65e70744d1caf64a95e04de1da889459c",
       "date": "2026-12-09"
     }
   },
@@ -194,7 +194,7 @@
     "source": {
       "file": "docs/BEYOND.md",
       "rule": "строки «N. » в начале",
-      "sha256": "84283224792e8d2e731334d748386212e0fb6873acbd3c7d92711741d85023ae",
+      "sha256": "5d32b4da2db0ae8b5360dc0ca815ce2b7148eba8f50067c1768f9da6b2db83a0",
       "date": "2026-12-09"
     }
   },
@@ -234,7 +234,7 @@
     "source": {
       "file": "data/eval/unseen_courses.csv",
       "rule": "строки CSV без заголовка",
-      "sha256": "7e81f829d289bad3e6af4f49d4a931049517c97f1aeb8e06285cf0ae1ee7d4bd",
+      "sha256": "caf0c2deec679ab6e0e961c12201bbfb4b4d36f8910160fa6b207f9e71af9cbe",
       "date": "2026-12-09"
     }
   }
