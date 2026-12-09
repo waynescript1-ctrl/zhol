@@ -19,6 +19,13 @@
 
 Учитель — любой OpenAI-совместимый сервер (llama-server с --jinja):
     python data/synth/gen_refs.py --verify --workers 2
+
+Второй круг: --prompt v2 (prompts/teacher_v2_{ru,kk}.txt — правила против дефектов
+audit_synth.py, примеры только из эталонов без дефектов) и --audit-filter (ответ с серьёзным
+дефектом audit_synth — отказ фильтра и перегенерация; --kk-max-len p75 — ещё и kk-разбор
+длиннее 75-го перцентиля эталонов kk по символам). Без флагов поведение как в первом круге.
+Посмотреть промпт без модели: python data/synth/gen_refs.py --prompt v2 --dry-run
+
 Проверка на заглушке: python data/synth/check_pipeline.py
 """
 
@@ -47,6 +54,10 @@ from app.tutor import TutorAnswer, language_ok, student_is_right  # noqa: E402
 
 SYNTH = ROOT / "data" / "synth"
 TRAIN = ROOT / "data" / "train.csv"
+PROMPTS = SYNTH / "prompts"
+# v1 — промпт первого круга (system_prompt ниже, не менять: им размечен synth_train.csv);
+# v2 — prompts/teacher_v2_{ru,kk}.txt: правила против дефектов из audit_synth.py
+PROMPT_VERSIONS = ("v1", "v2")
 COLUMNS = ["id", "subject", "level", "topic", "language", "task", "correct_answer",
            "student_answer", "is_correct", "error_type",
            "ref_diagnosis", "ref_hints", "ref_check"]
@@ -130,8 +141,19 @@ LANG_RULES = {
 }
 
 
-def system_prompt(lang: str, subject: str) -> str:
+@lru_cache(maxsize=None)
+def _prompt_template(version: str, lang: str) -> str:
+    return (PROMPTS / f"teacher_{version}_{lang}.txt").read_text(encoding="utf-8").strip()
+
+
+def system_prompt(lang: str, subject: str, version: str = "v1") -> str:
+    if version not in PROMPT_VERSIONS:
+        raise ValueError(f"неизвестная версия промпта: {version}")
     name = SUBJECT_NAME.get(lang, SUBJECT_NAME["ru"]).get(subject, subject)
+    if version != "v1":
+        lang = lang if lang in ("ru", "kk") else "ru"
+        return (_prompt_template(version, lang).replace("{subject}", name)
+                .replace("{prefix}", CORRECT_PREFIX[lang]))
     return (
         f"Ты — опытный репетитор по предмету «{name}». Ученик решил задачу, тебе даны условие, "
         "верный ответ, ответ ученика и метка типа ошибки. Напиши разбор для ученика.\n"
@@ -197,11 +219,16 @@ def read_csv(path: Path) -> list[dict]:
 class FewShotPool:
     """Примеры того же языка и предмета; ближе — та же метка ошибки, тема, верность."""
 
-    def __init__(self, rows: list[dict]):
+    def __init__(self, rows: list[dict], keep=None):
+        """keep(row) -> bool — предпочтительные примеры (v2: эталоны без дефектов): берутся
+        первыми, остальные — только если предпочтительных меньше k (в физике их мало)."""
         self.by_key: dict[tuple[str, str], list[dict]] = {}
+        self.second: set[int] = set()  # id() строк, не прошедших keep
         for r in rows:
             if r.get("ref_diagnosis") and r.get("ref_hints") and r.get("ref_check"):
                 self.by_key.setdefault((r["language"], r["subject"]), []).append(r)
+                if keep is not None and not keep(r):
+                    self.second.add(id(r))
 
     @staticmethod
     def _words(text: str) -> set[str]:
@@ -221,7 +248,7 @@ class FewShotPool:
             s += len(topic & self._words(r["topic"]))
             if r["is_correct"].lower() == correct:
                 s += 1
-            return (-s, int(r["id"]) if str(r["id"]).isdigit() else 0)
+            return (id(r) in self.second, -s, int(r["id"]) if str(r["id"]).isdigit() else 0)
 
         out, seen = [], set()
         for r in sorted((r for r in pool if r["task"] != row["task"]), key=score):
@@ -234,8 +261,8 @@ class FewShotPool:
         return out
 
 
-def build_messages(row: dict, shots: list[dict]) -> list[dict]:
-    msgs = [{"role": "system", "content": system_prompt(row["language"], row["subject"])}]
+def build_messages(row: dict, shots: list[dict], prompt: str = "v1") -> list[dict]:
+    msgs = [{"role": "system", "content": system_prompt(row["language"], row["subject"], prompt)}]
     for ex in shots:
         msgs.append({"role": "user", "content": user_message(ex)})
         msgs.append({"role": "assistant", "content": reference_json(ex)})
@@ -538,9 +565,113 @@ def self_check(row: dict, teacher: Teacher, tol: float, max_tokens: int) -> tupl
     return None, raw
 
 
+# ---------- фильтр дефектов audit_synth.py (--audit-filter) ----------
+
+def _audit_module():
+    if str(SYNTH) not in sys.path:
+        sys.path.insert(0, str(SYNTH))
+    import audit_synth  # noqa: PLC0415 — нужен только с --audit-filter и v2
+    return audit_synth
+
+
+def audit_detectors(train_rows: list[dict]) -> tuple[str, ...]:
+    """Серьёзные детекторы audit_synth, которые на эталоне не ложные (та же калибровка,
+    что у audit_synth.py --write-clean)."""
+    a = _audit_module()
+    return a.calibrated_serious(a.summarize(train_rows))
+
+
+def audit_reason(out_row: dict, detectors: tuple[str, ...]) -> str | None:
+    """None — дефектов нет; иначе «audit: детектор (что нашёл)»."""
+    hits = _audit_module().audit_row(out_row)
+    for name in detectors:
+        if name in hits:
+            return f"audit: {name} ({hits[name][:40]})"
+    return None
+
+
+def ref_len(row: dict) -> int:
+    """Длина разбора в символах: диагноз + шаги (без « | ») + вопрос."""
+    steps = [s.strip() for s in str(row.get("ref_hints", "")).split("|") if s.strip()]
+    return len(str(row.get("ref_diagnosis", "")).strip()) + sum(map(len, steps)) \
+        + len(str(row.get("ref_check", "")).strip())
+
+
+def kk_len_limit(train_rows: list[dict], spec: str) -> int:
+    """--kk-max-len: «p75» — 75-й перцентиль ref_len эталонов kk (одинаковые эталоны один раз),
+    число — предел в символах, пусто или 0 — без предела."""
+    spec = str(spec or "").strip().lower()
+    if not spec or spec == "0":
+        return 0
+    if spec.isdigit():
+        return int(spec)
+    m = re.fullmatch(r"p(\d{1,2})", spec)
+    if not m:
+        raise ValueError(f"--kk-max-len: ждём pNN или число, получено «{spec}»")
+    seen, vals = set(), []
+    for r in train_rows:
+        key = (r.get("ref_diagnosis"), r.get("ref_hints"), r.get("ref_check"))
+        if r.get("language") == "kk" and all(key) and key not in seen:
+            seen.add(key)
+            vals.append(ref_len(r))
+    return _pct(vals, int(m.group(1))) if vals else 0
+
+
+class AuditFilter:
+    """Фильтр второго круга: серьёзные детекторы audit_synth и (по желанию) предел длины kk.
+    Вызов: filter(строка в формате train.csv) -> None или причина «audit: …»."""
+
+    def __init__(self, detectors: tuple[str, ...], kk_max: int = 0):
+        self.detectors, self.kk_max = tuple(detectors), int(kk_max or 0)
+
+    def __call__(self, out_row: dict) -> str | None:
+        reason = audit_reason(out_row, self.detectors) if self.detectors else None
+        if reason is None and self.kk_max and out_row.get("language") == "kk":
+            n = ref_len(out_row)
+            if n > self.kk_max:
+                reason = f"audit: kk_long ({n} > {self.kk_max} символов)"
+        return reason
+
+
+def make_audit_filter(args, train_rows: list[dict]) -> AuditFilter | None:
+    if not getattr(args, "audit_filter", False):
+        return None
+    return AuditFilter(audit_detectors(train_rows),
+                       kk_len_limit(train_rows, getattr(args, "kk_max_len", "")))
+
+
+def audit_clean(row: dict) -> bool:
+    """Эталон без единого дефекта по всем детекторам audit_synth (для примеров v2)."""
+    return not _audit_module().audit_row(row)
+
+
+# проверочный вопрос «да/нет»: ru — частица «ли» («Можно ли…?», «получается ли…?»),
+# kk — вопросительная частица в конце («… бола ма?», «… кіре ме?»)
+_YES_NO = {"ru": re.compile(r"(?<![\w-])ли(?![\w-])", re.I),
+           "kk": re.compile(r"(?<![\w-])(?:ма|ме|ба|бе|па|пе)\s*\?\s*$", re.I)}
+
+
+def yes_no_check(row: dict) -> bool:
+    lang = "kk" if row.get("language") == "kk" else "ru"
+    return bool(_YES_NO[lang].search(str(row.get("ref_check", ""))))
+
+
+def v2_example_filter(train_rows: list[dict]):
+    """Примеры v2 в диалоге: эталоны без дефектов audit_synth, с открытым проверочным
+    вопросом, kk — не длиннее 75-го перцентиля эталонов kk (промпт v2 просит краткости)."""
+    kk_max = kk_len_limit(train_rows, "p75")
+
+    def keep(r: dict) -> bool:
+        if yes_no_check(r) or not audit_clean(r):
+            return False
+        return not (kk_max and r.get("language") == "kk" and ref_len(r) > kk_max)
+    return keep
+
+
 def process(row: dict, teacher: Teacher, pool: FewShotPool, attempts: int, k: int,
             verify: bool = False, tol: float = 0.005, verify_tokens: int = 700,
-            bounds: dict | None = None) -> tuple[bool | None, dict]:
+            bounds: dict | None = None, prompt: str = "v1",
+            audit: "AuditFilter | None" = None) -> tuple[bool | None, dict]:
     """(True, строка) — принято; (False, запись) — отбраковано фильтрами или самопроверкой;
     (None, запись) — сервер не ответил: строка никуда не пишется и будет взята снова."""
     try:
@@ -548,12 +679,14 @@ def process(row: dict, teacher: Teacher, pool: FewShotPool, attempts: int, k: in
             reason, raw = self_check(row, teacher, tol, verify_tokens)
             if reason:
                 return False, _reject(row, 1, reason, raw)
-        messages = build_messages(row, pool.pick(row, k))
+        messages = build_messages(row, pool.pick(row, k), prompt)
         reason, raw, n = "", "", 0
         for n in range(1, attempts + 1):
             raw = teacher.ask(messages)
             obj = parse(raw)
             reason = validate(obj, row, bounds)
+            if reason is None and audit:
+                reason = audit(to_row(row, obj))
             if reason is None:
                 return True, to_row(row, obj)
         return False, _reject(row, n, reason, raw)
@@ -611,12 +744,16 @@ def balance(rows: list[dict], per_topic_cap: int = 0) -> tuple[list[dict], list[
 
 def finalize(accepted: list[dict], rejected: list[dict], n_tasks: int,
              bounds: dict | None = None, near: float = NEAR_DUP_SET,
-             per_topic_cap: int = 0, do_balance: bool = True) -> tuple[list[dict], dict]:
-    """Повторная проверка, дедупликация, баланс. Возвращает (строки, отчёт)."""
+             per_topic_cap: int = 0, do_balance: bool = True,
+             audit: "AuditFilter | None" = None) -> tuple[list[dict], dict]:
+    """Повторная проверка, дедупликация, баланс. Возвращает (строки, отчёт).
+    audit — детекторы audit_synth (--audit-filter): строки с ними тоже уходят."""
     refilter: Counter = Counter()
     clean = []
     for r in accepted:
         reason = validate(row_obj(r), r, bounds)
+        if reason is None and audit:
+            reason = audit(r)
         if reason:
             refilter[kind(reason)] += 1
         else:
@@ -720,8 +857,9 @@ def run_finalize(args, n_tasks: int) -> dict:
         if args.train.exists() else {}
     acc = read_complete(args.out, COLUMNS, "ref_check")
     rej = read_complete(args.rejected, REJECT_COLUMNS, "reason")
+    audit = make_audit_filter(args, read_csv(args.train)) if args.train.exists() else None
     final, report = finalize(acc, rej, n_tasks, bounds, args.near_dup, args.per_topic_cap,
-                             not args.no_balance)
+                             not args.no_balance, audit)
     write_csv(args.final, final, COLUMNS)
     args.report.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"итоговый набор: {len(final)} строк -> {args.final}; отчёт -> {args.report}")
@@ -775,7 +913,38 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--no-balance", action="store_true", help="не выравнивать ru/kk по темам")
     ap.add_argument("--finalize-only", action="store_true",
                     help="без генерации: только фильтры набора, synth_final.csv и отчёт")
+    ap.add_argument("--prompt", choices=PROMPT_VERSIONS, default="v1",
+                    help="v1 — промпт первого круга (по умолчанию); v2 — prompts/teacher_v2_*.txt "
+                         "и примеры только из эталонов без дефектов audit_synth")
+    ap.add_argument("--audit-filter", action="store_true",
+                    help="отсекать ответы с серьёзными дефектами audit_synth (как отказ фильтра: "
+                         "перегенерация до --attempts) и чистить ими итоговый набор")
+    ap.add_argument("--kk-max-len", default="",
+                    help="с --audit-filter: отсекать kk-разборы длиннее предела в символах "
+                         "(диагноз + шаги + вопрос); p75 — 75-й перцентиль эталонов kk, "
+                         "число — явный предел; по умолчанию без предела")
+    ap.add_argument("--dry-run", action="store_true",
+                    help="без модели и без записи файлов: напечатать собранный промпт "
+                         "(--limit строк, по умолчанию по одной на язык)")
     return ap
+
+
+def dry_run(args, tasks: list[dict], pool: FewShotPool) -> int:
+    """Печатает сообщения, которые ушли бы учителю. Файлы не трогает, сеть не нужна."""
+    if args.limit:
+        rows = interleave(tasks)[: args.limit]
+    else:
+        rows = [next(r for r in tasks if r.get("language") == lang)
+                for lang in ("ru", "kk") if any(r.get("language") == lang for r in tasks)]
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+    for row in rows:
+        msgs = build_messages(row, pool.pick(row, args.fewshot), args.prompt)
+        print(f"===== id {row['id']} {row['language']} {row['subject']} «{row.get('topic', '')}» "
+              f"prompt {args.prompt}, сообщений {len(msgs)} =====")
+        for m in msgs:
+            print(f"--- {m['role']}\n{m['content']}")
+    return 0
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -785,8 +954,15 @@ def main(argv: list[str] | None = None) -> int:
         run_finalize(args, len(tasks))
         return 0
 
-    pool = FewShotPool(read_csv(args.train))
-    bounds = length_bounds(read_csv(args.train), args.len_lo, args.len_hi)
+    train_rows = read_csv(args.train)
+    pool = FewShotPool(train_rows, v2_example_filter(train_rows) if args.prompt == "v2" else None)
+    if args.dry_run:
+        return dry_run(args, tasks, pool)
+    bounds = length_bounds(train_rows, args.len_lo, args.len_hi)
+    audit = make_audit_filter(args, train_rows)
+    if audit is not None:
+        print(f"фильтр audit_synth: {', '.join(audit.detectors) or 'нет детекторов'}"
+              + (f"; kk не длиннее {audit.kk_max} символов" if audit.kk_max else ""), flush=True)
     append = not args.fresh
     skip: set[str] = set()
     if append:
@@ -813,7 +989,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         with ThreadPoolExecutor(max_workers=max(1, args.workers)) as ex:
             futs = [ex.submit(process, r, teacher, pool, args.attempts, args.fewshot,
-                              args.verify, args.verify_tol, args.verify_max_tokens, bounds)
+                              args.verify, args.verify_tol, args.verify_max_tokens, bounds,
+                              args.prompt, audit)
                     for r in todo]
             for i, fut in enumerate(as_completed(futs), 1):
                 ok, rec = fut.result()

@@ -13,7 +13,10 @@ A/B в паре случайный по seed). Этот скрипт добав�
   judge     оценщик (OpenAI-совместимый URL, по умолчанию учитель на 8090) по рубрике;
             итог reports/rubric/<дата>_<A>_vs_<B>.json и .md: средние ru/kk/всего и по источнику,
             парная разница B−A с 95% бутстрэп-интервалом, знаковый тест (p) по оценкам записей
-            и по слепым парам; тексты ответов в отчёт не попадают, JSON не больше 200 КБ.
+            и по слепым парам; тексты ответов в отчёт не попадают, JSON не больше 200 КБ;
+            разбивка по теме и предмету (ключи by_topic, by_subject) и позаписные оценки
+            <итог>_items.csv (id, lang, subject, topic, source, score_a, score_b) — вход для
+            scripts/weak_topics.py.
 
     python scripts/rubric_compare.py make-set --out work/set.csv
     python scripts/rubric_compare.py gen --gguf f1.gguf --name F1 --csv work/set.csv --dir work \\
@@ -271,8 +274,41 @@ def compare(rows: dict[str, dict], ids: list[str], name_a: str, run_a: dict, nam
         }
     errors = {n: summary["runs"][n]["errors"] for n in (name_a, name_b)}
     errors["pairs"] = sum(1 for p in pair_recs if p.get("error"))
+    items = [{"id": r["id"], "lang": r["lang"], "subject": rows[r["id"]].get("subject", ""),
+              "topic": topic_of(rows[r["id"]]), "source": r["source"], "score_a": r["a"], "score_b": r["b"]}
+             for r in records]
     return {"a": name_a, "b": name_b, "stats": stats, "runs": summary["runs"], "errors": errors,
-            "records": records}
+            "records": records, "by_topic": breakdown(items, ("subject", "topic")),
+            "by_subject": breakdown(items, ("subject",)), "items": items}
+
+
+ITEM_COLS = ["id", "lang", "subject", "topic", "source", "score_a", "score_b"]
+
+
+def topic_of(row: dict) -> str:
+    """Тема записи: колонка topic, иначе course, иначе префикс id (до первого «_» или «-»)."""
+    for k in ("topic", "course"):
+        if (row.get(k) or "").strip():
+            return row[k].strip()
+    return re.split(r"[_-]", str(row.get("id", "")))[0] or "?"
+
+
+def breakdown(items: list[dict], keys: tuple[str, ...]) -> list[dict]:
+    """Средние A/B, n и разница B−A по группам keys; по возрастанию средней лучшей версии."""
+    groups: dict[tuple, list[dict]] = {}
+    for it in items:
+        groups.setdefault(tuple(it[k] for k in keys), []).append(it)
+    out = []
+    for key, its in groups.items():
+        a = [x["score_a"] for x in its if x["score_a"] is not None]
+        b = [x["score_b"] for x in its if x["score_b"] is not None]
+        both = [x for x in its if x["score_a"] is not None and x["score_b"] is not None]
+        out.append({**dict(zip(keys, key)), "n": len(its), "n_scored": len(both),
+                    "n_ru": sum(x["lang"] == "ru" for x in its), "n_kk": sum(x["lang"] == "kk" for x in its),
+                    "mean_a": _mean(a), "mean_b": _mean(b),
+                    "diff": _mean([x["score_b"] - x["score_a"] for x in both])})
+    best = lambda s: max((v for v in (s["mean_a"], s["mean_b"]) if v is not None), default=float("inf"))  # noqa: E731
+    return sorted(out, key=lambda s: (best(s), tuple(s[k] for k in keys)))
 
 
 def verdict(st: dict, a: str, b: str) -> str:
@@ -344,6 +380,17 @@ def render_md(result: dict) -> str:
     out += ["", f"Ошибок оценщика в парах: {result['errors']['pairs']}. Пара, где хотя бы у одного ответа нуль "
             "по проверке скрипта, решается без оценщика. Интервалы — перцентильный бутстрэп по записям "
             f"({meta['n_boot']} выборок), p — двусторонний точный знаковый тест, ничьи отброшены."]
+    if result.get("by_subject"):
+        out += ["", "## По предмету", "", f"| предмет | n | ru / kk | {a} | {b} | Δ {b}−{a} |", "|---|---:|---|---:|---:|---:|"]
+        for s in result["by_subject"]:
+            out.append(f"| {s['subject'] or '—'} | {s['n_scored']} | {s['n_ru']} / {s['n_kk']} | {_f(s['mean_a'])} | "
+                       f"{_f(s['mean_b'])} | {_f(s['diff'], '{:+.1f}')} |")
+    if result.get("by_topic"):
+        out += ["", "## По теме (сначала слабые: по средней лучшей из двух версий)", "",
+                f"| предмет | тема | n | ru / kk | {a} | {b} | Δ {b}−{a} |", "|---|---|---:|---|---:|---:|---:|"]
+        for s in result["by_topic"]:
+            out.append(f"| {s['subject'] or '—'} | {s['topic']} | {s['n_scored']} | {s['n_ru']} / {s['n_kk']} | "
+                       f"{_f(s['mean_a'])} | {_f(s['mean_b'])} | {_f(s['diff'], '{:+.1f}')} |")
     if meta.get("notes"):
         out += ["", "Замечания:", *[f"- {x}" for x in meta["notes"]]]
     if result.get("records_dropped"):
@@ -351,11 +398,29 @@ def render_md(result: dict) -> str:
     return "\n".join(out) + "\n"
 
 
+def items_path(json_path: Path) -> Path:
+    return json_path.with_name(json_path.stem + "_items.csv")
+
+
+def write_items(items: list[dict], path: Path) -> Path:
+    """Позаписные оценки без текстов: id, lang, subject, topic, source, score_a, score_b."""
+    with open(path, "w", encoding="utf-8", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=ITEM_COLS, extrasaction="ignore")
+        w.writeheader()
+        for it in items:
+            w.writerow({k: "" if it.get(k) is None else it.get(k) for k in ITEM_COLS})
+    return path
+
+
 def write_report(result: dict, reports: Path, date: str, tag: str = "") -> tuple[Path, Path]:
     safe = lambda s: re.sub(r"[^\w.-]+", "-", s)  # noqa: E731
     stem = f"{date}_{safe(result['a'])}_vs_{safe(result['b'])}" + (f"_{safe(tag)}" if tag else "")
     reports.mkdir(parents=True, exist_ok=True)
     jp, mp = reports / f"{stem}.json", reports / f"{stem}.md"
+    items = result.get("items")
+    result = {k: v for k, v in result.items() if k != "items"}
+    if items:
+        write_items(items, items_path(jp))
     data = json.dumps(result, ensure_ascii=False, indent=1)
     if len(data.encode("utf-8")) > MAX_REPORT_BYTES:
         result = {**result, "records": [], "records_dropped": True}
@@ -412,10 +477,12 @@ def cmd_judge(args, judge=None) -> int:
                    "strict_lang": not args.no_strict_lang, "weights": jl.WEIGHTS, "n_boot": args.boot,
                    "runs": {name_a: run_meta(Path(path_a)), name_b: run_meta(Path(path_b))},
                    "notes": args.note or []}
-    res = {k: res[k] for k in ("a", "b", "verdict", "meta", "stats", "runs", "errors", "records")}
+    res = {k: res[k] for k in ("a", "b", "verdict", "meta", "stats", "runs", "errors", "records", "by_topic",
+                               "by_subject", "items")}
     jp, mp = write_report(res, Path(args.reports), date, args.tag)
+    res.pop("items")
     print(render_md(res))
-    print(f"Итог: {jp}\n      {mp}")
+    print(f"Итог: {jp}\n      {mp}\n      {items_path(jp)}")
     total = 3 * len(ids)
     n_err = sum(res["errors"].values())
     if total and n_err / total > args.max_error_share:

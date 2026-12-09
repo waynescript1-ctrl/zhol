@@ -38,6 +38,10 @@ KEYS = ["json_ok_base", "json_ok_ours", "leak_rate_base", "leak_rate_ours",
         "tps_base", "tps_ours", "quality_ru_base", "quality_ru_ours",
         "quality_kk_base", "quality_kk_ours", "release_url", "synthetic_data",
         "quality_holdout_base", "quality_holdout_ours", "repo_url", "kaggle_url", "release_quant"]
+# сырые метрики модели из bench_results.json (metrics.raw.<язык>.<поле>, run_bench без --url)
+RAW_FIELDS = {"raw_json_ok": "raw_json_ok", "raw_leak": "raw_leak", "raw_lang_fail": "raw_lang_fail",
+              "retried": "retried", "replaced": "replaced", "lang_fixed": "lang_fixed"}
+KEYS += [f"{k}_{lang}_{side}" for k in RAW_FIELDS for lang in ("ru", "kk") for side in ("base", "ours")]
 
 # модельные ключи: заполняются только после финального бенча (до него null — ожидаемо)
 MODEL_KEYS = frozenset(KEYS)
@@ -185,6 +189,13 @@ def collect(args, root: Path) -> None:
                                     ("latency_mean", "latency_avg_s", f_sec)):
                 v = _need(m, field)
                 put(f"{key}_{side}", v, fmt(v), {**s, "field": f"metrics.{field}"})
+            raw = m.get("raw") if isinstance(m, dict) else None
+            for key, field in RAW_FIELDS.items():
+                for lang in ("ru", "kk"):
+                    v = (raw or {}).get(lang, {}).get(field) if isinstance(raw, dict) else None
+                    if isinstance(v, (int, float)):
+                        put(f"{key}_{lang}_{side}", v, f_pct(v),
+                            {**s, "field": f"metrics.raw.{lang}.{field}"})
         if p := getattr(args, f"{side}_speed"):
             v, s = _need(_load(p), "summary", "all", "tok_per_s_median"), _src(p)
             put(f"tps_{side}", v, f_one(v), {**s, "field": "summary.all.tok_per_s_median"})

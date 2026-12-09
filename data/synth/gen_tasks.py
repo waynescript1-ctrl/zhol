@@ -7,7 +7,15 @@ data/synth/tasks_new_topics.csv в формате train.csv; поля этало
 репетитора (ref_*) остаются пустыми.
 
 Запуск: python data/synth/gen_tasks.py
+
+Второй круг — только выбранные темы (где модель слабее), новые задачи и id:
+  python data/synth/gen_tasks.py --topics c_molar_mass,p_coulomb,i_huffman \\
+         --out data/synth/tasks_round2.csv --seed 20261210 --id-start 60001
+Тема задаётся названием («закон Кулона») или именем функции (p_coulomb), через запятую
+или списком в файле (--topics @файл, по одной на строку). Задачи, совпадающие по тексту
+с tasks_new_topics.csv, пропускаются (--exclude). Без --topics поведение прежнее.
 """
+import argparse
 import csv
 import math
 import random
@@ -1118,25 +1126,58 @@ def known_topics():
     return seen
 
 
-def build():
-    rng = random.Random(SEED)
+def select_topics(spec):
+    """«a,b,c» или «@файл» -> подсписок TOPICS в исходном порядке; тема — название
+    (без учёта регистра) или имя функции. Неизвестная тема — ошибка."""
+    if spec.startswith("@"):
+        names = Path(spec[1:]).read_text(encoding="utf-8").splitlines()
+    else:
+        names = spec.split(",")
+    names = [n.strip() for n in names if n.strip() and not n.strip().startswith("#")]
+    index = {}
+    for t in TOPICS:
+        index[t[2].lower()] = t
+        index[t[3].__name__.lower()] = t
+    unknown = [n for n in names if n.lower() not in index]
+    if unknown:
+        raise SystemExit(f"неизвестные темы: {unknown}; есть: {[t[3].__name__ for t in TOPICS]}")
+    chosen = {id(index[n.lower()]) for n in names}
+    return [t for t in TOPICS if id(t) in chosen]
+
+
+def read_tasks(path):
+    if not path or not Path(path).exists():
+        return set()
+    with open(path, encoding="utf-8") as fh:
+        return {r["task"] for r in csv.DictReader(fh)}
+
+
+def build(topics=None, per_topic=PER_TOPIC, seed=SEED, id_start=ID_START, exclude=frozenset()):
+    """По умолчанию — все темы, как в первом круге (тот же файл байт-в-байт).
+    exclude — тексты задач, которые не повторять (например, из первого круга)."""
+    topics = TOPICS if topics is None else topics
+    rng = random.Random(seed)
     old = known_topics()
-    clash = [t for _, _, t, _ in TOPICS if t.lower() in old]
+    clash = [t for _, _, t, _ in topics if t.lower() in old]
     assert not clash, f"темы уже есть в открытых данных: {clash}"
-    rows, nid = [], ID_START
-    for subject, level, topic, gen in TOPICS:
-        seen = set()
-        langs = ["ru", "kk"] * (PER_TOPIC // 2)
+    rows, nid = [], id_start
+    for subject, level, topic, gen in topics:
+        seen, short = set(), 0
+        langs = ["ru", "kk"] * (per_topic // 2)
         rng.shuffle(langs)
         for lang in langs:
             for _ in range(500):
                 t = gen(rng)
                 errs = {e: v for e, v in t["errors"].items()
                         if v is not None and v != t["ans"] and v not in ("0", "−0")}
-                if t[lang] not in seen and errs:
+                if t[lang] not in seen and t[lang] not in exclude and errs:
                     break
             else:
-                raise RuntimeError(f"не удалось сгенерировать задачу: {topic}")
+                if not exclude:
+                    raise RuntimeError(f"не удалось сгенерировать задачу: {topic}")
+                # с exclude новых задач у темы может не хватить: берём сколько есть
+                short += 1
+                continue
             seen.add(t[lang])
             if rng.random() < P_CORRECT:
                 student, etype = t["ans"], ""
@@ -1150,17 +1191,37 @@ def build():
                 "ref_diagnosis": "", "ref_hints": "", "ref_check": "",
             })
             nid += 1
+        if short:
+            print(f"«{topic}»: новых (не из --exclude) задач не хватило, недобор {short} из {per_topic}")
     return rows
 
 
-def main():
-    rows = build()
-    with open(OUT, "w", encoding="utf-8", newline="") as fh:
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--topics", default="",
+                    help="темы через запятую (название или имя функции) или @файл; по умолчанию все")
+    ap.add_argument("--out", type=Path, default=OUT)
+    ap.add_argument("--per-topic", type=int, default=PER_TOPIC, help="задач на тему (ru и kk поровну)")
+    ap.add_argument("--seed", type=int, default=SEED)
+    ap.add_argument("--id-start", type=int, default=ID_START)
+    ap.add_argument("--exclude", type=Path, default=OUT,
+                    help="CSV задач, которые не повторять (по тексту); при записи в него самого не действует")
+    ap.add_argument("--list", action="store_true", help="показать темы и выйти")
+    args = ap.parse_args(argv)
+    if args.list:
+        for subject, level, topic, gen in TOPICS:
+            print(f"{gen.__name__:<26}{subject:<12}{topic}")
+        return
+    topics = select_topics(args.topics) if args.topics else TOPICS
+    same = args.out.resolve() == args.exclude.resolve()
+    exclude = frozenset() if same else read_tasks(args.exclude)
+    rows = build(topics, args.per_topic, args.seed, args.id_start, exclude)
+    with open(args.out, "w", encoding="utf-8", newline="") as fh:
         w = csv.DictWriter(fh, fieldnames=COLUMNS, lineterminator="\n")
         w.writeheader()
         w.writerows(rows)
     n_ok = sum(r["is_correct"] == "true" for r in rows)
-    print(f"{len(rows)} записей, тем {len(TOPICS)}, верных ответов {n_ok} -> {OUT}")
+    print(f"{len(rows)} записей, тем {len(topics)}, верных ответов {n_ok} -> {args.out}")
 
 
 if __name__ == "__main__":

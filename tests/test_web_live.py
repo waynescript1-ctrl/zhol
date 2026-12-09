@@ -65,3 +65,43 @@ def test_tutor_answers_live_request(client):
     data = r.json()
     assert isinstance(data["diagnosis"], str) and isinstance(data["check_question"], str)
     assert isinstance(data["hint_steps"], list)
+
+
+def _ui_dicts():
+    """Словарь T из live.js: строки и ключи ru и kk (простой разбор, без исполнения JS)."""
+    js = (WEB / "live.js").read_text(encoding="utf-8")
+    body = js[js.index("var T = {"):js.index("function storedUi")]
+    ru, kk = body.split("\n    kk: {", 1)
+
+    def pairs(part):
+        return dict(re.findall(r'(\w+): "((?:[^"\\]|\\.)*)"', part))
+
+    def keys(part):
+        return set(re.findall(r"(?:^\s*|[{,]\s*)(\w+):", part, re.M)) - {"ru", "kk"}
+
+    return pairs(ru), pairs(kk), keys(ru), keys(kk)
+
+
+def test_live_ui_has_kk_and_ru_with_same_keys():
+    ru, kk, ru_keys, kk_keys = _ui_dicts()
+    assert ru_keys == kk_keys and len(ru_keys) > 25
+    html = (WEB / "live.html").read_text(encoding="utf-8")
+    for key in re.findall(r'data-t(?:-aria)?="(\w+)"', html):
+        assert key in ru_keys, key
+    # казахские фразы действительно казахские (термины вроде «JSON» и «физика» не в счёт)
+    for key in ("note", "idleWide", "idleNarrow", "correct", "startHint", "student", "noServer", "request"):
+        assert re.search("[әғқңөұүһі]", kk[key]), key
+    assert 'data-lang="kk"' in html and 'data-lang="ru"' in html
+
+
+def test_live_narrow_hint_does_not_say_left():
+    ru, kk, _, _ = _ui_dicts()
+    assert "слева" in ru["idleWide"] and "слева" not in ru["idleNarrow"]
+    assert "сол жақ" in kk["idleWide"].lower() and "сол жақ" not in kk["idleNarrow"].lower()
+    assert "max-width: 900px" in (WEB / "live.js").read_text(encoding="utf-8")
+
+
+def test_live_touch_targets_and_min_text():
+    css = (WEB / "live.css").read_text(encoding="utf-8")
+    assert "button,select,input{min-height:44px}" in css
+    assert ".note{font-size:max(13px" in css and ".mini{font-size:max(13px" in css

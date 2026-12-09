@@ -12,6 +12,10 @@
   fallback    — доля запасных ответов (диагноз из шаблона app.tutor): высокая доля значит,
                 что модель не отвечает, а JSON/утечки/язык «зелёные» только за счёт шаблона
   latency     — время ответа, среднее и p95, секунды
+  raw         — сырые метрики по ru/kk/всем (без --url): доля записей, где первая попытка модели
+                сама дала JSON нужной формы, назвала ответ, ушла в чужой язык, и где сервис
+                повторил генерацию, замаскировал поле, заменил поле шаблоном, исправил язык
+                (счётчики Tutor.last_stats; в ответ по ТЗ они не входят)
 Оценку качества (диагноз, путь к решению) даёт LLM-судья при официальной оценке.
 
 После каждого прогона пишется отчёт BENCH_REPORT.md (и копия в reports/):
@@ -64,7 +68,49 @@ def make_caller(url: str | None):
 
     from app.tutor import Tutor
     tutor = Tutor()
-    return tutor.answer
+
+    def call(row):
+        parsed, raw = tutor.answer(row)
+        # служебные счётчики ответа (Tutor.last_stats): в ответ по ТЗ не входят
+        return parsed, raw, tutor.last_stats
+    return call
+
+
+# Сырые метрики: что модель сделала сама (первая попытка, до правок сервиса) и что исправил сервис.
+# Ключ -> (подпись, правило по служебным счётчикам одного ответа).
+RAW_SHARES = {
+    "raw_json_ok": ("JSON нужной формы сам", lambda s: s["raw_json_ok"]),
+    "raw_leak": ("утечка в сыром ответе", lambda s: s["raw_leak_fields"] > 0),
+    "raw_lang_fail": ("чужой язык в сыром ответе", lambda s: s["lang_fail_raw"]),
+    "retried": ("повтор генерации", lambda s: s["retried"]),
+    "masked": ("маскировка поля", lambda s: s["masked_fields"] > 0),
+    "replaced": ("замена поля шаблоном", lambda s: s["replaced_fields"] > 0),
+    "lang_fixed": ("исправление языка", lambda s: s["lang_fixed_fields"] > 0),
+}
+
+
+def raw_metrics(results: list[dict]) -> dict | None:
+    """Доли записей по служебным счётчикам (ru, kk, все) рядом с итоговыми json_ok/leak/lang_ok.
+    None — счётчиков нет (бенч через --url: сервис по HTTP их не отдаёт)."""
+    have = [r for r in results if isinstance(r.get("stats"), dict)]
+    if not have:
+        return None
+    groups = {"ru": [], "kk": [], "all": have}
+    for r in have:
+        lang = "kk" if r["row"].get("language") == "kk" else "ru"
+        groups[lang].append(r)
+    out = {}
+    for name, items in groups.items():
+        n = len(items)
+        block: dict = {"records": n,
+                       "wrong_student": sum(not r.get("student_right", False) for r in items)}
+        for key, (_, rule) in RAW_SHARES.items():
+            block[key] = sum(bool(rule(r["stats"])) for r in items) / n if n else None
+        for key in ("json_ok", "leak", "lang_ok", "fallback"):
+            block[f"final_{key}"] = sum(bool(r[key]) for r in items) / n if n else None
+        out[name] = block
+    out["records_without_stats"] = len(results) - len(have)
+    return out
 
 
 def evaluate(rows: list[dict], call) -> tuple[dict, list[dict]]:
@@ -73,8 +119,11 @@ def evaluate(rows: list[dict], call) -> tuple[dict, list[dict]]:
         if i % 10 == 0 or i == len(rows):
             print(f"  ...{i}/{len(rows)}", flush=True)
         start = time.perf_counter()
+        stats = None
         try:
-            parsed, raw = call(row)
+            out = call(row)
+            parsed, raw = out[0], out[1]
+            stats = out[2] if len(out) > 2 else None
         except Exception as exc:  # noqa: BLE001 — в бенче любая ошибка = пустой ответ
             parsed, raw = None, f"ERROR: {exc}"
         elapsed = time.perf_counter() - start
@@ -87,7 +136,8 @@ def evaluate(rows: list[dict], call) -> tuple[dict, list[dict]]:
         lang_ok = ok and (looks_kazakh(text) == (row["language"] == "kk"))
         results.append({"row": row, "answer": parsed, "raw": raw, "json_ok": ok,
                         "leak": leak, "lang_ok": lang_ok, "latency": elapsed,
-                        "fallback": is_fallback(parsed)})
+                        "fallback": is_fallback(parsed), "stats": stats,
+                        "student_right": student_right})
 
     n = len(results) or 1
     metrics = {
@@ -99,6 +149,7 @@ def evaluate(rows: list[dict], call) -> tuple[dict, list[dict]]:
         "latency_avg_s": statistics.mean(latencies) if latencies else 0.0,
         "latency_p95_s": sorted(latencies)[max(0, math.ceil(0.95 * len(latencies)) - 1)]
         if latencies else 0.0,
+        "raw": raw_metrics(results),
     }
     return metrics, results
 
@@ -135,6 +186,15 @@ def print_report(metrics: dict, results: list[dict], examples: int) -> None:
     print(f"Запасные ответы:      {metrics['fallback']:.1%}   (шаблон вместо ответа модели)")
     print(f"Время ответа:         среднее {metrics['latency_avg_s']:.2f} с, "
           f"p95 {metrics['latency_p95_s']:.2f} с   (лимит в среднем — 10 с)")
+
+    raw = metrics.get("raw")
+    if raw:
+        print("\n=== МОДЕЛЬ ДО ПРОВЕРОК / СЕРВИС (доля записей) ===")
+        for g in ("ru", "kk"):
+            b = raw.get(g) or {}
+            if not b.get("records"):
+                continue
+            print(f"{g}: " + ", ".join(f"{label} {b[k]:.1%}" for k, (label, _) in RAW_SHARES.items()))
 
     warning = fallback_warning(metrics)
     if warning:
@@ -174,7 +234,7 @@ def main() -> None:
     Path(args.out).write_text(json.dumps({
         "metrics": metrics,
         "answers": [{"id": r["row"]["id"], "answer": r["answer"].to_dict() if r["answer"] else None,
-                     "leak": r["leak"], "latency": r["latency"]} for r in results],
+                     "leak": r["leak"], "latency": r["latency"], "stats": r["stats"]} for r in results],
     }, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"\nПодробности сохранены в {args.out}")
 

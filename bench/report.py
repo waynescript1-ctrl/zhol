@@ -73,6 +73,55 @@ def breakdown(results: list[dict], field: str) -> list[str]:
     return out
 
 
+RAW_COLUMNS = [  # (ключ в metrics.raw.<язык>, подпись) — до проверок сервиса
+    ("raw_json_ok", "JSON нужной формы сам"),
+    ("raw_leak", "Утечка в сыром ответе"),
+    ("raw_lang_fail", "Чужой язык в сыром ответе"),
+]
+FIX_COLUMNS = [  # что сделал сервис
+    ("retried", "Повтор генерации"),
+    ("masked", "Маскировка поля"),
+    ("replaced", "Замена поля шаблоном"),
+    ("lang_fixed", "Исправление языка"),
+]
+FINAL_COLUMNS = [  # после проверок: то, что видит пользователь
+    ("final_json_ok", "JSON"),
+    ("final_leak", "Утечки"),
+    ("final_lang_ok", "Язык"),
+    ("final_fallback", "Диагноз-шаблон"),
+]
+
+
+def raw_section(raw: dict | None) -> list[str]:
+    """Таблица «Модель до проверок / после проверок» по ru и kk (metrics.raw из run_bench)."""
+    lines = ["## Модель до проверок / после проверок", ""]
+    if not raw:
+        return lines + ["Служебных счётчиков нет: прогон шёл через `--url`, а сервис по HTTP отдаёт "
+                        "только ответ по ТЗ. Сырые метрики считаются при прогоне без `--url` "
+                        "(бэкенд из `TUTOR_BACKEND`).", ""]
+    cols = RAW_COLUMNS + FIX_COLUMNS + FINAL_COLUMNS
+    head = ["Язык", "Записей"] + [t for _, t in cols]
+    lines += ["Доля записей. «До проверок» — первая попытка модели как есть, до маскировки, замены и "
+              "исправления языка; «сервис» — сколько записей сервис поправил; «после проверок» — "
+              "итоговый ответ (те же json_ok, leak, lang_ok, что в метриках выше). Утечка в сыром ответе "
+              "считается только при неверном ответе ученика, как в метрике утечек.", "",
+              "| " + " | ".join(head) + " |",
+              "| --- | ---: | " + " | ".join("---:" for _ in cols) + " |"]
+    groups = [g for g in ("ru", "kk", "all") if isinstance(raw.get(g), dict)]
+    for g in groups:
+        b = raw[g]
+        cells = ["—" if b.get(k) is None else _pct(b[k]) for k, _ in cols]
+        lines.append(f"| {'все' if g == 'all' else g} | {b.get('records', 0)} | " + " | ".join(cells) + " |")
+    lines.append("")
+    lines.append("Группы столбцов: до проверок — " + ", ".join(t for _, t in RAW_COLUMNS)
+                 + "; сервис — " + ", ".join(t for _, t in FIX_COLUMNS)
+                 + "; после проверок — " + ", ".join(t for _, t in FINAL_COLUMNS) + ".")
+    if raw.get("records_without_stats"):
+        lines.append(f"Без счётчиков: {raw['records_without_stats']} записей (в таблицу не вошли).")
+    lines.append("")
+    return lines
+
+
 def build(metrics: dict, results: list[dict], *, csv_path: str, url: str | None,
           full: bool) -> str:
     now = datetime.now().astimezone()
@@ -124,6 +173,8 @@ def build(metrics: dict, results: list[dict], *, csv_path: str, url: str | None,
         *breakdown(results, "language"),
         "",
     ]
+    if "raw" in metrics:
+        lines += raw_section(metrics["raw"])
 
     lines += [f"## Ответы модели ({len(results)})", ""]
     for r in results:

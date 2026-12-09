@@ -18,6 +18,12 @@ holdout_topics.csv пересекаются, поэтому CSV указывае
   chrf       близость к эталону (bench.score_ref, 0–100), только записи с ref_diagnosis
   length     средняя длина ответа в символах (диагноз + шаги + вопрос)
   latency    среднее время ответа, с
+Сырые метрики (поле stats ответа, счётчики Tutor.last_stats; в прогоне через --url их нет — «—»):
+  raw_json   первая попытка модели сама дала JSON нужной формы
+  raw_leak   в первой попытке назван верный ответ (до маскировки)
+  retried    сервис повторил генерацию
+  replaced   хотя бы одно поле итогового ответа — запасной шаблон
+  lang_fixed сервис исправил язык хотя бы одного поля (force_language, fix_kk_answer)
 Строка kk−ru — разница (для долей — в процентных пунктах).
 
 --rubric-dir: файлы scripts/rubric_compare.py (`stats.ru`/`stats.kk`, средние A и B); если файлов
@@ -41,9 +47,19 @@ from bench.score_ref import score_record  # noqa: E402
 
 LANGS = ("ru", "kk")
 SHARES = ("json_ok", "leak", "lang_ok", "lang_fields", "fallback")
+# сырые метрики: доля записей по служебным счётчикам ответа (stats из bench_results.json)
+RAW_SHARES = {
+    "raw_json": lambda s: s.get("raw_json_ok"),
+    "raw_leak": lambda s: s.get("raw_leak_fields", 0) > 0,
+    "retried": lambda s: s.get("retried"),
+    "replaced": lambda s: s.get("replaced_fields", 0) > 0,
+    "lang_fixed": lambda s: s.get("lang_fixed_fields", 0) > 0,
+}
 COLUMNS = [("n", "n"), ("json_ok", "JSON ok"), ("leak", "утечки"), ("lang_ok", "язык ок"),
            ("lang_fields", "язык по полям"), ("fallback", "запасные"), ("chrf", "chrF"),
-           ("length", "длина, симв."), ("latency", "время, с")]
+           ("length", "длина, симв."), ("latency", "время, с"),
+           ("raw_json", "JSON сам"), ("raw_leak", "утечка до маски"), ("retried", "повтор"),
+           ("replaced", "замена шаблоном"), ("lang_fixed", "правка языка")]
 
 
 def load_csv(path: str | Path) -> dict[str, dict]:
@@ -98,6 +114,7 @@ def per_language(rows: dict[str, dict], answers: list[dict]) -> dict:
             "chrf": chrf,
             "length": len(text),
             "latency": a.get("latency"),
+            "stats": a.get("stats") if isinstance(a.get("stats"), dict) else None,
         })
 
     out: dict = {}
@@ -110,6 +127,10 @@ def per_language(rows: dict[str, dict], answers: list[dict]) -> dict:
         block["chrf_n"] = sum(1 for r in items if r["chrf"] is not None)
         block["length"] = _mean([r["length"] for r in items])
         block["latency"] = _mean([float(r["latency"]) for r in items if r["latency"] is not None])
+        with_stats = [r["stats"] for r in items if r["stats"] is not None]
+        block["stats_n"] = len(with_stats)
+        for k, rule in RAW_SHARES.items():
+            block[k] = sum(bool(rule(s)) for s in with_stats) / len(with_stats) if with_stats else None
         out[lang] = block
     diff = {}
     for k, _ in COLUMNS:
@@ -126,7 +147,7 @@ def _fmt(key: str, v, signed: bool = False) -> str:
     sign = "+" if signed else ""
     if key == "n":
         return f"{v:{sign}d}"
-    if key in SHARES:
+    if key in SHARES or key in RAW_SHARES:
         return f"{v * 100:{sign}.1f}" + (" п.п." if signed else "%")
     if key == "length":
         return f"{v:{sign}.0f}"
