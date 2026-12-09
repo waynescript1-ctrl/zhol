@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="ru" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Тренажёр · Жол</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/web/teacher.css">
+  <link rel="stylesheet" href="/web/practice.css">
+</head>
+<body>
+  <a class="skip" href="#main" data-i18n="skip">К содержанию</a>
+
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="Жол">
+      <span class="brand-drop" aria-hidden="true"></span>
+      <span class="brand-name">Жол</span>
+    </a>
+    <nav class="nav" aria-label="Разделы" data-i18n-aria="nav_aria">
+      <a href="#task-card" data-i18n="nav_task">Задача</a>
+      <a href="#progress" data-i18n="nav_progress">Прогресс</a>
+      <a href="#report" data-i18n="nav_report">Отчёт</a>
+    </nav>
+    <div class="lang" role="group" aria-label="Язык" data-i18n-aria="lang_aria">
+      <button type="button" data-lang="ru" aria-pressed="true">Рус</button>
+      <button type="button" data-lang="kk" aria-pressed="false">Қаз</button>
+    </div>
+  </header>
+
+  <main id="main" class="page" tabindex="-1">
+    <section class="page-hero practice-hero liquid-window" aria-labelledby="hero-title">
+      <span class="substance" aria-hidden="true"></span>
+      <span class="substance substance-2" aria-hidden="true"></span>
+      <div class="page-hero-body">
+        <span class="eyebrow" data-i18n="eyebrow">тренажёр</span>
+        <h1 id="hero-title" data-i18n="title">Тренажёр</h1>
+        <p class="page-hero-sub" data-i18n="sub"></p>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="setup-title">
+      <span class="eyebrow" data-i18n="setup_eyebrow">настройка</span>
+      <h2 id="setup-title" data-i18n="setup_title">Что решаем</h2>
+      <div class="setup-grid">
+        <label class="field">
+          <span data-i18n="f_course">Учебный пакет</span>
+          <select id="course"></select>
+        </label>
+        <label class="field">
+          <span data-i18n="f_topic">Тема</span>
+          <select id="topic"></select>
+        </label>
+        <label class="field">
+          <span data-i18n="f_student">Имя ученика</span>
+          <input id="student" type="text" maxlength="100" autocomplete="name" data-i18n-ph="ph_student">
+        </label>
+      </div>
+      <p class="status" id="status" role="status" aria-live="polite"></p>
+    </section>
+
+    <section class="card" id="task-card" aria-labelledby="task-title" tabindex="-1">
+      <div class="task-head">
+        <span class="eyebrow" id="task-title" data-i18n="task_eyebrow">задача</span>
+        <span class="task-count" id="task-count"></span>
+      </div>
+      <div id="task-box" hidden>
+        <span class="subj" id="task-topic"></span>
+        <p class="task-text" id="task-text"></p>
+        <form class="answer-row" id="answer-form" autocomplete="off">
+          <label class="visually-hidden" for="answer" data-i18n="f_answer">Ваш ответ</label>
+          <input id="answer" type="text" maxlength="200" inputmode="text" data-i18n-ph="ph_answer">
+          <button type="submit" class="primary" id="check" data-i18n="check">Проверить</button>
+        </form>
+        <div class="feedback" id="feedback" hidden aria-live="polite">
+          <p class="verdict"><span class="chip" id="verdict"></span></p>
+          <p class="diagnosis" id="diagnosis"></p>
+          <ol class="hints" id="hints"></ol>
+          <p class="check-q" id="check-q" hidden></p>
+          <div class="feedback-actions">
+            <button type="button" id="next-hint" data-i18n="next_hint">Следующая подсказка</button>
+            <button type="button" id="retry" data-i18n="retry">Попробовать ещё раз</button>
+            <button type="button" class="primary" id="next-task" data-i18n="next_task">Следующая задача</button>
+          </div>
+        </div>
+        <button type="button" class="link-btn" id="skip" data-i18n="skip_task">Пропустить задачу</button>
+      </div>
+      <p class="muted" id="task-empty" data-i18n="no_tasks" hidden></p>
+    </section>
+
+    <section class="card" id="progress" aria-labelledby="progress-title" tabindex="-1">
+      <span class="eyebrow" data-i18n="progress_eyebrow">прогресс</span>
+      <h2 id="progress-title" data-i18n="progress_title">Прогресс по темам</h2>
+      <p class="muted" id="progress-total"></p>
+      <ul class="bars" id="progress-list"></ul>
+      <button type="button" class="link-btn" id="reset" data-i18n="reset">Сбросить прогресс этого пакета</button>
+    </section>
+
+    <section class="card" id="report" aria-labelledby="report-title" tabindex="-1">
+      <span class="eyebrow" data-i18n="report_eyebrow">учителю</span>
+      <h2 id="report-title" data-i18n="report_title">Отчёт для учителя</h2>
+      <p class="muted" data-i18n="report_note"></p>
+      <div class="report-actions">
+        <button type="button" class="primary" id="export" data-i18n="export">Отчёт для учителя (CSV)</button>
+        <a class="btn-link" href="/web/teacher.html" data-i18n="open_teacher">Кабинет учителя</a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer" data-i18n="footer"></footer>
+
+  <script src="/web/practice.js"></script>
+</body>
+</html>

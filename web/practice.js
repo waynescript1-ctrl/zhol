@@ -1,0 +1,516 @@
+/* Тренажёр ученика: задачи учебного пакета (GET /courses/{name}/tasks — без верных ответов),
+   проверка и разбор репетитора (POST /courses/{name}/answer), прогресс в localStorage,
+   отчёт CSV для кабинета учителя (POST /courses/{name}/report). Без библиотек и без сети. */
+(function () {
+  'use strict';
+
+  // Все строки интерфейса. Ключи в ru и kk совпадают (это проверяет тест).
+  const I18N = {
+    ru: {
+      skip: 'К содержанию',
+      nav_aria: 'Разделы тренажёра',
+      nav_task: 'Задача',
+      nav_progress: 'Прогресс',
+      nav_report: 'Отчёт',
+      lang_aria: 'Язык задач и интерфейса',
+      eyebrow: 'тренажёр',
+      title: 'Тренажёр',
+      sub: 'Решайте задачи учебного пакета. Репетитор не называет ответ: он показывает, где ошибка, и даёт подсказки по одной. Прогресс сохраняется в этом браузере.',
+      setup_eyebrow: 'настройка',
+      setup_title: 'Что решаем',
+      f_course: 'Учебный пакет',
+      f_topic: 'Тема',
+      f_student: 'Имя ученика',
+      ph_student: 'Например, Айгерим',
+      all_topics: 'Все темы',
+      task_eyebrow: 'задача',
+      task_count: '{n} из {total}',
+      f_answer: 'Ваш ответ',
+      ph_answer: 'Ваш ответ',
+      check: 'Проверить',
+      checking: 'Проверяю…',
+      ok: 'Верно',
+      wrong: 'Пока неверно',
+      next_hint: 'Следующая подсказка',
+      retry: 'Попробовать ещё раз',
+      next_task: 'Следующая задача',
+      skip_task: 'Пропустить задачу',
+      no_tasks: 'В этой теме нет задач на выбранном языке.',
+      progress_eyebrow: 'прогресс',
+      progress_title: 'Прогресс по темам',
+      progress_total: 'Решено {solved} из {total} задач, с первой попытки — {first}.',
+      progress_none: 'Пока ни одной задачи. Начните с любой темы.',
+      reset: 'Сбросить прогресс этого пакета',
+      reset_confirm: 'Удалить прогресс по этому пакету в этом браузере?',
+      report_eyebrow: 'учителю',
+      report_title: 'Отчёт для учителя',
+      report_note: 'Файл CSV с первой попыткой по каждой задаче. Учитель открывает его в кабинете учителя: «Загрузить CSV». В файле есть верные ответы решённых задач — его получает учитель.',
+      export: 'Отчёт для учителя (CSV)',
+      open_teacher: 'Кабинет учителя',
+      exported: 'Отчёт сохранён: {name}.',
+      export_empty: 'Сначала решите хотя бы одну задачу.',
+      need_answer: 'Введите ответ.',
+      no_courses: 'Учебных пакетов нет: добавьте папку в courses/ (см. docs/COURSES.md).',
+      offline: 'Сервер репетитора недоступен. Запустите сервис и обновите страницу.',
+      failed: 'Не получилось: {msg}',
+      tasks_n: '{n} задач',
+      footer: 'Жол · тренажёр по учебным пакетам · работает без интернета',
+    },
+    kk: {
+      skip: 'Мазмұнға өту',
+      nav_aria: 'Жаттықтырғыш бөлімдері',
+      nav_task: 'Тапсырма',
+      nav_progress: 'Үлгерім',
+      nav_report: 'Есеп',
+      lang_aria: 'Тапсырмалар мен интерфейс тілі',
+      eyebrow: 'жаттықтырғыш',
+      title: 'Жаттықтырғыш',
+      sub: 'Оқу пакетінің есептерін шығарыңыз. Репетитор жауапты айтпайды: қатенің қайда екенін көрсетіп, кеңестерді бір-бірден береді. Үлгерім осы браузерде сақталады.',
+      setup_eyebrow: 'баптау',
+      setup_title: 'Не шығарамыз',
+      f_course: 'Оқу пакеті',
+      f_topic: 'Тақырып',
+      f_student: 'Оқушының аты',
+      ph_student: 'Мысалы, Айгерім',
+      all_topics: 'Барлық тақырып',
+      task_eyebrow: 'тапсырма',
+      task_count: '{total} ішінен {n}',
+      f_answer: 'Сіздің жауабыңыз',
+      ph_answer: 'Сіздің жауабыңыз',
+      check: 'Тексеру',
+      checking: 'Тексеріп жатырмын…',
+      ok: 'Дұрыс',
+      wrong: 'Әзірге дұрыс емес',
+      next_hint: 'Келесі кеңес',
+      retry: 'Қайта көру',
+      next_task: 'Келесі тапсырма',
+      skip_task: 'Тапсырманы өткізіп жіберу',
+      no_tasks: 'Бұл тақырыпта таңдалған тілде тапсырма жоқ.',
+      progress_eyebrow: 'үлгерім',
+      progress_title: 'Тақырыптар бойынша үлгерім',
+      progress_total: '{total} тапсырманың {solved} шығарылды, бірінші әрекеттен — {first}.',
+      progress_none: 'Әзірге бірде-бір тапсырма жоқ. Кез келген тақырыптан бастаңыз.',
+      reset: 'Осы пакет бойынша үлгерімді тазалау',
+      reset_confirm: 'Осы браузердегі осы пакет бойынша үлгерім өшірілсін бе?',
+      report_eyebrow: 'мұғалімге',
+      report_title: 'Мұғалімге есеп',
+      report_note: 'Әр тапсырма бойынша бірінші әрекет жазылған CSV файл. Мұғалім оны мұғалім кабинетінде ашады: «CSV жүктеу». Файлда шығарылған тапсырмалардың дұрыс жауаптары бар — оны мұғалім алады.',
+      export: 'Мұғалімге есеп (CSV)',
+      open_teacher: 'Мұғалім кабинеті',
+      exported: 'Есеп сақталды: {name}.',
+      export_empty: 'Алдымен кемінде бір тапсырма шығарыңыз.',
+      need_answer: 'Жауапты енгізіңіз.',
+      no_courses: 'Оқу пакеттері жоқ: courses/ ішіне бума қосыңыз (docs/COURSES.md қараңыз).',
+      offline: 'Репетитор сервері қолжетімсіз. Сервисті іске қосып, бетті жаңартыңыз.',
+      failed: 'Болмады: {msg}',
+      tasks_n: '{n} тапсырма',
+      footer: 'Жол · оқу пакеттері бойынша жаттықтырғыш · интернетсіз жұмыс істейді',
+    },
+  };
+
+  const KEY = 'zhol.practice.v1';
+  const $ = (id) => document.getElementById(id);
+  const saved = load();
+  const state = {
+    lang: saved.lang === 'kk' ? 'kk' : 'ru',
+    student: typeof saved.student === 'string' ? saved.student : '',
+    course: saved.course || '',
+    topic: saved.topic || '',
+    progress: saved.progress && typeof saved.progress === 'object' ? saved.progress : {},
+    courses: [],
+    tasks: [], // задачи пакета на текущем языке, без верных ответов
+    current: null,
+    hints: [],
+    shown: 0,
+    busy: false,
+  };
+
+  function load() {
+    try {
+      return JSON.parse(localStorage.getItem(KEY) || '{}') || {};
+    } catch (e) {
+      return {};
+    }
+  }
+  function save() {
+    try {
+      localStorage.setItem(KEY, JSON.stringify({
+        lang: state.lang, student: state.student, course: state.course,
+        topic: state.topic, progress: state.progress,
+      }));
+    } catch (e) {
+      /* хранилище недоступно — работаем без сохранения */
+    }
+  }
+  function t(key, args) {
+    let s = (I18N[state.lang] && I18N[state.lang][key]) || I18N.ru[key] || key;
+    if (args) for (const k of Object.keys(args)) s = s.split('{' + k + '}').join(String(args[k]));
+    return s;
+  }
+  function status(text, isError) {
+    const el = $('status');
+    el.textContent = text || '';
+    el.classList.toggle('error', !!isError);
+  }
+  function courseProgress() {
+    if (!state.progress[state.course]) state.progress[state.course] = {};
+    return state.progress[state.course];
+  }
+  function courseInfo() {
+    return state.courses.find((c) => c.name === state.course) || null;
+  }
+
+  async function api(path, body) {
+    let res;
+    try {
+      res = await fetch(path, body === undefined ? {} : {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+    } catch (e) {
+      throw new Error(t('offline'));
+    }
+    if (!res.ok) {
+      let msg = res.status + '';
+      try {
+        const j = await res.json();
+        if (j && j.detail) msg = typeof j.detail === 'string' ? j.detail : res.status + '';
+      } catch (e) {
+        /* не JSON */
+      }
+      throw new Error(t('failed', { msg }));
+    }
+    return res;
+  }
+
+  // ---------- Язык ----------
+  function applyLang() {
+    document.documentElement.lang = state.lang;
+    document.querySelectorAll('[data-i18n]').forEach((el) => {
+      el.textContent = t(el.getAttribute('data-i18n'));
+    });
+    document.querySelectorAll('[data-i18n-aria]').forEach((el) => {
+      el.setAttribute('aria-label', t(el.getAttribute('data-i18n-aria')));
+    });
+    document.querySelectorAll('[data-i18n-ph]').forEach((el) => {
+      el.setAttribute('placeholder', t(el.getAttribute('data-i18n-ph')));
+    });
+    document.querySelectorAll('.lang button').forEach((b) => {
+      b.setAttribute('aria-pressed', String(b.dataset.lang === state.lang));
+    });
+    document.title = t('title') + ' · Жол';
+    renderCourses();
+  }
+
+  // ---------- Пакеты и темы ----------
+  function renderCourses() {
+    const sel = $('course');
+    sel.textContent = '';
+    for (const c of state.courses) {
+      const o = document.createElement('option');
+      o.value = c.name;
+      const n = (c.tasks_by_language && c.tasks_by_language[state.lang]) || 0;
+      o.textContent = (state.lang === 'kk' ? c.title_kk : c.title) + ' · ' + t('tasks_n', { n });
+      sel.appendChild(o);
+    }
+    sel.value = state.course;
+  }
+  function renderTopics() {
+    const sel = $('topic');
+    sel.textContent = '';
+    const all = document.createElement('option');
+    all.value = '';
+    all.textContent = t('all_topics');
+    sel.appendChild(all);
+    const info = courseInfo();
+    const present = new Set(state.tasks.map((x) => x.topic));
+    for (const topic of (info ? info.topics : [])) {
+      if (!present.has(topic)) continue;
+      const o = document.createElement('option');
+      o.value = topic;
+      o.textContent = topic;
+      sel.appendChild(o);
+    }
+    if (!present.has(state.topic)) state.topic = '';
+    sel.value = state.topic;
+  }
+
+  async function loadCourses() {
+    try {
+      const res = await api('/courses');
+      state.courses = await res.json();
+    } catch (e) {
+      status(e.message, true);
+      return;
+    }
+    if (!state.courses.length) {
+      status(t('no_courses'), true);
+      return;
+    }
+    if (!courseInfo()) state.course = state.courses[0].name;
+    renderCourses();
+    await loadTasks();
+  }
+
+  async function loadTasks() {
+    const q = '?lang=' + encodeURIComponent(state.lang);
+    try {
+      const res = await api('/courses/' + encodeURIComponent(state.course) + '/tasks' + q);
+      state.tasks = await res.json();
+      status('');
+    } catch (e) {
+      state.tasks = [];
+      status(e.message, true);
+    }
+    renderTopics();
+    renderProgress();
+    nextTask(false);
+    save();
+  }
+
+  // ---------- Задача ----------
+  function pool() {
+    return state.topic ? state.tasks.filter((x) => x.topic === state.topic) : state.tasks;
+  }
+  function nextTask(advance) {
+    const list = pool();
+    const done = courseProgress();
+    let start = 0;
+    if (state.current) {
+      const i = list.findIndex((x) => x.id === state.current.id);
+      if (i >= 0) start = advance ? i + 1 : i;
+    }
+    let pick = null;
+    for (let k = 0; k < list.length && !pick; k++) {
+      const cand = list[(start + k) % list.length];
+      if (!(done[cand.id] && done[cand.id].solved)) pick = cand;
+    }
+    if (!pick && list.length) pick = list[start % list.length]; // всё решено — по кругу
+    state.current = pick;
+    renderTask();
+  }
+  function renderTask() {
+    const x = state.current;
+    $('task-box').hidden = !x;
+    $('task-empty').hidden = !!x;
+    $('feedback').hidden = true;
+    if (!x) {
+      $('task-count').textContent = '';
+      return;
+    }
+    const list = pool();
+    $('task-count').textContent = t('task_count', { n: list.indexOf(x) + 1, total: list.length });
+    $('task-topic').textContent = x.topic;
+    $('task-text').textContent = x.task;
+    $('answer').value = '';
+    $('answer').disabled = false;
+    $('check').disabled = false;
+  }
+
+  async function check(ev) {
+    ev.preventDefault();
+    const x = state.current;
+    const value = $('answer').value.trim();
+    if (!x || state.busy) return;
+    if (!value) {
+      status(t('need_answer'), true);
+      $('answer').focus();
+      return;
+    }
+    state.busy = true;
+    $('check').disabled = true;
+    $('check').textContent = t('checking');
+    status('');
+    let data;
+    try {
+      const res = await api('/courses/' + encodeURIComponent(state.course) + '/answer',
+        { id: x.id, student_answer: value, student: state.student });
+      data = await res.json();
+    } catch (e) {
+      status(e.message, true);
+      return;
+    } finally {
+      state.busy = false;
+      $('check').disabled = false;
+      $('check').textContent = t('check');
+    }
+    record(x, value, data.correct);
+    showFeedback(data);
+  }
+
+  function record(x, value, correct) {
+    const p = courseProgress();
+    const r = p[x.id] || { topic: x.topic, lang: x.language, tries: 0, first: '', first_ok: false, solved: false };
+    if (r.tries === 0) {
+      r.first = value;
+      r.first_ok = !!correct;
+    }
+    r.tries += 1;
+    r.solved = r.solved || !!correct;
+    p[x.id] = r;
+    save();
+    renderProgress();
+  }
+
+  function showFeedback(data) {
+    const fb = $('feedback');
+    fb.hidden = false;
+    fb.classList.toggle('is-ok', !!data.correct);
+    fb.classList.toggle('is-wrong', !data.correct);
+    const v = $('verdict');
+    v.className = 'chip ' + (data.correct ? 'ok' : 'support');
+    v.textContent = data.correct ? t('ok') : t('wrong');
+    $('diagnosis').textContent = data.diagnosis || '';
+    state.hints = Array.isArray(data.hint_steps) ? data.hint_steps : [];
+    state.shown = 0;
+    $('hints').textContent = '';
+    $('check-q').textContent = data.check_question || '';
+    $('check-q').hidden = true;
+    revealHint();
+    $('retry').hidden = !!data.correct;
+    $('answer').disabled = !!data.correct;
+    $('check').disabled = !!data.correct;
+    (data.correct ? $('next-task') : $('next-hint').hidden ? $('retry') : $('next-hint')).focus();
+  }
+  function revealHint() {
+    if (state.shown < state.hints.length) {
+      const li = document.createElement('li');
+      li.textContent = state.hints[state.shown];
+      $('hints').appendChild(li);
+      state.shown += 1;
+    }
+    const more = state.shown < state.hints.length;
+    $('next-hint').hidden = !more;
+    // проверочный вопрос — после последней подсказки
+    $('check-q').hidden = more || !$('check-q').textContent;
+  }
+
+  function retry() {
+    $('feedback').hidden = true;
+    $('answer').disabled = false;
+    $('check').disabled = false;
+    $('answer').select();
+    $('answer').focus();
+  }
+
+  // ---------- Прогресс ----------
+  function renderProgress() {
+    const list = $('progress-list');
+    list.textContent = '';
+    const p = courseProgress();
+    const info = courseInfo();
+    const totals = {};
+    for (const x of state.tasks) {
+      const g = totals[x.topic] || (totals[x.topic] = { total: 0, solved: 0, tried: 0 });
+      g.total += 1;
+      if (p[x.id]) {
+        g.tried += 1;
+        if (p[x.id].solved) g.solved += 1;
+      }
+    }
+    const order = (info ? info.topics : []).filter((k) => totals[k]);
+    let solved = 0;
+    let first = 0;
+    for (const x of state.tasks) {
+      if (p[x.id] && p[x.id].solved) solved += 1;
+      if (p[x.id] && p[x.id].first_ok) first += 1;
+    }
+    $('progress-total').textContent = Object.keys(p).length
+      ? t('progress_total', { solved, total: state.tasks.length, first })
+      : t('progress_none');
+    for (const topic of order) {
+      const g = totals[topic];
+      const share = g.total ? g.solved / g.total : 0;
+      const li = document.createElement('li');
+      const head = document.createElement('div');
+      head.className = 'bar-head';
+      const name = document.createElement('span');
+      name.textContent = topic;
+      const num = document.createElement('span');
+      num.textContent = g.solved + ' / ' + g.total;
+      head.append(name, num);
+      const meter = document.createElement('span');
+      meter.className = 'meter' + (g.tried > g.solved ? ' low' : '');
+      const fill = document.createElement('span');
+      fill.style.width = Math.round(share * 100) + '%';
+      meter.appendChild(fill);
+      li.append(head, meter);
+      list.appendChild(li);
+    }
+  }
+
+  // ---------- Отчёт для учителя ----------
+  async function exportCsv() {
+    const p = courseProgress();
+    const attempts = Object.keys(p).filter((id) => p[id].tries > 0 && p[id].first)
+      .map((id) => ({ id, student_answer: p[id].first }));
+    if (!attempts.length) {
+      status(t('export_empty'), true);
+      return;
+    }
+    try {
+      const res = await api('/courses/' + encodeURIComponent(state.course) + '/report',
+        { student: state.student, attempts });
+      const blob = await res.blob();
+      const who = (state.student || 'student').replace(/[^\p{L}\p{N}_-]+/gu, '_');
+      const name = 'practice_' + state.course + '_' + who + '.csv';
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => {
+        URL.revokeObjectURL(a.href);
+        a.remove();
+      }, 0);
+      status(t('exported', { name }));
+    } catch (e) {
+      status(e.message, true);
+    }
+  }
+
+  // ---------- События ----------
+  document.querySelectorAll('.lang button').forEach((b) => b.addEventListener('click', () => {
+    if (b.dataset.lang === state.lang) return;
+    state.lang = b.dataset.lang;
+    state.current = null;
+    applyLang();
+    loadTasks();
+  }));
+  $('course').addEventListener('change', () => {
+    state.course = $('course').value;
+    state.topic = '';
+    state.current = null;
+    loadTasks();
+  });
+  $('topic').addEventListener('change', () => {
+    state.topic = $('topic').value;
+    state.current = null;
+    save();
+    nextTask(false);
+  });
+  $('student').value = state.student;
+  $('student').addEventListener('input', () => {
+    state.student = $('student').value.trim();
+    save();
+  });
+  $('answer-form').addEventListener('submit', check);
+  $('next-hint').addEventListener('click', revealHint);
+  $('retry').addEventListener('click', retry);
+  $('next-task').addEventListener('click', () => {
+    nextTask(true);
+    $('answer').focus();
+  });
+  $('skip').addEventListener('click', () => nextTask(true));
+  $('reset').addEventListener('click', () => {
+    if (!window.confirm(t('reset_confirm'))) return;
+    state.progress[state.course] = {};
+    save();
+    renderProgress();
+  });
+  $('export').addEventListener('click', exportCsv);
+
+  applyLang();
+  loadCourses();
+})();

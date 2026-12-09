@@ -87,3 +87,5 @@ install_demo(app, tutor)
 from app.classroom import install_classroom  # noqa: E402
 
 install_classroom(app, tutor, normalize_row)
+
+from app.courses_api import install_courses; install_courses(app, tutor)  # noqa: E402,E702 — /courses/*: тренажёр
