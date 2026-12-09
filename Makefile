@@ -3,7 +3,7 @@ PY ?= python3
 # базовый образ только linux/amd64: на Apple Silicon и ARM-Linux сборка и запуск идут через эмуляцию
 DOCKER_PLATFORM ?= linux/amd64
 
-.PHONY: numbers install bench speed serve run-native docker-build docker-run docker-bench check check-image gguf
+.PHONY: preflight numbers install bench speed serve run-native docker-build docker-run docker-bench check check-image gguf
 
 install:            ## зависимости сервиса
 	$(PY) -m pip install -r requirements.txt
@@ -34,6 +34,11 @@ check:              ## быстрая проверка, что всё на ме�
 
 numbers:            ## проверить, что цифры в README и docs совпадают с docs/numbers.json
 	$(PY) scripts/project_numbers.py --check
+
+URL ?= http://localhost:8000
+
+preflight:          ## перед показом: /health, /tutor ru и kk, /class/check, web/ без внешних ссылок (URL=...)
+	$(PY) scripts/preflight.py --url $(URL)
 
 check-image:        ## перед сдачей: сборка с нуля, лимиты, evalnet, /health, полный бенч и скорость (LIMIT=10 для отладки)
 	bash scripts/check_image.sh
