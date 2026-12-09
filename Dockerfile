@@ -14,6 +14,7 @@ WORKDIR /srv/tutor
 COPY app/ app/
 COPY scripts/ scripts/
 COPY web/ web/
+COPY courses/ courses/
 COPY prompts/ prompts/
 COPY data/train.csv data/train.csv
 COPY models/ models/

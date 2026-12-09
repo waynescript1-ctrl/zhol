@@ -1,4 +1,4 @@
-# В образ идут только app/, scripts/, web/, prompts/, data/train.csv, models/model.gguf,
+# В образ идут только app/, scripts/, web/, courses/, prompts/, data/train.csv, models/model.gguf,
 # docker/entrypoint.sh (см. Dockerfile). Остальное — мимо контекста сборки.
 .git
 .github

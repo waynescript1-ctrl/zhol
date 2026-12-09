@@ -150,3 +150,8 @@ def test_task_unit(task, unit):
                                   "Решите уравнение x² = 9.", ""])
 def test_task_without_unit(task):
     assert _task_unit(task) is None
+
+
+def test_how_many_with_eto_finds_unit():
+    from app.leak import leaks_answer
+    assert leaks_answer("Это 23552 байт.", "188416", "Файл 23 Кбайт. Сколько это бит?")
