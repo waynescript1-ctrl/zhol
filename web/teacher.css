@@ -2016,3 +2016,8 @@ body.plan-open {
     white-space: normal;
   }
 }
+
+/* «хранится только здесь», «Этот ПК + 1 файл»: на телефоне не мельче 12 px */
+.local-pill {
+  font-size: 12px;
+}

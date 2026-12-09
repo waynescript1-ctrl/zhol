@@ -227,7 +227,7 @@ q { quotes: "«" "»" "„" "“"; }
 }
 .chip-avatar {
   display: grid; place-items: center; width: 1.5rem; height: 1.5rem;
-  border-radius: 50%; background: var(--pen-tint); color: var(--pen-text); font-weight: 650; font-size: .72rem;
+  border-radius: 50%; background: var(--pen-tint); color: var(--pen-text); font-weight: 650; font-size: max(12px, .72rem);
 }
 .chip-name { font-weight: 600; color: var(--ink); }
 .chip-meta, .chip-tone { color: var(--muted); font-weight: 450; }
