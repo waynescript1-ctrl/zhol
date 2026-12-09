@@ -7,20 +7,27 @@
 <link rel="icon" href="data:,">
 <style>
 /* Тот же стиль, что у интерфейса web/: тетрадь в клетку, синие чернила,
-   красная линия полей, жёлтый маркер. Шрифты и цвета — как на главной странице.
+   красная линия полей, жёлтый маркер. Цвета, шрифты и клетка — токены из web/style.css.
+   Красный — только линия полей и «ошибка»; номера, роли и акценты — синие.
    Только системные шрифты, без сети. */
 :root {
-  --desk: #E9EEF2;
-  --paper: #FFF;
-  --grid: #E1E8F0;
+  --desk: #EDF1F5;
+  --paper: #FFFFFF;
+  --grid: #E7EDF4;
   --ink: #14203A;
-  --ink-soft: #4C5A73;
+  --ink-soft: #3F4B63;
+  --muted: #5F6B82;
   --pen: #2847B0;
-  --margin: #C4343A;
+  --pen-dark: #1B3489;
+  --pen-tint: #EEF2FF;
+  --margin: #C4343A;      /* красный = «ошибся»: линия полей и неверный ответ; больше нигде */
   --ok: #146B43;
-  --marker: #FFF1A8;
-  --line: #C9D3DE;
-  --sans: "Segoe UI", system-ui, -apple-system, Roboto, "Noto Sans", Arial, sans-serif;
+  --warn: #8A5300;
+  --warn-tint: #FFF4DC;
+  --marker: #FFF0A3;
+  --line: #D2DAE4;
+  --cell: 26px;           /* клетка — как на главной */
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Helvetica Neue", Arial, sans-serif;
   --serif: "PT Serif", Cambria, "Noto Serif", Georgia, serif;
   --mono: ui-monospace, Menlo, Consolas, "Liberation Mono", monospace;
 }
@@ -43,7 +50,7 @@ body {
   background-image:
     linear-gradient(var(--grid) 1px, transparent 1px),
     linear-gradient(90deg, var(--grid) 1px, transparent 1px);
-  background-size: 32px 32px;
+  background-size: var(--cell) var(--cell);
   box-shadow: 0 10px 40px rgba(27, 42, 71, .18);
   padding: 64px 80px 56px 150px;
   display: none; flex-direction: column;
@@ -52,11 +59,22 @@ body {
 /* красная линия полей */
 .slide::before {
   content: ""; position: absolute; top: 0; bottom: 0; left: 112px;
-  width: 2px; background: var(--margin); opacity: .75;
+  width: 2px; background: var(--margin); opacity: .6;
 }
 .num {
   position: absolute; left: 40px; top: 60px; width: 48px;
-  font: 700 22px/1 var(--serif); color: var(--margin); text-align: right;
+  font: 700 22px/1 var(--serif); color: var(--pen); text-align: right;
+}
+/* логотип — как в шапке сайта: тёмный квадрат «Ж» с синей тенью */
+.brand {
+  position: absolute; top: 50px; right: 72px;
+  display: flex; align-items: center; gap: 14px;
+  font: 700 36px/1 var(--serif); color: var(--ink);
+}
+.brand-mark {
+  width: 58px; height: 58px; display: grid; place-items: center;
+  font: 700 36px/1 var(--serif); color: #fff; background: var(--ink);
+  border-radius: 11px; box-shadow: 4px 4px 0 var(--pen);
 }
 .kicker {
   font: 700 18px/1 var(--sans); letter-spacing: .08em; text-transform: uppercase;
@@ -84,15 +102,18 @@ h1 .hl {
 /* метки-заглушки: mark.tbd — [ЦИФРА: …], mark.chk — [ПРОВЕРИТЬ: …]; найти поиском «[ПРОВЕРИТЬ» и удалить до выступления.
    Цифра с ключом в docs/numbers.json обёрнута в <!--n:KEY-->…<!--/n-->: вместе с заглушкой заменяется числом. */
 mark.tbd {
-  font: 600 15px/1.3 var(--mono); color: #6A4A00; background: var(--marker);
-  border: 1px dashed #B58900; border-radius: 4px; padding: 2px 6px;
+  font: 600 15px/1.3 var(--mono); color: var(--warn); background: var(--marker);
+  border: 1px dashed var(--warn); border-radius: 4px; padding: 2px 6px;
   display: inline-block;
 }
 mark.chk {
-  font: 600 13px/1.3 var(--mono); color: var(--margin);
-  border: 1px dashed var(--margin); border-radius: 4px; padding: 1px 5px;
-  display: inline-block; background: #FFF6F6;
+  font: 600 13px/1.3 var(--mono); color: var(--warn);
+  border: 1px dashed var(--warn); border-radius: 4px; padding: 1px 5px;
+  display: inline-block; background: var(--warn-tint);
 }
+
+/* слайды с логотипом (1 и 6): заголовок не заходит под него */
+.slide.title h1 { max-width: 880px; }
 
 /* слайд 1 */
 .trio { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; margin-top: 44px; }
@@ -116,20 +137,22 @@ mark.chk {
 .arrow { display: grid; place-items: center; font: 700 28px/1 var(--sans); color: var(--pen); }
 .rule {
   margin-top: 30px; font: 700 30px/1.3 var(--serif);
-  border-left: 6px solid var(--margin); padding: 6px 0 6px 20px;
+  border-left: 6px solid var(--pen); padding: 6px 0 6px 20px;
 }
 .kk { font-style: italic; color: var(--ink-soft); font-weight: 400; font-size: 24px; display: block; margin-top: 6px; }
 
 /* слайд 3: живой показ */
 .live { justify-content: center; }
-.live h1 { font-size: 76px; }
+.live h1 { font-size: 60px; max-width: none; }
 .url { font: 600 30px/1 var(--mono); color: var(--pen); background: var(--paper); border: 2px solid var(--pen); border-radius: 8px; padding: 12px 18px; display: inline-block; }
 .tasks { display: grid; grid-template-columns: 1fr 1fr 1.7fr; gap: 16px; margin-top: 34px; }
 .task { border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; background: rgba(255, 255, 255, .94); }
-.task i { font: 700 30px/1 var(--serif); color: var(--margin); font-style: normal; display: block; margin-bottom: 6px; }
+.task i { font: 700 30px/1 var(--serif); color: var(--pen); font-style: normal; display: block; margin-bottom: 6px; }
 .task b { font-size: 22px; display: block; }
 .task span { font-size: 18px; color: var(--ink-soft); }
 .task small { display: block; margin-top: 8px; font: 700 14px/1.3 var(--sans); letter-spacing: .05em; text-transform: uppercase; color: var(--pen); }
+.task small { line-height: 1.55; }
+.task small kbd { font-size: 13px; text-transform: none; letter-spacing: 0; padding: 1px 6px; }
 .task.live-one { border: 2px solid var(--pen); }
 .keys { margin-top: 26px; font-size: 20px; color: var(--ink-soft); }
 kbd {
@@ -147,6 +170,16 @@ td.how { color: var(--ink-soft); font-size: 17px; width: 27%; }
 .slide.metrics td:nth-child(3) { font-weight: 700; background: rgba(255, 241, 168, .55); }
 .slide.metrics th:nth-child(3) { color: var(--ink); }
 
+/* слайд 4, запасной вариант «Что улучшали»: без цифр */
+.slide.changes h1 { font-size: 50px; margin-bottom: 18px; }
+.slide.changes table { font-size: 19px; }
+.slide.changes td { padding: 8px 12px; }
+.slide.changes td:first-child { width: 22%; }
+.slide.changes td.how { width: auto; font-size: 18px; }
+.slide.changes td.where { width: 31%; font-weight: 600; color: var(--pen-dark); white-space: nowrap; }
+.slide.changes th .fname { text-transform: none; letter-spacing: 0; }
+.slide.changes .foot b { color: var(--ink); }
+
 /* слайд 5: сверх шаблона */
 .grid5 { display: grid; grid-template-columns: repeat(6, 1fr); gap: 16px; margin-top: 8px; }
 .grid5 .card { grid-column: span 2; padding: 16px 18px; }
@@ -159,7 +192,7 @@ td.how { color: var(--ink-soft); font-size: 17px; width: 27%; }
 .team { display: grid; grid-template-columns: 1fr 1fr; gap: 26px; margin-top: 10px; }
 .person { background: rgba(255, 255, 255, .94); border: 2px solid var(--ink); border-radius: 12px; padding: 24px 26px; box-shadow: 5px 5px 0 var(--line); }
 .person b { font: 700 38px/1.1 var(--serif); display: block; }
-.person em { display: block; font-style: normal; color: var(--margin); font-weight: 700; font-size: 20px; margin: 8px 0 12px; }
+.person em { display: block; font-style: normal; color: var(--pen); font-weight: 700; font-size: 20px; margin: 8px 0 12px; }
 .person span { font-size: 21px; line-height: 1.45; color: var(--ink-soft); }
 .bye { margin-top: 40px; font: 700 40px/1.2 var(--serif); }
 .bye small { display: block; font: 400 24px/1.4 var(--sans); color: var(--ink-soft); margin-top: 8px; }
@@ -175,8 +208,9 @@ td.how { color: var(--ink-soft); font-size: 17px; width: 27%; }
 <div id="stage">
 
 <!-- 1. Проблема -->
-<section class="slide" data-title="Проблема">
+<section class="slide title" data-title="Проблема">
   <div class="num">1</div>
+  <div class="brand" aria-label="Жол"><span class="brand-mark" aria-hidden="true">Ж</span>Жол</div>
   <p class="kicker">Проблема</p>
   <h1>Ученик ошибся. Готовый ответ <span class="hl">ничему не научит</span>.</h1>
   <p class="lead">Нужен разбор: где ошибка и как дойти самому. И он нужен там, где нет интернета.</p>
@@ -211,17 +245,19 @@ td.how { color: var(--ink-soft); font-size: 17px; width: 27%; }
   <div class="num">3</div>
   <p class="kicker">Живой показ</p>
   <h1>Переключаемся на живой показ</h1>
-  <div><span class="url">http://localhost:8000/?tour=1</span></div>
+  <div><span class="url">http://localhost:8000/?tour=1&amp;n=2</span></div>
   <div class="tasks">
-    <div class="task"><i>1</i><b>Математика</b><span>по-русски</span><small>режим показа</small></div>
-    <div class="task"><i>2</i><b>Физика</b><span>қазақша</span><small>режим показа</small></div>
-    <div class="task live-one"><i>3</i><b>Химия</b><span>по-русски · «Сократ» → новый ответ → «Что я понял»</span><small>живьём, до итога для учителя</small></div>
+    <div class="task"><i>1</i><b>Математика</b><span>по-русски</span><small>в показе</small></div>
+    <div class="task"><i>2</i><b>Физика</b><span>қазақша</span><small>в показе</small></div>
+    <div class="task live-one"><i>3</i><b>Химия</b><span>по-русски · «Сократ» → новый ответ → «Что я понял»</span><small>после <kbd>Esc</kbd> — живьём на главной, до итога для учителя</small></div>
   </div>
   <p class="keys">Ответы считает модель на этом ноутбуке, без интернета. Верный ответ в браузер не приходит.</p>
 </section>
 
-<!-- 4. Было / стало: только цифры из BENCH_REPORT.md -->
-<section class="slide metrics" data-title="Было / стало">
+<!-- 4. Слайд 4 в двух вариантах; при загрузке остаётся один (см. скрипт внизу и README.md).
+     4а. Основной «Было → стало»: только цифры из BENCH_REPORT.md. Если в нём осталась
+     хоть одна незаполненная метка «[ЦИФРА», показывается запасной 4б. -->
+<section class="slide metrics" id="s4-metrics" data-title="Было / стало">
   <div class="num">4</div>
   <p class="kicker">Было → стало</p>
   <h1>Что улучшали и что сдвинулось</h1>
@@ -257,6 +293,38 @@ td.how { color: var(--ink-soft); font-size: 17px; width: 27%; }
   <p class="foot">Источник: BENCH_REPORT.md, полный прогон data/check.csv, 100 задач · <mark class="tbd">[ЦИФРА: коммит и дата прогона]</mark></p>
 </section>
 
+<!-- 4б. Запасной «Что улучшали»: ни одной цифры, только что меняли и где это видно в BENCH_REPORT.md.
+     Каждая строка — то, что есть в коде: app/tutor.py, app/leak.py, app/kk_fix.py, train/, Dockerfile. -->
+<section class="slide changes" id="s4-changes" data-title="Что улучшали">
+  <div class="num">4</div>
+  <p class="kicker">Что улучшали</p>
+  <h1>Что меняли и где это проверить</h1>
+  <table>
+    <thead><tr><th>Что меняли</th><th>Как устроено</th><th>Где видно в <span class="fname">BENCH_REPORT.md</span></th></tr></thead>
+    <tbody>
+      <tr><td>Формат ответа</td>
+        <td class="how">JSON-схема в запросе к llama.cpp; оборванный JSON код дособирает</td>
+        <td class="where">«Корректный JSON»</td></tr>
+      <tr><td>Ответ не утекает</td>
+        <td class="how">код маскирует верный ответ в тексте модели и убирает шаги, которые его выдают</td>
+        <td class="where">«Утечки ответа»</td></tr>
+      <tr><td>Язык записи</td>
+        <td class="how">ответ не на том языке — повтор с указанием языка; казахские окончания после чисел — по норме</td>
+        <td class="where">«Язык записи соблюдён»</td></tr>
+      <tr><td>Слабый разбор</td>
+        <td class="how">пустой или шаблонный диагноз — один повтор в пределах времени, берётся лучший</td>
+        <td class="where">«Запасные ответы (шаблон)»</td></tr>
+      <tr><td>Дообучение</td>
+        <td class="how">LoRA на задачах train.csv в Kaggle; ноутбук — в репозитории</td>
+        <td class="where">«Пробная оценка LLM-судьёй»</td></tr>
+      <tr><td>Скорость</td>
+        <td class="how">без «размышлений» Qwen, лимит длины ответа, модель в GGUF для llama.cpp</td>
+        <td class="where">«Время ответа»</td></tr>
+    </tbody>
+  </table>
+  <p class="foot">Замеры — <b>BENCH_REPORT.md в репозитории</b>: полный прогон data/check.csv, отчёт пишет бенч шаблона.</p>
+</section>
+
 <!-- 5. Сверх шаблона -->
 <section class="slide extra" data-title="Сверх шаблона">
   <div class="num">5</div>
@@ -273,8 +341,9 @@ td.how { color: var(--ink-soft); font-size: 17px; width: 27%; }
 </section>
 
 <!-- 6. Команда -->
-<section class="slide" data-title="Команда">
+<section class="slide title" data-title="Команда">
   <div class="num">6</div>
+  <div class="brand" aria-label="Жол"><span class="brand-mark" aria-hidden="true">Ж</span>Жол</div>
   <p class="kicker">Команда</p>
   <h1>Двое: модель и продукт</h1>
   <div class="team">
@@ -292,6 +361,17 @@ td.how { color: var(--ink-soft); font-size: 17px; width: 27%; }
 
 <script>
 (function () {
+  /* Слайд 4: основной вариант с цифрами или запасной без цифр. Если в основном осталась
+     незаполненная метка «[ЦИФРА», он убирается и показывается «Что улучшали».
+     Для проверки: slides.html?s4=metrics или ?s4=changes — вариант принудительно. */
+  var s4metrics = document.getElementById("s4-metrics");
+  var s4changes = document.getElementById("s4-changes");
+  var force = new URLSearchParams(location.search).get("s4");
+  var useChanges = force === "changes" ||
+    (force !== "metrics" && s4metrics.textContent.indexOf("[ЦИФРА") !== -1);
+  (useChanges ? s4metrics : s4changes).remove();
+  document.documentElement.setAttribute("data-s4", useChanges ? "changes" : "metrics");
+
   var slides = Array.prototype.slice.call(document.querySelectorAll(".slide"));
   var stage = document.getElementById("stage");
   var pager = document.getElementById("pager");
