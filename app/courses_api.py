@@ -7,10 +7,10 @@
   POST /courses/{name}/report            — {student, attempts: [{id, student_answer}]}:
                                            CSV для кабинета учителя (POST /class/check)
 
-Верный ответ задачи не уходит в браузер ни в списке задач, ни в разборе: разбор проходит
-через ту же защиту от утечки, что и POST /tutor, плюс ещё одну проверку здесь.
-Исключение — CSV-отчёт для учителя: /class/check без колонки correct_answer не проверяет,
-поэтому верный ответ подставляет сервер, и только для задач, которые ученик уже решал.
+Верный ответ задачи не уходит в браузер ни в списке задач, ни в разборе, ни в CSV-отчёте:
+разбор проходит через ту же защиту от утечки, что и POST /tutor, плюс ещё одну проверку здесь.
+В отчёте вместо верного ответа — колонки course и id; POST /class/check сам берёт верный ответ
+из courses/<course>/tasks.csv (app/classroom.py, course_answer).
 """
 
 from __future__ import annotations
@@ -19,6 +19,7 @@ import csv
 import io
 import json
 import re
+from fractions import Fraction
 from pathlib import Path
 
 from fastapi import APIRouter, FastAPI, HTTPException
@@ -28,16 +29,17 @@ from pydantic import BaseModel, Field
 
 from app.classroom import MAX_NAME_CHARS, MAX_ROWS, safe_cell
 from app.demo import clean_answer, same_answer
-from app.leak import leaks_answer
+from app.leak import _answer_unit, _task_unit, leaks_answer
 from app.tutor import TutorAnswer, fallback_answer, is_same_answer
 
 ROOT = Path(__file__).resolve().parent.parent
 COURSES_DIR = ROOT / "courses"
 NAME_RE = re.compile(r"[a-z0-9_-]{1,64}")
 MAX_ANSWER_CHARS = 200
-# колонки, которые принимает POST /class/check и кабинет учителя (как web/teacher.demo.csv)
-REPORT_FIELDS = ("id", "student", "subject", "topic", "language", "task",
-                 "correct_answer", "student_answer", "error_type")
+# колонки отчёта ученика: как web/teacher.demo.csv, но без correct_answer — вместо него course и id,
+# по которым POST /class/check сам находит верный ответ на сервере
+REPORT_FIELDS = ("course", "id", "student", "subject", "topic", "language", "task",
+                 "student_answer", "error_type")
 
 
 def course_dir(name: str) -> Path:
@@ -79,11 +81,57 @@ def load_tasks(folder: Path) -> list[dict]:
     return rows
 
 
-def public_task(row: dict) -> dict:
+def topics_kk(meta: dict | None) -> dict:
+    """Переводы тем пакета на казахский (course.json, topics_kk): {тема: перевод}."""
+    raw = (meta or {}).get("topics_kk") or {}
+    return {str(k): str(v) for k, v in raw.items() if str(v).strip()} if isinstance(raw, dict) else {}
+
+
+def public_task(row: dict, kk: dict | None = None) -> dict:
     """Только то, что видит ученик: без correct_answer, примера ответа и эталонов."""
+    topic = row.get("topic", "")
     return {"id": row["id"], "subject": row.get("subject", ""), "level": row.get("level", ""),
-            "topic": row.get("topic", ""), "language": row.get("language", ""),
-            "task": row["task"]}
+            "topic": topic, "topic_kk": (kk or {}).get(topic) or topic,
+            "language": row.get("language", ""), "task": row["task"]}
+
+
+_DECIMALS = re.compile(r"^-?\d+(?:[.,](\d+))?$")
+
+
+def unit_equal(student: str, correct: str, task: str) -> bool:
+    """Ответ ученика с единицей той же величины, что и ответ задачи, после перевода единиц:
+    «2000 мВ» при верном «2» (условие «в вольтах»/«вольтпен»). Перевод — таблица единиц app/leak.py.
+    Голое число без единицы сюда не попадает: его сравнивает same_answer."""
+    got = _answer_unit(student)
+    if got is None:
+        return False
+    value, unit = got
+    target = _answer_unit(correct)
+    if target is not None:
+        want, tunit = target
+        text = clean_answer(correct)
+    else:
+        tunit, text = _task_unit(task or ""), clean_answer(correct)
+        m = _DECIMALS.match(text.strip())
+        if tunit is None or not m:
+            return False
+        want = Fraction(text.strip().replace(",", "."))
+    if tunit.qty != unit.qty or tunit.name == unit.name:
+        return False
+    base = value * unit.factor + unit.offsets[0]
+    conv = (base - tunit.offsets[0]) / tunit.factor
+    if conv == want:
+        return True
+    m = _DECIMALS.match(text.strip())
+    digits = len(m.group(1) or "") if m else 0
+    # верный ответ округлён до digits знаков: «7468 мВ» при «7,47» — тот же ответ точнее
+    return digits >= 1 and abs(conv - want) <= Fraction(1, 2 * 10 ** digits)
+
+
+def is_right(student: str, row: dict) -> bool:
+    """Засчитывает ли тренажёр ответ: как /demo/check, плюс ответ в других единицах."""
+    return (same_answer(student, row["correct_answer"])
+            or unit_equal(student, row["correct_answer"], row.get("task", "")))
 
 
 def course_info(name: str, folder: Path, meta: dict, rows: list[dict]) -> dict:
@@ -101,6 +149,8 @@ def course_info(name: str, folder: Path, meta: dict, rows: list[dict]) -> dict:
         "tasks": len(rows),
         "tasks_by_language": {lang: sum(r.get("language") == lang for r in rows) for lang in langs},
         "topics": topics,
+        # перевод темы для казахской страницы; темы без перевода показываются как есть
+        "topics_kk": {t: topics_kk(meta).get(t) or t for t in topics},
     }
 
 
@@ -170,7 +220,8 @@ def install_courses(app: FastAPI, tutor) -> None:
             rows = [r for r in rows if r.get("language") == lang]
         if topic:
             rows = [r for r in rows if r.get("topic") == topic]
-        return [public_task(r) for r in rows]
+        kk = topics_kk(load_meta(course_dir(name)))
+        return [public_task(r, kk) for r in rows]
 
     @router.post("/{name}/answer")
     async def answer(name: str, req: AnswerRequest):
@@ -178,11 +229,13 @@ def install_courses(app: FastAPI, tutor) -> None:
         student_answer = req.student_answer.strip()
         if not student_answer:
             raise HTTPException(422, "empty answer")
-        correct = same_answer(student_answer, row["correct_answer"])
-        # репетитору — значение без подписи и единиц, если по нему ответ засчитан
+        correct = is_right(student_answer, row)
+        # репетитору — значение без подписи и единиц, если по нему ответ засчитан;
+        # ответ в других единицах («2000 мВ» при «2») — уже переведённым, то есть верным
         sent = student_answer
         if correct and not is_same_answer(student_answer, row["correct_answer"]):
-            sent = clean_answer(student_answer)
+            sent = (clean_answer(student_answer) if same_answer(student_answer, row["correct_answer"])
+                    else row["correct_answer"])
         tutor_row = {"id": row["id"], "subject": row.get("subject", ""),
                      "language": row.get("language", "ru"), "task": row["task"],
                      "correct_answer": row["correct_answer"], "student_answer": sent}
@@ -212,13 +265,16 @@ def install_courses(app: FastAPI, tutor) -> None:
             if row is None or tid in seen or not ans:
                 continue
             seen.add(tid)
-            # засчитанный тренажёром ответ «7,5 В» пишем как «7,5»: /class/check сравнивает строже
-            right = same_answer(ans, row["correct_answer"])
+            # засчитанный тренажёром ответ «7,5 В» пишем как «7,5»: /class/check сравнивает строже;
+            # «2000 мВ» при ответе в вольтах — переведённым в единицу задачи (ученик его уже нашёл)
+            right = is_right(ans, row)
             if right and not is_same_answer(ans, row["correct_answer"]):
-                ans = clean_answer(ans)
+                ans = (clean_answer(ans) if same_answer(ans, row["correct_answer"])
+                       else row["correct_answer"])
+            # верного ответа в файле нет: /class/check находит его по course и id
             w.writerow([safe_cell(v) for v in (
-                row["id"], student, row.get("subject", ""), row.get("topic", ""),
-                row.get("language", ""), row["task"], row["correct_answer"], ans,
+                name, row["id"], student, row.get("subject", ""), row.get("topic", ""),
+                row.get("language", ""), row["task"], ans,
                 "" if right else typical_error(ans, row))])
         if not seen:
             raise HTTPException(422, "no attempts")
