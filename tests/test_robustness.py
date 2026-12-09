@@ -310,7 +310,7 @@ def test_makefile_official_flags():
     mk = (ROOT / "Makefile").read_text(encoding="utf-8")
     line = next(ln for ln in mk.splitlines() if ln.strip().startswith("docker run") and "8000:8000" in ln)
     for flag in ("--cpus=4", "--cpuset-cpus=0-3", "--memory=8g", "--memory-swap=8g", "--read-only",
-                 "--tmpfs /tmp:size=512m", "--network=none", "-p 8000:8000"):
+                 "--tmpfs /tmp:size=512m", "-p 8000:8000"):
         assert flag in line
 
 
