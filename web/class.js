@@ -278,7 +278,6 @@
           <button type="button" class="primary small" id="classCopy" data-i18n="copy"></button>
           <button type="button" class="ghost" id="classSave" data-i18n="classSave"></button>
           <button type="button" class="ghost" id="classPrint" data-i18n="print"></button>
-          <button type="button" class="ghost danger" id="classClear" data-i18n="classClear"></button>
         </div>
       </div>
       <p class="lesson-lead" data-i18n="classLead"></p>
@@ -286,7 +285,23 @@
       <div class="copy-status fail" id="classNotice" role="alert" hidden></div>
       <p class="copy-status" id="classStatus" role="status"></p>
       <div id="classBody"></div>
-    </div>`;
+      <div class="class-clear-zone">
+        <button type="button" class="link class-clear" id="classClear" data-i18n="classClear"></button>
+      </div>
+    </div>
+    <dialog id="classClearDlg" class="ask class-clear-dlg" aria-labelledby="classClearText">
+      <form method="dialog" class="ask-form">
+        <p id="classClearText" data-i18n="classClearAsk"></p>
+        <p class="class-clear-save">
+          <button type="button" class="ghost" id="classClearSave" data-i18n="classSave"></button>
+        </p>
+        <p class="copy-status" id="classClearStatus" role="status"></p>
+        <div class="ask-actions">
+          <button type="submit" value="no" class="ghost" id="classClearNo" data-i18n="askNo"></button>
+          <button type="submit" value="yes" class="ghost danger-strong" id="classClearYes" data-i18n="classClearYes"></button>
+        </div>
+      </form>
+    </dialog>`;
   ($("lessonView") || document.body.lastElementChild).after(view);
 
   // кнопка рядом с «Итогом занятия» и ссылка в профиле
@@ -469,21 +484,6 @@
     return ok;
   }
 
-  /* Подтверждение — тот же диалог сайта на языке интерфейса (как «Новое занятие»). */
-  function ask(text, yes) {
-    const dlg = $("askDlg");
-    if (!dlg || typeof dlg.showModal !== "function") return Promise.resolve(window.confirm(text));
-    $("askText").textContent = text;
-    $("askYes").textContent = yes;
-    $("askNo").textContent = t("askNo");
-    dlg.returnValue = "";
-    return new Promise((resolve) => {
-      dlg.addEventListener("close", () => resolve(dlg.returnValue === "yes"), { once: true });
-      dlg.showModal();
-      $("askNo").focus();
-    });
-  }
-
   function status(text, ok) {
     $("classStatus").textContent = text;
     $("classStatus").className = "copy-status " + (ok ? "ok" : "fail");
@@ -495,7 +495,7 @@
   });
   $("classPrint").addEventListener("click", () => window.print());
   // Журнал в файл — для кабинета учителя на другом компьютере. Без сети: файл собирается здесь же.
-  $("classSave").addEventListener("click", () => {
+  function saveFile(out) {
     flush(); // черновик идущего занятия — сначала в журнал
     const entries = load().entries;
     if (!entries.length) return;
@@ -511,13 +511,34 @@
       a.click();
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-      status(t("classSaved")(name), true);
+      out(t("classSaved")(name), true);
     } catch (e) {
-      status(t("classSaveFail"), false);
+      out(t("classSaveFail"), false);
     }
-  });
+  }
+  $("classSave").addEventListener("click", () => saveFile(status));
+
+  /* Очистка журнала — не на виду (ссылка внизу листа) и только через своё подтверждение:
+     в нём же кнопка «Сохранить журнал в файл», чтобы сначала сохранить. */
+  function askClear() {
+    const dlg = $("classClearDlg");
+    const out = (text, ok) => {
+      $("classClearStatus").textContent = text;
+      $("classClearStatus").className = "copy-status " + (ok ? "ok" : "fail");
+    };
+    $("classClearStatus").textContent = "";
+    $("classClearSave").hidden = !load().entries.length;
+    $("classClearSave").onclick = () => saveFile(out);
+    if (typeof dlg.showModal !== "function") return Promise.resolve(window.confirm(t("classClearAsk")));
+    dlg.returnValue = "";
+    return new Promise((resolve) => {
+      dlg.addEventListener("close", () => resolve(dlg.returnValue === "yes"), { once: true });
+      dlg.showModal();
+      ($("classClearSave").hidden ? $("classClearNo") : $("classClearSave")).focus();
+    });
+  }
   $("classClear").addEventListener("click", async () => {
-    if (!(await ask(t("classClearAsk"), t("classClearYes")))) return;
+    if (!(await askClear())) return;
     clearTimeout(timer); pending = null;
     // пометка «очищено» — чтобы черновик занятия, в котором с тех пор ничего не было, не вернулся
     try { localStorage.setItem(KEY, JSON.stringify({ v: 1, entries: [], cleared: Date.now() })); }
