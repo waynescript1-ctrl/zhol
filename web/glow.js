@@ -310,9 +310,11 @@
     scan();
     if (document.body) new MutationObserver(soon).observe(document.body, { childList: true, subtree: true });
   }
+  /* WebGL-контекст создаётся после события load: первый показ страницы и DOMContentLoaded его не ждут. */
+  function later() { setTimeout(start, 0); }
   if (!window.ZHOL_GLOW_MANUAL) {
-    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
-    else start();
+    if (document.readyState === "complete") start();
+    else window.addEventListener("load", later);
   }
 
   window.ZholGlow = {

@@ -638,7 +638,7 @@
     $('students-body').innerHTML = students
       .map((st, i) => {
         const weak = (st.weak_subjects || []).length
-          ? st.weak_subjects.map((k) => '<span class="subj">' + esc(subjectName(k)) + '</span>').join('')
+          ? st.weak_subjects.map((k) => '<span class="subj">' + esc(subjectName(k)) + '</span>').join('<span class="visually-hidden">, </span>')
           : '<span class="muted">' + esc(t('no_weak')) + '</span>';
         const active = state.student === st.key ? ' class="active"' : '';
         return '<tr' + active + '><td class="name">' + esc(personName(st.key)) + '</td>' +
@@ -1441,6 +1441,16 @@
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && !$('plan').hidden) closePlan();
     else if (e.key === 'Escape' && state.student != null) closeStudent();
+    else if (e.key === 'Tab' && !$('plan').hidden) {
+      // план — модальный лист (aria-modal): Tab и Shift+Tab ходят по кругу внутри него
+      const items = [...$('plan').querySelectorAll('button, a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])')]
+        .filter((x) => !x.disabled && x.getClientRects().length);
+      if (!items.length) return;
+      const first = items[0], last = items[items.length - 1], cur = document.activeElement;
+      const outside = !$('plan').contains(cur) || cur === $('plan');
+      if (e.shiftKey && (cur === first || outside)) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && (cur === last || outside)) { e.preventDefault(); first.focus(); }
+    }
   });
   $('export').addEventListener('click', exportCsv);
   $('print').addEventListener('click', () => {
