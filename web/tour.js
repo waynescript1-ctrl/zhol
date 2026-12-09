@@ -1,5 +1,6 @@
 /* Режим показа: /?tour=1.
-   Полноэкранный слой поверх страницы: живой разбор четырёх задач, листается клавишами,
+   Полноэкранный слой поверх страницы: живой разбор четырёх задач (/?tour=1&n=2 — только
+   первых двух), листается клавишами,
    кликом или свайпом. Каждый ответ репетитора приходит от сервиса (POST /demo/tutor)
    в момент показа — заранее записанных ответов здесь нет. Верный ответ в браузер не попадает.
    Запросы: до первого «дальше» ни одного /demo/tutor (грузится только список задач).
@@ -11,18 +12,24 @@
 (function () {
   "use strict";
 
-  if (new URLSearchParams(location.search).get("tour") !== "1") return;
+  const params = new URLSearchParams(location.search);
+  if (params.get("tour") !== "1") return;
 
   /* Сценарий: по одной задаче на предмет, две на казахском. lang — до загрузки /demo/samples. */
-  const TASKS = [
+  const ALL_TASKS = [
     { id: "2", lang: "ru" },    // математика
     { id: "9", lang: "kk" },    // физика
     { id: "83", lang: "kk" },   // химия
     { id: "85", lang: "ru" },   // информатика
   ];
+  /* &n=2 — показ только из первых n задач. Сервер модели отвечает на один запрос за раз,
+     поэтому задачи за пределами n не запрашиваются никогда, даже заранее: живая задача
+     на главной странице после Esc не встаёт в очередь за ними. Без n — все четыре. */
+  const nParam = Number.parseInt(params.get("n") || "", 10);
+  const TASKS = ALL_TASKS.slice(0, nParam >= 1 && nParam <= ALL_TASKS.length ? nParam : ALL_TASKS.length);
   const TASK_IDS = TASKS.map((x) => x.id);
   const SLOW_MS = 30000;                     // после 30 с — сообщение и «Повторить», ответ всё ещё ждём
-  const END = TASK_IDS.length + 1;           // сегменты: 0 — обложка, 1..4 — задачи, 5 — конец
+  const END = TASK_IDS.length + 1;           // сегменты: 0 — обложка, 1..n — задачи, n+1 — конец
 
   const SUBJECTS = { math: "Математика", physics: "Физика", chemistry: "Химия", informatics: "Информатика" };
 
@@ -98,7 +105,10 @@
   const BOTH = {
     title: "Жол — көрсетілім · режим показа",                                       // kk: проверить носителем
     tagline: { kk: "Жауапты айтпайды, жолды көрсетеді", ru: "Не говорит ответ, а показывает путь" },
-    lead: { kk: "Төрт есеп көз алдыңызда талданады", ru: "Живой разбор четырёх задач" }, // kk: проверить носителем
+    lead: {                                                                          // kk: проверить носителем
+      kk: ["Бір есеп", "Екі есеп", "Үш есеп", "Төрт есеп"][TASKS.length - 1] + " көз алдыңызда талданады",
+      ru: "Живой разбор " + ["одной задачи", "двух задач", "трёх задач", "четырёх задач"][TASKS.length - 1],
+    },
     startKeys: {
       kk: ["Бастау үшін ", ["бос орын"], " пернесін басыңыз"],                        // kk: проверить носителем
       ru: ["Нажмите ", ["пробел"], ", чтобы начать"],
@@ -170,9 +180,13 @@
 
   function elapsedOf(task) { return performance.now() - task.started; }
 
+  /* Esc отменяет всё, что показ ещё ждёт: разборы — через task.ctrl, служебные запросы — через life. */
+  const life = new AbortController();
+
   async function getJSON(path) {
     const ctrl = new AbortController();
     const kill = setTimeout(() => ctrl.abort(), SLOW_MS);
+    life.signal.addEventListener("abort", () => ctrl.abort(), { once: true });
     try {
       const res = await fetch(path, { cache: "no-store", signal: ctrl.signal });
       if (!res.ok) throw { kind: "http", code: res.status };
@@ -637,7 +651,7 @@
     else if (e.code === "KeyR") retry();
     else if (k === "Home") jump(0);
     else if (k === "End") jump(END);
-    else if (/^Digit[1-4]$/.test(e.code)) jump(Number(e.code.slice(5)));
+    else if (/^Digit[1-9]$/.test(e.code) && Number(e.code.slice(5)) <= TASK_IDS.length) jump(Number(e.code.slice(5)));
     else handled = false;
     if (handled) { e.preventDefault(); e.stopPropagation(); }
   }
@@ -691,6 +705,7 @@
     for (const task of state.tasks) {
       if (task.ctrl) { const c = task.ctrl; task.ctrl = null; c.abort(); }
     }
+    life.abort();
     window.removeEventListener("keydown", onKey, true);
     window.removeEventListener("resize", onResize);
     observer.disconnect();
@@ -700,6 +715,7 @@
     document.title = savedTitle;
     const url = new URL(location.href);
     url.searchParams.delete("tour");
+    url.searchParams.delete("n");
     history.replaceState(history.state, "", url.pathname + url.search + url.hash);
   }
 
