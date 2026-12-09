@@ -21,8 +21,8 @@
   "kaggle_url": null,
   "release_quant": null,
   "tests_total": {
-    "raw": 2302,
-    "text": "2302",
+    "raw": 2354,
+    "text": "2354",
     "source": {
       "command": "pytest --collect-only -q",
       "date": "2026-12-09"
@@ -194,7 +194,7 @@
     "source": {
       "file": "docs/BEYOND.md",
       "rule": "строки «N. » в начале",
-      "sha256": "05add3356ef0a11ebe804103cc39b5a8b14bf877e46b31422fadc4784753e0e8",
+      "sha256": "f33e7ef1773304779a288f05cdae9ee4ab648fa24ee589597ee56d0e4280dc6d",
       "date": "2026-12-09"
     }
   },
