@@ -1277,8 +1277,8 @@
 
   /* Откуда разбор: model — дообученная модель, reference — эталонные разборы train.csv, template — шаблон.
      Только по заголовкам (тело ответа — строго три поля): X-Tutor-Source, если он есть;
-     иначе X-Tutor-Fallback: 1 — шаблон, без него — модель. Пока POST /tutor ставит только
-     X-Tutor-Fallback, эталон по нему показывается как шаблон. */
+     POST /tutor и /demo/tutor ставят X-Tutor-Source; без него (другой сервер) X-Tutor-Fallback: 1 —
+     шаблон, без обоих — модель. */
   const SOURCES = ["model", "reference", "template"];
   function tutorSource(headers) {
     const head = String((headers && headers.get("X-Tutor-Source")) || "").trim().toLowerCase();
