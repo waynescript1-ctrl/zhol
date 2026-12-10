@@ -71,6 +71,30 @@ def show(title, st):
                 print(f"    {mode:12s} покрытие {h}/{n} ({h/max(n,1):.1%}); точно {s['ok']}/{h} ({s['ok']/max(h,1):.1%})")
 
 
+def refusal_reasons(idx, rows, sim, gap):
+    """Причина отказа полного режима -> число записей."""
+    from collections import Counter
+    c = Counter()
+    for r in rows:
+        right = student_is_right(r)
+        g, s1, s2 = idx.classify(r["task"], lookup._lang(r["language"]), right)
+        if g is None or s1 < sim:
+            c["условие непохоже на train (сходство ниже порога)"] += 1
+        elif s1 - s2 < gap:
+            c["группа неоднозначна (малый запас)"] += 1
+        else:
+            grp = idx.groups[g]
+            if any(grp.fields[f] is None for f in lookup.FIELDS):
+                c["шаблон группы не восстановлен"] += 1
+            elif any(lookup._fill_field(grp.fields[f], r["task"]) is None for f in lookup.FIELDS):
+                c["значение не подставилось (нет в условии / вид не совпал)"] += 1
+            elif idx.lookup_fields(r, right, lookup.FIELDS, sim, gap) is None:
+                c["число шагов вне 2-4"] += 1
+            else:
+                c["ответ дан"] += 1
+    return c
+
+
 def show_errors(errs, limit):
     for lang, mode, r, got in errs[:limit]:
         print("  ОШИБКА", lang, mode, r["id"], r["topic"], "\n   got:", got,
@@ -92,17 +116,22 @@ def main():
     st, errs = run(g, t, check, a.sim, a.gap)
     show("check.csv (индекс по всему train)", st)
     show_errors(errs, a.errors)
+    print("  причины отказа на check.csv:", dict(refusal_reasons(g, check, a.sim, a.gap)))
     random.Random(1).shuffle(train)
     tot = defaultdict(lambda: defaultdict(lambda: defaultdict(int)))
     cverrs = []
+    cvr = defaultdict(int)
     for k in range(5):
         te = train[k::5]
         tr = [r for i, r in enumerate(train) if i % 5 != k]
         s, e = run(lookup.RefIndex(tr), lookup.RefIndex(tr, "topic"), te, a.sim, a.gap)
         cverrs += e
+        for key, v in refusal_reasons(lookup.RefIndex(tr), te, a.sim, a.gap).items():
+            cvr[key] += v
         merge(tot, s)
     show("CV train (5 фолдов по записям)", tot)
     show_errors(cverrs, a.errors)
+    print("  причины отказа на CV:", dict(cvr))
 
 
 if __name__ == "__main__":

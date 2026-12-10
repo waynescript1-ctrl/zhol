@@ -215,3 +215,48 @@ def test_lookup_retriever_gives_group_rows(index):
     assert shots and all(s["topic"] == r["topic"] and s["error_type"] == r["error_type"] for s in shots)
     assert lookup.LookupRetriever(index=index).top({"task": "Найдите 2+3.", "correct_answer": "5",
                                                     "student_answer": "6", "language": "ru"}, 2) == []
+
+
+def test_prefix_length_from_mask_and_slash():
+    assert lookup._prefixes("Маска подсети 255.255.192.0. Сколько узлов?") == ["18"]
+    assert lookup._prefixes("Сколько узлов в сети 192.168.0.0/27?") == ["27"]
+    assert lookup._prefixes("маска 255.0.255.0") == []  # не маска: единицы не подряд
+
+
+def test_unwrap_brackets():
+    assert lookup._unwrap("(H₂O)") == "H₂O"
+    assert lookup._unwrap("(NH₄)₂SO₄") == "(NH₄)₂SO₄"
+    assert lookup._unwrap("((NH₄)₂SO₄)") == "(NH₄)₂SO₄"
+
+
+def test_slot_from_different_places_of_differently_worded_tasks():
+    texts = ["Взяли O.", "Взяли C.", "Взяли H."]
+    tasks = ["Массовая доля O в воде?", "Вычислите долю элемента C в соединении.", "Массовая доля H в воде?"]
+    spec = lookup._resolve_field(texts, tasks)
+    assert spec is not None
+    assert lookup._fill_field(spec, "Массовая доля N в аммиаке?") == "Взяли N."
+    assert lookup._fill_field(spec, "Вычислите долю элемента S в соединении.") == "Взяли S."
+
+
+def test_word_by_lexicon_not_present_in_task():
+    texts = ["Ион Cu.", "Ион Fe.", "Ион Cu.", "Ион Fe."]
+    tasks = ["Соль меди, 3 А.", "Соль железа, 3 А.", "Соль меди, 5 А.", "Соль железа, 2 А."]
+    spec = lookup._resolve_field(texts, tasks)
+    assert spec is not None
+    assert lookup._fill_field(spec, "Соль меди, 9 А.") == "Ион Cu."
+    assert lookup._fill_field(spec, "Соль цинка, 9 А.") is None  # неизвестное слово -> отказ
+
+
+def test_small_group_with_constant_text_resolves(index):
+    small = [g for g in index.groups.values() if g.size < 4]
+    assert small and all(any(v is not None for v in g.fields.values()) for g in small)
+
+
+def test_group_coverage_floor_on_train_and_exactness(index):
+    hits = ok = 0
+    for r in ROWS[1::3]:
+        got = index.lookup_fields(as_input(r), student_is_right(r))
+        if got is not None:
+            hits += 1
+            ok += all(got[f] == r[f] for f in lookup.FIELDS)
+    assert ok == hits and hits > len(ROWS[1::3]) * 0.9
