@@ -139,7 +139,7 @@ def test_main_exit_code(repo, capsys):
 
 REL = {"draft": False, "assets": [
     {"name": "model.gguf", "size": 500 * 2**20, "digest": "sha256:" + SHA},
-    {"name": "model-q8_0.gguf", "size": 800 * 2**20, "digest": "sha256:" + "d" * 64},
+    {"name": "model-full.gguf", "size": 800 * 2**20, "digest": "sha256:" + "d" * 64},
 ]}
 README_OK = "[релиз](https://github.com/o/r/releases/tag/v1) [ноутбук](https://www.kaggle.com/code/u/s)"
 
@@ -166,7 +166,7 @@ def test_remote_all_green():
                           kaggle_runner=lambda s: 'has status "KernelWorkerStatus.COMPLETE"')
     marks = by_name(res)
     assert {m for m, _ in marks.values()} <= {rc.OK, rc.WARN}, marks  # q8: эталона sha нет, ⚠
-    assert "ассет model-q8_0.gguf" in marks
+    assert "ассет model-full.gguf" in marks
 
 
 def test_remote_problems():
@@ -178,7 +178,7 @@ def test_remote_problems():
     })
     marks = by_name(rc.check_remote("o/r", "v1", "u/s", SHA, fake_get(r), kaggle_runner=lambda s: "error"))
     assert marks["ассет model.gguf"][0] == rc.BAD
-    assert marks["ассет model-q8_0.gguf"][0] == rc.BAD
+    assert marks["ассет model-full.gguf"][0] == rc.BAD
     assert marks["sha256 model.gguf в релизе"][0] == rc.BAD
     assert marks["README ссылается на релиз"][0] == rc.BAD
     assert marks["README ссылается на Kaggle"][0] == rc.BAD
@@ -186,7 +186,7 @@ def test_remote_problems():
 
 
 def test_remote_no_digest_gives_manual_command():
-    rel = {"assets": [{"name": "model.gguf", "size": 500 * 2**20}, {"name": "model-q8_0.gguf", "size": 500 * 2**20}]}
+    rel = {"assets": [{"name": "model.gguf", "size": 500 * 2**20}, {"name": "model-full.gguf", "size": 500 * 2**20}]}
     r = routes(**{"https://api.github.com/repos/o/r/releases/tags/v1": (200, {}, json.dumps(rel).encode())})
     marks = by_name(rc.check_remote("o/r", "v1", None, SHA, fake_get(r)))
     mark, note = marks["sha256 model.gguf"]

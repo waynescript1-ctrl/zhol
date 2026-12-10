@@ -1,22 +1,82 @@
 {
-  "json_ok_base": null,
-  "json_ok_ours": null,
-  "leak_rate_base": null,
-  "leak_rate_ours": null,
-  "lang_ok_base": null,
-  "lang_ok_ours": null,
-  "latency_mean_base": null,
-  "latency_mean_ours": null,
-  "tps_base": null,
-  "tps_ours": null,
-  "quality_ru_base": null,
-  "quality_ru_ours": null,
-  "quality_kk_base": null,
-  "quality_kk_ours": null,
-  "release_url": null,
-  "synthetic_data": null,
-  "quality_holdout_base": null,
-  "quality_holdout_ours": null,
+  "json_ok_ours": {
+    "raw": 1.0,
+    "text": "100,0%",
+    "source": {
+      "file": "bench_results.json",
+      "sha256": "5982ba39551b4b92a5ee4906eda491cd7e6e238ad1763852396aff4313d63699",
+      "date": "2026-12-10",
+      "field": "metrics.json_ok"
+    }
+  },
+  "leak_rate_ours": {
+    "raw": 0.0,
+    "text": "0,0%",
+    "source": {
+      "file": "bench_results.json",
+      "sha256": "5982ba39551b4b92a5ee4906eda491cd7e6e238ad1763852396aff4313d63699",
+      "date": "2026-12-10",
+      "field": "metrics.leak"
+    }
+  },
+  "lang_ok_ours": {
+    "raw": 1.0,
+    "text": "100,0%",
+    "source": {
+      "file": "bench_results.json",
+      "sha256": "5982ba39551b4b92a5ee4906eda491cd7e6e238ad1763852396aff4313d63699",
+      "date": "2026-12-10",
+      "field": "metrics.lang_ok"
+    }
+  },
+  "latency_mean_ours": {
+    "raw": 3.9039662986194887,
+    "text": "3,90",
+    "source": {
+      "file": "bench_results.json",
+      "sha256": "5982ba39551b4b92a5ee4906eda491cd7e6e238ad1763852396aff4313d63699",
+      "date": "2026-12-10",
+      "field": "metrics.latency_avg_s"
+    }
+  },
+  "tps_ours": {
+    "raw": 35.0196157248624,
+    "text": "35,0",
+    "source": {
+      "file": "reports/speed.json",
+      "sha256": "d17f7e5cb6ca41bb15cd2d599b1c8cdc8f24839b25be6995a72125ba2121dc29",
+      "date": "2026-12-10",
+      "field": "summary.all.tok_per_s_median"
+    }
+  },
+  "quality_ru_ours": {
+    "raw": 89.72482471959434,
+    "text": "89,7",
+    "source": {
+      "file": "reports/score.json",
+      "sha256": "2570314909206d8d0b04ea7254d4a772222a10f33e9827d72467abba1599e815",
+      "date": "2026-12-10",
+      "field": "summary.language.ru.score"
+    }
+  },
+  "quality_kk_ours": {
+    "raw": 90.39319920114383,
+    "text": "90,4",
+    "source": {
+      "file": "reports/score.json",
+      "sha256": "2570314909206d8d0b04ea7254d4a772222a10f33e9827d72467abba1599e815",
+      "date": "2026-12-10",
+      "field": "summary.language.kk.score"
+    }
+  },
+  "release_url": {
+    "raw": "https://github.com/waynescript1-ctrl/zhol/releases/tag/v1.1",
+    "text": "https://github.com/waynescript1-ctrl/zhol/releases/tag/v1.1",
+    "source": {
+      "file": null,
+      "date": "2026-12-10"
+    }
+  },
   "repo_url": {
     "raw": "https://github.com/waynescript1-ctrl/zhol",
     "text": "https://github.com/waynescript1-ctrl/zhol",
@@ -33,10 +93,17 @@
       "date": "2026-12-10"
     }
   },
-  "release_quant": null,
+  "release_quant": {
+    "raw": "Q4_0 с imatrix, слои ssm в Q8_0",
+    "text": "Q4_0 с imatrix, слои ssm в Q8_0",
+    "source": {
+      "file": null,
+      "date": "2026-12-10"
+    }
+  },
   "tests_total": {
-    "raw": 3959,
-    "text": "3959",
+    "raw": 4393,
+    "text": "4393",
     "source": {
       "command": "pytest --collect-only -q",
       "date": "2026-12-10"
@@ -208,7 +275,7 @@
     "source": {
       "file": "docs/BEYOND.md",
       "rule": "строки «N. » в начале",
-      "sha256": "7f732dd26bfbc2d5d7a14563fd31b0833fae201563ac562ba4bde74ee2cc936f",
+      "sha256": "28ca81133c2b1dbc240841e26db3aad032d0c16df57e8163204b63a21b1d6302",
       "date": "2026-12-10"
     }
   },
@@ -252,30 +319,6 @@
       "date": "2026-12-10"
     }
   },
-  "raw_json_ok_ru_base": null,
-  "raw_json_ok_ru_ours": null,
-  "raw_json_ok_kk_base": null,
-  "raw_json_ok_kk_ours": null,
-  "raw_leak_ru_base": null,
-  "raw_leak_ru_ours": null,
-  "raw_leak_kk_base": null,
-  "raw_leak_kk_ours": null,
-  "raw_lang_fail_ru_base": null,
-  "raw_lang_fail_ru_ours": null,
-  "raw_lang_fail_kk_base": null,
-  "raw_lang_fail_kk_ours": null,
-  "retried_ru_base": null,
-  "retried_ru_ours": null,
-  "retried_kk_base": null,
-  "retried_kk_ours": null,
-  "replaced_ru_base": null,
-  "replaced_ru_ours": null,
-  "replaced_kk_base": null,
-  "replaced_kk_ours": null,
-  "lang_fixed_ru_base": null,
-  "lang_fixed_ru_ours": null,
-  "lang_fixed_kk_base": null,
-  "lang_fixed_kk_ours": null,
   "traps_leak_numerals": {
     "raw": 149,
     "text": "149",

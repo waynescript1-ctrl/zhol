@@ -465,9 +465,29 @@ def get_index(level: str = "group") -> RefIndex | None:
     return _INDEX.get(level)
 
 
+_EXTRA: dict[str, RefIndex | None] = {}
+
+
+def get_extra_index() -> RefIndex | None:
+    """Индекс групп по дополнительным разборам (FEWSHOT_LOOKUP_EXTRA — путь к CSV в формате train.csv,
+    относительный — от корня проекта). Не задан или файла нет — None."""
+    path = os.getenv("FEWSHOT_LOOKUP_EXTRA", "").strip()
+    if not path:
+        return None
+    if path not in _EXTRA:
+        p = Path(path)
+        p = p if p.is_absolute() else ROOT / p
+        try:
+            _EXTRA[path] = RefIndex(load_rows(p), "group")
+        except Exception:  # noqa: BLE001 — нет файла: дополнительный поиск просто не срабатывает
+            _EXTRA[path] = None
+    return _EXTRA[path]
+
+
 def reset_index() -> None:
     global _FAILED
     _INDEX.clear()
+    _EXTRA.clear()
     _FAILED = False
 
 
@@ -543,5 +563,17 @@ class LookupRetriever:
             except Exception:  # noqa: BLE001
                 got = []
             if got:
-                return got
+                # пометка: пример — эталон той же группы (тема, вердикт, тип ошибки), а не просто похожее условие
+                return [{**r, "_group": "1"} for r in got]
+            # темы, которых нет в train.csv: группа из разборов модели-учителя (FEWSHOT_LOOKUP_EXTRA,
+            # в образе data/synth/synth_final.csv). Пример своей темы, но не эталон train — идёт
+            # отдельным диалогом, без требования повторять его дословно
+            extra = get_extra_index()
+            if extra is not None and k > 0:
+                try:
+                    got = extra.nearest_rows(row, student_is_right(row), k)
+                except Exception:  # noqa: BLE001
+                    got = []
+                if got:
+                    return got
         return self.fallback.top(row, k) if self.fallback is not None else []

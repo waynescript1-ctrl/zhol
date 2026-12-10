@@ -26,7 +26,10 @@ fail() { echo "ПРОВАЛ: $*" >&2; FAILS+=("$*"); }
 die()  { echo "ОШИБКА: $*" >&2; exit 1; }
 now_ms() {
   local t; t=$(date +%s%3N 2>/dev/null)
-  case "$t" in *[!0-9]*|"") echo $(( $(date +%s) * 1000 )) ;; *) echo "$t" ;; esac
+  case "$t" in
+    *[!0-9]*|"") python3 -c 'import time; print(int(time.time() * 1000))' 2>/dev/null || echo $(( $(date +%s) * 1000 )) ;;
+    *) echo "$t" ;;
+  esac
 }
 cleanup() { docker rm -f "$SERVER" "$CLIENT" >/dev/null 2>&1 || true; }
 trap cleanup EXIT
@@ -101,6 +104,12 @@ BENCH_ARGS=(--url "http://${SERVER}:8000" --csv data/check.csv)
 [ -n "$LIMIT" ] && BENCH_ARGS+=(--limit "$LIMIT")
 docker exec -w /srv/tutor -e PYTHONPATH=/srv/tutor "$CLIENT" python3 -m bench.run_bench "${BENCH_ARGS[@]}" || fail "bench.run_bench завершился с ошибкой"
 docker cp "$CLIENT:/srv/tutor/BENCH_REPORT.md" BENCH_REPORT.md || fail "нет BENCH_REPORT.md"
+# в контейнере нет git: репозиторий и коммит образа дописываются здесь, из клона, где собран образ
+REPO_URL="$(git config --get remote.origin.url 2>/dev/null || true)"
+REPO_COMMIT="$(git rev-parse --short HEAD 2>/dev/null || true)"
+if [ -n "$REPO_COMMIT" ]; then
+  sed -i "s#^| Репозиторий | — |#| Репозиторий | ${REPO_URL:-—} |#; s#^| Коммит | \`—\` |#| Коммит | \`${REPO_COMMIT}\` (образ собран из этого коммита) |#" BENCH_REPORT.md
+fi
 docker cp "$CLIENT:/srv/tutor/bench_results.json" bench_results.json || fail "нет bench_results.json"
 
 # 7. скорость (внутри сервера: нужен llama-server на 127.0.0.1:8081) и записи вне /tmp

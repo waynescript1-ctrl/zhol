@@ -128,6 +128,8 @@ def user_message(row: dict, mode: str = "json") -> str:
         text += "\n" + relation(row, student_is_right(row))
     if row.get("_lang_note"):  # повтор генерации после ответа не на том языке
         text += "\n" + row["_lang_note"]
+    if row.get("_verdict_note"):  # повтор генерации после ответа, который спорит с проверкой ответов
+        text += "\n" + row["_verdict_note"]
     return text
 
 
@@ -142,9 +144,12 @@ def reference_json(row: dict) -> str:
 def build_messages(row: dict, fewshot: list[dict], mode: str = "json") -> list[dict]:
     compact = mode == "compact"
     messages = [{"role": "system", "content": SYSTEM_PROMPT_COMPACT if compact else SYSTEM_PROMPT}]
-    # FEWSHOT_PLACE=inline: образец группы идёт не отдельным диалогом, а в том же сообщении,
-    # что и задача, — как опорный разбор этого типа ошибки, который модель подстраивает под задачу
-    inline = os.getenv("FEWSHOT_PLACE", "").strip() == "inline"
+    # FEWSHOT_PLACE=inline: эталон той же группы (FEWSHOT_MODE=lookup) идёт не отдельным диалогом,
+    # а в том же сообщении, что и задача, — как опорный разбор этого типа ошибки, который модель
+    # повторяет с числами задачи. Пример другой темы (группа не нашлась) остаётся отдельным диалогом:
+    # повторять его дословно нельзя
+    inline = (os.getenv("FEWSHOT_PLACE", "").strip() == "inline"
+              and bool(fewshot) and all(ex.get("_group") for ex in fewshot))
     if not inline:
         for ex in fewshot:
             messages.append({"role": "user", "content": user_message(ex, mode)})
@@ -154,7 +159,8 @@ def build_messages(row: dict, fewshot: list[dict], mode: str = "json") -> list[d
     if inline and fewshot:
         refs = "\n".join(reference_compact(ex) if compact else reference_json(ex) for ex in fewshot)
         text += ("\n\nОпорный разбор задачи того же типа (тема и ошибка те же, числа другие). "
-                 "Держись его формулировок и структуры, но числа и детали бери из этой задачи:\n" + refs)
+                 "Повтори его фразы дословно, на том же языке; меняй только числа и обозначения — "
+                 "их бери только из условия этой задачи:\n" + refs)
     messages.append({"role": "user", "content": text})
     return messages
 
@@ -617,19 +623,33 @@ def fallback_answer(lang: str, correct: bool = False, subject: str = "", topic: 
 
 def force_language(ans: TutorAnswer, lang: str, correct: bool = False, subject: str = "",
                    topic: str = "") -> TutorAnswer:
-    """Заменяет запасным текстом только поля не на том языке."""
+    """Поля не на том языке: из поля убираются предложения на чужом языке, а если на языке записи
+    ничего не осталось — поле заменяется запасным текстом (шаги — убираются, до двух дополняются запасными).
+    TUTOR_TEMPLATE_FILL=1 — прежнее поведение: плохое поле сразу заменяется запасным текстом.
+    Если и так ответ не проходит language_ok — запасной ответ целиком."""
     fb = fallback_texts(lang, correct, subject, topic)
     bad = _wrong_lang(lang)
-    diag = fb["diagnosis"] if bad(ans.diagnosis) else ans.diagnosis
-    hints = [h for h in ans.hint_steps if not bad(h)]
-    for h in fb["hints"]:
-        if len(hints) >= 2:
-            break
-        if _norm(h) not in {_norm(x) for x in hints}:
-            hints.append(h)
-    check = fb["check"] if bad(ans.check_question) else ans.check_question
-    out = TutorAnswer(diag, hints[:4], check)
-    return out if language_ok(out, lang) else fallback_answer(lang, correct, subject, topic)
+
+    def build(salvage: bool) -> TutorAnswer:
+        def rest(t: str, question: bool = False) -> str:
+            """Остаток плохого поля на языке записи или ""."""
+            s = keep_sentences(t, bad) if salvage else ""
+            if question and not s.endswith(("?", "？")):
+                return ""
+            return s if _enough_words(s) else ""
+
+        diag = ans.diagnosis if not bad(ans.diagnosis) else rest(ans.diagnosis) or fb["diagnosis"]
+        hints = _pad_hints([s for s in (h if not bad(h) else rest(h) for h in ans.hint_steps) if s],
+                           fb["hints"])
+        check = (ans.check_question if not bad(ans.check_question)
+                 else rest(ans.check_question, question=True) or fb["check"])
+        return TutorAnswer(diag, hints[:4], check)
+
+    for salvage in ((False,) if template_fill_on() else (True, False)):
+        out = build(salvage)
+        if language_ok(out, lang):
+            return out
+    return fallback_answer(lang, correct, subject, topic)
 
 
 # частые русские слова: короткая фраза с ними в kk-ответе — русский текст, а не формула
@@ -643,6 +663,17 @@ _RU_IN_KK = {"это", "или", "чтобы", "ли", "тогда", "больш
 
 LANG_NOTE = {"ru": "Пиши весь ответ только на русском языке.",
              "kk": "Жауапты толығымен қазақ тілінде жаз."}
+
+# повтор генерации, когда ответ модели спорит с проверкой совпадения ответов (verdict_conflict);
+# ключ — (язык, ученик прав). Ответа в подсказке нет.
+VERDICT_NOTE = {
+    ("ru", True): "Проверка: ответ ученика верный. Не пиши об ошибке: подтверди, что ответ верный, "
+                  "и объясни почему.",
+    ("ru", False): "Проверка: ответ ученика неверный. Не пиши «верно»: назови ошибку ученика.",
+    ("kk", True): "Тексеру: оқушының жауабы дұрыс. Қате туралы жазба: жауаптың дұрыс екенін растап, "
+                  "себебін түсіндір.",
+    ("kk", False): "Тексеру: оқушының жауабы қате. «Дұрыс» деп жазба: оқушының қатесін ата.",
+}
 
 
 FALLBACK = {
@@ -838,19 +869,45 @@ def claims_right(text: str) -> bool:
     return bool(_CLAIM_RIGHT.search(t)) and not _NEG_RIGHT.search(t)
 
 
+def verdict_conflict(ans: TutorAnswer, row: dict) -> bool:
+    """Ответ модели спорит с проверкой совпадения ответов: ученик прав, а диагноз, шаг или вопрос
+    утверждают ошибку, или ученик точно неправ (числа), а диагноз говорит «верно»."""
+    if student_is_right(row):
+        return any(claims_error(t) for t in (ans.diagnosis, *ans.hint_steps, ans.check_question))
+    return student_surely_wrong(row) and claims_right(ans.diagnosis)
+
+
 def reconcile_verdict(ans: TutorAnswer, row: dict) -> TutorAnswer:
     """Согласует ответ модели с проверкой совпадения ответов.
-    Ученик прав, а диагноз, шаг или вопрос утверждают ошибку -> запасной ответ «верно»
-    (подтверждение, проверка, перенос; ответ не раскрывается).
-    Ученик точно неправ (числа), а диагноз говорит «верно» -> запасной ответ «неверно»."""
+    Ученик прав, а поля утверждают ошибку -> из полей убираются предложения об ошибке; диагноз остаётся
+    свой, если в нём осталось подтверждение «верно», иначе — подтверждение по предмету; шаги без
+    утверждений об ошибке остаются (до двух дополняются запасными), вопрос — если остался вопросом.
+    Ученик точно неправ (числа), а диагноз говорит «верно» -> из диагноза убираются предложения «верно»;
+    остаток остаётся, если он называет ошибку, иначе — запасной диагноз «неверно». Шаги и вопрос не меняются.
+    TUTOR_TEMPLATE_FILL=1 — прежнее поведение: весь ответ заменяется запасным."""
+    if not verdict_conflict(ans, row):
+        return ans
     lang = "kk" if row.get("language") == "kk" else "ru"
     subject, topic = row.get("subject", ""), row_topic(row)
-    if student_is_right(row):
-        if any(claims_error(t) for t in (ans.diagnosis, *ans.hint_steps, ans.check_question)):
-            return fallback_answer(lang, True, subject, topic)
-    elif student_surely_wrong(row) and claims_right(ans.diagnosis):
-        return fallback_answer(lang, False, subject, topic)
-    return ans
+    right = student_is_right(row)
+    if template_fill_on():
+        return fallback_answer(lang, right, subject, topic)
+    fb = fallback_texts(lang, right, subject, topic)
+    if not right:
+        diag = keep_sentences(ans.diagnosis, claims_right)
+        diag = diag if _enough_words(diag) and claims_error(diag) else fb["diagnosis"]
+        return TutorAnswer(diag, list(ans.hint_steps), ans.check_question)
+    diag = ans.diagnosis
+    if claims_error(diag):
+        diag = keep_sentences(diag, claims_error)
+        diag = diag if _enough_words(diag) and claims_right(diag) else fb["diagnosis"]
+    hints = [h if not claims_error(h) else keep_sentences(h, claims_error) for h in ans.hint_steps]
+    hints = _pad_hints([s for s, h in zip(hints, ans.hint_steps) if s == h or _enough_words(s)], fb["hints"])
+    check = ans.check_question
+    if claims_error(check):
+        check = keep_sentences(check, claims_error)
+        check = check if check.endswith(("?", "？")) else fb["check"]
+    return TutorAnswer(diag, hints[:4], check)
 
 
 # длина полей записи: огромный ввод не должен съедать время ответа
@@ -912,6 +969,55 @@ def _hollow(original: str, masked: str) -> bool:
         return False
     words = [w for w in re.findall(r"[^\W\d_]+", masked) if len(w) >= 2]
     return len(words) < 3 or bool(_HOLLOW_END.search(masked))
+
+
+# ---------------------------------------------------------------- свой текст модели вместо шаблона
+#
+# Ответ, в котором не осталось ни одного поля модели, помечается X-Tutor-Fallback и не засчитывается как
+# ответ модели; шаблонное поле внутри ответа — тоже не текст модели. Поэтому поле, не прошедшее проверку
+# (вердикт, язык, утечка ответа, письменность), сначала чинится убиранием плохого предложения или слова,
+# а шаблон ставится, только если от поля ничего не осталось. Утечка ответа и чужой язык не допускаются:
+# остаток проверяется теми же проверками, что и всё поле.
+
+def template_fill_on() -> bool:
+    """TUTOR_TEMPLATE_FILL=1 — прежнее поведение: поле или весь ответ, не прошедшие проверку, сразу
+    заменяются шаблоном, и повтора генерации из-за шаблона или вердикта нет."""
+    return os.getenv("TUTOR_TEMPLATE_FILL", "").strip() == "1"
+
+
+# граница предложения: «.», «!», «?», «…» и пробел; «3.5» и «т.е.» без пробела не делятся
+_SENT_SPLIT = re.compile(r"(?<=[.!?…？])\s+(?=\S)")
+
+
+def _sentences(text: str) -> list[str]:
+    return [s.strip() for s in _SENT_SPLIT.split(str(text or "").strip()) if s.strip()]
+
+
+def keep_sentences(text: str, bad) -> str:
+    """Текст без предложений, для которых bad(предложение) истинно. "" — если хороших предложений
+    не осталось или склейка оставшихся всё равно плохая (bad проверяется и на результате)."""
+    t = str(text or "").strip()
+    if not t or not bad(t):
+        return t
+    kept = [s for s in _sentences(t) if not bad(s)]
+    out = " ".join(kept)
+    return "" if not out or bad(out) else out
+
+
+def _enough_words(text: str, n: int = 2) -> bool:
+    """В поле не меньше n слов из букв (не обрывок вроде «Верно!»)."""
+    return len([w for w in re.findall(r"[^\W\d_]+", str(text or "")) if len(w) >= 2]) >= n
+
+
+def _pad_hints(hints: list[str], extra: list[str], n: int = 2) -> list[str]:
+    """Шаги, дополненные до n шагами из extra без повторов."""
+    out = list(hints)
+    for h in extra:
+        if len(out) >= n:
+            break
+        if _norm(h) not in {_norm(x) for x in out}:
+            out.append(h)
+    return out
 
 
 # ---------------------------------------------------------------- проверка полей
@@ -1022,13 +1128,31 @@ def remove_leaks(ans: TutorAnswer, row: dict, stats: dict | None = None) -> Tuto
     right = student_is_right(row)
     fb = fallback_texts(lang, right, row.get("subject", ""), row_topic(row))
     correct, task = row["correct_answer"], row["task"]
+    salvage = not template_fill_on()
+
+    def clean(t: str, question: bool) -> tuple[str, str]:
+        # маскируем; обрубок после маскировки («Ответ ….», «x=…») считаем пустым полем;
+        # при неверном ответе ученика поле, которое и после маски называет ответ, тоже пустое
+        masked = mask_answer(t, correct, task, question=question)
+        out = "" if _hollow(t, masked) else masked
+        if out and not right and leaks_answer(out, correct, task, question=question):
+            out = ""
+        return masked, out
 
     def fix(t: str, question: bool = False) -> str:
-        # маскируем; обрубок после маскировки («Ответ ….», «x=…») считаем пустым полем
-        masked = mask_answer(t, correct, task, question=question)
+        masked, out = clean(t, question)
         if stats is not None and masked != t:
             stats["masked_fields"] = stats.get("masked_fields", 0) + 1
-        return "" if _hollow(t, masked) else masked
+        if not out and salvage and str(t or "").strip():
+            # поле пропало из-за ответа в одном предложении: остальные предложения (тоже под маской)
+            # остаются, если склейка не обрубок и не называет ответ
+            parts = _sentences(t)
+            if len(parts) > 1:
+                joined = " ".join(p for p in (clean(s, question)[1] for s in parts) if p)
+                if (_enough_words(joined) and not _hollow(t, joined)
+                        and (right or not leaks_answer(joined, correct, task, question=question))):
+                    out = joined
+        return out
 
     if right:
         # ученик прав, но число ответа всё равно не повторяем: это тоже подсказка ответа
@@ -1064,8 +1188,8 @@ def mistake_hints_on() -> bool:
 
 def apply_mistake(ans: TutorAnswer | None, row: dict, trace: dict | None = None) -> TutorAnswer | None:
     """Если по числам надёжно виден тип ошибки ученика (app.mistake.detect, высокая уверенность),
-    а диагноз модели пуст, шаблонный или не говорит об этом типе ошибки, — диагноз заменяется
-    шаблоном типа. Шаги модели остаются; если своих шагов меньше двух, первым ставится шаг типа.
+    а диагноз пуст или из запасного шаблона, — диагноз заменяется шаблоном типа (конкретнее общего).
+    Шаги модели остаются; если своих шагов меньше двух, первым ставится шаг типа.
     Шаблоны без чисел; на всякий случай всё равно проверяются на утечку ответа."""
     if ans is None or not mistake_hints_on():
         return ans
@@ -1084,7 +1208,10 @@ def apply_mistake(ans: TutorAnswer | None, row: dict, trace: dict | None = None)
     if trace is not None:
         trace["mistake"] = found.kind
     diag, hints, changed = ans.diagnosis, list(ans.hint_steps), 0
-    if not diag.strip() or is_fallback(ans) or not mistake.mentions(found, diag):
+    # свой диагноз модели остаётся, даже если не называет тип: шаблон типа заменяет только пустой
+    # или шаблонный диагноз (TUTOR_TEMPLATE_FILL=1 — прежнее поведение: и диагноз без этого типа)
+    if (not diag.strip() or is_fallback(ans) or _norm(diag) in _template_norms()[0]
+            or template_fill_on() and not mistake.mentions(found, diag)):
         diag, changed = diag_t, changed + 1
     if _own_steps(ans) < 2 and _norm(step_t) not in {_norm(h) for h in hints}:
         own = [h for h in hints if _norm(h) not in _FALLBACK_HINTS_NORM]
@@ -1098,13 +1225,17 @@ def apply_mistake(ans: TutorAnswer | None, row: dict, trace: dict | None = None)
 # ---------------------------------------------------------------- качество итогового ответа
 #
 # Детерминированные правила после всех правок (post_quality), без второй модели:
-#   1. ученик прав, а шаги модели не проходят проверку качества -> шаги закрепления по предмету;
-#   2. проверочный вопрос повторяет условие, искажён, пуст или (kk) не вопрос по форме ->
-#      вопрос из банка по предмету;
+#   1. ученик прав: повторы шагов убираются; меньше двух разных шагов -> дополняются шагами закрепления
+#      (TUTOR_CONSOLIDATE=1 — шаги, не прошедшие steps_ok, заменяются шагами закрепления целиком);
+#   2. проверочный вопрос повторяет условие, искажён или пуст -> вопрос из банка по предмету;
+#      вопрос с чужой письменностью сначала чистится (как в правиле 3); kk-вопрос без вопросительного
+#      слова и частицы остаётся вопросом модели (TUTOR_TEMPLATE_FILL=1 — заменяется из банка);
 #   3. чужая письменность в поле (оба языка) или смесь латиницы с кириллицей в слове (kk) ->
-#      шаг удаляется (если остаётся ≥2), иначе поле заменяется запасным текстом;
+#      шаг удаляется (если остаётся ≥2); иначе из поля убираются символы чужой письменности, а в kk —
+#      предложения (или слова) со смесью алфавитов; шаблон — если от поля ничего не осталось
+#      (TUTOR_TEMPLATE_FILL=1 — поле сразу заменяется запасным текстом);
 #   4. kk, ученик прав, диагноз «Дұрыс: <формула>», которой нет среди эталонов ->
-#      подтверждение по предмету (CORRECT_WHY) без формулы.
+#      подтверждение по предмету (CORRECT_WHY) без формулы — только при TUTOR_CONFIRM_REPLACE=1.
 
 # Ученик прав: шаги закрепления (без чисел и без ответа)
 CONSOLIDATE_STEPS = {
@@ -1229,6 +1360,35 @@ def mixed_script(text: str) -> bool:
     if foreign_script(text):
         return True
     return any(_CYR_CH.search(w) and _LAT_CH.search(w) for w in _LETTERS.findall(str(text or "")))
+
+
+_ALNUM_CHAR = re.compile("[0-9A-Za-zЀ-ӿ]")
+
+
+def _foreign_char(ch: str) -> bool:
+    return bool(_FOREIGN_SCRIPT.match(ch)) or (ch.isdecimal() and not ch.isascii())
+
+
+def strip_script(text: str, mixed: bool, words: bool = True) -> str:
+    """Поле без чужой письменности. Слово целиком из чужой письменности (CJK, хангыль, кана, арабица,
+    деванагари, тайский, неASCII-цифры) убирается, знаки препинания при нём остаются. Слово, где чужие
+    символы склеены с кириллицей, латиницей или цифрами («құيدан»), и при mixed=True слово со смесью
+    латиницы и кириллицы («Imпликация») сначала убираются вместе с предложением, а если чистых предложений
+    нет и words=True — сами по себе. "" — если осталось меньше двух слов или проверка всё равно не проходит."""
+    bad = mixed_script if mixed else foreign_script
+    tokens = []
+    for tok in str(text or "").split():
+        if any(_foreign_char(ch) for ch in tok) and not _ALNUM_CHAR.search(tok):
+            tok = "".join(ch for ch in tok if not _foreign_char(ch))
+        if tok:
+            tokens.append(tok)
+    t = re.sub(r"\s+([.,!?;:…？])", r"\1", " ".join(tokens)).strip()
+    if bad(t):
+        kept = keep_sentences(t, bad)
+        if not kept and words:
+            kept = re.sub(r"\s+([.,!?;:…？])", r"\1", " ".join(w for w in t.split() if not bad(w))).strip()
+        t = kept
+    return "" if bad(t) or not _enough_words(t) else t
 
 
 # слова, которые есть почти в каждом условии и шаге, — связь с условием по ним не считается
@@ -1389,7 +1549,7 @@ def post_quality(ans: TutorAnswer | None, row: dict, trace: dict | None = None) 
 
     # 1. ученик прав: свои шаги модели проверяются, шаблонные не трогаем
     # Шаги закрепления — шаблонный текст, он не засчитывается как ответ модели. По умолчанию шаги модели
-    # остаются, только повторы убираются; шаблон — если своих разных шагов меньше двух.
+    # остаются, только повторы убираются; если разных шагов меньше двух — дополняются шагами закрепления.
     # TUTOR_CONSOLIDATE=1 — прежнее строгое правило (steps_ok).
     if right:
         own = [h for h in hints if _norm(h) not in _FALLBACK_HINTS_NORM]
@@ -1406,8 +1566,10 @@ def post_quality(ans: TutorAnswer | None, row: dict, trace: dict | None = None) 
             if len(uniq) >= 2:
                 hints = uniq
             else:
-                hints = consolidation_steps(lang, subject)
-                counts["consolidated_steps"] = len(hints)
+                # шаг модели остаётся, недостающий — из шагов закрепления (TUTOR_TEMPLATE_FILL=1 — все шаблонные)
+                pad = consolidation_steps(lang, subject)
+                hints = pad if template_fill_on() else _pad_hints(uniq, pad)
+                counts["consolidated_steps"] = len(hints) - (0 if template_fill_on() else len(uniq))
 
     # 4. kk, ученик прав: формула после «Дұрыс:», которой нет в эталонах, -> подтверждение по предмету
     # Подтверждение по предмету — шаблонный текст: такой ответ помечается X-Tutor-Fallback и не засчитывается
@@ -1419,21 +1581,35 @@ def post_quality(ans: TutorAnswer | None, row: dict, trace: dict | None = None) 
 
     # 3. письменность: чужая — в обоих языках, смесь латиницы и кириллицы в слове — в kk
     bad = mixed_script if lang == "kk" else foreign_script
+    salvage = not template_fill_on()
+    correct = str(row.get("correct_answer") or "")
+
+    def cleaned(t: str, mixed: bool, question: bool = False, words: bool = True) -> str:
+        """Поле без чужой письменности, если остаток на языке записи и не называет ответ; иначе ""."""
+        s = strip_script(t, mixed, words) if salvage else ""
+        if not s or _wrong_lang(lang)(s):
+            return ""
+        if correct.strip() and (mask_answer(s, correct, task, question=question) != s
+                                or not right and leaks_answer(s, correct, task, question=question)):
+            return ""
+        return s
+
     fb = None
     if bad(diag):
-        fb = fallback_texts(lang, right, subject, row_topic(row))
-        diag = fb["diagnosis"]
         counts["script_fields"] += 1
+        own = cleaned(diag, lang == "kk")
+        if not own:
+            fb = fallback_texts(lang, right, subject, row_topic(row))
+        diag = own or fb["diagnosis"]
     if any(bad(h) for h in hints):
         good = [h for h in hints if not bad(h)]
         counts["script_fields"] += len(hints) - len(good)
-        fb = fb or fallback_texts(lang, right, subject, row_topic(row))
-        for h in fb["hints"]:
-            if len(good) >= 2:
-                break
-            if _norm(h) not in {_norm(x) for x in good}:
-                good.append(h)
-        hints = good
+        if len(good) < 2:
+            # чистых шагов мало: плохие шаги без чужой письменности, в исходном порядке
+            good = [s for s in (h if not bad(h) else cleaned(h, lang == "kk") for h in hints) if s]
+        if len(good) < 2:
+            fb = fb or fallback_texts(lang, right, subject, row_topic(row))
+        hints = _pad_hints(good, fb["hints"] if fb else [])
 
     # 2. проверочный вопрос
     q = check.strip()
@@ -1441,10 +1617,18 @@ def post_quality(ans: TutorAnswer | None, row: dict, trace: dict | None = None) 
     if not _norm(q) or not q.endswith(("?", "？")):
         reason = "empty"
     elif mixed_script(q):
-        reason = "script"
-    elif lang == "kk" and not kk_question_form(q):
+        # вопрос без чужой письменности (слова не вырезаются: вопрос без слова теряет смысл)
+        own = cleaned(q, True, question=True, words=False)
+        if (own.endswith(("?", "？")) and (lang != "kk" or kk_question_form(own))
+                and not check_repeats_task(own, task)):
+            check = q = own
+            counts["script_fields"] += 1
+        else:
+            reason = "script"
+    if reason is None and lang == "kk" and not kk_question_form(q) and template_fill_on():
+        # kk-вопрос без вопросительного слова и частицы — слабая проверка формы: по умолчанию вопрос модели
         reason = "form"
-    elif check_repeats_task(q, task):
+    elif reason is None and check_repeats_task(q, task):
         reason = "repeat"
     if reason:
         avoid = {_norm(diag)} | {_norm(h) for h in hints}
@@ -1520,7 +1704,8 @@ def raw_stats(trace: dict, ans: TutorAnswer | None, out: TutorAnswer | None) -> 
       raw_json_repaired  JSON первой попытки разобран только достройкой обрезанного текста
       raw_leak_fields    поля первой попытки, где назван верный ответ (только при неверном ответе ученика)
       lang_fail_raw      первая попытка не на языке записи (проверка language_ok)
-      retried            была вторая генерация; retry_reason — weak (слабый ответ) или language
+      retried            была вторая генерация; retry_reason — language, verdict, weak или template
+                         (см. retry_reason)
       used_retry         в ответ ушла вторая генерация
       masked_fields      поля выбранной попытки, которые изменила маскировка ответа
       replaced_fields    поля итогового ответа из запасного шаблона
@@ -1553,15 +1738,94 @@ def raw_stats(trace: dict, ans: TutorAnswer | None, out: TutorAnswer | None) -> 
     }
 
 
+_template_lock = threading.Lock()
+_template_cache: tuple[frozenset[str], frozenset[str], frozenset[str]] | None = None
+
+
+def _template_norms() -> tuple[frozenset[str], frozenset[str], frozenset[str]]:
+    """Нормализованные шаблоны сервиса (диагнозы, шаги, вопросы): запасные тексты, шаблоны типа ошибки
+    (app/mistake.py), шаги закрепления и банк проверочных вопросов. Строятся один раз."""
+    global _template_cache
+    if _template_cache is None:
+        with _template_lock:
+            if _template_cache is None:
+                from app import mistake  # mistake импортирует tutor: импорт здесь
+                diag, steps, checks = set(_FALLBACK_DIAG_NORM), set(_FALLBACK_HINTS_NORM), set(_FALLBACK_CHECK_NORM)
+                for v in [*CONSOLIDATE_STEPS.values(), CONSOLIDATE_DEFAULT]:
+                    steps |= {_norm(h) for items in v.values() for h in items}
+                for v in [*CHECK_BANK.values(), CHECK_BANK_DEFAULT]:
+                    checks |= {_norm(q) for items in v.values() for q in items}
+                for a in RULE_ANSWERS.values():
+                    diag.add(_norm(a.diagnosis))
+                    steps |= {_norm(h) for h in a.hint_steps}
+                    checks.add(_norm(a.check_question))
+                for v in mistake.TEMPLATES.values():
+                    for lang, t in v.items():
+                        if isinstance(t, dict):
+                            steps.add(_norm(t["step"]))
+                            diag |= {_norm(x) for k, x in t.items() if k != "step"}
+                            continue
+                        d, s = t
+                        steps.add(_norm(s))
+                        diag |= {_norm(d.format(did=x)) for x in mistake._OP_DID[lang].values()}
+                _template_cache = (frozenset(diag), frozenset(steps), frozenset(checks))
+    return _template_cache
+
+
+def template_fields(ans: TutorAnswer | None) -> int:
+    """Сколько полей ответа (диагноз, шаги, вопрос) — шаблонный текст сервиса, а не текст модели."""
+    if ans is None:
+        return 0
+    diag, steps, checks = _template_norms()
+    return (int(is_fallback(ans) or _norm(ans.diagnosis) in diag)
+            + sum(_norm(h) in steps for h in ans.hint_steps)
+            + int(_norm(ans.check_question) in checks))
+
+
 def answer_is_fallback(model_parsed: bool, out: TutorAnswer | None) -> bool:
     """Ответ целиком шаблонный: модель не дала разборчивого ответа (сбой, таймаут, не JSON)
     или в итоговом ответе не осталось ни одного поля модели (диагноз, все шаги и вопрос —
-    из запасных шаблонов). Такой ответ сервис помечает заголовком X-Tutor-Fallback: 1."""
+    шаблоны сервиса: запасные, по типу ошибки, шаги закрепления, банк вопросов).
+    Такой ответ сервис помечает заголовком X-Tutor-Fallback: 1."""
     if out is None or not model_parsed:
         return True
-    return (is_fallback(out) and bool(out.hint_steps)
-            and all(_norm(h) in _FALLBACK_HINTS_NORM for h in out.hint_steps)
-            and _norm(out.check_question) in _FALLBACK_CHECK_NORM)
+    return bool(out.hint_steps) and template_fields(out) == len(out.hint_steps) + 2
+
+
+def finish_answer(ans: TutorAnswer | None, row: dict) -> TutorAnswer | None:
+    """Те же правки, что в Tutor.answer после генерации, без счётчиков: согласование вердикта,
+    тип ошибки, kk-правки, post_quality. Нужна, чтобы заранее знать, останется ли в ответе шаблон."""
+    if ans is not None:
+        ans = apply_mistake(reconcile_verdict(ans, row), row)
+    return post_quality(fix_kk_answer(ans, row), row)
+
+
+def retry_reason(ans: TutorAnswer, row: dict) -> str | None:
+    """Повод для одного повтора генерации (ответ уже на языке записи) или None:
+      verdict   ответ спорит с проверкой совпадения ответов (verdict_conflict);
+      weak      диагноз пуст или из шаблона, своих шагов меньше двух (is_weak);
+      template  после всех правок в ответе остался бы шаблонный текст (вопрос из банка или запасной,
+                поле, убранное из-за утечки ответа или письменности).
+    TUTOR_TEMPLATE_FILL=1 — как раньше: только weak."""
+    if template_fill_on():
+        return "weak" if is_weak(ans) else None
+    if verdict_conflict(ans, row):
+        return "verdict"
+    if is_weak(ans):
+        return "weak"
+    try:
+        return "template" if template_fields(finish_answer(ans, row)) else None
+    except Exception:  # noqa: BLE001 — сбой проверки = без повтора
+        return None
+
+
+def own_score(ans: TutorAnswer, row: dict) -> tuple[int, int]:
+    """Сколько своего у ответа модели после всех правок: сначала меньше шаблонных полей, потом quality.
+    TUTOR_TEMPLATE_FILL=1 — как раньше: quality ответа до правок."""
+    if template_fill_on():
+        return 0, quality(ans)
+    final = finish_answer(ans, row)
+    return -template_fields(final), quality(final)
 
 
 # ---------------------------------------------------------------- бэкенды
@@ -1572,23 +1836,23 @@ class RuleBackend:
     deterministic = True  # повтор дал бы тот же текст
 
     def generate(self, row: dict, fewshot: list[dict]) -> str:
-        kk = row["language"] == "kk"
-        if student_is_right(row):
-            ans = TutorAnswer(
-                "Жауабың дұрыс." if kk else "Ответ верный.",
-                ["Шешу қадамдарын өз сөзіңмен түсіндіріп көр." if kk
-                 else "Объясни своими словами шаги решения."],
-                "Осы тәсіл басқа сандар үшін де дұрыс бола ма?" if kk
-                else "Сработает ли твой способ с другими числами?")
-        else:
-            ans = TutorAnswer(
-                "Жауабың дұрыс емес: шешудің бір қадамында қате бар." if kk
-                else "Ответ неверный: в одном из шагов решения есть ошибка.",
-                ["Есептің шартын қайта оқы." if kk else "Перечитай условие задачи.",
-                 "Әр қадамды жеке тексер." if kk else "Проверь каждый шаг по отдельности."],
-                "Қай қадамда қателескеніңді таба аласың ба?" if kk
-                else "На каком шаге могла появиться ошибка?")
+        ans = RULE_ANSWERS["kk" if row["language"] == "kk" else "ru", student_is_right(row)]
         return json.dumps(ans.to_dict(), ensure_ascii=False)
+
+
+# ответы бэкенда rule: (язык, ученик прав) -> ответ; это шаблон, а не текст модели (template_fields)
+RULE_ANSWERS = {
+    ("ru", True): TutorAnswer("Ответ верный.", ["Объясни своими словами шаги решения."],
+                              "Сработает ли твой способ с другими числами?"),
+    ("kk", True): TutorAnswer("Жауабың дұрыс.", ["Шешу қадамдарын өз сөзіңмен түсіндіріп көр."],
+                              "Осы тәсіл басқа сандар үшін де дұрыс бола ма?"),
+    ("ru", False): TutorAnswer("Ответ неверный: в одном из шагов решения есть ошибка.",
+                               ["Перечитай условие задачи.", "Проверь каждый шаг по отдельности."],
+                               "На каком шаге могла появиться ошибка?"),
+    ("kk", False): TutorAnswer("Жауабың дұрыс емес: шешудің бір қадамында қате бар.",
+                               ["Есептің шартын қайта оқы.", "Әр қадамды жеке тексер."],
+                               "Қай қадамда қателескеніңді таба аласың ба?"),
+}
 
 
 def hf_local_only() -> bool:
@@ -1886,7 +2150,7 @@ class Tutor:
                              "forced_changed": 0}
             t0 = self.clock()
             if i == 0:
-                ans, raw = self._answer(row)
+                ans, raw = self._answer(row, extra_retry=False)
             else:
                 ans, raw = self._attempt(row, timeout=self.budget - spent, temperature=self.kk_temperature)
                 if not language_ok(ans, "kk"):
@@ -1958,11 +2222,13 @@ class Tutor:
             return ans, 0
         return cand, len(ref)
 
-    def _answer(self, row: dict) -> tuple[TutorAnswer | None, str]:
+    def _answer(self, row: dict, extra_retry: bool = True) -> tuple[TutorAnswer | None, str]:
         """Возвращает (ответ, сырой текст модели). Ответ всегда на языке записи: при другом
         языке — один повтор, если он укладывается в бюджет времени; иначе запасной текст
-        в полях не на том языке. Слабый ответ (диагноз пуст или из шаблона, меньше двух
-        своих шагов) тоже получает один повтор в пределах бюджета; берётся лучший."""
+        в полях не на том языке. Ответ, который спорит с проверкой ответов, — один повтор
+        с подсказкой вердикта (VERDICT_NOTE). Слабый ответ (диагноз пуст или из шаблона, меньше двух
+        своих шагов) или ответ, в котором после правок остался бы шаблон, — один повтор в пределах
+        бюджета; берётся тот, где своего больше (own_score). Повторов всегда не больше одного."""
         lang = "kk" if row.get("language") == "kk" else "ru"
         started = self.clock()
         parsed, raw = self._attempt(row)
@@ -1970,11 +2236,23 @@ class Tutor:
         trace = self._trace()
         trace = trace if trace is not None else {}
         if language_ok(parsed, lang):
-            if is_weak(parsed) and self._retry_useful() and self._can_retry(spent):
-                trace["retry_reason"] = "weak"
+            # в режиме нескольких kk-кандидатов повторы verdict/template не нужны: следующие кандидаты и есть повтор
+            reason = retry_reason(parsed, row) if extra_retry else ("weak" if is_weak(parsed) else None)
+            if reason == "verdict" and self._can_retry(spent):
+                # другая подсказка в промпте — повтор полезен и для детерминированного бэкенда
+                trace["retry_reason"] = reason
+                retry, raw2 = self._attempt(dict(row, _verdict_note=VERDICT_NOTE[lang, student_is_right(row)]),
+                                            timeout=self.budget - spent)
+                if language_ok(retry, lang) and not verdict_conflict(retry, row):
+                    trace["chosen"] = 1
+                    return retry, raw2
+            elif reason in ("weak", "template") and self._retry_useful() and self._can_retry(spent):
+                trace["retry_reason"] = reason
                 retry, raw2 = self._attempt(row, timeout=self.budget - spent,
                                             temperature=self.retry_temperature)
-                if language_ok(retry, lang) and quality(retry) > quality(parsed):
+                better = (own_score(retry, row) > own_score(parsed, row) if extra_retry
+                          else quality(retry) > quality(parsed))
+                if language_ok(retry, lang) and better:
                     trace["chosen"] = 1
                     return retry, raw2
             return parsed, raw
