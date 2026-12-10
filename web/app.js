@@ -1426,12 +1426,21 @@
   /* Разбор уже начинается со своей подводки с двоеточием («Жауабың дұрыс емес: …») —
      тогда своя подводка не нужна, иначе два двоеточия подряд. */
   const ownLead = (d) => /^[^.!?:]{1,40}:/.test(String(d || "").trim());
+  /* Подводка-вердикт в начале разбора («Ответ неверный:», «Жауабың дұрыс емес:») на листе ученика
+     заменяется мягкой подводкой тона («Давай разберём…» / «Талдап көрейік…»); остальной текст разбора —
+     как вернул сервис. В блоке JSON и в итоге занятия текст не меняется. */
+  const VERDICT_LEAD = /^\s*(?:ответ\s+неверн(?:ый|о)|неверно|жауабың\s+(?:дұрыс\s+емес|қате)|дұрыс\s+емес)\s*[:.,!—–-]\s*/iu;
+  const softDiag = (d) => {
+    const text = String(d || "");
+    const rest = text.replace(VERDICT_LEAD, "");
+    return rest.trim() ? rest : text;
+  };
 
   function explainBlock(r, correct, stamp) {
     const lang = sheet.x.language, p = ph(lang);
     const diag = add(correct ? "" : "!", "diag", stamp,
-      correct || ownLead(r.data.diagnosis) ? null : el("p", { class: "lead", lang }, p.diagIntro),
-      el("p", { class: "model", lang }, r.data.diagnosis));
+      correct || ownLead(softDiag(r.data.diagnosis)) ? null : el("p", { class: "lead", lang }, p.diagIntro),
+      el("p", { class: "model", lang }, correct ? r.data.diagnosis : softDiag(r.data.diagnosis)));
     const parts = [diag];
     const steps = r.data.hint_steps || [];
     if (steps.length) {
@@ -1470,7 +1479,7 @@
     }
     sheet.list.querySelectorAll("li.fresh").forEach((li) => li.classList.remove("fresh"));
     const lead = i === 1 ? p.diagIntro : TONE[lang].step(i - 1, steps.length, toneOf());
-    const text = i === 1 ? r.data.diagnosis : steps[i - 2];
+    const text = i === 1 ? softDiag(r.data.diagnosis) : steps[i - 2];
     const li = el("li", { class: "fresh" });
     if (lead && !(i === 1 && ownLead(text))) li.append(el("span", { class: "step-lead" }, lead), " ");
     li.append(text);
