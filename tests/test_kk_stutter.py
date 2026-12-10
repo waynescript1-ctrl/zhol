@@ -53,8 +53,10 @@ def test_verbal_noun_leaves_correct(text):
 
 
 def test_bayes_template_word_restored():
+    # «мүлде болса» — обратный смысл; шаблон эталона: «Егер ауру мүлде кездеспесе»
     assert fix_kk_text("Егер ауру мүлні болса, ауру болу ықтималдығы") == \
-        "Егер ауру мүлде болса, ауру болу ықтималдығы"
+        "Егер ауру мүлде кездеспесе, ауру болу ықтималдығы"
+    assert fix_kk_text("Ол мүлні жоқ") == "Ол мүлде жоқ"
 
 
 def test_arabic_script_removed_from_cyrillic_word():
