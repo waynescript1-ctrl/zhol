@@ -47,7 +47,8 @@ def test_defaults_match_recipe():
     assert fr.RECIPE["synth_share"] == 0.3
     assert fr.RECIPE["synth_csv"] == "data/synth/synth_final.csv"
     assert fr.RECIPE["targets"] == "q_proj,k_proj,v_proj,o_proj,gate_proj,up_proj,down_proj"
-    assert (fr.RECIPE["epochs"], fr.RECIPE["bs"], fr.RECIPE["grad_accum"]) == (2, 4, 4)
+    assert (fr.RECIPE["epochs"], fr.RECIPE["bs"], fr.RECIPE["grad_accum"]) == (1, 2, 8)
+    assert fr.RECIPE["ref_share"] == 0.7   # v1.2: эталон группы в сообщении задачи
 
 
 def test_notebook_calls_single_recipe_script():

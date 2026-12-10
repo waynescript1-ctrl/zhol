@@ -33,10 +33,10 @@ RECIPE = {
     "train_csv": "data/train.csv",
     "synth_csv": "data/synth/synth_final.csv",
     "synth_share": 0.3,
-    "epochs": 2,
+    "epochs": 1,  # v1.2: одна эпоха с эталоном в сообщении (v1.1 — 2 эпохи без него)
     "lr": 2e-4,
-    "bs": 4,
-    "grad_accum": 4,
+    "bs": 2,
+    "grad_accum": 8,  # 16 строк на шаг, как 4 × 4 у v1.1: с эталоном в сообщении bs 4 не помещается в 12 ГБ
     "rank": 32,
     "seed": 42,
     "targets": "q_proj,k_proj,v_proj,o_proj,gate_proj,up_proj,down_proj",
@@ -46,7 +46,7 @@ RECIPE = {
     "eval_csv": "data/check.csv",
     "format": "json",
     "trim_vocab": True,
-    "ref_share": 0.0,  # 0 — без эталона группы в сообщении (v1.1); --ref-share -> 0.7 (train/targets.py REF_SHARE)
+    "ref_share": 0.7,  # v1.2: у 0.7 строк train.csv эталон другой записи той же группы в сообщении задачи, как в образе; 0 — рецепт v1.1
 }
 
 
