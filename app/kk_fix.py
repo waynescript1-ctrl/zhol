@@ -215,8 +215,17 @@ _CTRL = re.compile(r"[\x00-\x08\x0e-\x1f\x7f]")
 _CJK = re.compile(r"[぀-ヿ㐀-鿿가-힯豈-﫿]+")
 
 
+# арабская графика не бывает ни в ru-, ни в kk-ответе (казахский здесь только кириллицей): «құيدан»
+_ARABIC = re.compile("[؀-ۿݐ-ݿࢠ-ࣿﭐ-﷿ﹰ-﻿]+")
+# латинские двойники казахских букв (турецкая ı, шва ə): внутри слова с кириллицей -> казахская буква
+_KK_LOOKALIKE = str.maketrans("ıİəƏ", "іІәӘ")
+_KK_LOOKALIKE_SET = set("ıİəƏ")
+
+
 def _fix_word(m: re.Match) -> str:
     w = m.group(0)
+    if _KK_LOOKALIKE_SET & set(w) and any("Ѐ" <= ch <= "ӿ" for ch in w):
+        w = w.translate(_KK_LOOKALIKE)
     latin = [ch for ch in w if "a" <= ch.lower() <= "z"]
     if (latin and len(latin) < len(w) and all(ch in _HOMO_SET for ch in latin)
             and any("Ѐ" <= ch <= "ӿ" for ch in w)):
@@ -228,7 +237,7 @@ def fix_scripts(text: str) -> str:
     if not text:
         return text
     text = _CTRL.sub("", _CTRL_SPACE.sub(" ", _ANSI.sub("", text)))
-    text = _SURROGATE.sub("", _CJK.sub("", text))
+    text = _SURROGATE.sub("", _ARABIC.sub("", _CJK.sub("", text)))
     text = _WORD.sub(_fix_word, text)
     return re.sub(r"[ 	]{2,}", " ", text).strip()
 
@@ -353,11 +362,50 @@ def fix_forms(text: str) -> str:
     return text
 
 
+# ---------------------------------------------------------------- заикание малой модели
+# Подряд идущий повтор слова или оборота из 2–3 слов («атымен атымен тұрады», «нөлден бастап
+# нөлден бастап оқы») и слог, повторённый 3+ раз внутри слова («уақытқытқыт» -> «уақыт»).
+# В kk-полях эталонов и синтетики таких повторов нет ни одного (tests/test_kk_checks.py).
+_STUTTER_WORD = re.compile(rf"(?<![\w-])({_W}{{3,}}(?:\s+{_W}{{2,}}){{0,2}})\s+\1(?![\w-])", re.I)
+_STUTTER_SYL = re.compile(rf"(?<={_W})({_W}{{2,4}})\1{{2,}}(?![\w-])", re.I)
+
+
+def fix_stutter(text: str) -> str:
+    prev = None
+    while prev != text:  # «a a a» -> «a»: повторять, пока есть что схлопывать
+        prev = text
+        text = _STUTTER_WORD.sub(r"\1", text)
+    return _STUTTER_SYL.sub(r"\1", text)
+
+
+# ---------------------------------------------------------------- винительный отглагольного имени
+# «бөлуды» -> «бөлуді»: после основы на -у окончание по гармонии основы. Берёмся только за слово,
+# где основа читается однозначно (последняя гласная по harmony), и только когда окончание
+# противоположно; прошедшее время на -ды у глаголов с основой на -у — это «жауды» (задняя
+# основа, окончание верное и так).
+_VN_ACC = re.compile(rf"(?<![\w-])({_W}{{1,}}у)(ды|ді)(?![\w-])", re.I)
+
+
+def _vn_acc(m: re.Match) -> str:
+    stem, suf = m.group(1), m.group(2)
+    h = harmony(stem)
+    if h is None:
+        return m.group(0)
+    want = "ды" if h == "back" else "ді"
+    if suf.lower() == want:
+        return m.group(0)
+    return stem + (want.upper() if suf.isupper() else want)
+
+
+def fix_verbal_noun(text: str) -> str:
+    return _VN_ACC.sub(_vn_acc, text)
+
+
 def fix_kk_text(text: str) -> str:
     if not text:
         return text
     text = _RU_LI.sub(_li, fix_calques(_RU_CMP.sub(_cmp, fix_number_suffixes(text))))
-    return fix_particles(fix_forms(text))
+    return fix_stutter(fix_verbal_noun(fix_particles(fix_forms(text))))
 
 
 # Английские вставки (видели в ответах модели) -> термин или оборот, однозначный в любом
