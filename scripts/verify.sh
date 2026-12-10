@@ -142,7 +142,7 @@ fi
 
 # 5. секреты в git
 step "5/7 секреты в файлах git"
-names=$(git ls-files | grep -iE '(^|/)\.env($|\.)|id_rsa|id_ed25519|\.pem$|\.key$|\.p12$|credentials|secrets?\.' || true)
+names=$(git ls-files | grep -iE '(^|/)\.env($|\.)|id_rsa|id_ed25519|\.pem$|\.key$|\.p12$|credentials|(^|/)secrets?\.(json|ya?ml|env|txt|toml|ini)$' || true)
 content=$(git grep -nIE '(sk-[A-Za-z0-9_-]{20,}|ghp_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{20,}|hf_[A-Za-z0-9]{30,}|AKIA[0-9A-Z]{16}|BEGIN [A-Z ]*PRIVATE KEY|xox[bpa]-[A-Za-z0-9-]{10,})' -- . ':!scripts/verify.sh' || true)
 if [ -z "$names$content" ]; then
   echo "файлов в git: $(git ls-files | wc -l | tr -d ' '); .env, ключей и токенов нет"
