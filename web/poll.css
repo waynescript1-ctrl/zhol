@@ -32,6 +32,14 @@
   .poll-body .nav { height: 44px; border-top: 1px solid var(--line); }
 }
 
+/* Tab / Shift+Tab: поле не уходит под липкую шапку. Высоту шапки ставит poll.js в --poll-head;
+   без скрипта — примерно: 72 px, на узком экране (шапка в две строки) — 130 px */
+html { scroll-padding-top: calc(var(--poll-head, 72px) + 8px); }
+@media (max-width: 800px) { html { scroll-padding-top: calc(var(--poll-head, 130px) + 8px); } }
+/* низкое окно (масштаб 200 % на ноутбуке — 683×384, телефон боком): шапка не липкая,
+   иначе она закрывает треть экрана */
+@media (max-height: 480px) { .poll-body .topbar { position: static; } }
+
 .poll-main { max-width: 980px; margin: 0 auto; padding: 20px 16px 40px; }
 .poll-main:focus { outline: none; }
 .poll-card { background: var(--paper); border: 1px solid var(--edge); border-radius: var(--radius-lg); padding: 20px; }
@@ -71,6 +79,13 @@ textarea.poll-input { resize: vertical; margin-bottom: 18px; }
 
 /* ---------- экран класса ---------- */
 .poll-stage-on .poll-main { max-width: min(96vw, 1400px); }
+/* на экране класса разделы сайта и Рус/Қаз скрыты: классу виден только вопрос; язык и переходы —
+   на экране ввода («Изменить вопрос» или Esc). Тема остаётся — у правого края */
+.poll-stage-on .poll-body .nav,
+.poll-stage-on .poll-body .poll-lang { display: none; }
+.poll-stage-on .poll-body .topbar .theme-btn { margin-left: auto; }
+/* полный экран («На весь экран» или F): только экран класса, верхней панели нет */
+.poll-fs .poll-body .topbar { display: none; }
 .poll-stage-q { margin: 4px 0 24px; font-size: clamp(26px, 4.2vw, 56px); line-height: 1.15; letter-spacing: -0.02em; overflow-wrap: anywhere; }
 .poll-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 18px; }
 .poll-row {
@@ -80,6 +95,11 @@ textarea.poll-input { resize: vertical; margin-bottom: 18px; }
 .poll-row-head { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .poll-row .poll-letter { width: clamp(40px, 3.6vw, 60px); height: clamp(40px, 3.6vw, 60px); font-size: clamp(20px, 2.2vw, 32px); }
 .poll-row-text { font-size: clamp(20px, 2.6vw, 38px); font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; min-width: 0; }
+.poll-row-what { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+/* «Показать типичную ошибку»: помеченный при вводе вариант — красная рамка, полоса и подпись «разберите» */
+.poll-row-note { color: var(--margin); font-size: clamp(16px, 1.5vw, 22px); font-weight: 700; line-height: 1.2; }
+.poll-row-typical { border-color: var(--margin); background: var(--margin-tint); }
+.poll-row-typical .poll-bar { background: var(--margin); }
 .poll-bar-wrap { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .poll-track { flex: 1; height: clamp(26px, 3vw, 44px); border-radius: var(--radius-sm); background: var(--paper-3, var(--disabled)); overflow: hidden; min-width: 0; }
 .poll-bar { height: 100%; width: calc(var(--share, 0) * 100%); background: var(--pen); border-radius: var(--radius-sm); transition: width var(--dur, .18s) var(--ease, ease); }
@@ -90,9 +110,39 @@ textarea.poll-input { resize: vertical; margin-bottom: 18px; }
 .poll-total { margin: 18px 0 0; font-size: clamp(18px, 2vw, 26px); color: var(--ink-soft); font-weight: 600; }
 .poll-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
 .poll-keys { margin: 14px 0 0; color: var(--muted); font-size: 14px; }
+/* «Счёт сброшен · Отменить»: плашка внизу экрана на 5 с, кнопки не сдвигает */
+.poll-undo {
+  position: fixed; left: 16px; right: 16px; bottom: 20px; z-index: 20; width: max-content; max-width: calc(100vw - 32px);
+  margin: 0 auto; display: flex; align-items: center; gap: 14px; padding: 8px 8px 8px 18px;
+  border-radius: var(--radius-lg); background: var(--ink); color: var(--paper); font-size: 17px; font-weight: 600;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, .25);
+}
+.poll-undo[hidden] { display: none; }
+.poll-undo-btn {
+  min-height: 44px; min-width: 44px; padding: 8px 18px; border: 0; border-radius: var(--radius-ctl);
+  background: var(--paper); color: var(--ink); font-size: 16px; font-weight: 700; cursor: pointer;
+}
 .poll-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 @media (prefers-reduced-motion: reduce) { .poll-bar { transition: none; } }
+
+/* невысокий экран (ноутбук 1366×768, проектор 1280×720): вопрос, варианты, «Всего рук», кнопки и
+   подсказка помещаются без прокрутки; текст вариантов не мельче 20 px, числа — не мельче 28 px */
+@media (min-width: 761px) and (max-height: 800px) {
+  .poll-stage-on .poll-body .topbar { min-height: 52px; padding-top: 6px; padding-bottom: 6px; }
+  .poll-stage-on .poll-main { padding-top: 12px; padding-bottom: 12px; }
+  .poll-stage-q { margin: 0 0 14px; font-size: clamp(26px, 3vw, 40px); }
+  .poll-rows { gap: 10px; }
+  .poll-row { padding: 8px 14px; gap: 14px; }
+  .poll-row .poll-letter { width: 44px; height: 44px; font-size: 22px; }
+  .poll-row-text { font-size: clamp(22px, 2.2vw, 30px); }
+  .poll-track { height: 28px; }
+  .poll-count { font-size: clamp(28px, 2.8vw, 40px); }
+  .poll-step .poll-btn { min-height: 48px; min-width: 56px; font-size: 22px; }
+  .poll-total { margin-top: 10px; font-size: 20px; }
+  .poll-actions { margin-top: 10px; }
+  .poll-keys { margin-top: 8px; }
+}
 
 @media (max-width: 760px) {
   .poll-card { padding: 16px; }
