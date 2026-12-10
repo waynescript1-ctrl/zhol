@@ -46,11 +46,13 @@ def test_cards_no_placeholders_and_keys_known():
     assert "[ЦИФРА]" not in body and "[ССЫЛКА]" not in body
     import json
     numbers = json.loads((ROOT / "docs" / "numbers.json").read_text(encoding="utf-8"))
+    # *_base и quality_holdout_* необязательны: без значения блок с ними не показывается (data-need)
+    optional = re.compile(r"_base$|^quality_holdout_")
     for key in re.findall(r'data-key="([^"]+)"', body):
-        assert key in numbers, key
+        assert key in numbers or optional.search(key), key
     for keys in re.findall(r'data-need(?:-any)?="([^"]+)"', body):
         for key in keys.split():
-            assert key in numbers, key
+            assert key in numbers or optional.search(key), key
 
 
 def test_cards_ru_without_gender():

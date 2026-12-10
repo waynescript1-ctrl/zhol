@@ -21,16 +21,17 @@ COPY docker/entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh
 
 # Отвечает модель на каждую задачу. Пример в промпте — эталон из data/train.csv той группы (тема, язык,
-# вердикт, тип ошибки), которую определило условие (app/lookup.py); группа не найдена — ближайшие условия.
+# вердикт, тип ошибки), которую определило условие (app/lookup.py).
 # FEWSHOT_PLACE=inline: эталон своей группы идёт в сообщении задачи — модель повторяет его формулировки
-# с числами этой задачи; пример другой темы остаётся отдельным диалогом.
+# с числами этой задачи. FEWSHOT_LOOKUP_FALLBACK=none: группы нет (новая тема) — ответ без примера.
 ENV TUTOR_BACKEND=llamacpp \
     MODEL_PATH=/srv/tutor/models/model.gguf \
     LLAMA_URL=http://127.0.0.1:8081 \
     FEWSHOT_K=1 \
     FEWSHOT_MODE=lookup \
     FEWSHOT_PLACE=inline \
-    LLAMA_EXTRA="--spec-type ngram-simple"
+    FEWSHOT_LOOKUP_FALLBACK=none \
+    LLAMA_EXTRA="--spec-type ngram-simple --spec-ngram-simple-size-n 4 --spec-ngram-simple-size-m 16"
 # --spec-type ngram-simple: спекулятивное декодирование без второй модели — черновик следующих токенов
 # берётся из уже написанного текста (условие, пример в промпте), модель проверяет его за один шаг.
 # Текст ответа тот же, ответ быстрее. Флаг есть в llama.cpp b13075 базового образа.
