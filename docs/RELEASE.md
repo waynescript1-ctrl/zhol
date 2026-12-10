@@ -97,8 +97,8 @@ make release-check OFFLINE=1        # только локальные пункт
 
 ```
 curl -L -o models/model.gguf "$MODEL_URL"
-curl -L -o SHA256SUMS "$SUMS_URL"
-sha256sum -c --ignore-missing SHA256SUMS      # Windows: Get-FileHash models/model.gguf -Algorithm SHA256
+curl -L -o models/SHA256SUMS "$SUMS_URL"
+cd models && grep ' model.gguf$' SHA256SUMS | sha256sum -c; cd ..   # macOS: shasum -a 256 -c; Windows: Get-FileHash models/model.gguf -Algorithm SHA256
 make docker-run
 ```
 
