@@ -2388,6 +2388,57 @@ body.sheet-open {
     min-height: 0;
     padding: 5px 4px;
   }
+  /* ширина A4 (~700px) попадает в телефонную вёрстку: в печати — компактная сводка, три ошибки в ряд
+     и таблица учеников таблицей, а не карточками */
+  .summary-grid {
+    grid-template-columns: 120px 1fr;
+    gap: 14px;
+    margin-bottom: 10px;
+  }
+  .donut svg {
+    width: 120px;
+    height: 120px;
+    margin: 0;
+  }
+  .bars-grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px 20px;
+  }
+  .top-errors {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+  .top-errors li {
+    padding: 8px 10px;
+  }
+  .students-table {
+    display: table !important;
+    width: 100%;
+  }
+  .students-table thead {
+    display: table-header-group;
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip: auto;
+  }
+  .students-table tbody {
+    display: table-row-group;
+  }
+  .students-table tr {
+    display: table-row;
+    padding: 0;
+  }
+  .students-table th,
+  .students-table td {
+    display: table-cell;
+    padding: 4px 8px 4px 0;
+    border-bottom: 1px solid #000;
+  }
+  .students-table td[data-label]::before {
+    content: none;
+  }
   /* карта ошибок: подписи не мельче 11px (в печати корень 12px, а .8em давало 9,6px) */
   .errmap .em-grid th,
   .errmap .em-legend,
