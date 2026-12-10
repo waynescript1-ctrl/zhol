@@ -106,7 +106,8 @@ def test_confirmation_texts_clean():
 @pytest.mark.parametrize("q", ["H₂SO₄ 19,5 г-нан 20,0 г-ға дейін зат мөлшері өзгереді?",
                                "Ерітіндідегі заттың массасын ерітінді массасына бөл?",
                                "Егер заттың массасын тапса, O₂ газының молярлық массасын таппадың?"])
-def test_kk_statement_with_question_mark_replaced(q):
+def test_kk_statement_with_question_mark_replaced(q, monkeypatch):
+    monkeypatch.setenv("TUTOR_TEMPLATE_FILL", "1")  # прежнее поведение
     out, tr = run(TutorAnswer("Сен кернеуді қате таптың.", STEPS, q), KK_WRONG)
     assert out.check_question in CHECK_BANK["physics"]["kk"] and tr["check_reason"] == "form"
     assert kk_question_form(out.check_question)
