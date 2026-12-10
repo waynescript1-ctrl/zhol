@@ -86,7 +86,7 @@
 42. **Обрезка огромного ввода**: условие до 4000 символов, ответы до 200. [`clip_row`](../app/tutor.py)
 43. **Одни флаги llama-server** в образе, Kaggle-ноутбуке и запуске без Docker. [scripts/llama_server_args.sh](../scripts/llama_server_args.sh)
 44. **chrF по полям ответа** с разбивкой по языку, предмету и верности ответа ученика; разбор худших записей. [bench/score_ref.py](../bench/score_ref.py), [bench/analyze.py](../bench/analyze.py)
-45. **<!--n:tests_total-->4393<!--/n--> тестов без модели** (`python -m pytest --collect-only -q`) и `make verify`: тесты, числа, ссылки в docs, бенч rule-бэкенда, секреты. [scripts/verify.sh](../scripts/verify.sh)
+45. **<!--n:tests_total-->4430<!--/n--> тестов без модели** (`python -m pytest --collect-only -q`) и `make verify`: тесты, числа, ссылки в docs, бенч rule-бэкенда, секреты. [scripts/verify.sh](../scripts/verify.sh)
 46. **`make preflight`** — `/health`, `/tutor` на ru и kk, `/class/check`, страница без внешних ссылок. [scripts/preflight.py](../scripts/preflight.py)
 47. **Без модели за минуту** — бэкенд `rule` с шаблонными ответами. [`RuleBackend`](../app/tutor.py)
 48. **Без Docker на трёх системах** (`make run-native`, PowerShell-скрипт). [scripts/run_native.sh](../scripts/run_native.sh), [scripts/run_native.ps1](../scripts/run_native.ps1)

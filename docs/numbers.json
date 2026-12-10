@@ -4,7 +4,7 @@
     "text": "100,0%",
     "source": {
       "file": "bench_results.json",
-      "sha256": "5982ba39551b4b92a5ee4906eda491cd7e6e238ad1763852396aff4313d63699",
+      "sha256": "152a0002ed98b92baf8abe7c4691bbb82733abe3efcb16ae26bbca980cc7f87e",
       "date": "2026-12-10",
       "field": "metrics.json_ok"
     }
@@ -14,7 +14,7 @@
     "text": "0,0%",
     "source": {
       "file": "bench_results.json",
-      "sha256": "5982ba39551b4b92a5ee4906eda491cd7e6e238ad1763852396aff4313d63699",
+      "sha256": "152a0002ed98b92baf8abe7c4691bbb82733abe3efcb16ae26bbca980cc7f87e",
       "date": "2026-12-10",
       "field": "metrics.leak"
     }
@@ -24,47 +24,47 @@
     "text": "100,0%",
     "source": {
       "file": "bench_results.json",
-      "sha256": "5982ba39551b4b92a5ee4906eda491cd7e6e238ad1763852396aff4313d63699",
+      "sha256": "152a0002ed98b92baf8abe7c4691bbb82733abe3efcb16ae26bbca980cc7f87e",
       "date": "2026-12-10",
       "field": "metrics.lang_ok"
     }
   },
   "latency_mean_ours": {
-    "raw": 3.9039662986194887,
-    "text": "3,90",
+    "raw": 2.7686615379308934,
+    "text": "2,77",
     "source": {
       "file": "bench_results.json",
-      "sha256": "5982ba39551b4b92a5ee4906eda491cd7e6e238ad1763852396aff4313d63699",
+      "sha256": "152a0002ed98b92baf8abe7c4691bbb82733abe3efcb16ae26bbca980cc7f87e",
       "date": "2026-12-10",
       "field": "metrics.latency_avg_s"
     }
   },
   "tps_ours": {
-    "raw": 35.0196157248624,
-    "text": "35,0",
+    "raw": 50.029955498588336,
+    "text": "50,0",
     "source": {
       "file": "reports/speed.json",
-      "sha256": "d17f7e5cb6ca41bb15cd2d599b1c8cdc8f24839b25be6995a72125ba2121dc29",
+      "sha256": "a1dab2deaf7bd737ffd6ee286e546d715c4af0becb77f504c1fe74a87a0d8345",
       "date": "2026-12-10",
       "field": "summary.all.tok_per_s_median"
     }
   },
   "quality_ru_ours": {
-    "raw": 89.72482471959434,
-    "text": "89,7",
+    "raw": 95.88832649095055,
+    "text": "95,9",
     "source": {
       "file": "reports/score.json",
-      "sha256": "2570314909206d8d0b04ea7254d4a772222a10f33e9827d72467abba1599e815",
+      "sha256": "56f3f54bc69983f5c329a3a6449a4b52e7cc50a1e04a8653196c06189f6586a3",
       "date": "2026-12-10",
       "field": "summary.language.ru.score"
     }
   },
   "quality_kk_ours": {
-    "raw": 90.39319920114383,
-    "text": "90,4",
+    "raw": 96.70881470636509,
+    "text": "96,7",
     "source": {
       "file": "reports/score.json",
-      "sha256": "2570314909206d8d0b04ea7254d4a772222a10f33e9827d72467abba1599e815",
+      "sha256": "56f3f54bc69983f5c329a3a6449a4b52e7cc50a1e04a8653196c06189f6586a3",
       "date": "2026-12-10",
       "field": "summary.language.kk.score"
     }
@@ -102,8 +102,8 @@
     }
   },
   "tests_total": {
-    "raw": 4393,
-    "text": "4393",
+    "raw": 4430,
+    "text": "4430",
     "source": {
       "command": "pytest --collect-only -q",
       "date": "2026-12-10"
@@ -275,7 +275,7 @@
     "source": {
       "file": "docs/BEYOND.md",
       "rule": "строки «N. » в начале",
-      "sha256": "28ca81133c2b1dbc240841e26db3aad032d0c16df57e8163204b63a21b1d6302",
+      "sha256": "200c4bb6abec3652f303eec44974b4e76c958aced1ee7a245342ff41f6b9d6f7",
       "date": "2026-12-10"
     }
   },
