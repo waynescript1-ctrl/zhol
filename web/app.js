@@ -812,8 +812,10 @@
     const sel = $("sampleSelect");
     let keep = sel.value;
     sel.replaceChildren();
+    // в каждом предмете сначала задачи на языке интерфейса, потом остальные (порядок внутри — как пришёл)
+    const own = (s) => (s.language === state.ui ? 0 : 1);
     for (const subj of ["math", "physics", "chemistry", "informatics"]) {
-      const items = state.samples.filter((s) => s.subject === subj);
+      const items = state.samples.filter((s) => s.subject === subj).sort((a, b) => own(a) - own(b));
       if (!items.length) continue;
       const group = el("optgroup", { label: t("subjects")[subj] });
       for (const s of items) {
@@ -823,7 +825,8 @@
     }
     // пока ученик сам ничего не выбрал, первой показываем задачу на языке интерфейса
     if (!state.picked && !sheet && state.samples.length) {
-      keep = (state.samples.find((s) => s.language === state.ui) || state.samples[0]).id;
+      const first = [...sel.options].find((o) => (state.samples.find((s) => s.id === o.value) || {}).language === state.ui);
+      keep = (first || sel.options[0]).value;
     }
     if (keep) sel.value = keep;
     showSample();
