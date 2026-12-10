@@ -2,7 +2,7 @@
    дышит и тянется к курсору (на телефоне — к точке касания); по клику/тапу — лёгкая волна.
    Свой код, без библиотек и сети. WebGL (фрагментный шейдер: fbm-шум с искривлением координат),
    при ошибке — тихий откат на Canvas2D (несколько размытых пятен).
-   Где: .hero (главная, баннер строит app.js), окно приветствия #onboarding, .page-hero (тренажёр и кабинет учителя, слабее).
+   Где: .hero (главная, баннер строит app.js), .page-hero (тренажёр и кабинет учителя, слабее).
    Бережно: буфер ≈ половина размера, dpr ≤ 1,5, кадр не чаще 30 fps, стоп при скрытой вкладке
    и когда баннер вне экрана; prefers-reduced-motion → один статичный кадр. Шейдер собирается
    в фоне (KHR_parallel_shader_compile), главный поток его не ждёт. Первые кадры замеряются
@@ -469,9 +469,6 @@
     for (var i = 0; i < hs.length; i++) attach(hs[i], { target: ".hero-name" });
     var ph = document.querySelectorAll(".page-hero:not([data-glow])");
     for (var j = 0; j < ph.length; j++) attach(ph[j], { target: "h1", gain: 0.7, size: 0.75 });
-    // окно приветствия на главной: то же облако за заголовком (пока окно закрыто, холст не рисует)
-    var ob = document.getElementById("onboarding");
-    if (ob && !ob.hasAttribute("data-glow")) attach(ob, { target: "h2", gain: 0.7, size: 0.7 });
   }
   function soon() { if (!pending) pending = requestAnimationFrame(scan); }
   function start() {

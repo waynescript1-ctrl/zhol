@@ -2490,3 +2490,19 @@ body.sheet-open {
 @media screen and (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) { --spot: radial-gradient(60% 130% at 22% 0%, rgba(61, 107, 255, .26), rgba(61, 107, 255, .08) 50%, transparent 78%); }
 }
+
+/* статус-метки «Верно» / «Нужна поддержка» / «Пропуск» (кабинет, тренажёр) — без цветной заливки:
+   точка нужного цвета и обычный текст, как «Офлайн» на баннере главной */
+@media screen {
+  .chip.ok, .chip.support, .chip.skip {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding-left: 0; padding-right: 0; background: none; color: var(--text);
+  }
+  .chip.skip { color: var(--muted); }
+  .chip.ok::before, .chip.support::before, .chip.skip::before {
+    content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%;
+  }
+  .chip.ok::before { background: var(--ok); }
+  .chip.support::before { background: var(--warn); }
+  .chip.skip::before { background: var(--line-strong); }
+}

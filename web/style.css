@@ -1207,7 +1207,7 @@ label.think-setting input[type="checkbox"] { width: 1.375rem; height: 1.375rem; 
   .entry .body > .src-tag { float: none; display: table; margin: 0 0 .4rem; }
 }
 
-/* мягкое синее пятно за заголовком экранов без живого облака («Вопрос классу», «Готовность к показу», «Итог занятия») */
+/* мягкое синее пятно за заголовком экранов без живого облака («Вопрос классу», «Готовность к показу», «Итог занятия», окно приветствия) */
 @media screen {
   :root { --spot: radial-gradient(60% 130% at 22% 0%, rgba(47, 91, 255, .16), rgba(47, 91, 255, .05) 50%, transparent 78%); --spot-c: radial-gradient(50% 130% at 50% 0%, rgba(47, 91, 255, .16), rgba(47, 91, 255, .05) 50%, transparent 78%); }
   :root[data-theme="dark"] { --spot: radial-gradient(60% 130% at 22% 0%, rgba(61, 107, 255, .26), rgba(61, 107, 255, .08) 50%, transparent 78%); --spot-c: radial-gradient(50% 130% at 50% 0%, rgba(61, 107, 255, .26), rgba(61, 107, 255, .08) 50%, transparent 78%); }
@@ -1215,7 +1215,9 @@ label.think-setting input[type="checkbox"] { width: 1.375rem; height: 1.375rem; 
 @media screen and (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) { --spot: radial-gradient(60% 130% at 22% 0%, rgba(61, 107, 255, .26), rgba(61, 107, 255, .08) 50%, transparent 78%); --spot-c: radial-gradient(50% 130% at 50% 0%, rgba(61, 107, 255, .26), rgba(61, 107, 255, .08) 50%, transparent 78%); }
 }
-/* «Итог занятия» / «Итог класса»: заголовок по центру — пятно тоже по центру */
+/* «Итог занятия» / «Итог класса»: заголовок по центру — пятно тоже по центру.
+   Окно приветствия — то же неподвижное пятно: второе живое облако рядом с баннером удвоило бы работу видеокарты */
 @media screen {
   .lesson-head { background: var(--spot-c) no-repeat; }
+  #onboarding { background-image: var(--spot); background-repeat: no-repeat; }
 }

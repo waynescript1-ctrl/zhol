@@ -37,18 +37,19 @@
   position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
 }
 
-/* отметка: зелёный ✓, красный ×, жёлтый «…» */
+/* отметка: ✓ (зелёный контур), × (красный), ! (жёлтый), … (серый, пока идёт проверка) */
 .ready-mark {
   flex: none; display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%;
-  font-size: 16px; font-weight: 800; line-height: 1; border: 2px solid var(--line-strong); color: var(--muted);
+  font-size: 15px; font-weight: 700; line-height: 1; border: 1.5px solid var(--line-strong); color: var(--muted);
 }
 .ready-mark::before { content: "…"; }
-[data-state="ok"] > .ready-mark { background: var(--ok); border-color: var(--ok); color: var(--on-mark); }
+/* отметки без заливки: тонкий контур и значок одного цвета — спокойно, как остальной сайт */
+[data-state="ok"] > .ready-mark { border-color: var(--ok); color: var(--ok); }
 [data-state="ok"] > .ready-mark::before { content: "✓"; }
-[data-state="bad"] > .ready-mark { background: var(--bad); border-color: var(--bad); color: var(--on-mark); }
+[data-state="bad"] > .ready-mark { border-color: var(--bad); color: var(--bad); }
 [data-state="bad"] > .ready-mark::before { content: "×"; font-size: 20px; }
-[data-state="warn"] > .ready-mark,
-[data-state="wait"] > .ready-mark { background: var(--warn-soft); border-color: var(--warn); color: var(--warn-text); }
+[data-state="warn"] > .ready-mark { border-color: var(--warn); color: var(--warn-text); }
+[data-state="wait"] > .ready-mark { border-color: var(--line-strong); color: var(--muted); }
 [data-state="warn"] > .ready-mark::before { content: "!"; }
 .ready-summary > .ready-mark { width: 10px; height: 10px; border: 0; background: var(--line-strong); }
 .ready-summary > .ready-mark::before { content: none; }

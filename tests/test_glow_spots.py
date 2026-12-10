@@ -1,5 +1,5 @@
-"""Синее пятно на всех заставках: живое облако на окне приветствия и последнем слайде,
-мягкое пятно на «Вопрос классу», «Готовность к показу», «Итог занятия»; облако проявляется плавно."""
+"""Синее пятно на всех заставках: живое облако на последнем слайде, мягкое пятно на окне приветствия,
+«Вопрос классу», «Готовность к показу», «Итог занятия»; облако проявляется плавно."""
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -10,11 +10,10 @@ def read(p):
     return (ROOT / p).read_text(encoding="utf-8")
 
 
-def test_onboarding_gets_live_cloud():
-    js = read("web/glow.js")
-    assert 'getElementById("onboarding")' in js and 'attach(ob, { target: "h2"' in js
-    css = read("web/glow.css")
-    assert "#onboarding[data-glow] > :not(.glow-canvas)" in css
+def test_onboarding_gets_soft_spot_not_second_cloud():
+    # второе живое облако на главной удвоило бы работу видеокарты (test_glow_perf) — у окна неподвижное пятно
+    assert "#onboarding { background-image: var(--spot);" in read("web/style.css")
+    assert "onboarding" not in read("web/glow.js")
 
 
 def test_cloud_fades_in_after_first_frame():
