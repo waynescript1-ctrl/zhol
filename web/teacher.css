@@ -2481,3 +2481,12 @@ body.sheet-open {
     min-height: 44px;
   }
 }
+
+/* мягкое синее пятно за заголовком экранов без живого облака («Вопрос классу», «Готовность к показу», «Итог занятия») */
+@media screen {
+  :root { --spot: radial-gradient(60% 130% at 22% 0%, rgba(47, 91, 255, .16), rgba(47, 91, 255, .05) 50%, transparent 78%); }
+  :root[data-theme="dark"] { --spot: radial-gradient(60% 130% at 22% 0%, rgba(61, 107, 255, .26), rgba(61, 107, 255, .08) 50%, transparent 78%); }
+}
+@media screen and (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --spot: radial-gradient(60% 130% at 22% 0%, rgba(61, 107, 255, .26), rgba(61, 107, 255, .08) 50%, transparent 78%); }
+}

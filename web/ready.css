@@ -4,14 +4,13 @@
 .ready-head h1 { margin: 0; font-size: 34px; font-weight: 750; letter-spacing: -0.03em; line-height: 1.1; }
 .ready-sub { margin: 12px 0 0; color: var(--strong); font-size: 16px; line-height: 1.55; max-width: 640px; }
 
+/* итоговая строка — спокойная: рамка 1px, обычный цвет текста; состояние показывает только точка
+   (зелёная / жёлтая / красная / серая, пока идёт проверка), как «Офлайн» на баннере главной */
 .ready-summary {
-  display: flex; align-items: center; gap: 12px; margin: 20px 0 16px; padding: 14px 16px;
-  border: 1px solid var(--line); border-radius: var(--radius); background: var(--chip);
-  font-size: 18px; font-weight: 650;
+  display: flex; align-items: center; gap: 10px; margin: 20px 0 16px; padding: 12px 14px;
+  border: 1px solid var(--line); border-radius: var(--radius); background: transparent;
+  font-size: 16px; font-weight: 600; color: var(--text);
 }
-.ready-summary[data-state="ok"] { border-color: var(--ok); background: var(--ok-soft); color: var(--ok); }
-.ready-summary[data-state="warn"] { border-color: var(--warn); background: var(--warn-soft); color: var(--warn-text); }
-.ready-summary[data-state="bad"] { border-color: var(--bad); background: var(--bad-soft); color: var(--bad); }
 .ready-again { min-height: 44px; padding: 10px 20px; }
 
 .ready-list { list-style: none; margin: 0; padding: 0; }
@@ -30,10 +29,10 @@
 }
 .ready-fix {
   margin: 6px 0 0; padding: 8px 12px; border-radius: var(--radius-sm); font-size: 14px; line-height: 1.45;
-  background: var(--bad-soft); color: var(--text); border-left: 3px solid var(--bad);
+  background: var(--chip); color: var(--text); border-left: 2px solid var(--bad);
 }
 .ready-cmd { white-space: nowrap; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; }
-.ready-item[data-state="warn"] .ready-fix { background: var(--warn-soft); border-left-color: var(--warn); }
+.ready-item[data-state="warn"] .ready-fix { border-left-color: var(--warn); }
 .sr-status {
   position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
 }
@@ -51,6 +50,11 @@
 [data-state="warn"] > .ready-mark,
 [data-state="wait"] > .ready-mark { background: var(--warn-soft); border-color: var(--warn); color: var(--warn-text); }
 [data-state="warn"] > .ready-mark::before { content: "!"; }
+.ready-summary > .ready-mark { width: 10px; height: 10px; border: 0; background: var(--line-strong); }
+.ready-summary > .ready-mark::before { content: none; }
+.ready-summary[data-state="ok"] > .ready-mark { background: var(--ok); }
+.ready-summary[data-state="warn"] > .ready-mark { background: var(--warn); }
+.ready-summary[data-state="bad"] > .ready-mark { background: var(--bad); }
 
 .ready-foot { margin: 0 4px; color: var(--muted); font-size: 13px; line-height: 1.5; }
 
@@ -61,7 +65,7 @@
 
 @media (max-width: 640px) {
   .ready-head h1 { font-size: 28px; }
-  .ready-summary { font-size: 16px; }
+  .ready-summary { font-size: 15px; }
   .ready-again { width: 100%; }
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -73,3 +77,7 @@
    (там их прижимает кнопка проектора, здесь её нет; на 721–1800 px разделы уходят второй строкой,
    и без этого кнопки вставали сразу за логотипом) */
 .topbar .nav-fit ~ .theme-btn { margin-left: auto; }
+/* заставка «Готовность к показу»: мягкое синее пятно за заголовком (--spot — в teacher.css) */
+@media screen {
+  .ready-head { background-image: var(--spot); background-repeat: no-repeat; }
+}
