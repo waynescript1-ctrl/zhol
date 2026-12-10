@@ -22,6 +22,15 @@
 .conf-seg button:focus-visible { position: relative; z-index: 2; outline: 2px solid var(--ink, var(--text)); outline-offset: 1px; }
 .conf-seg button:disabled { cursor: not-allowed; opacity: .55; }
 
+/* узкий телефон (320–359 px): в три кнопки в ряд не влезают «Сенімдімін», «Болжаймын» — столбиком,
+   как при крупном тексте (style.css), чтобы слово не рвалось посередине */
+@media (max-width: 359px) {
+  .conf-seg { flex-direction: column; }
+  .conf-seg button + button { margin-left: 0; margin-top: -1px; }
+  .conf-seg button:first-child { border-radius: var(--radius-ctl, var(--radius-sm, 8px)) var(--radius-ctl, var(--radius-sm, 8px)) 0 0; }
+  .conf-seg button:last-child { border-radius: 0 0 var(--radius-ctl, var(--radius-sm, 8px)) var(--radius-ctl, var(--radius-sm, 8px)); }
+}
+
 /* на листе разбора — под полем нового ответа, тем же шагом */
 .retry-entry .conf { margin-top: .4rem; }
 /* в тренажёре — внутри строки ответа: на широком экране отдельной строкой под полем и «Проверить»,
