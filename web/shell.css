@@ -42,12 +42,26 @@
 .top .lesson-btn .count[hidden] { display: inline-grid; visibility: hidden; }
 
 /* кабинет на 1280–1366: разделы плотнее, чтобы последний пункт помещался и на казахском */
-@media (min-width: 721px) and (max-width: 1500px) {
+@media (min-width: 721px) and (max-width: 1800px) {
   .topbar .nav { gap: 14px; }
   .topbar .nav a { font-size: 14px; }
 }
 /* ссылки в прокручиваемой строке не сжимаются и не наезжают друг на друга */
 .topbar .nav a { flex: none; }
+/* 721–1800 px: разделы — отдельной строкой под панелью (web/teacher.css), во всю ширину, с переносом:
+   видны все пункты целиком, без прокрутки вбок. Поля строки равны полям панели — страница не шире экрана */
+@media (min-width: 721px) and (max-width: 1800px) {
+  .topbar .nav {
+    flex-wrap: wrap; height: auto; overflow: visible; column-gap: 14px; row-gap: 0;
+    margin: 4px -24px 0; padding: 0 24px;
+  }
+  .topbar .nav a { min-height: 40px; }
+}
+/* 721–800 px у панели поля 14 px (ниже, «телефон»): строка разделов выходит за них ровно на столько же,
+   иначе она на 2 px шире экрана и страница сдвигается вбок */
+@media (min-width: 721px) and (max-width: 800px) {
+  .topbar .nav { margin: 4px -14px 0; padding: 0 14px; }
+}
 /* кабинет: пока разделы не помещаются, у проектора — только значок */
 @media (max-width: 1500px) {
   .topbar .proj-btn .proj-label { display: none; }
@@ -70,6 +84,11 @@
   .top .lang-switch, .lang-switch, .topbar .lang { box-sizing: border-box; height: 44px; padding: 0; min-width: 96px; }
   .top .lang-switch button, .lang-switch button, .topbar .lang button { min-width: 46px !important; height: 42px; min-height: 42px !important; position: relative; }
   .lang-switch button::after, .topbar .lang button::after { content: ""; position: absolute; inset: -1px 0; }
+}
+/* кабинет, тренажёр, «Готов к уроку»: сами кнопки «Рус/Қаз» — 44 px, рамка (1 px) — вокруг них */
+@media (max-width: 800px) {
+  .topbar .lang { height: 46px; }
+  .topbar .lang button { height: 44px; min-height: 44px !important; }
 }
 @media (max-width: 720px) {
   /* в кабинете и тренажёре разделы всегда в одну строку под панелью */

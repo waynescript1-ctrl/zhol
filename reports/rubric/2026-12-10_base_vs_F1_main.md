@@ -2,7 +2,7 @@
 
 Дата: 2026-12-10. Выборка: `night/set_main.csv` (150 записей, sha256 `b3926ac9a26a`), seed 0. Оценщик: `teacher` (http://127.0.0.1:8090/v1/chat/completions). Строгая проверка языка: да.
 
-- `base`: scratchpad/base-q8.gguf (sha256 `d724a36e3c1c`)
+- `base`: models/base-q8.gguf (sha256 `d724a36e3c1c`)
 - `F1`: f1build/model-q4_0.gguf (sha256 `aa1a0fff05f1`)
 
 **Вывод:** F1 лучше base (слепые пары: p = 2.18e-08, доля побед F1 выше 50% по 95% интервалу)

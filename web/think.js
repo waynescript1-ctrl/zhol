@@ -1,10 +1,12 @@
 /* «Подумай» / «Ойлан»: в режимах «Сократ» и «Объяснить» следующая подсказка открывается после короткой паузы.
    Первая подсказка — без паузы. Пауза считается от времени, когда открыта прошлая подсказка
    (из журнала задачи), поэтому перерисовка листа и перезагрузка её не сбрасывают.
-   Длительность: 5 с; в режиме проектора (живой показ на сцене) — 3 с; в показе /?tour=1 — 2 с;
-   выключена в профиле (галочка «Пауза „Подумай“») — 0.
+   Длительность: 2 с (и в показе /?tour=1, и в режиме проектора); выключена в профиле
+   (галочка «Пауза „Подумай“») — 0.
    Кнопка не блокирует ничего, кроме себя: поле «Новый ответ» доступно всё время. Под кнопкой —
    строка «Чтобы ты успел подумать сам»; ученик начал печатать новый ответ или мысль — пауза снимается.
+   Пропуск: нажатие во время отсчёта меняет строку на «Нажми ещё раз — подсказка откроется сразу»,
+   повторное нажатие открывает подсказку, не дожидаясь конца отсчёта.
    Кнопка остаётся в фокусе (aria-disabled, а не disabled); экранный диктор слышит один раз
    «Подсказка будет доступна через N секунд» и «Подсказка доступна». prefers-reduced-motion —
    без кольца, только текст. */
@@ -12,14 +14,8 @@
   "use strict";
   const KEY = "tutor.think";
   const enabled = () => { try { return localStorage.getItem(KEY) !== "0"; } catch (e) { return true; } };
-  const tour = new URLSearchParams(location.search).get("tour") === "1";
-
-  function seconds() {
-    if (!enabled()) return 0;
-    if (tour) return 2;
-    if (document.documentElement.classList.contains("projector")) return 3;
-    return 5;
-  }
+  const PAUSE_S = 2;
+  const seconds = () => (enabled() ? PAUSE_S : 0);
   // поля, ввод в которые снимает паузу: «Новый ответ» и «Моя мысль» (web/app.js retryBox, thoughtBox)
   const TYPING = "form.retry input, form.thought:not(.reply-form) input, textarea.need-thought";
 
@@ -82,6 +78,17 @@
       if (e.target && e.target.matches && e.target.matches(TYPING) && String(e.target.value || "").trim()) open();
     }
     document.addEventListener("input", onType, true);
+    // первое нажатие во время отсчёта — подсказать, что можно не ждать; второе — открыть сразу
+    // (обработчик app.js стоит после этого и видит кнопку уже без aria-disabled)
+    let asked = false;
+    btn.addEventListener("click", (e) => {
+      if (btn.getAttribute("aria-disabled") !== "true") return;
+      if (asked) { open(); return; }
+      asked = true;
+      e.stopImmediatePropagation();
+      why.textContent = L.thinkAgain;
+      live.textContent = L.thinkAgain;
+    });
     timer = setInterval(() => {
       if (!btn.isConnected) { open(); return; }
       const n = left();

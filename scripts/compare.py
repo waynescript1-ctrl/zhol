@@ -1,7 +1,7 @@
 """Сравнение моделей на своей машине в одинаковых условиях (Windows, macOS, Linux; только Python).
 
   python scripts/compare.py --ours models/model.gguf \
-      --other qwen=C:/models/other.gguf --other team2=registry/team2:latest
+      --other qwen=C:/models/other.gguf --other alt=registry/tutor:latest
 
 Для каждой модели по очереди (один прогон за другим):
   * GGUF-файл: llama-server с теми же флагами, что в образе (-t 4 -c 2048 -np 1 --cache-ram 256),
@@ -294,7 +294,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--ours", required=True, help="наш GGUF (или docker-образ)")
     ap.add_argument("--other", action="append", default=[], metavar="ИМЯ=ПУТЬ",
-                    help="модель-конкурент: GGUF-файл или docker-образ; можно несколько раз")
+                    help="модель для сравнения: GGUF-файл или docker-образ; можно несколько раз")
     ap.add_argument("--csv", default=str(ROOT / "data" / "check.csv"))
     ap.add_argument("--limit", type=int, default=None, help="первые N записей (для проверки)")
     ap.add_argument("--llama-server", default=None, help="путь к llama-server (иначе LLAMA_SERVER или PATH)")

@@ -21,6 +21,7 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from app import familiarity
 from app.kk_fix import fix_foreign, fix_kk_answer, fix_scripts
 from app.leak import _UNIT_TAIL, _as_number as _leak_as_number, is_same_answer, leaks_answer, mask_answer
 from app.leak import normalize as _leak_normalize
@@ -1072,6 +1073,285 @@ def apply_mistake(ans: TutorAnswer | None, row: dict, trace: dict | None = None)
     return TutorAnswer(diag, hints, ans.check_question) if changed else ans
 
 
+# ---------------------------------------------------------------- качество итогового ответа
+#
+# Три детерминированных правила после всех правок (post_quality), без второй модели:
+#   1. ученик прав, а шаги модели не проходят проверку качества -> шаги закрепления по предмету;
+#   2. проверочный вопрос повторяет условие, искажён или пуст -> вопрос из банка по предмету;
+#   3. чужая письменность в поле (оба языка) или смесь латиницы с кириллицей в слове (kk) ->
+#      шаг удаляется (если остаётся ≥2), иначе поле заменяется запасным текстом.
+
+# Ученик прав: шаги закрепления (без чисел и без ответа)
+CONSOLIDATE_STEPS = {
+    "math": {
+        "ru": ["Подставь свой ответ обратно в условие и убедись, что всё сходится",
+               "Проверь, подходит ли ответ под все ограничения задачи: знак, допустимые значения",
+               "Реши похожую задачу другим способом и сравни результаты"],
+        "kk": ["Жауабыңды есептің шартына қайта қойып, бәрі сәйкес келетінін тексер",
+               "Жауабың есептің барлық шектеулеріне сай ма, соны тексер: таңбасы, мүмкін мәндері",
+               "Ұқсас есепті басқа тәсілмен шығарып, нәтижелерді салыстыр"]},
+    "physics": {
+        "ru": ["Проверь, что ответ записан в тех единицах, которые просят в условии",
+               "Подставь ответ обратно в формулу закона и убедись, что получаются данные из условия",
+               "Прикинь в уме порядок величины и оцени, правдоподобен ли такой результат"],
+        "kk": ["Жауабыңның өлшем бірлігі есепте сұралған бірлікке сәйкес келетінін тексер",
+               "Жауабыңды заңның формуласына қайта қойып, шарттағы шамалар шығатынын тексер",
+               "Нәтиженің шамасын ойша бағалап, оның шынайы екенін тексер"]},
+    "chemistry": {
+        "ru": ["Проверь единицы: в ответе должна быть та величина, которую спрашивают в условии",
+               "Пересчитай ответ обратно в количество вещества и сравни с уравнением реакции",
+               "Реши похожую задачу с другой массой исходного вещества тем же способом"],
+        "kk": ["Жауабыңның бірлігін тексер: есепте қай шама сұралса, жауапта сол болуы керек",
+               "Жауабыңды зат мөлшеріне қайта айналдырып, реакция теңдеуімен салыстыр",
+               "Бастапқы заттың басқа массасымен ұқсас есепті осы тәсілмен шығарып көр"]},
+    "informatics": {
+        "ru": ["Проверь ответ обратным действием: переведи результат обратно или пройди алгоритм ещё раз",
+               "Проверь свой способ на самом маленьком примере, где ответ легко найти вручную",
+               "Реши похожую задачу с другими входными данными и сравни ход решения"],
+        "kk": ["Жауабыңды кері амалмен тексер: нәтижені кері аудар немесе алгоритмді қайта орында",
+               "Тәсіліңді жауабы қолмен оңай табылатын ең кішкентай мысалда тексер",
+               "Басқа кіріс деректерімен ұқсас есепті шығарып, шығару жолдарын салыстыр"]},
+}
+CONSOLIDATE_DEFAULT = {
+    "ru": ["Подставь свой ответ обратно в условие и убедись, что всё сходится",
+           "Проверь, что ответ записан в тех единицах или в той форме, которую просят в условии",
+           "Реши похожую задачу другим способом и сравни результаты"],
+    "kk": ["Жауабыңды есептің шартына қайта қойып, бәрі сәйкес келетінін тексер",
+           "Жауап есепте сұралған бірлікпен немесе түрде жазылғанын тексер",
+           "Ұқсас есепті басқа тәсілмен шығарып, нәтижелерді салыстыр"],
+}
+
+# Проверочные вопросы на понимание (без чисел); выбор по хешу условия
+CHECK_BANK = {
+    "math": {
+        "ru": ["Как проверить ответ по твоему способу, не решая задачу заново?",
+               "Что изменится в решении, если в условии поменять знак одного из чисел?",
+               "Какое правило ты применил на главном шаге и почему оно здесь подходит?",
+               "При каких значениях в условии твой способ решения перестанет работать?",
+               "Как убедиться, что ответ удовлетворяет всем ограничениям задачи?"],
+        "kk": ["Есепті қайта шығармай, жауабыңды өз тәсіліңмен қалай тексеруге болады?",
+               "Шарттағы бір санның таңбасын өзгертсек, шешу жолы қалай өзгереді?",
+               "Негізгі қадамда қандай ережені қолдандың және ол бұл жерде неге жарайды?",
+               "Шарттағы қандай мәндерде сенің тәсілің жұмыс істемей қалады?",
+               "Жауабың есептің барлық шектеулеріне сай келетінін қалай білуге болады?"]},
+    "physics": {
+        "ru": ["Что изменится в ответе, если одну из величин в условии увеличить вдвое?",
+               "Как проверить ответ по единицам измерения: та ли величина получилась?",
+               "Какой закон ты применил и почему он подходит к этой задаче?",
+               "Как прикинуть ответ в уме, чтобы понять, правдоподобен ли он?",
+               "Какая величина из условия сильнее всего влияет на ответ и почему?"],
+        "kk": ["Шарттағы бір шаманы екі есе арттырсақ, жауап қалай өзгереді?",
+               "Жауабыңды өлшем бірліктері арқылы қалай тексеруге болады?",
+               "Қандай заңды қолдандың және ол бұл есепке неге сай келеді?",
+               "Жауаптың шынайы екенін білу үшін оны ойша қалай бағалауға болады?",
+               "Шарттағы қай шама жауапқа ең көп әсер етеді және неге?"]},
+    "chemistry": {
+        "ru": ["Что изменится в ответе, если массу исходного вещества увеличить вдвое?",
+               "Как по уравнению реакции проверить, что соотношение количеств вещества верное?",
+               "Какое вещество здесь в недостатке и как это влияет на расчёт?",
+               "Как проверить ответ по единицам: граммы, моли или литры получились?",
+               "Почему расчёт ведут через количество вещества, а не сразу через массы?"],
+        "kk": ["Бастапқы заттың массасын екі есе арттырсақ, жауап қалай өзгереді?",
+               "Реакция теңдеуі бойынша зат мөлшерлерінің қатынасын қалай тексеруге болады?",
+               "Мұнда қай зат жетіспейді және ол есептеуге қалай әсер етеді?",
+               "Жауабыңның бірлігін қалай тексересің: есепте сұралған шама шықты ма?",
+               "Неліктен есептеу массалар арқылы емес, зат мөлшері арқылы жүргізіледі?"]},
+    "informatics": {
+        "ru": ["Как проверить твой способ на самом маленьком примере, где ответ виден сразу?",
+               "Что изменится в ответе, если входные данные увеличить вдвое?",
+               "Как проверить результат обратным действием?",
+               "На каком входе твой способ мог бы дать неверный результат?",
+               "Почему каждый шаг твоего алгоритма нужен именно в таком порядке?"],
+        "kk": ["Тәсіліңді жауабы бірден көрінетін ең кішкентай мысалда қалай тексересің?",
+               "Кіріс деректерін екі есе арттырсақ, жауап қалай өзгереді?",
+               "Нәтижені кері амалмен қалай тексеруге болады?",
+               "Қандай кіріс деректерінде сенің тәсілің қате нәтиже беруі мүмкін?",
+               "Алгоритміңнің әр қадамы неге дәл осы ретпен орындалуы керек?"]},
+}
+CHECK_BANK_DEFAULT = {
+    "ru": ["Как проверить ответ по твоему способу, не решая задачу заново?",
+           "Что изменится в ответе, если одно из данных в условии увеличить вдвое?",
+           "Какое правило ты применил на главном шаге и почему оно здесь подходит?",
+           "Как прикинуть ответ в уме, чтобы понять, правдоподобен ли он?"],
+    "kk": ["Есепті қайта шығармай, жауабыңды өз тәсіліңмен қалай тексеруге болады?",
+           "Шарттағы бір шаманы екі есе арттырсақ, жауап қалай өзгереді?",
+           "Негізгі қадамда қандай ережені қолдандың және ол бұл жерде неге жарайды?",
+           "Жауаптың шынайы екенін білу үшін оны ойша қалай бағалауға болады?"],
+}
+
+# чужая письменность: CJK, хангыль, кана, арабица, деванагари, тайский (в ответе её не бывает)
+_FOREIGN_SCRIPT = re.compile(
+    "[؀-ۿݐ-ݿࢠ-ࣿﭐ-﷿ﹰ-﻿"   # арабица
+    "ऀ-ॿ"                                                        # деванагари
+    "฀-๿"                                                        # тайский
+    "ᄀ-ᇿ㄰-㆏가-힯"                              # хангыль
+    "぀-ヿㇰ-ㇿ"                                           # кана
+    "⺀-⿟㐀-䶿一-鿿豈-﫿\U00020000-\U0002fa1f]")  # иероглифы
+_LETTERS = re.compile(r"[^\W\d_]+")
+_CYR_CH = re.compile("[Ѐ-ӿ]")
+_LAT_CH = re.compile("[A-Za-z]")
+
+
+def foreign_script(text: str) -> bool:
+    """Символы чужой письменности или неASCII-цифры (арабско-индийские, полноширинные и т. п.).
+    Нижние и верхние индексы (₂, ⁻⁴) — не цифры Nd, они не считаются."""
+    t = str(text or "")
+    return bool(_FOREIGN_SCRIPT.search(t)) or any(ch.isdecimal() and not ch.isascii() for ch in t)
+
+
+def mixed_script(text: str) -> bool:
+    """Слово, где вперемешку латиница и кириллица («Зn», «Imпликация»), или чужая письменность."""
+    if foreign_script(text):
+        return True
+    return any(_CYR_CH.search(w) and _LAT_CH.search(w) for w in _LETTERS.findall(str(text or "")))
+
+
+# слова, которые есть почти в каждом условии и шаге, — связь с условием по ним не считается
+_STOP = frozenset(
+    "это как что для при если или чтобы где когда тогда того этого этот эта эти его ее её они она оно "
+    "ответ ответа ответе округлите округли найдите найди найти задачи задача условие условия чему равен "
+    "равно равна сколько какой какая какое каков какова будет было быть есть нужно надо можно "
+    "жауап жауабы жауабын жауабың жауапты дөңгелектеңіз табыңыз тап табу есеп есептің есепті шарт шартын "
+    "және немесе үшін деп осы мына бұл сол оның олар болса болады қандай қанша неше керек".split())
+
+
+def _sig_words(text: str) -> list[str]:
+    return [w for w in (x.lower().replace("ё", "е") for x in _LETTERS.findall(str(text or "")))
+            if len(w) >= 4 and w not in _STOP]
+
+
+def _related(a: str, b: str) -> bool:
+    """Слова одной основы: общие первые 5 букв или основа одного внутри другого («распад», «полураспада»)."""
+    sa, sb = a[:5], b[:5]
+    return sa == sb or (len(sa) >= 5 and sa in b) or (len(sb) >= 5 and sb in a)
+
+
+def _step_ok(step: str, task_words: list[str]) -> bool:
+    words = [w for w in _LETTERS.findall(step) if len(w) >= 2]
+    if len(words) < 4 or mixed_script(step):
+        return False
+    long = [w.lower().replace("ё", "е") for w in words if len(w) >= 4]
+    if len(long) != len(set(long)):  # повтор слова внутри шага: «резистор — это резистор»
+        return False
+    return any(_related(w, t) for w in _sig_words(step) for t in task_words)
+
+
+def steps_ok(steps: list[str], task: str) -> bool:
+    """Шаги модели годятся: нет повторов (шагов и слов внутри шага), в каждом шаге ≥4 слов,
+    каждый шаг связан с условием (≥1 общее значимое слово), нет смеси алфавитов."""
+    task_words = _sig_words(task)
+    keys = [_norm(s) for s in steps]
+    if len(set(keys)) != len(keys):
+        return False
+    return all(_step_ok(s, task_words) for s in steps)
+
+
+_NUM = re.compile(r"(?<![0-9])[0-9]+(?:[.,][0-9]+)?")
+
+
+def check_repeats_task(question: str, task: str) -> bool:
+    """Вопрос почти повторяет условие: ≥70 % его значимых слов есть в условии (слов не меньше двух)
+    и нет нового числа, либо в нём ≥80 % чисел условия и ни одного нового. Вопрос с новым числом
+    («а если массив увеличить в 1000 раз?») — перенос на другие данные, а не повтор."""
+    q_nums = {n.replace(",", ".") for n in _NUM.findall(question)}
+    t_nums = {n.replace(",", ".") for n in _NUM.findall(task)}
+    if not q_nums <= t_nums:
+        return False
+    q_words = _sig_words(question)
+    t_words = set(_sig_words(task))
+    if len(q_words) >= 2 and sum(any(_related(w, t) for t in t_words) for w in q_words) / len(q_words) >= 0.7:
+        return True
+    return bool(q_nums) and len(q_nums) >= 0.8 * len(t_nums)
+
+
+def _pick(items: list[str], task: str, salt: str = "") -> str:
+    import zlib
+    return items[zlib.crc32((salt + str(task or "")).encode("utf-8")) % len(items)]
+
+
+def bank_question(lang: str, subject: str, task: str, avoid: set[str] = frozenset()) -> str:
+    """Вопрос из банка по предмету и языку; выбор по хешу условия, без повтора уже взятых полей."""
+    lang = "kk" if lang == "kk" else "ru"
+    bank = CHECK_BANK.get(str(subject or "").strip().lower(), CHECK_BANK_DEFAULT)[lang]
+    start = bank.index(_pick(bank, task))
+    for i in range(len(bank)):
+        q = bank[(start + i) % len(bank)]
+        if _norm(q) not in avoid:
+            return q
+    return bank[start]
+
+
+def consolidation_steps(lang: str, subject: str) -> list[str]:
+    lang = "kk" if lang == "kk" else "ru"
+    return list(CONSOLIDATE_STEPS.get(str(subject or "").strip().lower(), CONSOLIDATE_DEFAULT)[lang])
+
+
+def post_quality(ans: TutorAnswer | None, row: dict, trace: dict | None = None) -> TutorAnswer | None:
+    """Правила качества итогового ответа (см. начало раздела). В trace пишет счётчики:
+    consolidated_steps (шаги закрепления вместо шагов модели), check_replaced и check_reason
+    (repeat | script | empty), script_fields (поля, убранные или заменённые из-за письменности)."""
+    if ans is None:
+        return ans
+    lang = "kk" if row.get("language") == "kk" else "ru"
+    subject, task = row.get("subject", ""), str(row.get("task") or "")
+    right = student_is_right(row)
+    diag, hints, check = ans.diagnosis, list(ans.hint_steps), ans.check_question
+    counts = {"consolidated_steps": 0, "check_replaced": 0, "check_reason": None, "script_fields": 0}
+
+    # 1. ученик прав: свои шаги модели проверяются, шаблонные не трогаем
+    if right:
+        own = [h for h in hints if _norm(h) not in _FALLBACK_HINTS_NORM]
+        if own and not steps_ok(own, task):
+            hints = consolidation_steps(lang, subject)
+            counts["consolidated_steps"] = len(hints)
+
+    # 3. письменность: чужая — в обоих языках, смесь латиницы и кириллицы в слове — в kk
+    bad = mixed_script if lang == "kk" else foreign_script
+    fb = None
+    if bad(diag):
+        fb = fallback_texts(lang, right, subject, row_topic(row))
+        diag = fb["diagnosis"]
+        counts["script_fields"] += 1
+    if any(bad(h) for h in hints):
+        good = [h for h in hints if not bad(h)]
+        counts["script_fields"] += len(hints) - len(good)
+        fb = fb or fallback_texts(lang, right, subject, row_topic(row))
+        for h in fb["hints"]:
+            if len(good) >= 2:
+                break
+            if _norm(h) not in {_norm(x) for x in good}:
+                good.append(h)
+        hints = good
+
+    # 2. проверочный вопрос
+    q = check.strip()
+    reason = None
+    if not _norm(q) or not q.endswith(("?", "？")):
+        reason = "empty"
+    elif mixed_script(q):
+        reason = "script"
+    elif check_repeats_task(q, task):
+        reason = "repeat"
+    if reason:
+        avoid = {_norm(diag)} | {_norm(h) for h in hints}
+        check = bank_question(lang, subject, task, avoid)
+        counts["check_replaced"], counts["check_reason"] = 1, reason
+
+    if trace is not None:
+        trace.update(counts)
+    out = TutorAnswer(diag, hints, check)
+    return ans if out.to_dict() == ans.to_dict() else out
+
+
+def post_stats(trace: dict | None) -> dict:
+    """Счётчики post_quality для Tutor.last_stats."""
+    t = trace or {}
+    return {"consolidated_steps": int(t.get("consolidated_steps", 0)),
+            "check_replaced": int(t.get("check_replaced", 0)),
+            "check_reason": t.get("check_reason"),
+            "script_fields": int(t.get("script_fields", 0))}
+
+
 # ---------------------------------------------------------------- служебные счётчики
 
 def _fields(ans: TutorAnswer | None) -> list[str]:
@@ -1154,7 +1434,19 @@ def raw_stats(trace: dict, ans: TutorAnswer | None, out: TutorAnswer | None) -> 
         "lang_forced": bool(trace.get("forced", False)),
         "mistake_type": trace.get("mistake"),
         "mistake_fields": int(trace.get("mistake_fields", 0)),
+        "fallback": answer_is_fallback(chosen.get("parsed", True), out),
     }
+
+
+def answer_is_fallback(model_parsed: bool, out: TutorAnswer | None) -> bool:
+    """Ответ целиком шаблонный: модель не дала разборчивого ответа (сбой, таймаут, не JSON)
+    или в итоговом ответе не осталось ни одного поля модели (диагноз, все шаги и вопрос —
+    из запасных шаблонов). Такой ответ сервис помечает заголовком X-Tutor-Fallback: 1."""
+    if out is None or not model_parsed:
+        return True
+    return (is_fallback(out) and bool(out.hint_steps)
+            and all(_norm(h) in _FALLBACK_HINTS_NORM for h in out.hint_steps)
+            and _norm(out.check_question) in _FALLBACK_CHECK_NORM)
 
 
 # ---------------------------------------------------------------- бэкенды
@@ -1300,6 +1592,9 @@ class Tutor:
         self.retry_temperature = float(os.getenv("TUTOR_RETRY_TEMPERATURE", "0.4"))
         # служебные счётчики последнего ответа (свои в каждом потоке); в ответ по ТЗ не попадают
         self._tls = threading.local()
+        # TUTOR_UNFAMILIAR_FALLBACK=1: задача из незнакомой темы — шаблонный ответ без модели
+        # (app/familiarity.py); по умолчанию выключено, индекс не строится
+        self.familiarity = familiarity.build_index() if familiarity.enabled() else None
 
     @property
     def last_stats(self) -> dict | None:
@@ -1341,7 +1636,7 @@ class Tutor:
         trace = self._trace()
         info = None
         if trace is not None:
-            info = {"masked_fields": 0}
+            info = {"masked_fields": 0, "parsed": raw_parsed is not None}
             try:
                 info.update(_raw_info(raw, raw_parsed, row, mode))
             except Exception:  # noqa: BLE001 — счётчик не должен ломать ответ
@@ -1366,18 +1661,35 @@ class Tutor:
             tls.trace = {"attempts": [], "retry_reason": None, "chosen": 0, "forced": False,
                          "forced_changed": 0}
             tls.stats = None
-        ans, raw = self._answer(row)
+        fam, score = getattr(self, "familiarity", None), None
+        if fam is not None:
+            try:
+                score = fam.score(row.get("task", ""), row.get("subject", ""), row.get("language", ""))
+            except Exception:  # noqa: BLE001 — сбой оценки = обычный путь через модель
+                score = None
+        unfamiliar = score is not None and score < familiarity.threshold()
+        if unfamiliar:
+            lang = "kk" if row.get("language") == "kk" else "ru"
+            ans, raw = fallback_answer(lang, student_is_right(row), row.get("subject", ""), row_topic(row)), ""
+        else:
+            ans, raw = self._answer(row)
         if ans is not None:
             ans = reconcile_verdict(ans, row)
             ans = apply_mistake(ans, row, tls.trace if tls is not None else None)
         out = fix_kk_answer(ans, row)
+        final = post_quality(out, row, tls.trace if tls is not None else None)
         if tls is not None:
             try:
+                # replaced_fields и lang_fixed_fields — как раньше, до правил post_quality;
+                # срабатывания post_quality — отдельные счётчики (post_stats)
                 tls.stats = raw_stats(tls.trace, ans, out)
+                tls.stats.update(post_stats(tls.trace))
             except Exception:  # noqa: BLE001 — счётчик не должен ломать ответ
                 tls.stats = None
+            if fam is not None and tls.stats is not None:
+                tls.stats.update(familiarity=score, unfamiliar_fallback=unfamiliar)
             tls.trace = None
-        return out, raw
+        return final, raw
 
     def _answer(self, row: dict) -> tuple[TutorAnswer | None, str]:
         """Возвращает (ответ, сырой текст модели). Ответ всегда на языке записи: при другом

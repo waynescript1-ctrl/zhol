@@ -44,16 +44,18 @@ def test_live_no_external_urls(name):
     assert "@import" not in text and "@font-face" not in text
 
 
-def test_live_examples_match_check_csv():
-    """Примеры живого разбора хранит сервер (app/server.py), дословно из data/check.csv."""
+def test_live_examples_not_from_open_data():
+    """Примеры живого разбора хранит сервер (app/server.py); это свои демо-задачи, их нет
+    ни в data/check.csv, ни в data/train.csv."""
     from app.server import LIVE_EXAMPLES
-    with open(ROOT / "data" / "check.csv", encoding="utf-8") as f:
-        rows = {r["id"]: r for r in csv.DictReader(f)}
-    assert 4 <= len(LIVE_EXAMPLES) <= 6 and {r["language"] for r in LIVE_EXAMPLES} == {"ru", "kk"}
-    for ex in LIVE_EXAMPLES:
-        row = rows[ex["id"]]
-        for key in ("subject", "language", "topic", "task", "correct_answer", "student_answer"):
-            assert ex[key] == row[key], (ex["id"], key)
+    assert 3 <= len(LIVE_EXAMPLES) <= 6 and {r["language"] for r in LIVE_EXAMPLES} == {"ru", "kk"}
+    norm = lambda s: " ".join(s.split()).lower()  # noqa: E731
+    for name in ("check.csv", "train.csv"):
+        with open(ROOT / "data" / name, encoding="utf-8") as f:
+            tasks = {norm(r["task"]) for r in csv.DictReader(f)}
+        for ex in LIVE_EXAMPLES:
+            assert norm(ex["task"]) not in tasks, (name, ex["id"])
+            assert ex["correct_answer"] != ex["student_answer"], ex["id"]
 
 
 def test_tutor_answers_live_request(client):

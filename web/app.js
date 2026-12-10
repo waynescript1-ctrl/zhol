@@ -643,8 +643,6 @@
     if (topConf) topConf.setLang(state.ui);
     syncRandomNote();
     $("obSubmit").textContent = state.profile ? t("obUpdate") : t("obSave");
-    $("profileChip").title = t("profileHint");
-    $("profileChip").setAttribute("aria-label", t("profileHint"));
     syncTheme();
     applyTextSize();
     for (const opt of $("cSubject").options) opt.textContent = opt.value ? t("subjects")[opt.value] : t("pickSubject");
@@ -664,10 +662,24 @@
 
   /* ------------------------------------------------------------ профиль */
 
+  /* «Пропустить» в знакомстве: анкета больше не открывается сама; заполнить её можно позже —
+     кнопка «Профиль» в шапке. Без профиля занятие идёт без имени (named) и без строк ученика в итоге. */
+  const OB_SKIP_KEY = "tutor.obSkipped";
+  const obSkipped = () => !!store.get(OB_SKIP_KEY, false);
+  const needOnboarding = () => !state.profile && !obSkipped();
+
   function renderProfile() {
     const chip = $("profileChip");
     chip.replaceChildren();
-    if (!state.profile) { chip.hidden = true; return; }
+    const hint = state.profile ? t("profileHint") : t("profileFill");
+    chip.title = hint;
+    chip.setAttribute("aria-label", hint);
+    $("obSkip").hidden = !!state.profile;
+    if (!state.profile) {
+      chip.hidden = !obSkipped();
+      chip.append(el("span", { class: "chip-name" }, t("profileEmpty")));
+      return;
+    }
     chip.hidden = false;
     chip.append(el("span", { class: "chip-avatar", "aria-hidden": "true" }, state.profile.name.charAt(0).toUpperCase()));
     chip.append(el("span", { class: "chip-name" }, state.profile.name));
@@ -715,7 +727,13 @@
     }
   });
   $("obName").addEventListener("input", () => { if ($("obName").value.trim()) setNameError(false); });
-  $("onboarding").addEventListener("cancel", (e) => { if (!state.profile) e.preventDefault(); });
+  $("onboarding").addEventListener("cancel", (e) => { if (needOnboarding()) e.preventDefault(); });
+  $("obSkip").addEventListener("click", () => {
+    store.set(OB_SKIP_KEY, true);
+    const dlg = $("onboarding");
+    if (dlg.open && typeof dlg.close === "function") dlg.close(); else dlg.removeAttribute("open");
+    renderProfile();
+  });
   $("profileChip").addEventListener("click", openOnboarding);
 
   document.querySelectorAll(".lang-switch button").forEach((b) =>
@@ -1666,7 +1684,8 @@
 
   function retryBox() {
     const x = sheet.x, lang = x.language, L = UI[lang], p = ph(lang);
-    const needThought = wrongOwn(x) >= 2; // со 2-го неверного ответа — сначала мысль
+    // со 2-го неверного ответа — поле «Мой ход мысли» над ответом; необязательное: пустое не мешает проверке
+    const needThought = wrongOwn(x) >= 2;
     const errId = nextId("retry-err"), thoughtErrId = nextId("thought-err");
     const thought = needThought ? el("textarea", { rows: "2", maxlength: "200", lang, placeholder: L.thoughtNeedPh,
       "aria-label": L.thoughtNeed, class: "need-thought", "aria-describedby": thoughtErrId }) : null;
@@ -1681,7 +1700,7 @@
     const conf = window.JolConf ? window.JolConf.widget(lang) : null;
     tail("✎", "retry-entry",
       p.retry ? el("p", { class: "lead", lang }, p.retry) : null,
-      needThought ? el("p", { class: "aside need-thought-lead", lang }, L.thoughtNeed) : null,
+      needThought ? el("p", { class: "aside need-thought-lead", lang }, L.thoughtNeed, el("span", { class: "opt" }, ` · ${L.optional}`)) : null,
       thought, thoughtErr, form, err, conf ? conf.node : null, el("div", { class: "quiet-links" }, skip));
     const clearErr = (n, box) => { box.textContent = ""; n.removeAttribute("aria-invalid"); };
     input.addEventListener("input", () => clearErr(input, err));
@@ -1691,8 +1710,7 @@
       if (state.busy) return;
       const v = input.value.trim();
       const th = thought ? oneLine(thought.value) : "";
-      if (thought && !th) { thoughtErr.textContent = L.thoughtFill; thought.setAttribute("aria-invalid", "true"); thought.focus(); return; }
-      if (thought && th.length < THOUGHT_MIN) { thoughtErr.textContent = L.thoughtShort; thought.setAttribute("aria-invalid", "true"); thought.focus(); return; }
+      if (th && th.length < THOUGHT_MIN) { thoughtErr.textContent = L.thoughtShort; thought.setAttribute("aria-invalid", "true"); thought.focus(); return; }
       if (!v) { err.textContent = L.errFillAnswer; input.setAttribute("aria-invalid", "true"); input.focus(); return; }
       if (!hasDigit(v)) { err.textContent = L.errNumber; input.setAttribute("aria-invalid", "true"); input.focus(); return; }
       submitAnswer({ k: "ans", text: v, thought: th || undefined, conf: (conf && conf.value) || undefined });
@@ -1906,7 +1924,7 @@
   $("runBtn").addEventListener("click", async () => {
     $("formError").textContent = "";
     if (state.busy) return;
-    if (!state.profile) { openOnboarding(); return; }
+    if (needOnboarding()) { openOnboarding(); return; }
     if (sheet && isOpen(sheet.x)) {
       if (!(await ask(t("interruptAsk"), t("askInterrupt")))) return;
       if (!sheet || !isOpen(sheet.x)) return;
@@ -2033,7 +2051,7 @@
     applyUi();
     // показ (/?tour=1) идёт поверх страницы: знакомство не открываем ни под ним, ни после Esc —
     // оно откроется при первом действии (кнопка «Разобрать») или при обычном заходе
-    if (!state.profile && new URLSearchParams(location.search).get("tour") !== "1") openOnboarding();
+    if (needOnboarding() && new URLSearchParams(location.search).get("tour") !== "1") openOnboarding();
     try {
       await loadSamples();
       setSource("sample");

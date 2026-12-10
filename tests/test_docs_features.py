@@ -1,9 +1,9 @@
 """Новые функции описаны в README и в профильном документе, а пути и подписи в них настоящие.
 
 Для каждой функции: README.md и профильный документ называют её и файл с кодом; подпись кнопки,
-которую документы цитируют, есть в коде. Пути к файлам репозитория, упомянутые в README.md,
-docs/PRACTICE.md, docs/CLASS_MODE.md, docs/pitch/QA.md и docs/demo/README_PARTS.md
-(в ссылках Markdown и в `коде`), существуют.
+которую документы цитируют, есть в коде. Пути к файлам репозитория, упомянутые в README.md и
+docs/**/*.md (в ссылках Markdown, в `коде` и простым текстом), существуют. Таблица страниц web/
+в docs/ARCHITECTURE.md совпадает с тем, что страницы подключают, и называет каждый файл web/.
 """
 from __future__ import annotations
 
@@ -91,8 +91,11 @@ MD_LINK = re.compile(r"!?\[[^\]]*\]\(\s*<?([^)\s>#?]+)")
 CODE_SPAN = re.compile(r"`([^`\n]+)`")
 TOP = ("web/", "app/", "tests/", "docs/", "courses/", "scripts/", "bench/", "kaggle/", "reports/", "data/")
 # файлы, которые пишут скрипты репозитория при запуске (в git их нет): README называет их как результат
-GENERATED = {"data/synth/synth_train.csv"}
+GENERATED = {"data/synth/synth_train.csv", "reports/speed.json", "docs/img/demo.mp4", "docs/img/demo.gif"}
 FILE_LIKE = re.compile(r"^/?(?:" + "|".join(re.escape(t) for t in TOP) + r")[\w./-]*\.\w+$")
+# путь простым текстом: не часть адреса (/web/…, http://…/web/…) и не часть другого пути
+PLAIN_PATH = re.compile(r"(?<![\w/.:-])(?:" + "|".join(re.escape(t) for t in TOP) + r")[\w./-]*\.[A-Za-z]\w*")
+ALL_DOCS = [README] + sorted(p.relative_to(ROOT).as_posix() for p in (ROOT / "docs").rglob("*.md"))
 
 
 def mentioned_paths(rel: str):
@@ -107,9 +110,53 @@ def mentioned_paths(rel: str):
         span = m.group(1).strip()
         if FILE_LIKE.match(span) and "<" not in span and "{" not in span and span not in GENERATED:
             yield span, ROOT / span.lstrip("/")
+    plain = CODE_SPAN.sub("", MD_LINK.sub("", body))
+    for m in PLAIN_PATH.finditer(plain):
+        path = m.group(0).rstrip(".")
+        if path not in GENERATED:
+            yield path, ROOT / path
 
 
-@pytest.mark.parametrize("doc", DOCS)
+@pytest.mark.parametrize("doc", ALL_DOCS)
 def test_mentioned_paths_exist(doc: str):
     missing = [p for p, full in mentioned_paths(doc) if not full.exists()]
     assert not missing, f"{doc}: нет файлов {missing}"
+
+
+ARCH = "docs/ARCHITECTURE.md"
+WEB = ROOT / "web"
+WEB_FILE = re.compile(r"`(?:/web/)?([\w.-]+\.(?:js|css|html|json|csv|webmanifest))`")
+
+
+def web_section() -> str:
+    body = text(ARCH)
+    return body[body.index("## Веб-страницы"):]
+
+
+def page_tags(page: str) -> set[str]:
+    html = (WEB / page).read_text(encoding="utf-8")
+    refs = re.findall(r'<script[^>]*\ssrc="([^"]+)"', html) + re.findall(r'<link[^>]*\shref="([^"]+\.css)"', html)
+    return {r.rsplit("/", 1)[-1] for r in refs if not r.startswith(("data:", "http"))}
+
+
+def test_architecture_names_every_web_file():
+    named = set(WEB_FILE.findall(web_section()))
+    on_disk = {p.name for p in WEB.iterdir() if p.is_file()}
+    assert not named - on_disk, f"{ARCH}: в web/ нет файлов {sorted(named - on_disk)}"
+    assert not on_disk - named, f"{ARCH}: раздел «Веб-страницы» не называет {sorted(on_disk - named)}"
+
+
+def test_architecture_page_rows_match_tags():
+    rows = [r for r in web_section().splitlines() if r.startswith("| `/")]
+    pages = {WEB_FILE.findall(r.split("|")[1])[-1]: r for r in rows}
+    assert set(pages) == {p.name for p in WEB.glob("*.html")}, f"{ARCH}: страницы в таблице и в web/ не совпадают"
+    for page, row in pages.items():
+        cells = row.split("|")[2:4]  # скрипты и стили
+        listed = set(WEB_FILE.findall("|".join(cells)))
+        assert listed == page_tags(page), f"{ARCH}: {page}: в таблице {sorted(listed ^ page_tags(page))} не как в разметке"
+
+
+def test_plain_path_check_catches_missing_file():
+    body = "Код в web/nope.js и web/app.js; адрес /web/gone.html и http://x/web/gone2.html не пути."
+    found = [m.group(0) for m in PLAIN_PATH.finditer(body)]
+    assert found == ["web/nope.js", "web/app.js"]
