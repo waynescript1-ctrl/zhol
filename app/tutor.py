@@ -154,7 +154,8 @@ def build_messages(row: dict, fewshot: list[dict], mode: str = "json") -> list[d
     if inline and fewshot:
         refs = "\n".join(reference_compact(ex) if compact else reference_json(ex) for ex in fewshot)
         text += ("\n\nОпорный разбор задачи того же типа (тема и ошибка те же, числа другие). "
-                 "Держись его формулировок и структуры, но числа и детали бери из этой задачи:\n" + refs)
+                 "Повтори его фразы дословно, на том же языке; меняй только числа и обозначения — "
+                 "их бери только из условия этой задачи:\n" + refs)
     messages.append({"role": "user", "content": text})
     return messages
 

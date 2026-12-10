@@ -24,7 +24,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 TIMEOUT = 15
 MIN_ASSET_BYTES = 300 * 2**20
-ASSETS = ("model.gguf", "model-q8_0.gguf")
+ASSETS = ("model.gguf", "model-full.gguf")
 PLACEHOLDERS = re.compile(r"\[(?:ЦИФРА|ССЫЛКА|КВАНТ)\]")
 SERVICE_WORDS = re.compile(r"жюри|хакатон|балл", re.I)
 ORGANIZER_DOCS = {"docs/TZ.md", "docs/POLOZHENIE.md", "docs/PLAN.md"}

@@ -33,11 +33,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 MARK = re.compile(r"<!--n:([a-z0-9_]+)-->(.*?)<!--/n-->", re.S)
 
-KEYS = ["json_ok_base", "json_ok_ours", "leak_rate_base", "leak_rate_ours",
-        "lang_ok_base", "lang_ok_ours", "latency_mean_base", "latency_mean_ours",
-        "tps_base", "tps_ours", "quality_ru_base", "quality_ru_ours",
-        "quality_kk_base", "quality_kk_ours", "release_url",
-        "quality_holdout_base", "quality_holdout_ours", "repo_url", "kaggle_url", "release_quant"]
+KEYS = ["json_ok_ours", "leak_rate_ours", "lang_ok_ours", "latency_mean_ours", "tps_ours",
+        "quality_ru_ours", "quality_kk_ours", "release_url", "repo_url", "kaggle_url", "release_quant"]
+# ключи *_base и quality_holdout_* пишутся, только если переданы их файлы (--base-*, --*-holdout-score)
 # сырые метрики модели из bench_results.json (metrics.raw.<язык>.<поле>, run_bench без --url):
 # пишутся в numbers.json, только если есть в прогоне; меток в тексте у них нет, поэтому их нет и в KEYS
 RAW_FIELDS = {"raw_json_ok": "raw_json_ok", "raw_leak": "raw_leak", "raw_lang_fail": "raw_lang_fail",

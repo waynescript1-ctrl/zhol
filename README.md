@@ -28,12 +28,12 @@ docker run --rm -p 8000:8000 --cpuset-cpus=0-3 --cpus=4 --memory=8g --memory-swa
 
 | Цифры проекта | |
 | --- | --- |
-| Тесты (`pytest`) | <!--n:tests_total-->3959<!--/n--> |
+| Тесты (`pytest`) | <!--n:tests_total-->4393<!--/n--> |
 | Ловушки на утечку, формат, язык и вход ([tests/traps/](tests/traps/README.md)) | <!--n:traps_total-->832<!--/n--> |
 | Учебные пакеты / задачи в них ([courses/](docs/COURSES.md)) | <!--n:courses-->3<!--/n--> / <!--n:course_tasks_total-->440<!--/n--> |
 | Записи отложенных тем, которых модель не видела при обучении | <!--n:holdout_rows-->354<!--/n--> |
-| Утечки верного ответа у Жола (бенч на `data/check.csv`, 4 CPU / 8 ГБ) | <!--n:leak_rate_ours-->[ЦИФРА]<!--/n--> |
-| Среднее время ответа Жола, с (там же) | <!--n:latency_mean_ours-->[ЦИФРА]<!--/n--> |
+| Утечки верного ответа у Жола (бенч на `data/check.csv`, 4 CPU / 8 ГБ) | <!--n:leak_rate_ours-->0,0%<!--/n--> |
+| Среднее время ответа Жола, с (там же) | <!--n:latency_mean_ours-->3,90<!--/n--> |
 
 **Качество на темах, которых модель не видела.** На этих записях chrF к эталонным разборам вырос с 26.6 (базовая Qwen3.5-0.8B) до 30.4 (дообученная версия ho1); на казахском прирост больше, чем на русском: 23.8 → 29.3 (+5,5) против 29.3 → 31.4 (+2,1). Файлы замеров — [reports/model_history/](reports/model_history/README.md), разбор — [docs/MODEL_HISTORY.md](docs/MODEL_HISTORY.md).
 
@@ -46,7 +46,7 @@ docker run --rm -p 8000:8000 --cpuset-cpus=0-3 --cpus=4 --memory=8g --memory-swa
 
 ## Запуск за 3 команды
 
-Нужен Docker; команды выполняются в корне клона [github.com/waynescript1-ctrl/zhol](https://github.com/waynescript1-ctrl/zhol). Файл модели `model.gguf` (353 545 152 байт) лежит в релизе [v1.1](https://github.com/waynescript1-ctrl/zhol/releases/tag/v1.1): <!--n:release_url-->[ССЫЛКА]<!--/n--> (все релизы — [github.com/waynescript1-ctrl/zhol/releases](https://github.com/waynescript1-ctrl/zhol/releases)), кладётся в `models/`; собран он [Kaggle-ноутбуком](https://www.kaggle.com/code/yako64/ai-tutor-qwen3-5-lora) (копия — [kaggle/train.ipynb](kaggle/train.ipynb)).
+Нужен Docker; команды выполняются в корне клона [github.com/waynescript1-ctrl/zhol](https://github.com/waynescript1-ctrl/zhol). Файл модели `model.gguf` (353 545 152 байт) лежит в релизе [v1.1](https://github.com/waynescript1-ctrl/zhol/releases/tag/v1.1): <!--n:release_url-->https://github.com/waynescript1-ctrl/zhol/releases/tag/v1.1<!--/n--> (все релизы — [github.com/waynescript1-ctrl/zhol/releases](https://github.com/waynescript1-ctrl/zhol/releases)), кладётся в `models/`; собран он [Kaggle-ноутбуком](https://www.kaggle.com/code/yako64/ai-tutor-qwen3-5-lora) (копия — [kaggle/train.ipynb](kaggle/train.ipynb)).
 
 ```bash
 curl -fL -o models/model.gguf https://github.com/waynescript1-ctrl/zhol/releases/download/v1.1/model.gguf
@@ -97,7 +97,7 @@ curl -s localhost:8000/tutor -H 'Content-Type: application/json' -d '{
 | `pip install -r requirements.txt && make serve` | открывается http://localhost:8000/, ответы шаблонные |
 | http://localhost:8000/web/ready.html | без модели итог «Не всё готово» (одно предупреждение) и строка «Модель не подключена: ответы по шаблонам…»; с моделью — «Готово к показу» ([«Показ за 1 минуту»](#показ-за-1-минуту)) |
 | `make check` | бенч на 5 записях отрабатывает без модели |
-| `pip install -r requirements-dev.txt && python -m pytest -q` | все тесты проходят (<!--n:tests_total-->3959<!--/n-->) |
+| `pip install -r requirements-dev.txt && python -m pytest -q` | все тесты проходят (<!--n:tests_total-->4393<!--/n-->) |
 | `make verify` | тесты, цифры, ссылки, бенч `rule` на 5 записях, секреты, запреты, служебные слова в README и docs |
 
 Все команды — в [Makefile](Makefile), переменные окружения — [ниже](#переменные-окружения).
@@ -269,13 +269,13 @@ flowchart LR
 
 | Метрика | Жол (LoRA + защиты) |
 | --- | --- |
-| Корректный JSON | <!--n:json_ok_ours-->[ЦИФРА]<!--/n--> |
-| Утечки ответа | <!--n:leak_rate_ours-->[ЦИФРА]<!--/n--> |
-| Язык записи соблюдён | <!--n:lang_ok_ours-->[ЦИФРА]<!--/n--> |
-| Среднее время ответа, с | <!--n:latency_mean_ours-->[ЦИФРА]<!--/n--> |
-| Скорость генерации, ток/с | <!--n:tps_ours-->[ЦИФРА]<!--/n--> |
-| Близость к эталону (chrF), ru | <!--n:quality_ru_ours-->[ЦИФРА]<!--/n--> |
-| Близость к эталону (chrF), kk | <!--n:quality_kk_ours-->[ЦИФРА]<!--/n--> |
+| Корректный JSON | <!--n:json_ok_ours-->100,0%<!--/n--> |
+| Утечки ответа | <!--n:leak_rate_ours-->0,0%<!--/n--> |
+| Язык записи соблюдён | <!--n:lang_ok_ours-->100,0%<!--/n--> |
+| Среднее время ответа, с | <!--n:latency_mean_ours-->3,90<!--/n--> |
+| Скорость генерации, ток/с | <!--n:tps_ours-->35,0<!--/n--> |
+| Близость к эталону (chrF), ru | <!--n:quality_ru_ours-->89,7<!--/n--> |
+| Близость к эталону (chrF), kk | <!--n:quality_kk_ours-->90,4<!--/n--> |
 
 **chrF на `data/check.csv` завышен.** В образе модель получает примером эталонный разбор группы задачи из `data/train.csv` (`FEWSHOT_MODE=lookup`, [«Как репетитор отвечает»](#как-репетитор-отвечает)), а группы задач `data/check.csv` есть в `data/train.csv`. Поэтому эти chrF показывают, насколько ответ близок к образцу, а не качество на новых задачах. Мера на новых темах — chrF на отложенных темах вместе со сравнением с базовой моделью: абзац «Качество на темах, которых модель не видела» в начале README и [docs/MODEL_HISTORY.md](docs/MODEL_HISTORY.md).
 
@@ -355,7 +355,7 @@ python -m bench.score_ref --csv data/synth/holdout_topics.csv bench_results.json
 
 По замерам рекомендован **Q4_0 с imatrix**: самый маленький файл, самый быстрый вместе с IQ4_NL и самый распространённый формат с оптимизированными ядрами под AVX2. **Смешанная точность.** Q4_0 сильнее всего портит казахский. Мы проверили 16 вариантов, где отдельные группы тензоров остаются в Q8_0, по трём замерам: chrF к эталону, слепая рубрика и скорость в чередующихся прогонах. Больше всего казахский теряет в выходных проекциях слоёв линейного внимания Qwen3.5 (`ssm_out`). Слои `ssm` (`ssm_out`, `ssm_beta_alpha`) в Q8_0 (`--tensor-type ssm=q8_0`, +20 МБ) поднимают chrF казахских ответов на 55 записях `data/check.csv` с 62,3 до 70,4 (Q8_0 целиком — 79,3), а скорость не меняется. Варианты с бо́льшим приростом теряют 8–21 % скорости. Этот рецепт — в `scripts/final_recipe.py` и в релизе v1.1, таблица — в [bench/QUANT.md](bench/QUANT.md#смешанная-точность-слои-памяти-в-q8_0-10122026).
 
-Качество и скорость всех квантов — [bench/QUANT.md](bench/QUANT.md), флаги `llama-server` и грамматика JSON — [bench/SPEED.md](bench/SPEED.md). Квант `model.gguf` в релизе: <!--n:release_quant-->[КВАНТ]<!--/n-->.
+Качество и скорость всех квантов — [bench/QUANT.md](bench/QUANT.md), флаги `llama-server` и грамматика JSON — [bench/SPEED.md](bench/SPEED.md). Квант `model.gguf` в релизе: <!--n:release_quant-->Q4_0 с imatrix, слои ssm в Q8_0<!--/n-->.
 
 ## Структура репозитория
 

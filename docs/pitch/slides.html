@@ -386,34 +386,28 @@ html.phone #pager { display: none; }
 <section class="slide metrics" id="s4-metrics" data-title="Было / стало">
   <div class="num">4</div>
   <div class="brand" aria-label="Жол"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18 C9 18 9 6 14 6 S20 12 20 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="4" cy="18" r="2" fill="#08090B" stroke="currentColor" stroke-width="1.5"/><circle cx="20" cy="12" r="2" fill="#08090B" stroke="#2f5bff" stroke-width="1.5"/></svg>Жол</div>
-  <p class="kicker">Было → стало</p>
-  <h1>Что улучшали и что сдвинулось</h1>
+  <p class="kicker">Итоговая модель</p>
+  <h1>Что делали и что получилось</h1>
   <table>
-    <thead><tr><th>Метрика на check.csv</th><th>Базовая модель</th><th>«Жол»</th><th>Что меняли</th></tr></thead>
+    <thead><tr><th>Метрика на check.csv</th><th>«Жол»</th><th>Что меняли</th></tr></thead>
     <tbody>
       <tr><td>Ответ в формате JSON</td>
-        <td><!--n:json_ok_base--><mark class="tbd">[ЦИФРА: JSON, шаблон]</mark><!--/n--></td>
-        <td><!--n:json_ok_ours--><mark class="tbd">[ЦИФРА: JSON, Жол]</mark><!--/n--></td>
+        <td><!--n:json_ok_ours-->100,0%<!--/n--></td>
         <td class="how">JSON-схема в llama.cpp, дообучение</td></tr>
       <tr><td>Утечки ответа</td>
-        <td><!--n:leak_rate_base--><mark class="tbd">[ЦИФРА: утечки, шаблон]</mark><!--/n--></td>
-        <td><!--n:leak_rate_ours--><mark class="tbd">[ЦИФРА: утечки, Жол]</mark><!--/n--></td>
+        <td><!--n:leak_rate_ours-->0,0%<!--/n--></td>
         <td class="how">маскирование ответа, запасные шаги</td></tr>
       <tr><td>Язык записи соблюдён</td>
-        <td><!--n:lang_ok_base--><mark class="tbd">[ЦИФРА: язык, шаблон]</mark><!--/n--></td>
-        <td><!--n:lang_ok_ours--><mark class="tbd">[ЦИФРА: язык, Жол]</mark><!--/n--></td>
+        <td><!--n:lang_ok_ours-->100,0%<!--/n--></td>
         <td class="how">дообучение на kk и ru</td></tr>
       <tr><td>Близость к эталонным разборам, kk / ru</td>
-        <td><!--n:quality_kk_base--><mark class="tbd">[ЦИФРА: kk]</mark><!--/n--> / <!--n:quality_ru_base--><mark class="tbd">[ЦИФРА: ru]</mark><!--/n--></td>
-        <td><!--n:quality_kk_ours--><mark class="tbd">[ЦИФРА: kk]</mark><!--/n--> / <!--n:quality_ru_ours--><mark class="tbd">[ЦИФРА: ru]</mark><!--/n--></td>
+        <td><!--n:quality_kk_ours-->90,4<!--/n--> / <!--n:quality_ru_ours-->89,7<!--/n--></td>
         <td class="how">дообучение на разборах train.csv и синтетике</td></tr>
       <tr><td>Время ответа, с: среднее / p95</td>
-        <td><!--n:latency_mean_base--><mark class="tbd">[ЦИФРА: среднее]</mark><!--/n--> / <mark class="tbd">[ЦИФРА: p95]</mark></td>
-        <td><!--n:latency_mean_ours--><mark class="tbd">[ЦИФРА: среднее]</mark><!--/n--> / <mark class="tbd">[ЦИФРА: p95]</mark></td>
+        <td><!--n:latency_mean_ours-->3,90<!--/n--> / 6,17</td>
         <td class="how">4 CPU, 8 ГБ, как в ТЗ</td></tr>
       <tr><td>Скорость, токенов/с (медиана)</td>
-        <td><!--n:tps_base--><mark class="tbd">[ЦИФРА: ток/с, шаблон]</mark><!--/n--></td>
-        <td><!--n:tps_ours--><mark class="tbd">[ЦИФРА: ток/с, Жол]</mark><!--/n--></td>
+        <td><!--n:tps_ours-->35,0<!--/n--></td>
         <td class="how">без «размышлений», лимит токенов</td></tr>
     </tbody>
   </table>
