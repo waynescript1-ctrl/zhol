@@ -39,7 +39,10 @@
       reset_live: 'Счёт сброшен. Вернуть его можно кнопкой «Отменить» в течение 5 секунд.',
       undo: 'Отменить',
       undo_done: 'Счёт возвращён.',
-      keys: 'Клавиши: 1–4 — плюс одна рука, Shift + 1–4 — минус одна, Esc — изменить вопрос.'
+      fs_on: 'На весь экран',
+      fs_off: 'Выйти из полного экрана',
+      keys: 'Клавиши: 1–4 — плюс одна рука, Shift + 1–4 — минус одна, F — на весь экран, Esc — выйти из полного экрана или изменить вопрос.',
+      keys_nofs: 'Клавиши: 1–4 — плюс одна рука, Shift + 1–4 — минус одна, Esc — изменить вопрос.'
     },
     kk: {
       skip: 'Мазмұнға өту',
@@ -74,7 +77,10 @@
       reset_live: 'Санақ нөлденді. Оны 5 секунд ішінде «Болдырмау» батырмасымен қайтаруға болады.',
       undo: 'Болдырмау',
       undo_done: 'Санақ қайтарылды.',
-      keys: 'Пернелер: 1–4 — бір қол қосу, Shift + 1–4 — бір қол азайту, Esc — сұрақты өзгерту.'
+      fs_on: 'Толық экран',
+      fs_off: 'Толық экраннан шығу',
+      keys: 'Пернелер: 1–4 — бір қол қосу, Shift + 1–4 — бір қол азайту, F — толық экран, Esc — толық экраннан шығу немесе сұрақты өзгерту.',
+      keys_nofs: 'Пернелер: 1–4 — бір қол қосу, Shift + 1–4 — бір қол азайту, Esc — сұрақты өзгерту.'
     }
   };
   window.POLL_UI = T;
@@ -315,6 +321,7 @@
   }
   function edit() {
     dropUndo();
+    exitFs();
     state.shown = false;
     save();
     showView.hidden = true;
@@ -358,15 +365,49 @@
   });
   $('editBtn').addEventListener('click', edit);
 
-  // клавиши на экране класса: 1–4 — +1, Shift + 1–4 — −1, Esc — к вводу (по коду: любая раскладка)
+  // ---------- полный экран: Fullscreen API браузера (в старом Safari — с приставкой webkit) ----------
+  var fsBtn = $('fsBtn');
+  var fsOk = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+  var fsLeftAt = 0;
+  function fsEl() { return document.fullscreenElement || document.webkitFullscreenElement || null; }
+  function enterFs() {
+    var f = root.requestFullscreen || root.webkitRequestFullscreen;
+    var r = f ? f.call(root) : null;
+    if (r && r.catch) r.catch(function () { /* браузер отказал: остаётся обычное окно */ });
+  }
+  function exitFs() {
+    var f = document.exitFullscreen || document.webkitExitFullscreen;
+    if (!f || !fsEl()) return;
+    var r = f.call(document);
+    if (r && r.catch) r.catch(function () { /* уже вышли */ });
+  }
+  function syncFs() {
+    var on = !!fsEl();
+    if (!on && root.classList.contains('poll-fs')) fsLeftAt = Date.now();
+    root.classList.toggle('poll-fs', on);
+    fsBtn.textContent = t(on ? 'fs_off' : 'fs_on');
+  }
+  fsBtn.hidden = !fsOk;
+  fsBtn.addEventListener('click', function () { if (fsEl()) exitFs(); else enterFs(); });
+  document.addEventListener('fullscreenchange', syncFs);
+  document.addEventListener('webkitfullscreenchange', syncFs);
+
+  // клавиши на экране класса (по коду: любая раскладка): 1–4 — +1, Shift + 1–4 — −1, F — полный экран,
+  // Esc — выйти из полного экрана, а если его нет — к вводу
   window.addEventListener('keydown', function (e) {
     if (showView.hidden || e.metaKey || e.ctrlKey || e.altKey) return;
     var m = /^(?:Digit|Numpad)([1-4])$/.exec(e.code || '');
     if (m) {
       e.preventDefault();
       bump(Number(m[1]) - 1, e.shiftKey ? -1 : 1);
+    } else if (e.code === 'KeyF' && !e.shiftKey && !e.repeat && fsOk) {
+      e.preventDefault();
+      if (fsEl()) exitFs(); else enterFs();
     } else if (e.key === 'Escape') {
       e.preventDefault();
+      if (fsEl()) { exitFs(); return; }
+      // браузер сам выходит из полного экрана по Esc: тот же Esc не уводит к вводу
+      if (Date.now() - fsLeftAt < 500) return;
       edit();
     }
   });
@@ -380,6 +421,8 @@
     document.querySelectorAll('.poll-lang button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.lang === lang)); });
     if (errKey) errBox.textContent = t(errKey);
     if (!undoBar.hidden) $('undoText').textContent = t('reset_done');
+    $('keys').textContent = t(fsOk ? 'keys' : 'keys_nofs');
+    syncFs();
     if (showView.hidden) renderEdit(); else renderStage();
   }
   document.querySelectorAll('.poll-lang button').forEach(function (b) {

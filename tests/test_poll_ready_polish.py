@@ -323,3 +323,53 @@ def test_poll_stage_fits_screen(base, browser, lang, w, h):
         assert not errors, errors
     finally:
         ctx.close()
+
+
+def _fs(pg):
+    return pg.evaluate("""() => ({on: !!document.fullscreenElement,
+        cls: document.documentElement.classList.contains('poll-fs'),
+        label: document.getElementById('fsBtn').textContent,
+        stage: !document.getElementById('showView').hidden,
+        topbar: getComputedStyle(document.querySelector('.topbar')).display})""")
+
+
+def test_poll_fullscreen_without_libraries():
+    assert "requestFullscreen" in POLL_JS and "e.code === 'KeyF'" in POLL_JS
+    html = (WEB / "poll.html").read_text(encoding="utf-8")
+    assert '<button type="button" class="poll-btn" id="fsBtn" hidden>' in html
+    assert html.count("<script src=") == 3  # pwa.js, theme.js, poll.js — ничего лишнего
+    for lang in ("ru", "kk"):
+        d = _dict(POLL_JS, lang)
+        assert "F —" in d["keys"] and "F —" not in d["keys_nofs"]
+
+
+@pytest.mark.parametrize("lang", ["ru", "kk"])
+def test_poll_fullscreen_button_and_keys(base, browser, lang):
+    ctx, pg, errors = _poll(browser, base, lang, state=STAGE)
+    try:
+        on, off = ("На весь экран", "Выйти из полного экрана") if lang == "ru" else ("Толық экран", "Толық экраннан шығу")
+        assert pg.is_visible("#fsBtn") and _fs(pg)["label"] == on
+        pg.click("#fsBtn")
+        pg.wait_for_function("!!document.fullscreenElement")
+        s = _fs(pg)
+        assert s["cls"] and s["label"] == off and s["topbar"] == "none"  # в полном экране только экран класса
+        pg.keyboard.press("Digit3")  # голоса клавишами работают и в полном экране
+        assert _counts(pg) == [2, 1, 2, 2]
+        pg.keyboard.press("Escape")  # Esc — выход из полного экрана, вопрос остаётся на экране
+        pg.wait_for_function("!document.fullscreenElement")
+        s = _fs(pg)
+        assert not s["cls"] and s["stage"] and s["label"] == on and s["topbar"] != "none"
+        pg.keyboard.press("KeyF")
+        pg.wait_for_function("!!document.fullscreenElement")
+        pg.keyboard.press("KeyF")
+        pg.wait_for_function("!document.fullscreenElement")
+        pg.keyboard.press("KeyF")
+        pg.wait_for_function("!!document.fullscreenElement")
+        pg.click("#editBtn")  # к вводу — полный экран закрывается
+        pg.wait_for_function("!document.fullscreenElement")
+        assert not _fs(pg)["stage"]
+        pg.keyboard.press("KeyF")  # на экране ввода F — обычная буква
+        assert not _fs(pg)["on"]
+        assert not errors, errors
+    finally:
+        ctx.close()

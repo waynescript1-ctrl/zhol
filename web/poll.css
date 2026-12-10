@@ -76,6 +76,8 @@ textarea.poll-input { resize: vertical; margin-bottom: 18px; }
 .poll-stage-on .poll-body .nav,
 .poll-stage-on .poll-body .poll-lang { display: none; }
 .poll-stage-on .poll-body .topbar .theme-btn { margin-left: auto; }
+/* полный экран («На весь экран» или F): только экран класса, верхней панели нет */
+.poll-fs .poll-body .topbar { display: none; }
 .poll-stage-q { margin: 4px 0 24px; font-size: clamp(26px, 4.2vw, 56px); line-height: 1.15; letter-spacing: -0.02em; overflow-wrap: anywhere; }
 .poll-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 18px; }
 .poll-row {

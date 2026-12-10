@@ -73,8 +73,10 @@
           <button type="button" class="poll-undo-btn" id="undoBtn" data-i18n="undo">Отменить</button>
         </div>
         <button type="button" class="poll-btn" id="editBtn" data-i18n="edit">Изменить вопрос</button>
+        <!-- полный экран: Fullscreen API браузера; без его поддержки кнопка скрыта -->
+        <button type="button" class="poll-btn" id="fsBtn" hidden>На весь экран</button>
       </div>
-      <p class="poll-keys" data-i18n="keys"></p>
+      <p class="poll-keys" id="keys"></p>
     </section>
   </main>
 
