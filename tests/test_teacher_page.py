@@ -160,3 +160,14 @@ def test_help_first_list_without_places_or_percent():
     body = js[js.index("function renderRating"):js.index("function renderStudents")]
     assert "pct(" not in body and "place" not in body
     assert 'id="help-first"' in (WEB / "teacher.html").read_text(encoding="utf-8")
+
+
+def test_failed_upload_keeps_previous_report_source():
+    """Файл не прочитался (нет колонок, сеть) — отчёт на экране и «Скачать отчёт CSV» остаются
+    от прошлой удачной загрузки: state.input возвращается к прежнему."""
+    js = (WEB / "teacher.js").read_text(encoding="utf-8")
+    fn = js[js.index("async function check(body, name)"):]
+    fn = fn[: fn.index("\n  }\n")]
+    assert "const prev = state.input;" in fn and "state.input = prev;" in fn
+    # обе ветки ошибки идут через fail()
+    assert fn.count("fail(") == 2 and "setBusy(false, msg, true)" in fn
