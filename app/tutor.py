@@ -23,6 +23,7 @@ from pathlib import Path
 
 from app import familiarity
 from app.kk_fix import fix_foreign, fix_kk_answer, fix_scripts
+from app.kk_select import kk_candidate_score
 from app.leak import _UNIT_TAIL, _as_number as _leak_as_number, is_same_answer, leaks_answer, mask_answer
 from app.leak import normalize as _leak_normalize
 
@@ -717,6 +718,11 @@ def _topic_diagnosis(lang: str, correct: bool, topic: str) -> str:
     topic = " ".join(str(topic or "").split()).strip(" .«»\"")
     if not topic or len(topic) > MAX_TOPIC_CHARS or not re.search(r"[^\W\d_]", topic):
         return ""
+    # в kk-записях тема приходит по-русски («формула Байеса»); короткую русскую тему проверка
+    # языка поля не ловит, и в казахской фразе оказывались русские слова. Тема без казахских
+    # букв в kk не вставляется: остаётся шаблон по предмету.
+    if lang == "kk" and not looks_kazakh(topic):
+        return ""
     text = TOPIC_DIAGNOSIS[bool(correct)][lang].format(topic=topic)
     return "" if _wrong_lang(lang)(text) else text
 
@@ -1075,11 +1081,14 @@ def apply_mistake(ans: TutorAnswer | None, row: dict, trace: dict | None = None)
 
 # ---------------------------------------------------------------- качество итогового ответа
 #
-# Три детерминированных правила после всех правок (post_quality), без второй модели:
+# Детерминированные правила после всех правок (post_quality), без второй модели:
 #   1. ученик прав, а шаги модели не проходят проверку качества -> шаги закрепления по предмету;
-#   2. проверочный вопрос повторяет условие, искажён или пуст -> вопрос из банка по предмету;
+#   2. проверочный вопрос повторяет условие, искажён, пуст или (kk) не вопрос по форме ->
+#      вопрос из банка по предмету;
 #   3. чужая письменность в поле (оба языка) или смесь латиницы с кириллицей в слове (kk) ->
-#      шаг удаляется (если остаётся ≥2), иначе поле заменяется запасным текстом.
+#      шаг удаляется (если остаётся ≥2), иначе поле заменяется запасным текстом;
+#   4. kk, ученик прав, диагноз «Дұрыс: <формула>», которой нет среди эталонов ->
+#      подтверждение по предмету (CORRECT_WHY) без формулы.
 
 # Ученик прав: шаги закрепления (без чисел и без ответа)
 CONSOLIDATE_STEPS = {
@@ -1286,17 +1295,81 @@ def consolidation_steps(lang: str, subject: str) -> list[str]:
     return list(CONSOLIDATE_STEPS.get(str(subject or "").strip().lower(), CONSOLIDATE_DEFAULT)[lang])
 
 
+# kk-вопрос по форме: вопросительное слово или частица где угодно во фразе
+# («Ток екі есе артса, кернеу қалай өзгереді?», «…нәтиже шыға ма?», «Ал сенің тәсілің бойынша ше?»).
+# Фраза без них («…зат мөлшері өзгереді?», «…массасына бөл?») — утверждение или приказ со знаком вопроса.
+_KK_Q_ANY = re.compile(r"(?<![^\W\d_])(?:қанша\w*|қандай\w*|неге|нені|неше\w*|нешінші\w*|қалай\w*|қай\w*|"
+                       r"қашан|кім\w*|неліктен|не|нендей|неден|немен|несі|нешеу\w*|"
+                       r"ма|ме|ба|бе|па|пе|ше|ғой)(?![^\W\d_])", re.I)
+
+
+def kk_question_form(text: str) -> bool:
+    """В kk-вопросе есть вопросительное слово или частица (ма/ме/ба/бе/па/пе, ше)."""
+    return bool(_KK_Q_ANY.search(str(text or "")))
+
+
+# «Дұрыс: <формула или числа>» при верном ответе ученика (kk): формулу модель часто выдумывает.
+# По слепой оценке 147 kk-ответов при верном ответе ученика: после «Дұрыс:» знак действия, «=» или
+# цифры (62 ответа) — диагноз в среднем 41 из 100, у 55 % ноль; словами без формулы (31) — 84.
+# Только названия веществ без формулы («CH₄ жетіспейді», 21) — 69, их не трогаем. Формулы, которые
+# дословно есть в эталонах верных ответов (train.csv, synth_final*.csv), тоже не трогаются.
+_CONFIRM_LEAD = re.compile(r"^\s*дұрыс\b\s*[!:.,—–-]?\s*", re.I)
+_FORMULA_SIGN = re.compile(r"[=≈^√×<>+]|[0-9]")
+_CONFIRM_SOURCES = (ROOT / "data" / "train.csv", *sorted((ROOT / "data" / "synth").glob("synth_final*.csv")))
+_confirm_known: frozenset[str] | None = None
+_confirm_lock = threading.Lock()
+
+
+def _known_confirmations() -> frozenset[str]:
+    """Хвосты «Дұрыс: …» из kk-эталонов верных ответов (нормализованные); читаются один раз."""
+    global _confirm_known
+    if _confirm_known is None:
+        with _confirm_lock:
+            if _confirm_known is None:
+                found = set()
+                for path in _CONFIRM_SOURCES:
+                    try:
+                        with path.open(encoding="utf-8-sig") as f:
+                            for r in csv.DictReader(f):
+                                if r.get("language") == "kk" and r.get("is_correct") == "true":
+                                    m = _CONFIRM_LEAD.match(r.get("ref_diagnosis") or "")
+                                    if m:
+                                        found.add(_norm(r["ref_diagnosis"][m.end():]))
+                    except OSError:  # нет файла — формулы просто не считаются проверенными
+                        continue
+                _confirm_known = frozenset(found)
+    return _confirm_known
+
+
+def unverified_confirmation(text: str) -> bool:
+    """kk-диагноз «Дұрыс: …» со знаком действия, «=» или цифрами, которого нет в эталонах."""
+    t = str(text or "")
+    m = _CONFIRM_LEAD.match(t)
+    if not m:
+        return False
+    tail = t[m.end():]
+    return bool(_FORMULA_SIGN.search(tail)) and _norm(tail) not in _known_confirmations()
+
+
+def correct_confirmation(lang: str, subject: str) -> str:
+    """Подтверждение верного ответа по предмету (без чисел и формул)."""
+    lang = "kk" if lang == "kk" else "ru"
+    return CORRECT_WHY.get(str(subject or "").strip().lower(), {}).get(lang) or FALLBACK_CORRECT[lang]["diagnosis"]
+
+
 def post_quality(ans: TutorAnswer | None, row: dict, trace: dict | None = None) -> TutorAnswer | None:
     """Правила качества итогового ответа (см. начало раздела). В trace пишет счётчики:
     consolidated_steps (шаги закрепления вместо шагов модели), check_replaced и check_reason
-    (repeat | script | empty), script_fields (поля, убранные или заменённые из-за письменности)."""
+    (repeat | script | empty | form), script_fields (поля, убранные или заменённые из-за письменности),
+    confirm_replaced (kk: «Дұрыс: <непроверенная формула>» заменено подтверждением по предмету)."""
     if ans is None:
         return ans
     lang = "kk" if row.get("language") == "kk" else "ru"
     subject, task = row.get("subject", ""), str(row.get("task") or "")
     right = student_is_right(row)
     diag, hints, check = ans.diagnosis, list(ans.hint_steps), ans.check_question
-    counts = {"consolidated_steps": 0, "check_replaced": 0, "check_reason": None, "script_fields": 0}
+    counts = {"consolidated_steps": 0, "check_replaced": 0, "check_reason": None, "script_fields": 0,
+              "confirm_replaced": 0}
 
     # 1. ученик прав: свои шаги модели проверяются, шаблонные не трогаем
     if right:
@@ -1304,6 +1377,11 @@ def post_quality(ans: TutorAnswer | None, row: dict, trace: dict | None = None) 
         if own and not steps_ok(own, task):
             hints = consolidation_steps(lang, subject)
             counts["consolidated_steps"] = len(hints)
+
+    # 4. kk, ученик прав: формула после «Дұрыс:», которой нет в эталонах, -> подтверждение по предмету
+    if right and lang == "kk" and unverified_confirmation(diag):
+        diag = correct_confirmation(lang, subject)
+        counts["confirm_replaced"] = 1
 
     # 3. письменность: чужая — в обоих языках, смесь латиницы и кириллицы в слове — в kk
     bad = mixed_script if lang == "kk" else foreign_script
@@ -1330,6 +1408,8 @@ def post_quality(ans: TutorAnswer | None, row: dict, trace: dict | None = None) 
         reason = "empty"
     elif mixed_script(q):
         reason = "script"
+    elif lang == "kk" and not kk_question_form(q):
+        reason = "form"
     elif check_repeats_task(q, task):
         reason = "repeat"
     if reason:
@@ -1349,7 +1429,8 @@ def post_stats(trace: dict | None) -> dict:
     return {"consolidated_steps": int(t.get("consolidated_steps", 0)),
             "check_replaced": int(t.get("check_replaced", 0)),
             "check_reason": t.get("check_reason"),
-            "script_fields": int(t.get("script_fields", 0))}
+            "script_fields": int(t.get("script_fields", 0)),
+            "confirm_replaced": int(t.get("confirm_replaced", 0))}
 
 
 # ---------------------------------------------------------------- служебные счётчики
@@ -1584,12 +1665,20 @@ class Tutor:
         src = Path(src) if src else None
         self.retriever = Retriever(src) if os.getenv("FEWSHOT_MODE") == "retrieve" else None
         self.k = k
+        # FEWSHOT_K_RU / FEWSHOT_K_KK — своё число примеров для языка запроса (поле language);
+        # так настройка для казахского не меняет ответы на русском
+        self.k_by_lang = {lang: int(v) for lang in ("ru", "kk")
+                          if (v := os.getenv(f"FEWSHOT_K_{lang.upper()}", "").strip())}
         self.fewshot = [] if self.retriever else load_fewshot(src, k=k)
         # общий бюджет на генерацию и повтор, секунды (ответ дольше 30 с считается пустым)
         self.budget = float(os.getenv("TUTOR_TIME_BUDGET", "20"))
         self.clock = time.monotonic
         # повтор слабого ответа — с чуть большей температурой (если бэкенд её принимает)
         self.retry_temperature = float(os.getenv("TUTOR_RETRY_TEMPERATURE", "0.4"))
+        # TUTOR_KK_CANDIDATES=N: для language=kk — N ответов, лучший выбирает kk_candidate_score (1 = как раньше);
+        # остальные кандидаты — с температурой TUTOR_KK_TEMPERATURE
+        self.kk_candidates = max(1, int(os.getenv("TUTOR_KK_CANDIDATES", "1").strip() or 1))
+        self.kk_temperature = float(os.getenv("TUTOR_KK_TEMPERATURE", "").strip() or 0.6)
         # служебные счётчики последнего ответа (свои в каждом потоке); в ответ по ТЗ не попадают
         self._tls = threading.local()
         # TUTOR_UNFAMILIAR_FALLBACK=1: задача из незнакомой темы — шаблонный ответ без модели
@@ -1607,6 +1696,13 @@ class Tutor:
         tls = getattr(self, "_tls", None)
         return getattr(tls, "trace", None) if tls is not None else None
 
+    def _shots(self, row: dict) -> list[dict]:
+        """Примеры для промпта: число задаётся языком запроса, если для него есть FEWSHOT_K_<LANG>."""
+        k = getattr(self, "k_by_lang", {}).get(str(row.get("language", "")).strip().lower(), self.k)
+        if self.retriever:
+            return self.retriever.top(row, k) if k > 0 else []
+        return self.fewshot if k == self.k else self.fewshot[:k]
+
     def _generate(self, row: dict, shots: list[dict], timeout: float | None,
                   temperature: float | None = None) -> str:
         params = inspect.signature(self.backend.generate).parameters
@@ -1621,7 +1717,7 @@ class Tutor:
                  temperature: float | None = None) -> tuple[TutorAnswer, str]:
         mode = getattr(self, "output", "json")
         try:
-            shots = self.retriever.top(row, self.k) if self.retriever else self.fewshot
+            shots = self._shots(row)
             raw = self._generate(row, shots, timeout, temperature)
             raw_parsed = parse_output(raw, mode)
         except Exception as exc:  # таймаут или сбой llama-server
@@ -1672,6 +1768,8 @@ class Tutor:
             lang = "kk" if row.get("language") == "kk" else "ru"
             ans, raw = fallback_answer(lang, student_is_right(row), row.get("subject", ""), row_topic(row)), ""
         else:
+            if self._kk_candidates_on(row):
+                return self._answer_kk_candidates(row, tls, fam, score)
             ans, raw = self._answer(row)
         if ans is not None:
             ans = reconcile_verdict(ans, row)
@@ -1688,6 +1786,67 @@ class Tutor:
                 tls.stats = None
             if fam is not None and tls.stats is not None:
                 tls.stats.update(familiarity=score, unfamiliar_fallback=unfamiliar)
+            tls.trace = None
+        return final, raw
+
+    def _kk_candidates_on(self, row: dict) -> bool:
+        """Режим нескольких кандидатов: только казахские записи, N > 1 и бэкенд, который даёт разные тексты."""
+        return (getattr(self, "kk_candidates", 1) > 1 and row.get("language") == "kk"
+                and self._retry_useful())
+
+    def _finish(self, row: dict, ans: TutorAnswer | None, tls) -> tuple[TutorAnswer | None, dict | None]:
+        """Те же правки, что в answer(): согласование вердикта, тип ошибки, kk-правки, post_quality.
+        Возвращает итоговый ответ и счётчики (None без tls или при сбое счётчика)."""
+        trace = tls.trace if tls is not None else None
+        if ans is not None:
+            ans = reconcile_verdict(ans, row)
+            ans = apply_mistake(ans, row, trace)
+        out = fix_kk_answer(ans, row)
+        final = post_quality(out, row, trace)
+        stats = None
+        if tls is not None:
+            try:
+                stats = raw_stats(tls.trace, ans, out)
+                stats.update(post_stats(tls.trace))
+            except Exception:  # noqa: BLE001 — счётчик не должен ломать ответ
+                stats = None
+        return final, stats
+
+    def _answer_kk_candidates(self, row: dict, tls, fam, fam_score) -> tuple[TutorAnswer | None, str]:
+        """N казахских кандидатов подряд (сервер обрабатывает запросы по одному): первый как обычно,
+        остальные с температурой kk_temperature. Каждый проходит ту же обработку, что и одиночный ответ;
+        лучший выбирает kk_candidate_score. Следующий кандидат берётся, только если в бюджете
+        TUTOR_TIME_BUDGET остаётся время на ещё одну генерацию такой же длины (по предыдущим)."""
+        started = self.clock()
+        best = None  # (оценка, ответ, сырой текст, счётчики, trace)
+        durations: list[float] = []
+        for i in range(self.kk_candidates):
+            spent = self.clock() - started
+            if i and self.budget - spent < 1.2 * max(durations) + 1:
+                break
+            if tls is not None:
+                tls.trace = {"attempts": [], "retry_reason": None, "chosen": 0, "forced": False,
+                             "forced_changed": 0}
+            t0 = self.clock()
+            if i == 0:
+                ans, raw = self._answer(row)
+            else:
+                ans, raw = self._attempt(row, timeout=self.budget - spent, temperature=self.kk_temperature)
+                if not language_ok(ans, "kk"):
+                    durations.append(self.clock() - t0)
+                    continue
+            durations.append(self.clock() - t0)
+            final, stats = self._finish(row, ans, tls)
+            score = kk_candidate_score(final, row)
+            if best is None or score > best[0]:
+                best = (score, final, raw, stats, i)
+        _, final, raw, stats, chosen = best
+        if tls is not None:
+            if stats is not None:
+                stats.update(kk_candidates=len(durations), kk_chosen=chosen)
+                if fam is not None:
+                    stats.update(familiarity=fam_score, unfamiliar_fallback=False)
+            tls.stats = stats
             tls.trace = None
         return final, raw
 

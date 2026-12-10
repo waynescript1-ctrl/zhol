@@ -1,14 +1,15 @@
 /* Кнопка темы в верхней панели кабинета учителя и тренажёра (#themeBtn): тёмная / светлая.
-   Выбор — в localStorage (tutor.theme), общий с главной. Подпись — на языке страницы. */
+   Выбор — в localStorage (tutor.theme), общий с главной. Кнопка-переключатель: подпись постоянная
+   («Тёмная тема», на языке страницы), состояние — в aria-pressed (нажата = тёмная тема включена). */
 (function () {
   "use strict";
   var root = document.documentElement, btn = document.getElementById("themeBtn");
   if (!btn) return;
   var q = window.matchMedia("(prefers-color-scheme: dark)");
-  var LABEL = { ru: ["Тёмная тема", "Светлая тема"], kk: ["Қараңғы режим", "Ашық режим"] };
+  var LABEL = { ru: "Тёмная тема", kk: "Қараңғы режим" };
   function dark() { return (root.dataset.theme || (q.matches ? "dark" : "light")) === "dark"; }
   function sync() {
-    var l = LABEL[root.lang] || LABEL.ru, label = dark() ? l[1] : l[0];
+    var label = LABEL[root.lang] || LABEL.ru;
     btn.setAttribute("aria-label", label); btn.title = label; btn.setAttribute("aria-pressed", String(dark()));
     root.dataset.theme = dark() ? "dark" : "light";
   }
