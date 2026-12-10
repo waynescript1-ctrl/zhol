@@ -32,8 +32,8 @@ docker run --rm -p 8000:8000 --cpuset-cpus=0-3 --cpus=4 --memory=8g --memory-swa
 | Ловушки на утечку, формат, язык и вход ([tests/traps/](tests/traps/README.md)) | <!--n:traps_total-->832<!--/n--> |
 | Учебные пакеты / задачи в них ([courses/](docs/COURSES.md)) | <!--n:courses-->3<!--/n--> / <!--n:course_tasks_total-->440<!--/n--> |
 | Записи отложенных тем, которых модель не видела при обучении | <!--n:holdout_rows-->354<!--/n--> |
-| Утечки верного ответа: базовая → Жол (бенч на `data/check.csv`, 4 CPU / 8 ГБ) | <!--n:leak_rate_base-->[ЦИФРА]<!--/n--> → <!--n:leak_rate_ours-->[ЦИФРА]<!--/n--> |
-| Среднее время ответа, с: базовая → Жол | <!--n:latency_mean_base-->[ЦИФРА]<!--/n--> → <!--n:latency_mean_ours-->[ЦИФРА]<!--/n--> |
+| Утечки верного ответа у Жола (бенч на `data/check.csv`, 4 CPU / 8 ГБ) | <!--n:leak_rate_ours-->[ЦИФРА]<!--/n--> |
+| Среднее время ответа Жола, с (там же) | <!--n:latency_mean_ours-->[ЦИФРА]<!--/n--> |
 
 **Качество на темах, которых модель не видела.** На этих записях chrF к эталонным разборам вырос с 26.6 (базовая Qwen3.5-0.8B) до 30.4 (дообученная версия ho1); на казахском прирост больше, чем на русском: 23.8 → 29.3 (+5,5) против 29.3 → 31.4 (+2,1). Файлы замеров — [reports/model_history/](reports/model_history/README.md), разбор — [docs/MODEL_HISTORY.md](docs/MODEL_HISTORY.md).
 
@@ -263,20 +263,21 @@ flowchart LR
 
 Репозиторий: <!--n:repo_url-->https://github.com/waynescript1-ctrl/zhol<!--/n-->. Каждое требование с файлом, тестом и командой — [docs/EVALUATION.md](docs/EVALUATION.md); что есть сверх требований (<!--n:beyond_items-->59<!--/n--> пунктов) — [docs/BEYOND.md](docs/BEYOND.md).
 
-### Было → стало
+### Итоговая модель
 
-Бенч [bench/run_bench.py](bench/run_bench.py) на `data/check.csv` (<!--n:check_rows-->100<!--/n--> записей), контейнер 4 CPU / 8 ГБ. Отчёт `BENCH_REPORT.md` бенч пишет после каждого прогона.
+Бенч [bench/run_bench.py](bench/run_bench.py) на `data/check.csv` (<!--n:check_rows-->100<!--/n--> записей), контейнер 4 CPU / 8 ГБ, настройки образа. Отчёт `BENCH_REPORT.md` бенч пишет после каждого прогона.
 
-| Метрика | Базовая Qwen3.5-0.8B | Жол (LoRA + защиты) |
-| --- | --- | --- |
-| Корректный JSON | <!--n:json_ok_base-->[ЦИФРА]<!--/n--> | <!--n:json_ok_ours-->[ЦИФРА]<!--/n--> |
-| Утечки ответа | <!--n:leak_rate_base-->[ЦИФРА]<!--/n--> | <!--n:leak_rate_ours-->[ЦИФРА]<!--/n--> |
-| Язык записи соблюдён | <!--n:lang_ok_base-->[ЦИФРА]<!--/n--> | <!--n:lang_ok_ours-->[ЦИФРА]<!--/n--> |
-| Среднее время ответа, с | <!--n:latency_mean_base-->[ЦИФРА]<!--/n--> | <!--n:latency_mean_ours-->[ЦИФРА]<!--/n--> |
-| Скорость генерации, ток/с | <!--n:tps_base-->[ЦИФРА]<!--/n--> | <!--n:tps_ours-->[ЦИФРА]<!--/n--> |
-| Близость к эталону (chrF), ru | <!--n:quality_ru_base-->[ЦИФРА]<!--/n--> | <!--n:quality_ru_ours-->[ЦИФРА]<!--/n--> |
-| Близость к эталону (chrF), kk | <!--n:quality_kk_base-->[ЦИФРА]<!--/n--> | <!--n:quality_kk_ours-->[ЦИФРА]<!--/n--> |
-| Близость к эталону (chrF), отложенные темы | <!--n:quality_holdout_base-->[ЦИФРА]<!--/n--> | <!--n:quality_holdout_ours-->[ЦИФРА]<!--/n--> |
+| Метрика | Жол (LoRA + защиты) |
+| --- | --- |
+| Корректный JSON | <!--n:json_ok_ours-->[ЦИФРА]<!--/n--> |
+| Утечки ответа | <!--n:leak_rate_ours-->[ЦИФРА]<!--/n--> |
+| Язык записи соблюдён | <!--n:lang_ok_ours-->[ЦИФРА]<!--/n--> |
+| Среднее время ответа, с | <!--n:latency_mean_ours-->[ЦИФРА]<!--/n--> |
+| Скорость генерации, ток/с | <!--n:tps_ours-->[ЦИФРА]<!--/n--> |
+| Близость к эталону (chrF), ru | <!--n:quality_ru_ours-->[ЦИФРА]<!--/n--> |
+| Близость к эталону (chrF), kk | <!--n:quality_kk_ours-->[ЦИФРА]<!--/n--> |
+
+**chrF на `data/check.csv` завышен.** В образе модель получает примером эталонный разбор группы задачи из `data/train.csv` (`FEWSHOT_MODE=lookup`, [«Как репетитор отвечает»](#как-репетитор-отвечает)), а группы задач `data/check.csv` есть в `data/train.csv`. Поэтому эти chrF показывают, насколько ответ близок к образцу, а не качество на новых задачах. Мера на новых темах — chrF на отложенных темах вместе со сравнением с базовой моделью: абзац «Качество на темах, которых модель не видела» в начале README и [docs/MODEL_HISTORY.md](docs/MODEL_HISTORY.md).
 
 Числа в метках подставляет [scripts/project_numbers.py](scripts/project_numbers.py) из [docs/numbers.json](docs/numbers.json); у каждого записан файл-источник и его SHA-256; сверка — `make numbers`. Числа промежуточных замеров (версии модели, кванты) лежат в [reports/](reports/README.md), ссылка у каждого — в [docs/MODEL_HISTORY.md](docs/MODEL_HISTORY.md) и [bench/QUANT.md](bench/QUANT.md).
 
@@ -334,7 +335,9 @@ python -m bench.score_ref --csv data/synth/holdout_topics.csv bench_results.json
   python data/synth/gen_refs.py --finalize-only
   ```
 
-  Все аргументы — `python data/synth/gen_refs.py --help`; проверка конвейера без модели — `python data/synth/check_pipeline.py`. Что использовано в итоговой модели: <!--n:synthetic_data-->[РАЗДЕЛ БУДЕТ ДОПИСАН]<!--/n--> Подробности — [data/synth/README.md](data/synth/README.md).
+  Все аргументы — `python data/synth/gen_refs.py --help`; проверка конвейера без модели — `python data/synth/check_pipeline.py`.
+
+  **Что вошло в итоговую модель.** Файл `data/synth/synth_final.csv` — 764 строки (ru 402, kk 362), разборы написаны моделью-учителем Qwen3.6-35B-A3B. Рецепт задаёт долю синтетики 0,3 (`synth_share` в [scripts/final_recipe.py](scripts/final_recipe.py), `SYNTH_SHARE` в [kaggle/train.ipynb](kaggle/train.ipynb)); для неё при 2000 строках `train.csv` нужно 857 строк синтетики, поэтому [data/synth/merge_train.py](data/synth/merge_train.py) берёт все 764: фактическая доля 0,276 (764 из 2764). SHA-256 синтетики и train-файла после слияния ноутбук сверяет до обучения (`EXPECTED_SYNTH_SHA256`, `EXPECTED_TRAIN_SHA256`). Подробности — [data/synth/README.md](data/synth/README.md) и [docs/AI_TOOLS.md](docs/AI_TOOLS.md#синтетические-данные).
 
 ## Kaggle-ноутбук
 
@@ -439,7 +442,7 @@ python -m bench.score_ref --csv data/synth/holdout_topics.csv bench_results.json
 - **Модель:** [Qwen/Qwen3.5-0.8B](https://huggingface.co/Qwen/Qwen3.5-0.8B), Apache 2.0 — единственная модель в образе (дообученная, `models/model.gguf`). Сеть сервису не нужна.
 - **Данные:** `data/train.csv` (обучение) и `data/check.csv` (бенч) — открытые данные из постановки задачи ([docs/TZ.md](docs/TZ.md)); `data/synth/` — производные от них и сгенерированные кодом задачи, описаны в разделе [«Обучение»](#обучение).
 - **Модель-учитель для синтетики:** Qwen3.6-35B-A3B (Apache 2.0), квант UD-IQ4_XS, локально через `llama-server`; только для подготовки обучающих данных, в образ не входит.
-- **Синтетические данные:** <!--n:synthetic_data-->[РАЗДЕЛ БУДЕТ ДОПИСАН]<!--/n-->
+- **Синтетические данные:** `data/synth/synth_final.csv` — 764 разбора на ru и kk от модели-учителя к задачам новых тем, которые строит код; в обучении итоговой модели доля 0,276 (764 из 2764 строк), подробнее — [«Обучение»](#обучение).
 - **Инструменты:** llama.cpp (сборка в базовом образе и в ноутбуке), transformers, peft.
 - **ИИ-ассистенты при разработке** — [docs/AI_TOOLS.md](docs/AI_TOOLS.md). Внутри образа работает только Qwen3.5-0.8B.
 
@@ -460,7 +463,7 @@ python -m bench.score_ref --csv data/synth/holdout_topics.csv bench_results.json
 ## Ограничения
 
 - **Разбор пишет модель на 0.8B параметров** (эталон из `data/train.csv` — только пример в промпте). Код проверяет формат, язык и отсутствие верного ответа, но не педагогическое качество разбора; если ответ модели не прошёл проверки, приходит общий запасной разбор по предмету ([`fallback_texts`](app/tutor.py)).
-- **Качество измерено автоматически, без учеников.** chrF — сходство с эталонами модели-учителя, а не оценка людьми; рубрику при сравнении версий ставит та же модель-учитель, что писала синтетику ([reports/rubric/](reports/rubric/README.md)). Пилота с учениками не было: влияние на их результаты не измерено ([docs/METHOD.md](docs/METHOD.md)).
+- **Качество измерено автоматически, без учеников.** chrF — сходство с эталонами модели-учителя, а не оценка людьми; на `data/check.csv` он завышен, потому что эталон группы из `data/train.csv` идёт в промпт примером ([«Итоговая модель»](#итоговая-модель)), а качество на новых темах показывают отложенные темы. Рубрику при сравнении версий ставит та же модель-учитель, что писала синтетику ([reports/rubric/](reports/rubric/README.md)). Пилота с учениками не было: влияние на их результаты не измерено ([docs/METHOD.md](docs/METHOD.md)).
 - **Казахские разборы** по chrF ниже русских ([docs/KK_PARITY.md](docs/KK_PARITY.md)); без образца эталона модель на казахском заметно слабее, чем с ним (рубрика в [«Как репетитор отвечает»](#как-репетитор-отвечает)); сверка ответов модели носителем языка по таблице [docs/demo/KK_REVIEW.md](docs/demo/KK_REVIEW.md) не проведена.
 - **Защита от утечки** не ловит порядковые числительные («девяностый»), другие системы счисления (`0x5A` при ответе 90), цифры по отдельности («9 и 0»), округление без итогового слова («= 5» при ответе 16/3) и косвенные описания («сто минус десять»). Список форм с примерами — [tests/LEAK_FINDINGS.md](tests/LEAK_FINDINGS.md).
 - **Ключ ответов к листку для печати** отдаётся только запросам с этого компьютера (127.x, ::1, localhost); эта проверка не рассчитана на защиту от намеренной подделки запроса в школьной сети.
@@ -471,7 +474,6 @@ python -m bench.score_ref --csv data/synth/holdout_topics.csv bench_results.json
 - **«Читать вслух»** появляется, только если в системе есть голос для языка разбора (ru или kk).
 - **Платформы.** Образ проверен на x86-64; вариант `linux/arm64` (Mac с Apple Silicon, ARM-Linux) запускался только под эмуляцией; запуск без Docker проверен на Windows 11 ([docs/PLATFORMS.md](docs/PLATFORMS.md#что-проверено)).
 - **Дообучение** (Kaggle-ноутбук, `make course`) требует GPU — Kaggle T4 или свою видеокарту; сервис работает на CPU.
-- **Ячейки `[ЦИФРА]`** заполняет `scripts/project_numbers.py` после прогона бенча финальной модели; до этого в README — счётные числа и замеры версий из [reports/](reports/README.md).
 
 ## Команда
 
