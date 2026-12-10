@@ -5,6 +5,8 @@
 в браузере (Playwright, если установлен; иначе пропуск)."""
 from __future__ import annotations
 
+import csv
+import io
 import json
 import os
 import re
@@ -585,6 +587,43 @@ def test_lessons_labels_in_page(browser, base_url, lang, item):
         page.wait_for_selector("#lessons .hard-list li")
         counts = page.eval_on_selector_all("#lessons .hard-list .hard-n", "els => els.map((e) => e.textContent)")
         assert counts and all(re.match(item, c) for c in counts), counts
+        assert not errors, errors
+    finally:
+        ctx.close()
+
+
+# ---------------------------------------------------------------- пример класса: пары и физика
+
+def test_demo_class_has_pairs_and_physics(client):
+    """В примере класса видны «Пары взаимопомощи» (помощник сам справляется: не «Нужна поддержка»)
+    и есть физика на обоих языках: мёртвая петля, h = 2,5R (2,5 · 2,6 = 6,5 м; 2,5 · 5,1 = 12,75 м)."""
+    from app.classroom import DEMO_ANSWERS
+    demo = list(csv.DictReader(io.StringIO((WEB / "teacher.demo.csv").read_text(encoding="utf-8"))))
+    phys = [r for r in demo if r["subject"] == "physics"]
+    assert {r["language"] for r in phys} == {"ru", "kk"} and 1 <= len(phys) <= 2
+    assert DEMO_ANSWERS["48"] == "6,5" and DEMO_ANSWERS["65"] == "12,75"
+    assert 2.5 * 2.6 == pytest.approx(6.5) and 2.5 * 5.1 == pytest.approx(12.75)
+    got = pure_run("pairs(d)", plan_input(client, "ru"))
+    assert [(p["who"], p["mate"], [t["topic"] for t in p["topics"]]) for p in got] == [
+        ("Дана", "Нурлан", ["мёртвая петля"]),
+        ("Ерлан", "Айгерим", ["расчёт по недостатку"]),
+        ("Мадина", "Айгерим", ["расчёт по недостатку"]),
+    ]
+    data = client.post("/class/check", content=(WEB / "teacher.demo.csv").read_bytes(),
+                       headers={"Content-Type": "text/csv"}).json()
+    helpers = {s["key"]: s["needs_help"] for s in data["summary"]["students"]}
+    assert helpers["Нурлан"] is False and helpers["Айгерим"] is False
+
+
+@pytest.mark.parametrize("lang", ["ru", "kk"])
+def test_demo_pairs_shown(browser, base_url, lang):
+    ctx, page, errors = open_page(browser, base_url, lang=lang, reduced="reduce")
+    try:
+        load_demo(page)
+        page.wait_for_selector("#pairs:not([hidden])")
+        text = page.inner_text("#pairs")
+        assert "Нурлан" in text and "Айгерим" in text
+        assert ("мёртвая петля" if lang == "ru" else "өлі тұзақ") in text
         assert not errors, errors
     finally:
         ctx.close()
