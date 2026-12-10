@@ -162,15 +162,19 @@ def test_help_first_list_without_places_or_percent():
     assert 'id="help-first"' in (WEB / "teacher.html").read_text(encoding="utf-8")
 
 
-def test_failed_upload_keeps_previous_report_source():
-    """Файл не прочитался (нет колонок, сеть) — отчёт на экране и «Скачать отчёт CSV» остаются
-    от прошлой удачной загрузки: state.input возвращается к прежнему."""
+def test_failed_upload_clears_previous_report():
+    """Новый файл не прочитался (нет колонок, сеть) — отчёт, имя и источник «Скачать отчёт CSV» прошлого
+    файла убираются: ошибка не стоит над отчётом, который к выбранному файлу не относится."""
     js = (WEB / "teacher.js").read_text(encoding="utf-8")
     fn = js[js.index("async function check(body, name)"):]
     fn = fn[: fn.index("\n  }\n")]
-    assert "const prev = state.input;" in fn and "state.input = prev;" in fn
     # все ветки ошибки идут через fail(): сеть — ключом словаря, ответ сервера — текстом вместе с файлом
     assert fn.count("fail(") == 3 and "{ text: msg, body }" in fn
+    assert "clearReport();" in fn and "state.input = prev" not in fn
+    clear = js[js.index("function clearReport()"):js.index("async function check(body, name)")]
+    for part in ("state.data = null;", "state.input = null;", "$('file-name').textContent = '';",
+                 "$('report').hidden = true;", "renderExtras();"):
+        assert part in clear, part
 
 
 def test_status_line_follows_language():

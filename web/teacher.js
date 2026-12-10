@@ -535,14 +535,24 @@
     const n = state.input && state.input.name;
     return n && typeof n === 'object' ? t(n.key) : String(n || '');
   }
+  // Новый файл не прочитался: отчёт, имя и «Скачать отчёт CSV» прошлого файла убираются, чтобы ошибка
+  // не стояла над отчётом, который к выбранному файлу не относится.
+  function clearReport() {
+    state.data = null;
+    state.input = null;
+    state.student = null;
+    $('file-name').textContent = '';
+    $('report').hidden = true;
+    $('student-card').hidden = true;
+    $('empty').hidden = !$('lessons').hidden;
+    renderErrmap();
+    renderExtras();
+  }
   async function check(body, name) {
-    // при ошибке остаётся прежний файл: отчёт на экране, «Скачать отчёт CSV» и подпись источника —
-    // от последней удачной загрузки, а не от файла, который не прочитался
-    const prev = state.input;
     state.input = { body, name };
     // key — ключ словаря (сеть), msg — готовый текст сервера про сам файл
     const fail = (key, msg) => {
-      state.input = prev;
+      clearReport();
       if (key) setBusy(false, key, null, true);
       else setBusy(false, null, null, true, { text: msg, body });
       log('log_error', { m: key ? t(key) : msg });
