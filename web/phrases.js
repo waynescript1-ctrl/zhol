@@ -107,7 +107,7 @@ window.UI = {
     mode: "Қалай талдаймыз?",
     modeExplain: "Түсіндіру",
     modeExplainSub: "Қате бірден, қадамдар біртіндеп",
-    modeSocrates: "Өзім шешемін",
+    modeSocrates: "Сұрақтармен",
     modeSocratesSub: "Алдымен сұрақ, кеңестер біртіндеп",
     run: "Талдау",
     running: "Талдап жатырмын…",
@@ -254,7 +254,7 @@ window.UI = {
     askClear: "Өшіру",
     askInterrupt: "Тоқтату",
     askNewLesson: "Жаңа сабақ",
-    modeNames: { explain: "Түсіндіру", socrates: "Өзім шешемін" },
+    modeNames: { explain: "Түсіндіру", socrates: "Сұрақтармен" },
     tasksN: (n) => `${n} есеп`,
     reportHead: "«Жол» репетиторы — сабақ қорытындысы",
     /* ұқсас есеп, оқушының жолы, QR, «Ойлан» үзілісі (web/similar.js, path.js, qr.js, think.js) */
@@ -347,7 +347,7 @@ window.UI = {
     mode: "Как разбираем?",
     modeExplain: "Объяснить",
     modeExplainSub: "Сразу ошибка, шаги по одному",
-    modeSocrates: "Сам решу",
+    modeSocrates: "С вопросами",
     modeSocratesSub: "Сначала вопрос, подсказки по одной",
     run: "Разобрать",
     running: "Разбираю…",
@@ -493,7 +493,7 @@ window.UI = {
     askClear: "Очистить",
     askInterrupt: "Прервать",
     askNewLesson: "Начать новое",
-    modeNames: { explain: "Объяснить", socrates: "Сам решу" },
+    modeNames: { explain: "Объяснить", socrates: "С вопросами" },
     tasksN: (n) => `${n} ${ruPlural(n, "задача", "задачи", "задач")}`,
     reportHead: "Репетитор «Жол» — итог занятия",
     /* похожая задача, путь ученика, QR, пауза «Подумай» (web/similar.js, path.js, qr.js, think.js) */
@@ -644,7 +644,7 @@ window.ERROR_TYPE_NAME = {
 
 /* Фразы репетитора: TONE[язык задачи][тон]. name и goal подставляются из профиля.
    Репетитор говорит с учеником на «ты» / «сен» во всех тонах; Ұстаз — спокойно и обстоятельно.
-   socOpen — наводящий вопрос в режиме «Сам решу» (ключ socrates); разбор ошибки открывается первой подсказкой.
+   socOpen — наводящий вопрос в режиме «С вопросами» (ключ socrates); разбор ошибки открывается первой подсказкой.
    Фразы-реакции нейтральные: они не хвалят и не оценивают мысль ученика. */
 window.TONE = {
   ru: {
