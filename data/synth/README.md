@@ -108,11 +108,10 @@ python data/synth/audit_synth.py --synth data/synth/synth_final.csv \
 
 Срез на 540 строках `synth_train.csv` (09.12): уходит 39 (7,2 %) — ru 9 из 263 (3,4 %),
 kk 30 из 277 (10,8 %); больше всего `diag_hedge` (ru 5, kk 16) и `register` (ru 2, kk 11).
-Ночной цикл берёт `synth_final.csv`; чистку подключает одна строка в `scripts/night_loop.sh`
-после строки «дистилляция готова» (до шага `merge`):
+Чистка запускается после дистилляции, до шага `merge`:
 
 ```bash
-"${PY}" data/synth/audit_synth.py --synth "${SYNTH}" --write-clean "${NIGHT}/synth_clean.csv" > "${NIGHT}/audit.log" && SYNTH="${NIGHT}/synth_clean.csv"
+python data/synth/audit_synth.py --synth data/synth/synth_final.csv --write-clean data/synth/synth_clean.csv
 ```
 
 Чистка идёт после балансировки ru/kk в `synth_final.csv`, поэтому kk теряет немного больше строк.

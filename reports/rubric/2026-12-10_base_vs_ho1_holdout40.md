@@ -2,8 +2,8 @@
 
 Дата: 2026-12-10. Выборка: `night/set_holdout40.csv` (40 записей, sha256 `7e168fa92391`), seed 0. Оценщик: `teacher` (http://127.0.0.1:8090/v1/chat/completions). Строгая проверка языка: да.
 
-- `base`: scratchpad/base-q8.gguf (sha256 `d724a36e3c1c`)
-- `ho1`: scratchpad/ho1-q8.gguf (sha256 `14f39b9a6a2f`)
+- `base`: models/base-q8.gguf (sha256 `d724a36e3c1c`)
+- `ho1`: models/ho1-q8.gguf (sha256 `14f39b9a6a2f`)
 
 **Вывод:** ho1 лучше base (слепые пары: p = 0.00763, доля побед ho1 выше 50% по 95% интервалу)
 

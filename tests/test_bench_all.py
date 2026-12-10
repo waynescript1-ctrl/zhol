@@ -1,4 +1,4 @@
-"""scripts/bench_all.sh и scripts/bench_compare.py на заглушках: без модели, Docker и llama-server.
+"""scripts/bench_all.sh на заглушках: без модели, Docker и llama-server.
 
 Сценарий bench_all гоняется во временной копии проекта, где все инструменты заменены
 заглушками: они пишут свой вызов в calls.log и кладут файлы того же вида, что настоящие.
@@ -7,7 +7,6 @@
 from __future__ import annotations
 
 import http.server
-import importlib.util
 import json
 import os
 import shutil
@@ -21,11 +20,6 @@ import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = ROOT / "scripts" / "bench_all.sh"
-
-spec = importlib.util.spec_from_file_location("bench_compare", ROOT / "scripts" / "bench_compare.py")
-bc = importlib.util.module_from_spec(spec)
-sys.modules["bench_compare"] = bc
-spec.loader.exec_module(bc)
 
 DATE = "2030-01-02"
 BENCH = {"metrics": {"records": 4, "json_ok": 1.0, "leak": 0.0, "lang_ok": 0.975, "fallback": 0.0,
@@ -89,13 +83,11 @@ def _bash() -> str:
 
 @pytest.fixture
 def proj(tmp_path):
-    """Временный проект: bench_all.sh и bench_compare.py настоящие, остальное — заглушки."""
+    """Временный проект: bench_all.sh настоящий, остальное — заглушки."""
     root = tmp_path / "proj"
     for d in ("scripts", "bench", "data/synth", "data/eval", "models"):
         (root / d).mkdir(parents=True)
     shutil.copy(SCRIPT, root / "scripts" / "bench_all.sh")
-    shutil.copy(ROOT / "scripts" / "bench_compare.py", root / "scripts" / "bench_compare.py")
-    shutil.copy(ROOT / "data" / "competitors_public.json", root / "data" / "competitors_public.json")
     (root / "scripts" / "check_image.sh").write_text(CHECK_IMAGE, encoding="utf-8", newline="\n")
     (root / "bench" / "__init__.py").write_text("", encoding="utf-8")
     for name in ("score_ref", "speed_sweep", "lang_audit", "run_bench"):
@@ -148,8 +140,7 @@ def test_dry_run_real_repo_plans_and_checks_tools():
     p = run(ROOT, "MODEL=нет/такой.gguf", "--dry-run", "--skip-image")
     assert p.returncode == 0, p.stdout + p.stderr
     out = p.stdout
-    for step in ("1. image", "2. heldout", "3. speed", "4. rubric", "5. parity", "6. numbers", "7. release",
-                 "8. compare"):
+    for step in ("1. image", "2. heldout", "3. speed", "4. rubric", "5. parity", "6. numbers", "7. release"):
         assert step in out
     assert "✓ scripts/rubric_compare.py" in out and "✗ MODEL нет/такой.gguf" in out
     assert "ПРОПУСК (--skip-image)" in out and "не задан PREV" in out
@@ -170,7 +161,7 @@ def test_full_run_on_stubs(proj):
     assert p.returncode == 1, p.stdout + p.stderr          # release_check-заглушка даёт ✗
     st = statuses(proj)
     assert st == {"image": "OK", "heldout": "OK", "speed": "OK", "rubric": "SKIP", "parity": "OK",
-                  "numbers": "OK", "release": "FAIL", "compare": "OK"}
+                  "numbers": "OK", "release": "FAIL"}
     log = (out / "log.txt").read_text(encoding="utf-8")
     for step in st:
         assert f"START {step}" in log
@@ -178,7 +169,7 @@ def test_full_run_on_stubs(proj):
     # артефакты на месте, дубли отчётов удалены
     for f in ("check/bench_results.json", "check/speed.json", "check/score.json", "runs/holdout/score.json",
               "runs/unseen/score.json", "sweep/sweep.md", "sweep_slow/sweep.md", "kk_parity.md",
-              "lang_audit_check.json", "release_check.txt", "summary.md", "compare.md"):
+              "lang_audit_check.json", "release_check.txt", "summary.md"):
         assert (out / f).exists(), f
     assert not (out / "runs" / "holdout" / "reports").exists()
     c = calls(proj)
@@ -194,8 +185,6 @@ def test_full_run_on_stubs(proj):
     assert "project_numbers apply" in c
     assert any(x == "release_check --offline" for x in c)
     assert "есть смешение языков" in (out / "summary.md").read_text(encoding="utf-8")
-    md = (out / "compare.md").read_text(encoding="utf-8")
-    assert "| **наше решение** | 2030-01-02 | 100,0 | 0,0 | 97,5 | 1,25 | 2,50 | 21,5 |" in md
 
 
 def test_failed_step_does_not_stop_others(proj):
@@ -204,11 +193,9 @@ def test_failed_step_does_not_stop_others(proj):
     assert p.returncode == 1
     assert st["image"] == "SKIP" and st["heldout"] == "FAIL" and st["speed"] == "FAIL"
     assert st["parity"] == "SKIP"            # прогонов нет — честный пропуск, не OK
-    assert st["numbers"] == "OK" and st["compare"] == "OK"
+    assert st["numbers"] == "OK"
     log = (proj / "reports" / "bench_all" / DATE / "log.txt").read_text(encoding="utf-8")
     assert "slow-cpu: НЕ ОК" in log
-    md = (proj / "reports" / "bench_all" / DATE / "compare.md").read_text(encoding="utf-8")
-    assert "нет check/bench_results.json" in md
 
 
 def test_model_must_be_image_model(proj):
@@ -228,7 +215,7 @@ def test_quick_does_not_write_numbers(proj):
     assert all("--limit 5" in x for x in c if x.startswith("speed_sweep"))
     sets = proj / "reports" / "bench_all" / DATE / "sets"
     assert (sets / "holdout.csv").read_text(encoding="utf-8").count("\n") == 5   # заголовок + 4 (ru/kk поровну)
-    assert "quick" in (proj / "reports" / "bench_all" / DATE / "compare.md").read_text(encoding="utf-8")
+    assert "quick" in (proj / "reports" / "bench_all" / DATE / "summary.md").read_text(encoding="utf-8")
 
 
 def _free_port() -> int:
@@ -274,56 +261,3 @@ def test_rubric_skipped_when_judge_down(proj):
     assert statuses(proj)["rubric"] == "SKIP"
     assert "оценщик не отвечает" in (proj / "reports" / "bench_all" / DATE / "summary.md").read_text(encoding="utf-8")
     assert not any(x.startswith("rubric_compare make-set") for x in calls(proj))
-
-
-# ---------------------------------------------------------------- bench_compare.py
-
-def _run_dir(tmp_path) -> Path:
-    d = tmp_path / "2030-01-02"
-    (d / "check").mkdir(parents=True)
-    (d / "check" / "bench_results.json").write_text(json.dumps(BENCH), encoding="utf-8")
-    (d / "check" / "speed.json").write_text(json.dumps({"summary": {"all": {"tok_per_s_median": 20.0}}}),
-                                            encoding="utf-8")
-    return d
-
-
-def test_to_num():
-    assert bc.to_num("98,5 %") == 98.5 and bc.to_num(97) == 97.0 and bc.to_num("—") is None
-    assert bc.to_num(None) is None and bc.to_num(True) is None
-
-
-def test_compare_hides_names_and_marks_claims(tmp_path):
-    d = _run_dir(tmp_path)
-    comp = tmp_path / "c.json"
-    comp.write_text(json.dumps({"competitors": [
-        {"repo": "https://github.com/someone/tutor", "date": "2030-01-01",
-         "source_url": "https://github.com/someone/tutor/blob/main/README.md", "json_ok": "99.5%", "leak": 0,
-         "lang": 100, "mean_s": 3.2, "p95_s": None, "tps": 15, "notes": "someone: RTX 4090"},
-        {"repo": "https://github.com/other/x", "json_ok": "много", "nick": "other"},
-    ]}), encoding="utf-8")
-    assert bc.main(["--run-dir", str(d), "--competitors", str(comp)]) == 0
-    md = (d / "compare.md").read_text(encoding="utf-8")
-    assert "someone" not in md and "other" not in md and "github" not in md and "RTX" not in md
-    assert "| решение A | 2030-01-01 | 99,5 | 0,0 | 100,0 | 3,20 | — | 15,0 | заявлено в их README/BENCH_REPORT |" in md
-    assert "| решение B |" in md
-    assert "на их железе" in md and "не перепроверяли" in md
-    assert "поле json_ok не число" in md and "неизвестные поля nick" in md
-
-
-def test_compare_empty_template(tmp_path):
-    d = _run_dir(tmp_path)
-    assert bc.main(["--run-dir", str(d), "--competitors", str(ROOT / "data" / "competitors_public.json")]) == 0
-    md = (d / "compare.md").read_text(encoding="utf-8")
-    assert "Чужих цифр нет" in md and "| **наше решение** |" in md
-
-
-def test_template_fields():
-    data = json.loads((ROOT / "data" / "competitors_public.json").read_text(encoding="utf-8"))
-    assert data["competitors"] == []
-    assert tuple(data["fields"]) == bc.FIELDS
-
-
-def test_compare_missing_competitors_file(tmp_path):
-    d = _run_dir(tmp_path)
-    assert bc.main(["--run-dir", str(d), "--competitors", str(tmp_path / "нет.json")]) == 0
-    assert "не найден" in (d / "compare.md").read_text(encoding="utf-8")

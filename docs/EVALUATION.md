@@ -127,7 +127,6 @@
 - Ответы: каждая версия отвечает через llama-server с теми же настройками, что в образе (бэкенд llamacpp, без примеров в промпте).
 - Оценка: [bench/judge_local.py](../bench/judge_local.py) — нули скрипта до вызова оценщика (строгая проверка языка, как в сервисе), затем абсолютная оценка каждой записи и слепая пара, где ответы показаны как «A» и «B» в случайном порядке. Оценщик — модель-учитель через OpenAI-совместимый llama-server.
 - Итог: [scripts/rubric_compare.py](../scripts/rubric_compare.py) пишет `reports/rubric/<дата>_<A>_vs_<B>_<выборка>.{json,md}` — средние ru/kk/всего и по источнику, разница B−A с 95% бутстрэп-интервалом, двусторонний знаковый тест по оценкам записей и по парам. Текстов ответов в отчёте нет. Описание полей — [reports/rubric/README.md](../reports/rubric/README.md).
-- Весь круг без участия человека: [scripts/night_loop.sh](../scripts/night_loop.sh) (`--dry-run` печатает план и проверяет пути) — ждёт конца дистилляции, обучает F2 по [scripts/final_recipe.py](../scripts/final_recipe.py), собирает GGUF и сравнивает base vs ho1 (повтор замера из [CHECKS.md](CHECKS.md)), base vs F1 и F1 vs F2.
 
 Ограничения: оценщик один и он же писал синтетику для F2, поэтому это самооценка для выбора между своими версиями, а не замена официальной оценки.
 
@@ -150,7 +149,6 @@ scripts/bench_all.sh MODEL=models/model.gguf --quick --skip-judge   # корот
 | parity | `scripts/kk_parity.py` по всем прогонам и `bench/lang_audit.py` по каждому | `kk_parity.md/json`, `lang_audit_<прогон>.json` |
 | numbers | `scripts/project_numbers.py collect` + `apply` | `numbers_check.txt`, обновлённые `docs/numbers.json` и метки в тексте |
 | release | `scripts/release_check.py` (`--offline`, если не заданы `REPO`/`TAG`/`KAGGLE`) | `release_check.txt` |
-| compare | [scripts/bench_compare.py](../scripts/bench_compare.py) | `compare.md` |
 
 Правила прогона:
 - каждый шаг пишет строки `START`/`OK`/`FAIL`/`SKIP` с временем в `log.txt`, его вывод — в `logs/<шаг>.log` (длинный лог сокращается до начала и конца); ошибка шага не останавливает следующие; в конце — таблица в консоли, `summary.md` и `summary.json`; код выхода 1, если есть хотя бы один FAIL;
@@ -158,5 +156,3 @@ scripts/bench_all.sh MODEL=models/model.gguf --quick --skip-judge   # корот
 - rubric — SKIP, если не задан PREV, указан `--skip-judge` или оценщик (`JUDGE_URL`, по умолчанию учитель на 8090) не отвечает на `/health`; PREV в виде `bench_results.json` должен быть получен на той же выборке `make-set` (тот же seed);
 - `--quick` берёт короткие выборки (10 записей бенча образа, по 10 записей отложенных тем и unseen поровну ru/kk, 5+5 записей перебора) и в `docs` ничего не пишет: шаг numbers делает только `--check`;
 - переменные: `LLAMA_SERVER`, `PY`, `GEN_PORT` (8082), `SWEEP_PORT` (8111), `SWEEP_ARGS`, `DATE`, `OUT`, `PREV_NAME`.
-
-**Сравнение с другими решениями.** `compare.md` ставит наши цифры из `check/` (JSON ok, утечки, язык, среднее и p95 времени, ток/с) рядом с цифрами из [data/competitors_public.json](../data/competitors_public.json). Этот файл заполняет человек по их README и BENCH_REPORT (поля `repo`, `date`, `source_url`, `json_ok`, `leak`, `lang`, `mean_s`, `p95_s`, `tps`, `notes`); скрипт ничего не скачивает. В отчёте строки подписаны «решение A», «решение B», …, без имён и ссылок. Их цифры — заявленные ими самими, на их железе и, возможно, на другой выборке, поэтому время и ток/с напрямую не сравнимы; отчёт пишет это рядом с таблицей.

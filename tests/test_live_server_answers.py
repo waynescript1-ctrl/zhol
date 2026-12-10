@@ -47,7 +47,7 @@ def test_live_examples_endpoint_hides_answers(client):
     data = r.json()
     assert [d["id"] for d in data] == [e["id"] for e in LIVE_EXAMPLES]
     for item, ex in zip(data, LIVE_EXAMPLES):
-        assert "correct_answer" not in item and item["source"] == "check"
+        assert "correct_answer" not in item and item["source"] == "demo"
         assert item["task"] == ex["task"] and item["student_answer"] == ex["student_answer"]
         assert ex["correct_answer"] not in item.values(), ex["id"]
     assert '"correct_answer"' not in r.text
@@ -56,7 +56,7 @@ def test_live_examples_endpoint_hides_answers(client):
 @pytest.mark.parametrize("ex", LIVE_EXAMPLES, ids=lambda e: e["id"])
 def test_tutor_by_id_equals_explicit_answer(client, ex):
     base = {k: ex[k] for k in ("subject", "language", "task", "student_answer", "topic")}
-    by_id = client.post("/tutor", json={**base, "source": "check", "id": int(ex["id"])})
+    by_id = client.post("/tutor", json={**base, "source": "demo", "id": int(ex["id"])})
     explicit = client.post("/tutor", json={**base, "id": int(ex["id"]),
                                            "correct_answer": ex["correct_answer"]})
     assert by_id.status_code == explicit.status_code == 200
@@ -66,18 +66,20 @@ def test_tutor_by_id_equals_explicit_answer(client, ex):
 def test_fill_live_answer_only_for_known_pair():
     ex = LIVE_EXAMPLES[0]
     base = {k: ex[k] for k in ("subject", "language", "task", "student_answer")}
-    assert fill_live_answer({**base, "source": "check", "id": ex["id"]})["correct_answer"] == ex["correct_answer"]
+    assert fill_live_answer({**base, "source": "demo", "id": ex["id"]})["correct_answer"] == ex["correct_answer"]
     assert "correct_answer" not in fill_live_answer({**base, "id": ex["id"]})  # без source — как раньше
-    assert "correct_answer" not in fill_live_answer({**base, "source": "check", "id": "999"})
+    assert "correct_answer" not in fill_live_answer({**base, "source": "demo", "id": "999"})
     assert "correct_answer" not in fill_live_answer({**base, "source": "course", "id": ex["id"]})
+    assert "correct_answer" not in fill_live_answer({**base, "source": "check", "id": ex["id"]})
     # явно присланный ответ сервер не подменяет
-    assert fill_live_answer({**base, "source": "check", "id": ex["id"], "correct_answer": "7"})["correct_answer"] == "7"
+    assert fill_live_answer({**base, "source": "demo", "id": ex["id"], "correct_answer": "7"})["correct_answer"] == "7"
 
 
 def test_live_leak_endpoint(client):
-    ex = next(e for e in LIVE_EXAMPLES if e["id"] == "2")
-    clean = {"id": "2", "diagnosis": "Не умножено на производную внутренней функции.",
-             "hint_steps": ["Найди производную 5x − 1.", "Подставь x = 2."], "check_question": "Что дальше?"}
+    ex = next(e for e in LIVE_EXAMPLES if e["id"] == "4")
+    clean = {"id": "4", "diagnosis": "Вместо производной посчитано значение функции.",
+             "hint_steps": ["Найди производную каждого слагаемого.", "Подставь x = 2."],
+             "check_question": "Что дальше?"}
     assert client.post("/demo/live-leak", json=clean).json() == {"leak": False}
     leaky = {**clean, "diagnosis": f"Верный ответ {ex['correct_answer']}."}
     assert client.post("/demo/live-leak", json=leaky).json() == {"leak": True}
@@ -106,7 +108,8 @@ def test_class_check_replaces_leaky_answer():
     assert item["status"] == "checked"
     text = " ".join([item["answer"]["diagnosis"], *item["answer"]["hint_steps"],
                      item["answer"]["check_question"]])
-    assert "Правильно было" not in text and not re.search(r"(?<!\d)90(?!\d)", text)
+    assert "Правильно было" not in text
+    assert not re.search(r"(?<!\d)" + re.escape(ex["correct_answer"]) + r"(?!\d)", text)
 
 
 # ---------------------------------------------------------------- HF-бэкенд без сети

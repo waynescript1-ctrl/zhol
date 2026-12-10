@@ -21,7 +21,7 @@
   "runs": {
    "base": {
     "bench": "base/bench_results.json",
-    "gguf": "scratchpad/base-q8.gguf",
+    "gguf": "models/base-q8.gguf",
     "gguf_bytes": 833589888,
     "gguf_sha256": "d724a36e3c1cce2fd7dbc9f63f94f17e1434ed5ab89b69d45439e3cd60de150e"
    },
