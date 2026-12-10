@@ -594,5 +594,5 @@
     show(true);
   }
 
-  window.JolClass = { save: (lesson) => { clearTimeout(timer); pending = null; save(lesson, false); }, draft, open };
+  window.JolClass = { save: (lesson) => { clearTimeout(timer); pending = null; save(lesson, false); }, draft };
 })();
