@@ -1117,6 +1117,65 @@ td .meter {
   grid-column: 1 / -1;
   font-size: 14px;
 }
+/* ---------- «Было → стало»: мини-графики по занятиям ---------- */
+.dyn {
+  margin: 4px 0 16px;
+}
+.dyn h3 {
+  margin-top: 18px;
+}
+.dyn-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  gap: 12px;
+}
+.dyn-fig {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  min-width: 0;
+}
+.dyn-fig figcaption {
+  font-size: 15px;
+}
+.dyn-svg {
+  display: block;
+  width: 100%;
+  max-width: 420px;
+  height: auto;
+  overflow: visible;
+}
+.dyn-grid {
+  stroke: var(--line-strong);
+  stroke-width: 1;
+}
+.dyn-line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.dyn-dot {
+  fill: var(--card);
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+.dyn-axis {
+  fill: var(--muted);
+  font-size: 14px;
+}
+.dyn-val {
+  fill: var(--text);
+  font-size: 15px;
+  font-weight: 700;
+}
+.dyn-dates {
+  margin: 4px 0 0;
+}
+.dyn-wait {
+  margin: 6px 0 0;
+}
 .lessons-table td.zero {
   color: var(--muted);
   opacity: 0.6;
