@@ -200,7 +200,7 @@ curl -s localhost:8000/tutor -H 'Content-Type: application/json' -d '{
 
 ### На своём компьютере
 
-Docker на Linux и Windows работает теми же командами; на Mac с Apple Silicon и ARM-Linux — через эмуляцию amd64, без ручных флагов. Без Docker: `make run-native` (macOS, Linux) или `powershell -ExecutionPolicy Bypass -File scripts\run_native.ps1` (Windows), нужен `llama-server` из llama.cpp. Платформы и подбор потоков — [docs/PLATFORMS.md](docs/PLATFORMS.md), если не запускается — [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
+Docker на Linux и Windows работает теми же командами; на Mac с Apple Silicon и ARM-Linux — нативным arm64-вариантом базового образа, без эмуляции и ручных флагов. Без Docker: `make run-native` (macOS, Linux) или `powershell -ExecutionPolicy Bypass -File scripts\run_native.ps1` (Windows), нужен `llama-server` из llama.cpp. Платформы и подбор потоков — [docs/PLATFORMS.md](docs/PLATFORMS.md), если не запускается — [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
 
 ### Разработчику
 

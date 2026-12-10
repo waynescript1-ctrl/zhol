@@ -1,15 +1,15 @@
 # Платформы
 
-Базовый образ `ghcr.io/pavlentiyys/ai-hackathon-base:latest` собран только для `linux/amd64`
-(`docker buildx imagetools inspect` показывает один манифест `linux/amd64` и attestation).
-Поэтому `Dockerfile` берёт его с явной платформой (`FROM --platform=${BASE_PLATFORM}`, по умолчанию
-`linux/amd64`), а `make docker-build` и `make docker-run` передают `--platform linux/amd64`.
-На amd64-машине это ничего не меняет: образ до и после правки — `linux/amd64`, тот же базовый слой,
-те же 15 слоёв; отличие одно — в `ENV` больше нет `LLAMA_THREADS=4` (см. ниже).
+Базовый образ `ghcr.io/pavlentiyys/ai-hackathon-base:latest` собран для `linux/amd64` и `linux/arm64`
+(`docker buildx imagetools inspect` показывает оба манифеста): Docker сам берёт нужный.
+Поэтому `Dockerfile` и цели `make docker-build`, `make docker-run` платформу не задают, эмуляция не нужна.
+Образ решения не привязан к архитектуре: в нём нет скачанных под одну архитектуру бинарников и
+сборки llama.cpp с `-march=native`, только `COPY` файлов решения поверх базового образа.
+Явный выбор платформы, если нужен: `make docker-build PLATFORM=linux/arm64` (и `docker-run` с той же переменной).
 
-В базовом образе llama.cpp `b13075` с выбором CPU-бэкенда при запуске
-(`libggml-cpu-haswell.so`, `-alderlake`, `-zen4`, `-skylakex`, `-sse42`, `-x64` и др.):
-одна сборка подходит и для процессоров с AVX-512, и без него.
+На x86-64 в базовом образе llama.cpp `b13075` выбирает CPU-бэкенд при запуске
+(`libggml-cpu-haswell.so`, `-alderlake`, `-zen4`, `-skylakex`, `-sse42`, `-x64` и др.): одна сборка
+подходит и для процессоров с AVX-512, и без него. Для arm64 берётся сборка `ubuntu-arm64` того же релиза.
 
 ## Потоки
 
@@ -40,9 +40,9 @@
 | Windows 11 x64, Git Bash, без Docker | `scripts/run_native.sh` | проверено: `/health`, `POST /tutor` ru и kk, SIGINT и SIGTERM гасят оба процесса |
 | Ryzen 5 4600 (AVX2, без AVX-512), Docker | | не проверено (ожидается бэкенд `haswell`) |
 | Intel Core i5 13-го поколения, Docker | | не проверено (ожидается бэкенд `alderlake`) |
-| macOS Apple Silicon (M4), Docker | amd64 через эмуляцию | не проверено: на нашей машине нет arm64. Сборка и запуск идут без ручных флагов; скорость под эмуляцией будет ниже нативной |
+| macOS Apple Silicon (M4), Docker | нативный arm64-вариант базового образа | не проверено: на нашей машине нет arm64; по манифесту базового образа arm64 есть |
 | macOS Apple Silicon, без Docker | `scripts/run_native.sh` + `llama-server` для macOS | не проверено |
-| Linux arm64, Docker | amd64 через эмуляцию (нужен `binfmt`/QEMU) | не проверено |
+| Linux arm64, Docker | нативный arm64-вариант базового образа | не проверено: на нашей машине нет arm64; по манифесту базового образа arm64 есть |
 | Linux arm64 / amd64, без Docker | `scripts/run_native.sh` | не проверено на Linux (сам скрипт проверен в Git Bash) |
 
 ## Запуск без Docker

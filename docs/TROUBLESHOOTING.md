@@ -26,22 +26,22 @@
 Что сделать: сверить размер файла, перекачать; не снижать `--memory` ниже 8 ГБ (`make docker-run`).
 
 **«llama-server не ответил на … за 60 с».**
-Причина: модель грузится дольше `LLAMA_WAIT` (медленный диск, эмуляция amd64).
+Причина: модель грузится дольше `LLAMA_WAIT` (медленный диск, медленный процессор).
 Что сделать: `docker run … -e LLAMA_WAIT=180 …` или `LLAMA_WAIT=180 make run-native`.
 
 ## Платформа
 
-**Apple Silicon (M1–M4) или ARM-Linux: сборка и запуск в Docker медленные.**
-Причина: базовый образ есть только для `linux/amd64`; `Dockerfile` (`FROM --platform=linux/amd64`) и
-`make docker-build`/`docker-run` (`--platform linux/amd64`) запускают его через эмуляцию.
-Что сделать: для показа — запуск без Docker с нативным `llama-server`: `make run-native`
-(см. [PLATFORMS.md](PLATFORMS.md)). На ARM-Linux для Docker нужен `binfmt`/QEMU:
-`docker run --privileged --rm tonistiigi/binfmt --install amd64`.
+**Apple Silicon (M1–M4) или ARM-Linux: какой вариант образа берётся.**
+Причина: базовый образ собран для `linux/amd64` и `linux/arm64`; `Dockerfile` и `make docker-build`/`docker-run`
+платформу не задают, Docker берёт вариант хоста, эмуляция не нужна.
+Что сделать: проверить `docker buildx imagetools inspect ghcr.io/pavlentiyys/ai-hackathon-base:latest` (должны быть оба
+манифеста) и при необходимости выбрать явно: `make docker-build PLATFORM=linux/arm64`. Старый локальный образ,
+собранный раньше под amd64, пересобрать. Без Docker — `make run-native` (см. [PLATFORMS.md](PLATFORMS.md)).
 
 **Docker без доступа к сети при сборке.**
 Причина и ответ: сборке сеть нужна только чтобы скачать базовый образ `ghcr.io/pavlentiyys/ai-hackathon-base:latest`.
 Остальные шаги — `COPY` и `RUN chmod`, `pip install` в `Dockerfile` нет (зависимости уже в базовом образе).
-Что сделать: заранее, пока сеть есть, `docker pull --platform linux/amd64 ghcr.io/pavlentiyys/ai-hackathon-base:latest`,
+Что сделать: заранее, пока сеть есть, `docker pull ghcr.io/pavlentiyys/ai-hackathon-base:latest`,
 дальше `make docker-build` идёт из кэша. Запуску (`make docker-run`) сеть не нужна вообще.
 
 ## Порты

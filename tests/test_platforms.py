@@ -1,5 +1,5 @@
 """Запуск на разных машинах: потоки llama-server не больше доступных ядер,
-явная платформа amd64 для базового образа, скрипты запуска без Docker."""
+образ не привязан к архитектуре, скрипты запуска без Docker."""
 import os
 import shutil
 import subprocess
@@ -62,15 +62,22 @@ def test_entrypoint_uses_default_threads_after_sourcing_args():
     assert "LLAMA_THREADS=" not in (ROOT / "Dockerfile").read_text(encoding="utf-8")
 
 
-def test_base_image_platform_pinned_to_amd64():
+def test_image_not_pinned_to_architecture():
+    """Базовый образ мультиархитектурный: платформа не зафиксирована, нет бинарников под одну архитектуру."""
     df = (ROOT / "Dockerfile").read_text(encoding="utf-8")
-    assert "ARG BASE_PLATFORM=linux/amd64" in df
-    assert "FROM --platform=${BASE_PLATFORM} ${BASE_IMAGE}" in df
+    assert "--platform" not in df and "BASE_PLATFORM" not in df
+    assert "FROM ${BASE_IMAGE}" in df
     mk = (ROOT / "Makefile").read_text(encoding="utf-8")
-    assert "DOCKER_PLATFORM ?= linux/amd64" in mk
-    assert "docker build --platform $(DOCKER_PLATFORM)" in mk
-    assert "docker run --rm --platform $(DOCKER_PLATFORM)" in mk
-
+    assert "PLATFORM ?=" in mk and "linux/amd64" not in mk
+    assert "docker build $(DOCKER_PLATFORM_FLAG)" in mk
+    assert "docker run --rm $(DOCKER_PLATFORM_FLAG)" in mk
+    for name in ("Dockerfile", "docker/entrypoint.sh"):
+        text = (ROOT / name).read_text(encoding="utf-8")
+        for bad in ("-march=native", "-mavx", "ubuntu-x64", "x86_64", "amd64.tar", "x64.tar"):
+            assert bad not in text, (name, bad)
+    # в базовом образе организатора архитектура выбирается по TARGETARCH
+    base = (ROOT / "base" / "Dockerfile").read_text(encoding="utf-8")
+    assert "ARG TARGETARCH" in base and "ubuntu-${arch}" in base
 
 def test_native_scripts_reuse_shared_args():
     sh = (ROOT / "scripts" / "run_native.sh").read_text(encoding="utf-8")
