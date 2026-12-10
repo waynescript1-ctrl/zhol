@@ -71,17 +71,17 @@ flowchart TD
 
 ```mermaid
 flowchart LR
-    A[data/train.csv<br/>+ synth_train.csv, если создан] --> B[train/train_lora.py<br/>LoRA]
+    A[data/train.csv<br/>+ data/synth/synth_final.csv<br/>merge_train.py, доля 0.3] --> B[train/train_lora.py<br/>LoRA]
     B --> C[слияние с весами<br/>merged/]
-    C --> D[convert_hf_to_gguf.py<br/>model.gguf Q8_0]
+    C --> D[scripts/build_gguf.py<br/>f16 → imatrix → Q4_0]
     D --> E[models/model.gguf в образе]
     S[data/synth/gen_tasks.py<br/>задачи новых тем] --> T[data/synth/gen_refs.py<br/>учитель + фильтры]
     T --> A
 ```
 
-- **Данные.** `data/train.csv` — задачи с эталонными разборами (`ref_diagnosis`, `ref_hints`, `ref_check`). Для новых тем `data/synth/gen_tasks.py` строит условия и ошибки ученика кодом, а `data/synth/gen_refs.py` получает разборы от модели-учителя и пропускает через фильтры (`json`, `format`, `length`, `leak`, `lang`, `style`); принятые строки скрипт пишет в `data/synth/synth_train.csv` (подробности в `data/synth/README.md`). Этого файла в репозитории нет: ноутбук подключает его к обучению, только если он создан.
+- **Данные.** `data/train.csv` — задачи с эталонными разборами (`ref_diagnosis`, `ref_hints`, `ref_check`). Для новых тем `data/synth/gen_tasks.py` строит условия и ошибки ученика кодом, а `data/synth/gen_refs.py` получает разборы от модели-учителя и пропускает через фильтры (`json`, `format`, `length`, `leak`, `lang`, `style`); принятые строки скрипт пишет в `data/synth/synth_train.csv`, итоговый набор после `--finalize-only` — `data/synth/synth_final.csv` (подробности в `data/synth/README.md`). В репозитории лежит только `synth_final.csv`: `data/synth/merge_train.py` смешивает его с `data/train.csv` (доля синтетики 0.3), без него при `SYNTH_SHARE > 0` ноутбук останавливается.
 - **Обучение.** `train/train_lora.py` кодирует пример так же, как сервис (`SYSTEM_PROMPT`, `user_message`, `reference_json` из `app/tutor.py`), считает лосс только по токенам ответа и после каждой эпохи сохраняет адаптер; в конце веса сливаются в `--out`. `--extra` подключает дополнительные CSV.
-- **Сборка.** `kaggle/train.ipynb` запускает обучение по конфигу первой ячейки (`COMMIT`, `EXTRA_CSV` и др.), конвертирует веса в GGUF версией llama.cpp из базового образа (`LLAMA_TAG`), прогоняет бенч и печатает sha256 файла. Подробности — в README, раздел «Kaggle-ноутбук».
+- **Сборка.** `kaggle/train.ipynb` по конфигу первой ячейки (`COMMIT`, `SYNTH_SHARE`, `SYNTH_CSV` и др.) вызывает шаги `scripts/final_recipe.py`: `merge` → `train` → `gguf` (версия llama.cpp из базового образа, `LLAMA_TAG`) → `report`, затем прогоняет бенч и печатает sha256 файла. Подробности — в [kaggle/README.md](../kaggle/README.md).
 - **Квантование.** `scripts/build_gguf.py` (`make gguf`): f16 → imatrix на текстах в формате сервиса → Q4_0, IQ4_NL, Q4_K_M, Q8_0; выбор кванта — `bench/QUANT.md`.
 
 ## Проверка
