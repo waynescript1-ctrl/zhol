@@ -547,7 +547,9 @@
     const v = state.view;
     $("workView").hidden = v !== "work";
     $("lessonView").hidden = v !== "lesson";
-    $("lessonBtn").setAttribute("aria-pressed", String(v === "lesson"));
+    // подпись кнопки — действие («Итог занятия» / «← К задаче»), а не состояние: без aria-pressed;
+    // класс is-back — только для вида (web/style.css, web/shell.css)
+    $("lessonBtn").classList.toggle("is-back", v === "lesson");
     // на узком телефоне — короткая подпись (web/shell.css); полная остаётся в title и для экранного диктора
     const full = v === "lesson" ? t("backToTask") : t("lessonBtn");
     const short = v === "lesson" ? t("backToTaskShort") : t("lessonBtnShort");
