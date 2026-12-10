@@ -5,22 +5,33 @@
 .poll-skip { position: absolute; left: -9999px; top: 8px; padding: 10px 14px; background: var(--paper); color: var(--ink); border-radius: var(--radius-ctl); z-index: 10; }
 .poll-skip:focus { left: 8px; }
 
-.poll-top {
-  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
-  padding: 8px max(12px, env(safe-area-inset-left)); border-bottom: 1px solid var(--line);
-  background: var(--header);
+/* шапка — та же, что в кабинете учителя, тренажёре и на странице готовности (.topbar, web/teacher.css):
+   значок «Жол» со ссылкой на главную, ссылки на разделы, тема, Рус/Қаз. Размеры кнопок — web/shell.css. */
+.poll-body .topbar { position: sticky; top: 0; z-index: 5; gap: 24px; background: var(--header); border-bottom: 1px solid var(--line); }
+.poll-body .topbar .brand { order: 0; flex: none; color: var(--ink); text-decoration: none; font-size: 19px; font-weight: 700; letter-spacing: -0.02em; }
+.poll-body .nav {
+  display: flex; flex: 1; align-self: stretch; align-items: stretch; gap: 24px; min-width: 0;
+  overflow-x: auto; overflow-y: hidden; scrollbar-width: none;
 }
-.poll-brand { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 4px; color: var(--ink); text-decoration: none; font-weight: 700; font-size: 17px; }
-.poll-back { display: inline-flex; align-items: center; min-height: 44px; padding: 0 8px; color: var(--pen-text); font-size: 15px; text-decoration: none; }
-.poll-back:hover { text-decoration: underline; }
-.poll-theme {
-  margin-left: auto; display: inline-grid; place-items: center; width: 44px; height: 44px;
-  border: 1px solid var(--line-strong); border-radius: var(--radius-ctl); background: transparent; cursor: pointer;
+.poll-body .nav::-webkit-scrollbar { display: none; }
+.poll-body .nav a {
+  position: relative; display: inline-flex; align-items: center; color: var(--muted); text-decoration: none;
+  font-size: 15px; font-weight: 500; line-height: 1; white-space: nowrap;
 }
-.poll-theme svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-.poll-lang { display: inline-flex; border: 1px solid var(--line-strong); border-radius: var(--radius-ctl); overflow: hidden; }
-.poll-lang button { min-width: 48px; min-height: 44px; padding: 0 10px; border: 0; background: transparent; cursor: pointer; font-size: 15px; }
-.poll-lang button[aria-pressed="true"] { background: var(--pen); color: var(--on-pen); }
+.poll-body .nav a:hover { color: var(--ink); }
+.poll-body .nav .back-link { font-size: 14px; }
+.poll-body .theme-btn { color: var(--ink-soft); cursor: pointer; }
+.poll-body .lang button { cursor: pointer; font-size: 14px; }
+/* подписи на двух языках: виден только язык страницы (poll.js ставит <html lang>) */
+html[lang="kk"] .topbar span[lang="ru"], html:not([lang="kk"]) .topbar span[lang="kk"] { display: none; }
+@media (min-width: 721px) and (max-width: 1500px) { .poll-body .nav { gap: 14px; } .poll-body .nav a { font-size: 14px; } }
+@media (max-width: 800px) { .poll-body .topbar { gap: 8px; } }
+/* телефон: разделы — второй строкой под панелью, как в кабинете */
+@media (max-width: 720px) {
+  .poll-body .topbar { flex-wrap: wrap; }
+  .poll-body .topbar .theme-btn { margin-left: auto; }
+  .poll-body .nav { height: 44px; border-top: 1px solid var(--line); }
+}
 
 .poll-main { max-width: 980px; margin: 0 auto; padding: 20px 16px 40px; }
 .poll-main:focus { outline: none; }
@@ -97,7 +108,5 @@ textarea.poll-input { resize: vertical; margin-bottom: 18px; }
   .poll-keys { display: none; }
 }
 @media (max-width: 400px) {
-  .poll-back { padding: 0 4px; font-size: 14px; }
-  .poll-lang button { min-width: 44px; padding: 0 6px; }
   .poll-step .poll-btn { min-width: 52px; }
 }
