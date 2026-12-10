@@ -207,6 +207,8 @@
       key_local: 'Ключ ответов открывается только на компьютере, где запущен «Жол» (адрес localhost): на другие устройства ответы не выдаются.',
       key_none: 'нет в пакете',
       log_print_key: 'Ключ ответов отправлен на печать',
+      print_title: 'Отчёт по классу · Жол',
+      print_meta: 'Источник: {src}. Дата: {d}',
     },
     kk: {
       skip: 'Мазмұнға өту',
@@ -410,6 +412,8 @@
       key_local: 'Жауаптар кілті тек «Жол» іске қосылған компьютерде ашылады (localhost мекенжайы): басқа құрылғыларға жауаптар берілмейді.',
       key_none: 'жинақта жоқ',
       log_print_key: 'Жауаптар кілті басып шығаруға жіберілді',
+      print_title: 'Сынып нәтижелері · Жол',
+      print_meta: 'Дереккөз: {src}. Күні: {d}',
     },
   };
 
@@ -695,6 +699,7 @@
     const te = s.top_errors || { by: 'subject', items: [] };
     const items = (te.items || []).slice(0, 3);
     const wrong = rows.filter((r) => r.status === 'checked' && r.correct === false).length;
+    $('errors').classList.toggle('is-empty', !items.length); // пустой блок не печатается
     if (!items.length) {
       $('errors-note').textContent = t('errors_none');
       $('top-errors').innerHTML = '';
@@ -996,6 +1001,7 @@
     $('lessons-demo').setAttribute('aria-pressed', String(demo));
     const entries = lessonEntries();
     const body = $('lessons-body');
+    sec.classList.toggle('is-empty', !entries.length); // пустой раздел не печатается
     if (!entries.length) {
       body.innerHTML = '<div class="lessons-empty"><p class="lessons-empty-title">' + esc(t(lessonsBroken ? 'lessons_broken' : 'lessons_empty')) + '</p>' +
         '<p class="muted">' + esc(t('lessons_how')) + '</p><div class="lessons-empty-actions"><a class="btn-link" href="/">' + esc(t('lessons_open_tutor')) + ' →</a>' +
@@ -1643,14 +1649,14 @@
     sec.hidden = !hasPlanData(inp);
     if (sec.hidden) return;
     const list = pairs(inp);
+    sec.classList.toggle('is-empty', !list.length); // без пар блок не печатается
     const flag = state.demoLessons && inp.entries.length ? '<p class="demo-flag">' + esc(t('demo_flag')) + '</p>' : '';
     $('pairs-body').innerHTML = flag + (list.length
       ? pairsHtml(list)
       : '<p class="muted">' + esc(t('pairs_none')) + '</p>');
   }
-  function renderPlan() {
-    const inp = planInput();
-    const p = plan(inp);
+  // Откуда данные плана и отчёта: файл класса, пример занятий, этот компьютер, журналы из файлов.
+  function sources(inp) {
     const src = [];
     if (state.data) src.push(t('plan_src_file', { name: fileLabel() }));
     if (inp.entries.length && state.demoLessons) src.push(t('plan_src_demo'));
@@ -1658,6 +1664,17 @@
       if (!state.files.length || readLessonsRaw().length) src.push(t('plan_src_lessons'));
       if (state.files.length) src.push(t('plan_src_files', { k: fileCount() }));
     }
+    return src;
+  }
+  // Шапка печатного отчёта: название, источник и дата (на экране не видна).
+  function renderPrintHead() {
+    $('print-title').textContent = t('print_title');
+    $('print-meta').textContent = t('print_meta', { src: sources(planInput()).join(' + '), d: fmtDay(Date.now()) });
+  }
+  function renderPlan() {
+    const inp = planInput();
+    const p = plan(inp);
+    const src = sources(inp);
     const none = '<p class="muted">' + esc(t('plan_nothing')) + '</p>';
     let html = state.demoLessons && inp.entries.length ? '<p class="demo-flag">' + esc(t('demo_flag')) + '</p>' : '';
     html += '<p class="muted plan-src">' + esc(t('plan_src', { src: src.join(' + ') })) + '</p>';
@@ -1906,10 +1923,13 @@
   }
   // после печати ключа обычная печать (Ctrl+P) снова печатает листок, а не ключ
   window.addEventListener('afterprint', () => document.body.classList.remove('print-key'));
+  // дата в шапке печатного отчёта — на момент печати
+  window.addEventListener('beforeprint', renderPrintHead);
 
   // Всё, что строится из файла и занятий вместе: плашка примера, кнопка плана, пары.
   function renderExtras() {
     const inp = planInput();
+    renderPrintHead();
     $('demo-banner').hidden = !(state.demoLessons && !$('lessons').hidden);
     $('plan-open').hidden = !hasPlanData(inp);
     $('sheet-open').hidden = !hasPlanData(inp);

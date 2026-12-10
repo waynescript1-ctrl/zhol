@@ -2325,3 +2325,74 @@ body.sheet-open {
     color: #000 !important;
   }
 }
+
+/* ---------- Печать отчёта: шапка с названием и датой, без журнала, подсказок и пустых блоков ---------- */
+.print-head {
+  display: none;
+}
+@media print {
+  .print-head {
+    display: block;
+    margin: 0 0 10px;
+    padding: 0 0 8px;
+    border-bottom: 1px solid #000;
+  }
+  .print-title {
+    margin: 0 0 2px;
+    font-size: 18px;
+    font-weight: 700;
+  }
+  .print-meta {
+    margin: 0;
+    font-size: 12px;
+    overflow-wrap: anywhere;
+  }
+  /* шапка печати заменяет баннер страницы */
+  .page-hero,
+  #journal-wrap,
+  .is-empty,
+  .em-lead,
+  .pairs-lead,
+  .lessons-note,
+  .lessons-files,
+  #rating > p.muted,
+  #student-card .note {
+    display: none !important;
+  }
+  /* большие разделы делятся между страницами, а не переносятся целиком с пустотой на предыдущей */
+  .card {
+    break-inside: auto;
+    margin: 0 0 10px;
+    padding: 10px 12px;
+    border-radius: 8px;
+  }
+  #summary,
+  #errors {
+    break-inside: avoid;
+  }
+  .card h2 {
+    margin-bottom: 6px;
+    font-size: 17px;
+  }
+  .card h2,
+  .card h3 {
+    break-after: avoid;
+  }
+  .help-first li,
+  .pairs-list li,
+  .students-table tr,
+  .hard-list li {
+    break-inside: avoid;
+  }
+  .help-first li {
+    min-height: 0;
+    padding: 5px 4px;
+  }
+  /* карта ошибок: подписи не мельче 11px (в печати корень 12px, а .8em давало 9,6px) */
+  .errmap .em-grid th,
+  .errmap .em-legend,
+  .errmap .em-note,
+  .errmap .em-subj {
+    font-size: 11px !important;
+  }
+}

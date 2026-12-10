@@ -49,6 +49,10 @@
   </header>
 
   <main id="main" class="page" tabindex="-1">
+    <div class="print-head" aria-hidden="true">
+      <p class="print-title" id="print-title"></p>
+      <p class="print-meta" id="print-meta"></p>
+    </div>
     <section class="page-hero" aria-labelledby="hero-title">
       <div class="page-hero-body">
         <h1 id="hero-title" data-i18n="title">Кабинет учителя</h1>
@@ -191,7 +195,7 @@
           <input type="file" id="lessons-files" accept=".json,application/json" multiple hidden>
         </div>
       </div>
-      <p class="muted" data-i18n="lessons_note"></p>
+      <p class="muted lessons-note" data-i18n="lessons_note"></p>
       <div class="lessons-files no-print" id="lessons-files-box" hidden>
         <p class="muted small" data-i18n="lessons_files_note"></p>
         <div id="lessons-files-status" role="status"></div>
@@ -202,7 +206,7 @@
     <section class="card" id="pairs" aria-labelledby="pairs-title" tabindex="-1" hidden>
       <span class="eyebrow" data-i18n="pairs_eyebrow">взаимопомощь</span>
       <h2 id="pairs-title" data-i18n="pairs_title">Пары взаимопомощи</h2>
-      <p class="muted" data-i18n="pairs_lead"></p>
+      <p class="muted pairs-lead" data-i18n="pairs_lead"></p>
       <div id="pairs-body"></div>
     </section>
 

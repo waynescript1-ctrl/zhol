@@ -371,3 +371,47 @@ def test_sheet_and_key_fit_one_a4_page(browser, base_url, lang):
         assert not errors, errors
     finally:
         ctx.close()
+
+
+# ---------------------------------------------------------------- печать отчёта
+
+def test_report_print_rules():
+    tail = CSS[CSS.index("/* ---------- Печать отчёта"):]
+    for sel in ("#journal-wrap", ".is-empty", ".em-lead", ".pairs-lead", "#rating > p.muted", ".page-hero"):
+        assert sel in tail, sel
+    assert "font-size: 11px !important;" in tail
+    assert "window.addEventListener('beforeprint', renderPrintHead);" in JS
+    for fn in ("function renderErrors", "function renderPairs", "function renderLessons"):
+        body = JS[JS.index(fn):]
+        assert "classList.toggle('is-empty'" in body[:body.index("\n  }\n")], fn
+
+
+@pytest.mark.parametrize("lang,title", [("ru", "Отчёт по классу · Жол"), ("kk", "Сынып нәтижелері · Жол")])
+def test_report_print_head_and_fonts(browser, base_url, lang, title):
+    ctx, page, errors = open_page(browser, base_url, lang=lang, reduced="reduce")
+    try:
+        load_demo(page)
+        page.emulate_media(media="print")
+        page.set_viewport_size({"width": 703, "height": 1032})  # ширина A4 без полей 12 мм
+        got = page.evaluate("""() => {
+          const shown = (s) => { const el = document.querySelector(s); return !!el && !!el.getClientRects().length; };
+          const small = [];
+          document.querySelectorAll('#errmap *').forEach((el) => {
+            if (!el.getClientRects().length) return;
+            if (![...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) return;
+            const fs = parseFloat(getComputedStyle(el).fontSize);
+            if (fs < 11) small.push(el.className + ':' + fs);
+          });
+          return { head: shown('.print-head'), title: document.getElementById('print-title').textContent,
+                   meta: document.getElementById('print-meta').textContent,
+                   journal: shown('#journal-wrap'), hero: shown('.page-hero'), help: shown('#rating > p.muted'),
+                   map: shown('#errmap'), small };
+        }""")
+        assert got["head"] and got["title"] == title and got["map"]
+        assert re.search(r"\d{2}\.\d{2}\.\d{4}$", got["meta"]), got["meta"]
+        assert not got["journal"] and not got["hero"] and not got["help"]
+        assert got["small"] == [], got["small"]
+        assert pdf_pages(page.pdf(format="A4")) <= 3
+        assert not errors, errors
+    finally:
+        ctx.close()
