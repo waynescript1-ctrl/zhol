@@ -70,9 +70,9 @@ def test_report_counts_opened_steps(strings):
     assert ru["steps13"] == "в «Объяснить» открыто 1 из 3 шагов решения"
     assert ru["steps03"] == "в «Объяснить» открыто 0 из 3 шагов решения"
     assert ru["steps25x2"] == "в «Объяснить» открыто 2 из 5 шагов решения за 2 разбора"
-    assert kk["steps13"] == "Түсіндіру режимінде 3 қадамның 1-еуі ашылды"
-    assert kk["steps03"] == "Түсіндіру режимінде 3 қадамның бірде-біреуі ашылмады"
-    assert kk["steps25x2"] == "Түсіндіру режимінде 2 талдаудағы 5 қадамның 2-еуі ашылды"
+    assert kk["steps13"] == "«Түсіндіру» режимінде 3 қадамның 1-еуі ашылды"
+    assert kk["steps03"] == "«Түсіндіру» режимінде 3 қадамның бірде-біреуі ашылмады"
+    assert kk["steps25x2"] == "«Түсіндіру» режимінде 2 талдаудағы 5 қадамның 2-еуі ашылды"
 
 
 def test_every_tone_has_next_button(strings):
@@ -181,7 +181,7 @@ def test_first_sample_in_ui_language(base_url, browser, lang):
 
 @pytest.mark.parametrize("lang,more,report", [
     ("ru", "Ещё подсказка", r"в «Объяснить» открыто (\d+) из (\d+) шаг"),
-    ("kk", "Тағы кеңес", r"Түсіндіру режимінде (\d+) қадамның (\d+)-"),
+    ("kk", "Тағы кеңес", r"«Түсіндіру» режимінде (\d+) қадамның (\d+)-"),
 ])
 def test_explain_steps_one_by_one(base_url, browser, lang, more, report):
     pg, errors = _open(browser, base_url, lang)
