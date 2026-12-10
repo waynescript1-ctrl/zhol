@@ -850,10 +850,15 @@
       state.shown += 1;
     }
     const more = state.shown < state.hints.length;
+    const hadFocus = document.activeElement === $('next-hint');
     $('next-hint').hidden = !more;
     // проверочный вопрос — после последней подсказки
     $('check-q').hidden = more || !$('check-q').textContent;
     syncMain();
+    // кнопка подсказки скрылась вместе с фокусом: фокус — на следующее действие, а не в начало страницы
+    if (hadFocus && !more) {
+      (!$('retry').hidden ? $('retry') : !$('answer').disabled ? $('answer') : $('next-task')).focus();
+    }
   }
 
   function retry() {

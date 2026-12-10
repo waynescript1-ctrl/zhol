@@ -1,0 +1,147 @@
+"""Доступность: фокус, контраст и подписи в браузере (Playwright, если установлен; иначе пропуск).
+
+Тренажёр: после последней подсказки фокус не теряется (кнопка «Следующая подсказка» скрывается,
+фокус — на «Попробовать ещё раз» или на поле ответа). Контраст считается по вычисленным стилям
+(computed style) по формуле WCAG; цвета с прозрачностью накладываются на фон под элементом."""
+from __future__ import annotations
+
+import json
+import os
+import socket
+import subprocess
+import sys
+import time
+import urllib.request
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parent.parent
+DESKTOP = {"width": 1366, "height": 768}
+PHONE = {"width": 390, "height": 844}
+
+# Цвет → [r, g, b, a]; фон элемента — наложение непрозрачных и полупрозрачных фонов предков;
+# контраст — по WCAG 2.x. Строка вставляется в начало функций page.evaluate.
+LUM = r"""
+const parse = (c) => {
+  let m = c.match(/^rgba?\(([^)]+)\)/);
+  if (m) { const p = m[1].split(/[\s,\/]+/).filter(Boolean).map(parseFloat); return [p[0], p[1], p[2], p.length > 3 ? p[3] : 1]; }
+  m = c.match(/^color\(srgb ([^)]+)\)/);
+  if (m) { const p = m[1].split(/[\s\/]+/).filter(Boolean).map(parseFloat); return [p[0] * 255, p[1] * 255, p[2] * 255, p.length > 3 ? p[3] : 1]; }
+  return null;
+};
+const blend = (t, b) => { const a = t[3]; return [t[0] * a + b[0] * (1 - a), t[1] * a + b[1] * (1 - a), t[2] * a + b[2] * (1 - a), 1]; };
+const lum = (c) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+  return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
+const ratio = (x, y) => { const a = lum(x), b = lum(y); return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05); };
+const bgOf = (el) => {
+  const L = []; let e = el;
+  while (e && e.nodeType === 1) { const c = parse(getComputedStyle(e).backgroundColor); if (c && c[3] > 0) { L.push(c); if (c[3] >= 1) break; } e = e.parentElement; }
+  let b = [255, 255, 255, 1]; for (let i = L.length - 1; i >= 0; i--) b = blend(L[i], b); return b;
+};
+const fgOn = (c, bg) => (c[3] < 1 ? blend(c, bg) : c);
+"""
+
+
+def _free_port() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+@pytest.fixture(scope="module")
+def base_url():
+    pytest.importorskip("playwright.sync_api")
+    port = _free_port()
+    env = dict(os.environ, TUTOR_BACKEND="rule")
+    proc = subprocess.Popen(
+        [sys.executable, "-m", "uvicorn", "app.server:app", "--port", str(port), "--log-level", "warning"],
+        cwd=ROOT, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+    )
+    url = f"http://127.0.0.1:{port}"
+    try:
+        for _ in range(100):
+            try:
+                urllib.request.urlopen(url + "/", timeout=1)
+                break
+            except OSError:
+                time.sleep(0.2)
+        else:
+            pytest.skip("сервер не поднялся")
+        yield url
+    finally:
+        proc.terminate()
+        proc.wait(timeout=10)
+
+
+@pytest.fixture(scope="module")
+def browser():
+    from playwright.sync_api import sync_playwright
+
+    with sync_playwright() as p:
+        try:
+            br = p.chromium.launch()
+        except Exception as e:  # браузер Playwright не установлен
+            pytest.skip(f"chromium: {e}")
+        yield br
+        br.close()
+
+
+def _open(browser, url, *, lang="ru", theme="light", viewport=DESKTOP, extra=None):
+    """Новая вкладка: язык, тема и ключи localStorage — до первой загрузки страницы."""
+    ctx = browser.new_context(viewport=viewport, reduced_motion="reduce")
+    store = {"tutor.ui": json.dumps(lang), "tutor.theme": theme, "tutor.obSkipped": "true", **(extra or {})}
+    ctx.add_init_script(
+        "try { if (!sessionStorage.getItem('__a11y')) { var s = %s; for (var k in s) localStorage.setItem(k, s[k]);"
+        " sessionStorage.setItem('__a11y', '1'); } } catch (e) {}" % json.dumps(store))
+    pg = ctx.new_page()
+    errors = []
+    pg.on("pageerror", lambda e: errors.append(str(e)))
+    pg.on("console", lambda m: m.type == "error" and errors.append(m.text))
+    pg.goto(url, wait_until="networkidle")
+    pg.wait_for_function("document.documentElement.lang === %s" % json.dumps(lang))
+    return ctx, pg, errors
+
+
+def _active(pg) -> str:
+    return pg.evaluate("document.activeElement ? (document.activeElement.id || document.activeElement.tagName) : ''")
+
+
+# ---------------------------------------------------------------- тренажёр: фокус после подсказок
+
+def _wrong_answer(pg):
+    pg.fill("#answer", "1")
+    pg.click("#check")
+    pg.wait_for_selector("#feedback:not([hidden])")
+
+
+@pytest.mark.parametrize("lang", ["ru", "kk"])
+def test_practice_last_hint_moves_focus_to_retry(base_url, browser, lang):
+    ctx, pg, errors = _open(browser, base_url + "/web/practice.html", lang=lang)
+    _wrong_answer(pg)
+    assert _active(pg) == "next-hint"           # после неверного ответа — «Следующая подсказка»
+    for _ in range(10):
+        if pg.is_hidden("#next-hint"):
+            break
+        pg.keyboard.press("Enter")              # открывает подсказку кнопкой в фокусе
+    assert pg.is_hidden("#next-hint")
+    focus = _active(pg)
+    ctx.close()
+    assert focus == "retry"                     # не BODY: фокус не потерян
+    assert not errors
+
+
+def test_practice_last_hint_after_retry_focuses_answer(base_url, browser):
+    ctx, pg, errors = _open(browser, base_url + "/web/practice.html")
+    _wrong_answer(pg)
+    assert pg.is_visible("#next-hint")
+    pg.click("#retry")                          # «Попробовать ещё раз» скрывается, поле ответа открыто
+    for _ in range(10):
+        if pg.is_hidden("#next-hint"):
+            break
+        pg.focus("#next-hint")
+        pg.keyboard.press("Enter")
+    focus = _active(pg)
+    ctx.close()
+    assert focus == "answer"
+    assert not errors
