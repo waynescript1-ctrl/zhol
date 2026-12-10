@@ -62,17 +62,20 @@ DEMO_ANSWERS = {
     "22": "8,3", "65": "12,75", "48": "6,5",
 }
 
+# прежнее название колонки разбора в отчёте CSV (ru и kk): такой отчёт, загруженный обратно, тоже узнаётся
+OLD_DIAGNOSIS_LABEL = "Диагноз"
+
 LABELS = {
     "ru": {
         "n": "№", "id": "id", "student": "Ученик", "subject": "Предмет", "topic": "Тема",
         "language": "Язык", "task": "Задача", "student_answer": "Ответ ученика",
-        "correct": "Верно", "yes": "да", "no": "нет", "diagnosis": "Диагноз",
+        "correct": "Верно", "yes": "да", "no": "нет", "diagnosis": "Разбор репетитора",
         "hints": "Подсказки", "check_question": "Проверочный вопрос", "status": "Статус",
         "skipped": "не проверено", "summary": "Итого", "checked": "Проверено",
         "correct_count": "Верных", "share": "Доля верных", "total": "Всего",
         "by_subject": "По предметам", "by_topic": "По темам", "by_language": "По языкам",
         "top_errors": "Частые ошибки", "error_type": "Тип ошибки", "count": "Сколько раз",
-        "students": "Ученики", "needs_help": "Нужна помощь",
+        "students": "Ученики", "needs_help": "Нужна поддержка",
         "lang_ru": "русский", "lang_kk": "казахский",
         "math": "математика", "physics": "физика", "chemistry": "химия",
         "informatics": "информатика",
@@ -90,14 +93,14 @@ LABELS = {
     "kk": {
         "n": "№", "id": "id", "student": "Оқушы", "subject": "Пән", "topic": "Тақырып",
         "language": "Тіл", "task": "Есеп", "student_answer": "Оқушының жауабы",
-        "correct": "Дұрыс", "yes": "иә", "no": "жоқ", "diagnosis": "Диагноз",
+        "correct": "Дұрыс", "yes": "иә", "no": "жоқ", "diagnosis": "Репетитор талдауы",
         "hints": "Кеңестер", "check_question": "Тексеру сұрағы", "status": "Күйі",
         "skipped": "тексерілмеді", "summary": "Қорытынды", "checked": "Тексерілді",
         "correct_count": "Дұрыс жауаптар", "share": "Дұрыс жауап үлесі", "total": "Барлығы",
         "by_subject": "Пәндер бойынша", "by_topic": "Тақырыптар бойынша",
         "by_language": "Тілдер бойынша", "top_errors": "Жиі кездесетін қателер",
         "error_type": "Қате түрі", "count": "Саны", "students": "Оқушылар",
-        "needs_help": "Көмек керек", "lang_ru": "орыс тілі", "lang_kk": "қазақ тілі",
+        "needs_help": "Қолдау керек", "lang_ru": "орыс тілі", "lang_kk": "қазақ тілі",
         "math": "математика", "physics": "физика", "chemistry": "химия",
         "informatics": "информатика",
         "err_empty": "Тексеретін жазба жоқ.",
@@ -238,8 +241,9 @@ def parse_csv(text: str) -> list[dict]:
     if missing:
         # отчёт кабинета (report_csv) с локализованными заголовками — частая ошибка: подсказываем прямо
         raw = {_plain_header(f) for f in (reader.fieldnames or [])}
-        report = any(_plain_header(L["student_answer"]) in raw and _plain_header(L["diagnosis"]) in raw
-                     for L in LABELS.values())
+        # колонка разбора — как в LABELS или «Диагноз», как она называлась в отчётах, скачанных раньше
+        diag = {_plain_header(L["diagnosis"]) for L in LABELS.values()} | {_plain_header(OLD_DIAGNOSIS_LABEL)}
+        report = any(_plain_header(L["student_answer"]) in raw for L in LABELS.values()) and bool(diag & raw)
         raise InputError(400, "err_columns", missing=tuple(missing), report=report)
     rows = []
     for rec in reader:

@@ -388,7 +388,7 @@ def test_report_print_rules():
         assert "classList.toggle('is-empty'" in body[:body.index("\n  }\n")], fn
 
 
-@pytest.mark.parametrize("lang,title", [("ru", "Отчёт по классу · Жол"), ("kk", "Сынып нәтижелері · Жол")])
+@pytest.mark.parametrize("lang,title", [("ru", "Отчёт по классу · Жол"), ("kk", "Сынып бойынша қорытынды · Жол")])
 def test_report_print_head_and_fonts(browser, base_url, lang, title):
     ctx, page, errors = open_page(browser, base_url, lang=lang, reduced="reduce")
     try:
@@ -475,7 +475,7 @@ def test_lessons_hard_list_skips_live_task(browser, base_url):
         page.wait_for_selector("#lessons:not([hidden]) .hard-list")
         hard = page.inner_text("#lessons .hard-list")
         assert "дроби" in hard and "корни" not in hard
-        assert "в «Где класс ошибался чаще» и план не входит" in page.inner_text("#lessons")
+        assert "но не входит ни в «Где класс ошибался чаще», ни в план" in page.inner_text("#lessons")
         assert not errors, errors
     finally:
         ctx.close()
@@ -559,7 +559,7 @@ def test_labels_natural_ru_kk():
         assert "ПК" not in ru[k] and "+" not in ru[k] and "+" not in kk[k] and "файлдар:" not in kk[k], k
     assert ru["open"] == ru["col_open"] == "Ответы" and kk["col_open"] == "Жауаптар"
     assert not any(v in ("Записи", "Жазбалар") for v in list(ru.values()) + list(kk.values()))
-    assert ru["print_report"] == "Печать отчёта" and kk["print_report"] == "Нәтижелерді басып шығару"
+    assert ru["print_report"] == "Печать отчёта" and kk["print_report"] == "Қорытындыны басып шығару"
     assert 'id="print" data-i18n="print_report"' in (WEB / "teacher.html").read_text(encoding="utf-8")
 
 
@@ -768,3 +768,43 @@ def test_plan_bar_under_header_in_projector(browser, base_url):
         assert not errors, errors
     finally:
         ctx.close()
+
+
+# ---------------------------------------------------------------- подписи отчёта CSV: как на экране
+
+def test_csv_labels_match_screen_and_server():
+    """Колонки отчёта названы так же, как на экране: «Разбор репетитора» / «Репетитор талдауы» (sumDiag),
+    «Нужна поддержка» / «Қолдау керек» (чип у ученика) — одинаково в браузере и на сервере."""
+    from app.classroom import LABELS
+    block = JS[JS.index("/* csv:begin */"):JS.index("/* csv:end */")]
+    ru, kk = i18n("ru"), i18n("kk")
+    phrases = (WEB / "phrases.js").read_text(encoding="utf-8")
+    assert 'sumDiag: "Разбор репетитора"' in phrases and 'sumDiag: "Репетитор талдауы"' in phrases
+    for ui, diag in (("ru", "Разбор репетитора"), ("kk", "Репетитор талдауы")):
+        assert LABELS[ui]["diagnosis"] == diag and f"diagnosis: '{diag}'" in block
+        help_word = (ru if ui == "ru" else kk)["support"]
+        assert LABELS[ui]["needs_help"] == help_word and f"needs_help: '{help_word}'" in block
+    assert "Диагноз" not in block and "Көмек керек" not in block and "Нужна помощь" not in block
+
+
+@pytest.mark.parametrize("head", ["№;id;Ученик;Задача;Ответ ученика;Верно;Диагноз",
+                                  "№;id;Оқушы;Есеп;Оқушының жауабы;Дұрыс;Диагноз"])
+def test_old_report_with_diagnosis_column_still_recognized(client, head):
+    """Отчёт, скачанный до переименования колонки («Диагноз»), загруженный обратно, узнаётся как отчёт."""
+    body = ("﻿" + head + "\r\n1;;Аня;2+2;5;нет;x\r\n").encode("utf-8")
+    new = client.post("/class/check?ui_lang=ru", content=body, headers={"Content-Type": "text/csv"}).json()
+    report = client.post("/class/check?format=csv&sep=semicolon&ui_lang=ru",
+                         content=b"task,correct_answer,student_answer\n2+2,4,5\n",
+                         headers={"Content-Type": "text/csv"}).content
+    fresh = client.post("/class/check?ui_lang=ru", content=report, headers={"Content-Type": "text/csv"}).json()
+    hint = fresh["message"].split(". ", 1)[1]
+    assert new["error"] == "columns" and new["message"].endswith(hint)
+
+
+def test_kk_wording_fixes():
+    kk = i18n("kk")
+    assert kk["print_title"] == "Сынып бойынша қорытынды · Жол"
+    assert kk["log_template"] == "CSV шаблоны жүктеп алынды" and kk["log_export"].endswith("жүктеп алынды")
+    assert kk["dyn_lead"].startswith("Оқушының әр сабақта бірден шығарған есептерінің саны. Төменде")
+    block = JS[JS.index("/* template:begin */"):JS.index("/* template:end */")]
+    assert "'Нұрлан;" in block and "Нурлан" not in block

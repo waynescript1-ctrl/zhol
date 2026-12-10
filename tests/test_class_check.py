@@ -203,7 +203,8 @@ def test_csv_report_opens_with_csv_reader(client, ui, header):
     yes, no = ("да", "нет") if ui == "ru" else ("иә", "жоқ")
     assert [line[8] for line in body] == [yes if student_is_right(x) else no for x in rows]
     flat = [c for line in table for c in line]
-    assert ("Нужна помощь" if ui == "ru" else "Көмек керек") in flat
+    assert ("Нужна поддержка" if ui == "ru" else "Қолдау керек") in flat
+    assert ("Разбор репетитора" if ui == "ru" else "Репетитор талдауы") in table[0]
 
 
 def test_csv_report_semicolon(client):
