@@ -573,13 +573,43 @@ def fix_recurring(text: str) -> str:
     return _ADDRESS_SG.sub(_address_sg, text)
 
 
+# ---------------------------------------------------------------- механические сбои морфологии
+# Слова, которых нет в kk-эталонах train/check: модель повторяет аффикс или букву на стыке
+# (tests/test_kk_morph.py). Каждое правило не меняет ни одного слова kk-полей train/check/синтетики.
+_KK_VOWEL = "аәеиоөұүыіэюяё"  # без «у» и «й»: «қайсысы», «туу», «сауу» — верные слова
+# двойное притяжательное 3-го лица после основы на гласную: «энергиясысына» -> «энергиясына»
+# (энергиясына 18 в эталонах). Основа от 3 букв: «кісісі» (кісі + сі) — верное слово
+_POSS_TWICE = re.compile(
+    rf"(?<![\w-])({_W}{{2,}}[{_KK_VOWEL}])(сы|сі)\2(на|не|ның|нің|нда|нде|нан|нен|ны|ні|мен|н)?"
+    r"(?![\w-])", re.I)
+# удвоенное «у» имени действия после основы на согласную: «болуу» -> «болу» (болу 19, «уу» в
+# эталонах 0). Перед основой нужна гласная: односложные «туу», «жуу», «қуу» и «сауу» верны
+_VN_UU = re.compile(
+    rf"(?<![\w-])({_W}*[{_KK_VOWEL}]{_W}*[бвгғджзклмнңпрстфхцчшщ])у(у)"
+    r"(ға|ге|ды|ді|дың|дің|да|де|дан|ден|мен|ы|і)?(?![\w-])", re.I)
+# лишний «-ар/-ер» между каузативом на «-йт» и окончанием настоящего времени: «азайтарады» ->
+# «азайтады» (8 в эталонах), «көбейтереді» -> «көбейтеді». Основа многосложная: «қайтарады»
+# (қайт + ар, «возвращает») — верное слово
+_CAUS_AR = re.compile(
+    rf"(?<![\w-])({_W}*[{_KK_VOWEL}]{_W}*[аеә]йт)(?:ар|ер)(ады|еді)(?![\w-])", re.I)
+# «теңге» кончается на гласную переднего ряда: дательный только «теңгеге»
+_TENGE_DAT = re.compile(r"(?<![\w-])([Тт]еңге)(?:ке|қа|ка|ға)(?![\w-])")
+
+
+def fix_morph(text: str) -> str:
+    text = _POSS_TWICE.sub(lambda m: m.group(1) + m.group(2) + (m.group(3) or ""), text)
+    text = _VN_UU.sub(lambda m: m.group(1) + m.group(2) + (m.group(3) or ""), text)
+    text = _CAUS_AR.sub(r"\1\2", text)
+    return _TENGE_DAT.sub(r"\1ге", text)
+
+
 def fix_kk_text(text: str) -> str:
     if not text:
         return text
     text = fix_unit_suffixes(fix_number_suffixes(text))
     text = _RU_LI.sub(_li, fix_calques(_RU_CMP.sub(_cmp, text)))
     text = fix_terms(fix_recurring(fix_formula_letters(text)))
-    return fix_stutter(fix_verbal_noun(fix_particles(fix_forms(text))))
+    return fix_stutter(fix_verbal_noun(fix_morph(fix_particles(fix_forms(text)))))
 
 
 # Английские вставки (видели в ответах модели) -> термин или оборот, однозначный в любом
