@@ -464,7 +464,15 @@
     return n && typeof n === 'object' ? t(n.key) : String(n || '');
   }
   async function check(body, name) {
+    // при ошибке остаётся прежний файл: отчёт на экране, «Скачать отчёт CSV» и подпись источника —
+    // от последней удачной загрузки, а не от файла, который не прочитался
+    const prev = state.input;
     state.input = { body, name };
+    const fail = (msg) => {
+      state.input = prev;
+      setBusy(false, msg, true);
+      log('log_error', { m: msg });
+    };
     setBusy(true, t('checking'));
     let res;
     try {
@@ -474,8 +482,7 @@
         body,
       });
     } catch (e) {
-      setBusy(false, t('err_network'), true);
-      log('log_error', { m: t('err_network') });
+      fail(t('err_network'));
       return;
     }
     let data = null;
@@ -485,9 +492,7 @@
       data = null;
     }
     if (!res.ok || !data || !data.summary) {
-      const msg = (data && data.message) || t('err_network');
-      setBusy(false, msg, true);
-      log('log_error', { m: msg });
+      fail((data && data.message) || t('err_network'));
       return;
     }
     state.data = data;

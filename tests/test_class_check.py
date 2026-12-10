@@ -114,6 +114,35 @@ def test_missing_columns_named(client):
     assert is_kazakh(r.json()["message"])
 
 
+@pytest.mark.parametrize("ui,human", [
+    ("ru", "В файле нет нужных колонок: верный ответ (correct_answer)."),
+    ("kk", "Кестеде мына бағандар жоқ: дұрыс жауап (correct_answer)."),
+])
+def test_missing_columns_human_names(client, ui, human):
+    r = post_csv(client, "task,student_answer\nx,1\n".encode(), ui_lang=ui)
+    assert r.json()["message"] == human
+
+
+@pytest.mark.parametrize("ui,start,hint", [
+    ("ru", "В файле нет нужных колонок: задача (task), верный ответ (correct_answer), ответ ученика (student_answer).",
+     "Похоже, это скачанный отчёт. Загрузите ответы класса в CSV."),
+    ("kk", "Кестеде мына бағандар жоқ: есеп (task), дұрыс жауап (correct_answer), оқушының жауабы (student_answer).",
+     "Бұл жүктеп алынған нәтиже сияқты. Сыныптың жауаптарын CSV түрінде жүктеңіз."),
+])
+def test_downloaded_report_uploaded_back(client, ui, start, hint):
+    """Отчёт кабинета («Скачать отчёт CSV») загружен обратно: сообщение на языке интерфейса и подсказка."""
+    body = "task,correct_answer,student_answer\n2+2,4,5\n".encode()
+    report = client.post(f"/class/check?format=csv&sep=semicolon&ui_lang={ui}", content=body,
+                         headers={"Content-Type": "text/csv"}).content
+    for back in ("ru", "kk"):  # отчёт на другом языке тоже узнаётся
+        r = post_csv(client, report, ui_lang=ui)
+        assert r.status_code == 400 and r.json()["error"] == "columns"
+        assert r.json()["message"] == start + " " + hint
+        ui_report = client.post(f"/class/check?format=csv&ui_lang={back}", content=body,
+                                headers={"Content-Type": "text/csv"}).content
+        assert post_csv(client, ui_report, ui_lang=ui).json()["message"].endswith(hint)
+
+
 def test_broken_rows_skipped_not_fatal(client):
     good = CHECK[0]
     header = "task,correct_answer,student_answer,language,subject,student\n"

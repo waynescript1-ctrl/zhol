@@ -77,7 +77,9 @@ LABELS = {
         "err_empty": "Нет записей для проверки.",
         "err_too_many": f"Слишком много записей: отправьте не больше {MAX_ROWS} за раз.",
         "err_too_big": "Файл больше 2 МБ.",
-        "err_columns": "В таблице нет колонок: {cols}.",
+        "err_columns": "В файле нет нужных колонок: {cols}.",
+        "err_columns_report": "Похоже, это скачанный отчёт. Загрузите ответы класса в CSV.",
+        "col_task": "задача", "col_correct_answer": "верный ответ", "col_student_answer": "ответ ученика",
         "err_unreadable": "Не удалось прочитать таблицу.",
         "reason_empty": "пустое условие или верный ответ",
         "reason_not_object": "запись не является объектом",
@@ -100,6 +102,8 @@ LABELS = {
         "err_too_many": f"Жазбалар тым көп: бір ретте {MAX_ROWS} жазбадан артық жібермеңіз.",
         "err_too_big": "Файл 2 МБ-тан үлкен.",
         "err_columns": "Кестеде мына бағандар жоқ: {cols}.",
+        "err_columns_report": "Бұл жүктеп алынған нәтиже сияқты. Сыныптың жауаптарын CSV түрінде жүктеңіз.",
+        "col_task": "есеп", "col_correct_answer": "дұрыс жауап", "col_student_answer": "оқушының жауабы",
         "err_unreadable": "Кестені оқу мүмкін болмады.",
         "reason_empty": "есеп немесе дұрыс жауап бос",
         "reason_not_object": "жазба объект емес",
@@ -157,6 +161,17 @@ def file_from_multipart(raw: bytes, content_type: str) -> bytes:
     return b""
 
 
+def error_message(e: InputError, ui: str) -> str:
+    """Текст ошибки на языке интерфейса. Нет колонок: человеческие названия, технические — в скобках
+    (так их называет подсказка у поля загрузки), для скачанного отчёта — что загрузить вместо него."""
+    L = LABELS[ui]
+    if e.key != "err_columns":
+        return L[e.key].format(**e.fmt)
+    cols = ", ".join(f'{L.get("col_" + c, c)} ({c})' for c in e.fmt["missing"])
+    msg = L["err_columns"].format(cols=cols)
+    return msg + " " + L["err_columns_report"] if e.fmt.get("report") else msg
+
+
 def header_key(name) -> str:
     return re.sub(r"\s+", "_", str(name or "").strip().lower())
 
@@ -181,7 +196,10 @@ def parse_csv(text: str) -> list[dict]:
     required = [c for c in REQUIRED if not (c == "correct_answer" and by_id)]
     missing = [c for c in required if c not in fields]
     if missing:
-        raise InputError(400, "err_columns", cols=", ".join(missing))
+        # отчёт кабинета (report_csv) с локализованными заголовками — частая ошибка: подсказываем прямо
+        report = any(header_key(L["student_answer"]) in fields and header_key(L["diagnosis"]) in fields
+                     for L in LABELS.values())
+        raise InputError(400, "err_columns", missing=tuple(missing), report=report)
     rows = []
     for rec in reader:
         row = {}
@@ -542,7 +560,7 @@ def install_classroom(app: FastAPI, tutor, normalize_row) -> None:
                 raise InputError(413, "err_too_many")
         except InputError as e:
             return JSONResponse({"error": e.key.removeprefix("err_"),
-                                 "message": LABELS[ui][e.key].format(**e.fmt)}, status_code=e.status)
+                                 "message": error_message(e, ui)}, status_code=e.status)
         # по одной записи: процессор занят моделью, параллельные вызовы только мешают
         items = await run_in_threadpool(check_rows, records, tutor, normalize_row)
         summary = summarize(items)

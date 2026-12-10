@@ -50,7 +50,10 @@ def test_confidence_buttons_on_desktop():
     btn = _rule(block, ".conf-seg button")
     assert _min_height(btn) >= 32 and "position: relative" in btn
     top, bottom = _hit_px(_rule(block, ".conf-seg button::after"))
-    assert _min_height(btn) + top + bottom >= 44
+    # inset ::after считается от внутреннего края рамки (1 px сверху и снизу)
+    assert _min_height(btn) - 2 + top + bottom >= 44
+    # снизу зона не доходит до «Подставить пример ошибки» (10 px под кнопкой)
+    assert bottom - 1 < 10
 
 
 def test_random_task_link_on_desktop():

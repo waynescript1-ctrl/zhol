@@ -750,9 +750,28 @@
     const [info, samples] = await Promise.all([api("/demo/info"), api("/demo/samples")]);
     state.backend = info.backend;
     state.samples = samples;
+    $("samplesError").hidden = true;
     renderSamples();
     renderBackend();
   }
+
+  /* Список задач не пришёл (сервер выключен, страница открыта из кэша): на месте списка —
+     «Сервер не ответил» и «Повторить», а не пустое поле без объяснения. */
+  $("samplesRetry").addEventListener("click", async () => {
+    const btn = $("samplesRetry");
+    btn.disabled = true;
+    try {
+      await loadSamples();
+      if ($("formError").textContent === t("errNet")) $("formError").textContent = "";
+      if (!sheet) restoreSheet();
+      syncForm();
+      $("sampleSelect").focus();
+    } catch (e) {
+      $("samplesError").hidden = false;
+    } finally {
+      btn.disabled = false;
+    }
+  });
 
   function renderSamples() {
     const sel = $("sampleSelect");
@@ -987,7 +1006,15 @@
     };
     addEventListener("scroll", check, { passive: true });
     addEventListener("resize", () => check());
-    sw.addEventListener("click", () => { seen = true; check(); });
+    /* Режим выбран, а выбор режима стоит в нижней полосе (360×740: сразу под ним край экрана) —
+       страница чуть доезжает вверх, выбор режима выходит из полосы, и «Разобрать» видна под ним
+       или прилипает к низу. Ученику не нужно догадываться, что надо прокрутить. */
+    sw.addEventListener("click", () => {
+      seen = true;
+      const r = sw.getBoundingClientRect(), over = r.bottom - (innerHeight - ZONE);
+      if (isPhone() && over > 0 && r.top < innerHeight) scrollBy({ top: over + 8, behavior: smooth() });
+      check();
+    });
   })();
 
   /* Стрелки ←/→ (и ↑/↓) внутри групп вкладок и режимов. */
@@ -1735,6 +1762,7 @@
       try {
         await loadSamples();
       } catch (e) {
+        $("samplesError").hidden = false;
         $("formError").textContent = t("errNet");
         $("formError").scrollIntoView({ block: "nearest" });
         return;
@@ -1839,7 +1867,8 @@
       setSource("sample");
       restoreSheet();
     } catch (e) {
-      $("formError").textContent = t("errNet");
+      // сообщение и «Повторить» — на месте списка задач (samplesError), а не под кнопкой «Разобрать»
+      $("samplesError").hidden = false;
     }
   }
 
