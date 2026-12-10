@@ -1664,6 +1664,10 @@ class Tutor:
         src = Path(src) if src else None
         self.retriever = Retriever(src) if os.getenv("FEWSHOT_MODE") == "retrieve" else None
         self.k = k
+        # FEWSHOT_K_RU / FEWSHOT_K_KK — своё число примеров для языка запроса (поле language);
+        # так настройка для казахского не меняет ответы на русском
+        self.k_by_lang = {lang: int(v) for lang in ("ru", "kk")
+                          if (v := os.getenv(f"FEWSHOT_K_{lang.upper()}", "").strip())}
         self.fewshot = [] if self.retriever else load_fewshot(src, k=k)
         # общий бюджет на генерацию и повтор, секунды (ответ дольше 30 с считается пустым)
         self.budget = float(os.getenv("TUTOR_TIME_BUDGET", "20"))
@@ -1687,6 +1691,13 @@ class Tutor:
         tls = getattr(self, "_tls", None)
         return getattr(tls, "trace", None) if tls is not None else None
 
+    def _shots(self, row: dict) -> list[dict]:
+        """Примеры для промпта: число задаётся языком запроса, если для него есть FEWSHOT_K_<LANG>."""
+        k = getattr(self, "k_by_lang", {}).get(str(row.get("language", "")).strip().lower(), self.k)
+        if self.retriever:
+            return self.retriever.top(row, k) if k > 0 else []
+        return self.fewshot if k == self.k else self.fewshot[:k]
+
     def _generate(self, row: dict, shots: list[dict], timeout: float | None,
                   temperature: float | None = None) -> str:
         params = inspect.signature(self.backend.generate).parameters
@@ -1701,7 +1712,7 @@ class Tutor:
                  temperature: float | None = None) -> tuple[TutorAnswer, str]:
         mode = getattr(self, "output", "json")
         try:
-            shots = self.retriever.top(row, self.k) if self.retriever else self.fewshot
+            shots = self._shots(row)
             raw = self._generate(row, shots, timeout, temperature)
             raw_parsed = parse_output(raw, mode)
         except Exception as exc:  # таймаут или сбой llama-server
