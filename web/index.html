@@ -76,7 +76,7 @@
         <span class="task-fold-edit" data-i18n="taskFoldEdit"></span>
       </button>
 
-      <div class="source-switch" role="tablist" aria-label="Есеп / Задача">
+      <div class="source-switch teacher-only" role="tablist" aria-label="Есеп / Задача">
         <button type="button" role="tab" id="srcSample" data-src="sample" aria-controls="sampleBox" data-i18n="fromList"></button>
         <button type="button" role="tab" id="srcCustom" data-src="custom" aria-controls="customBox" data-i18n="ownTask"></button>
       </div>
@@ -160,7 +160,7 @@
     </section>
 
     <aside class="side-extra">
-      <details class="history" id="history" open>
+      <details class="history teacher-only" id="history" open>
         <summary><span data-i18n="historyTitle"></span> <span class="count" id="historyCount"></span></summary>
         <ol class="history-list" id="historyList"></ol>
         <p class="history-empty" id="historyEmpty" data-i18n="historyEmpty"></p>

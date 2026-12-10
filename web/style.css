@@ -148,6 +148,10 @@ button { -webkit-tap-highlight-color: transparent; }
 .task-meta, .hero-steps span { text-transform: uppercase; letter-spacing: var(--label-track); }
 .visually-hidden { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 [hidden] { display: none !important; }
+/* Учительское на главной (вкладка «Задача учителя», «История занятия») — только в режиме учителя:
+   /?teacher=1, класс .teacher ставит web/app.js. Боковой блок без истории пуст — его тоже нет
+   (кроме ?debug=1: там время ответов). */
+:root:not(.teacher) .teacher-only, :root:not(.teacher):not(.debug) .side-extra { display: none !important; }
 q { quotes: "«" "»" "„" "“"; }
 
 /* общая карточка: белая, радиус 16, мягкая тень, контур едва виден */
@@ -283,7 +287,7 @@ input[type=text]:focus, select:focus, textarea:focus { outline: none; border-col
 input[type=text]:disabled, select:disabled, textarea:disabled { background-color: var(--paper-3); color: var(--ink-soft); border-color: var(--line); cursor: not-allowed; }
 ::placeholder { color: var(--muted); opacity: .85; }
 
-/* сегменты-пилюли: «Из списка / Задача учителя», «Объяснить / Сократ» — активная с синей рамкой */
+/* сегменты-пилюли: «Из списка / Задача учителя», «Объяснить / Сам решу» — активная с синей рамкой */
 .source-switch { display: flex; gap: .45rem; }
 .source-switch button, .mode-switch button {
   flex: 1; border: 1px solid var(--line); background: var(--paper); padding: .45rem .7rem; cursor: pointer;
