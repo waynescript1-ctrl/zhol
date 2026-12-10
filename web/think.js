@@ -112,5 +112,5 @@
   }
   settingRow();
 
-  window.JolThink = { gate, waiting, seconds };
+  window.JolThink = { gate, waiting };
 })();
