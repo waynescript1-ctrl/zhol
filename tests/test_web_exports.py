@@ -55,4 +55,4 @@ def test_slides_load_glow_instead_of_copy():
     assert '<script src="../../web/glow.js"></script>' in html
     assert (ROOT / "docs" / "pitch" / "../../web/glow.js").resolve() == WEB / "glow.js"
     assert "function attach" not in html  # no inline copy of glow.js
-    assert html.index("ZHOL_GLOW_MANUAL = true") < html.index("../../web/glow.js") < html.index("ZholGlow.attach(s1")
+    assert html.index("ZHOL_GLOW_MANUAL = true") < html.index("../../web/glow.js") < html.index("ZholGlow.attach(cv[i]")

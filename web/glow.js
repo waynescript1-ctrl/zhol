@@ -2,7 +2,7 @@
    дышит и тянется к курсору (на телефоне — к точке касания); по клику/тапу — лёгкая волна.
    Свой код, без библиотек и сети. WebGL (фрагментный шейдер: fbm-шум с искривлением координат),
    при ошибке — тихий откат на Canvas2D (несколько размытых пятен).
-   Где: .hero (главная, баннер строит app.js), .page-hero (кабинет учителя, слабее).
+   Где: .hero (главная, баннер строит app.js), .page-hero (тренажёр и кабинет учителя, слабее).
    Бережно: буфер ≈ половина размера, dpr ≤ 1,5, кадр не чаще 30 fps, стоп при скрытой вкладке
    и когда баннер вне экрана; prefers-reduced-motion → один статичный кадр. Шейдер собирается
    в фоне (KHR_parallel_shader_compile), главный поток его не ждёт. Первые кадры замеряются
@@ -324,7 +324,7 @@
 
     function theme() {
       var dark = opt.light ? false : isDark();
-      var g = (opt.gain || 1) * (dark ? 1.05 : 0.42) * (isProjector() ? 1.12 : 1);
+      var g = (opt.gain || 1) * (dark ? 1.05 : 0.8) * (isProjector() ? 1.12 : 1);
       st.baseGain = g; st.vein = dark ? 1 : 0;
       host.classList.toggle("glow-dark", dark);
     }
@@ -441,6 +441,8 @@
       // поток ещё собирает шейдер или рисует прошлый кадр — новый не шлём, ждём
       if (!it.ready() || it.busy()) { wait = true; continue; }
       var c = it.frame(now, probing);
+      // первый кадр готов — холст проявляется (переход в glow.css), без вспышки
+      if (!it.canvas.hasAttribute("data-shown")) it.canvas.setAttribute("data-shown", "1");
       if (c >= 0) { cost += c; timed = true; }
       any = true;
     }
@@ -466,7 +468,7 @@
     var hs = document.querySelectorAll(".hero:not([data-glow])");
     for (var i = 0; i < hs.length; i++) attach(hs[i], { target: ".hero-name" });
     var ph = document.querySelectorAll(".page-hero:not([data-glow])");
-    for (var j = 0; j < ph.length; j++) attach(ph[j], { target: "h1", gain: 0.5, size: 0.75 });
+    for (var j = 0; j < ph.length; j++) attach(ph[j], { target: "h1", gain: 0.7, size: 0.75 });
   }
   function soon() { if (!pending) pending = requestAnimationFrame(scan); }
   function start() {

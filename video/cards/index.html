@@ -199,10 +199,9 @@ h2{font-size:38px;margin:0 0 22px;font-weight:600;color:var(--amber);letter-spac
    <h1 style="margin:0" data-fx="scr" data-at="200">Слабый ПК: 4 ядра, 8 ГБ</h1>
   </div>
   <p class="t" style="margin-top:30px" data-fx="type" data-at="1400" data-cps="35">квант Q4_0 + imatrix</p>
-  <div class="box" data-need="tps_base tps_ours">
-   <div class="lab" data-fx="fade" data-at="2800">ток/с · было → стало</div>
-   <div class="big mid"><span data-fx="num" data-key="tps_base" data-at="3200"></span></div>
-   <div class="big mid"><span class="d" data-fx="fade" data-at="4400">→ </span><span data-fx="num" data-key="tps_ours" data-at="5000"></span></div>
+  <div class="box" data-need="tps_ours">
+   <div class="lab" data-fx="fade" data-at="2800">ток/с · итоговая модель</div>
+   <div class="big mid"><span data-fx="num" data-key="tps_ours" data-at="3200"></span></div>
   </div>
   <p class="s d" data-fx="type" data-at="7500" data-cps="40">обычный процессор, без видеокарты</p>
  </section>
@@ -299,7 +298,6 @@ h2{font-size:38px;margin:0 0 22px;font-weight:600;color:var(--amber);letter-spac
   <h1 data-fx="scr" data-at="0">Ловушки: плохой ответ, плохой запрос</h1>
   <p class="cmd" data-fx="type" data-at="900" data-cps="35">$ pytest tests/traps -q</p>
   <div class="pair" data-need="traps_total"><span class="d" data-fx="type" data-at="2000" data-cps="40">ловушек:</span><b class="v" data-fx="num" data-key="traps_total" data-at="2700"></b></div>
-  <div class="pair" data-need="quality_holdout_base quality_holdout_ours"><span class="d" data-fx="type" data-at="4200" data-cps="40">отложенные темы:</span><b class="v"><span data-fx="num" data-key="quality_holdout_base" data-at="4800"></span><span class="d" data-fx="fade" data-at="5300"> → </span><span data-fx="num" data-key="quality_holdout_ours" data-at="5600"></span></b></div>
  </section>
 
  <!-- 15 -->
@@ -313,11 +311,11 @@ h2{font-size:38px;margin:0 0 22px;font-weight:600;color:var(--amber);letter-spac
  <!-- 16 -->
  <section class="scene" data-dur="13000" data-foot="docs/numbers.json">
   <div data-fx="out" data-at="6600">
-   <h1 data-fx="scr" data-at="0" data-need-any="leak_rate_base leak_rate_ours json_ok_base json_ok_ours tps_base tps_ours latency_mean_base latency_mean_ours">Было → стало</h1>
-   <div class="pair" data-need="leak_rate_base leak_rate_ours"><span class="d">утечки</span><b class="v"><span data-fx="num" data-key="leak_rate_base" data-at="600"></span> → <span data-fx="num" data-key="leak_rate_ours" data-at="1000"></span></b></div>
-   <div class="pair" data-need="json_ok_base json_ok_ours"><span class="d">JSON</span><b class="v"><span data-fx="num" data-key="json_ok_base" data-at="1500"></span> → <span data-fx="num" data-key="json_ok_ours" data-at="1900"></span></b></div>
-   <div class="pair" data-need="tps_base tps_ours"><span class="d">ток/с</span><b class="v"><span data-fx="num" data-key="tps_base" data-at="2400"></span> → <span data-fx="num" data-key="tps_ours" data-at="2800"></span></b></div>
-   <div class="pair" data-need="latency_mean_base latency_mean_ours"><span class="d">ответ, с</span><b class="v"><span data-fx="num" data-key="latency_mean_base" data-at="3300"></span> → <span data-fx="num" data-key="latency_mean_ours" data-at="3700"></span></b></div>
+   <h1 data-fx="scr" data-at="0" data-need-any="leak_rate_ours json_ok_ours tps_ours latency_mean_ours">Итоговая модель</h1>
+   <div class="pair" data-need="leak_rate_ours"><span class="d">утечки</span><b class="v"><span data-fx="num" data-key="leak_rate_ours" data-at="1000"></span></b></div>
+   <div class="pair" data-need="json_ok_ours"><span class="d">JSON</span><b class="v"><span data-fx="num" data-key="json_ok_ours" data-at="1900"></span></b></div>
+   <div class="pair" data-need="tps_ours"><span class="d">ток/с</span><b class="v"><span data-fx="num" data-key="tps_ours" data-at="2800"></span></b></div>
+   <div class="pair" data-need="latency_mean_ours"><span class="d">ответ, с</span><b class="v"><span data-fx="num" data-key="latency_mean_ours" data-at="3700"></span></b></div>
   </div>
   <div data-fx="in" data-at="7000" style="position:absolute;inset:130px 96px 120px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center">
    <div style="position:relative;width:440px;height:330px">
@@ -375,7 +373,7 @@ function numVal(key) {
   return v === null || v === undefined || v === "" ? null : String(v);
 }
 function numText(el) { return numVal(el.dataset.key) || ""; }
-// пустых чисел в кадре нет: блок с data-need="k1 k2" прячется, если нет хоть одного значения,
+// пустых чисел в кадре нет: блок с data-need (ключи через пробел) прячется, если нет хоть одного значения,
 // data-need-any — если нет ни одного; число без такого блока прячется само
 document.querySelectorAll("[data-need]").forEach(e => {
   if (e.dataset.need.split(/\s+/).some(k => numVal(k) === null)) e.style.display = "none";

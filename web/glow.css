@@ -7,7 +7,12 @@
   border-radius: inherit;
   pointer-events: none;
   display: block;
+  opacity: 0;
+  transition: opacity .7s ease-out;
 }
+/* холст проявляется после первого кадра (glow.js ставит data-shown) */
+.glow-canvas[data-shown] { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .glow-canvas { transition: none; } }
 .hero[data-glow] > :not(.glow-canvas) { position: relative; z-index: 1; }
 /* в тёмной теме текст белый поверх светящегося синего — лёгкая тень для читаемости */
 .hero.glow-dark .hero-name, .page-hero.glow-dark h1 { text-shadow: 0 1px 18px rgba(8, 16, 60, .45); }
