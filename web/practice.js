@@ -600,6 +600,7 @@
     $('task-box').hidden = !x;
     $('task-empty').hidden = !!x;
     $('feedback').hidden = true;
+    announce('');
     state.hintsFor = null;
     state.firstTry = true;
     state.attempt = 0;
@@ -659,6 +660,28 @@
     noteMistake(x, !!data.correct);
     noteMastery(ms);
     renderGoal();
+    announce(feedbackText());
+  }
+
+  /* Диктор: вердикт и новые подсказки озвучиваются через постоянную скрытую область role=status
+     (#fb-live). Блок #feedback появляется вместе с текстом — такое появление диктор может пропустить. */
+  let liveTimer = 0;
+  function announce(text) {
+    const el = $('fb-live');
+    clearTimeout(liveTimer);
+    el.textContent = '';
+    // текст — чуть позже очистки: та же фраза второй раз подряд тоже прозвучит
+    if (text) liveTimer = setTimeout(() => { el.textContent = text; }, 50);
+  }
+  const sentence = (s) => (/[.!?…:]$/.test(s) ? s : s + '.');
+  function feedbackText() {
+    const parts = [$('verdict').textContent];
+    for (const id of ['mk-msg', 'ms-msg', 'diagnosis']) {
+      if (!$(id).hidden && $(id).textContent) parts.push($(id).textContent);
+    }
+    $('hints').querySelectorAll('li').forEach((li) => parts.push(li.textContent));
+    if (!$('check-q').hidden) parts.push($('check-q').textContent);
+    return parts.filter(Boolean).map(sentence).join(' ');
   }
 
   // ---------- «Освоено» по теме и цель на сегодня ----------
@@ -850,10 +873,15 @@
       state.shown += 1;
     }
     const more = state.shown < state.hints.length;
+    const hadFocus = document.activeElement === $('next-hint');
     $('next-hint').hidden = !more;
     // проверочный вопрос — после последней подсказки
     $('check-q').hidden = more || !$('check-q').textContent;
     syncMain();
+    // кнопка подсказки скрылась вместе с фокусом: фокус — на следующее действие, а не в начало страницы
+    if (hadFocus && !more) {
+      (!$('retry').hidden ? $('retry') : !$('answer').disabled ? $('answer') : $('next-task')).focus();
+    }
   }
 
   function retry() {
@@ -1006,7 +1034,14 @@
   });
   $('answer-form').addEventListener('submit', check);
   $('answer').addEventListener('input', () => answerError(''));
-  $('next-hint').addEventListener('click', revealHint);
+  $('next-hint').addEventListener('click', () => {
+    const before = state.shown;
+    revealHint();
+    // диктору — только то, что появилось: новая подсказка и, после последней, проверочный вопрос
+    const parts = [state.shown > before ? state.hints[state.shown - 1] : ''];
+    if (!$('check-q').hidden) parts.push($('check-q').textContent);
+    announce(parts.filter(Boolean).map(sentence).join(' '));
+  });
   $('retry').addEventListener('click', retry);
   $('next-task').addEventListener('click', () => {
     nextTask(true);
