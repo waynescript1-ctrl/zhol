@@ -1432,9 +1432,29 @@
     markSpeak(b, true);
     synth.speak(u);
   }
+  /* Значок «Читать вслух» — линейный, как значки темы: динамик и волна; при чтении — квадрат «стоп».
+     Видимый значок выбирает CSS по aria-pressed у кнопки. */
+  const SVG_NS = "http://www.w3.org/2000/svg";
+  function speakIcon() {
+    const svg = document.createElementNS(SVG_NS, "svg");
+    svg.setAttribute("class", "speak-icon");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("aria-hidden", "true");
+    svg.setAttribute("focusable", "false");
+    const add = (cls, d) => {
+      const path = document.createElementNS(SVG_NS, "path");
+      path.setAttribute("class", cls);
+      path.setAttribute("d", d);
+      svg.appendChild(path);
+    };
+    add("i-play", "M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z");
+    add("i-play", "M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11");
+    add("i-stop", "M8 8h8v8H8z");
+    return svg;
+  }
   function speakButton(lang, entries) {
     const b = el("button", { type: "button", class: "ghost speak-btn", lang, "aria-pressed": "false" },
-      el("span", { class: "speak-icon", "aria-hidden": "true" }, "🔊"), el("span", { class: "speak-label" }));
+      speakIcon(), el("span", { class: "speak-label" }));
     b.speakEntries = entries;
     b.addEventListener("click", () => speak(b));
     markSpeak(b, false);
