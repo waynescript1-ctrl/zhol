@@ -59,3 +59,21 @@ def test_group_kept_for_check_rows(monkeypatch):
     rows = list(csv.DictReader(open(Path(lookup.__file__).resolve().parents[1] / "data" / "check.csv", encoding="utf-8-sig")))
     kept = sum(1 for row in rows if any(ex.get("_group") for ex in r.top(row, 1)))
     assert kept == len(rows)
+
+
+def test_number_kept_in_place_is_not_replaced():
+    # тройка стоит на месте в e^(−3x): замена ∫₀^3 → ∫₀^2 не должна задеть показатель
+    assert lookup.task_substitutions("Есептеңіз: ∫₀^3 x·e^(−3x) dx.", "Есептеңіз: ∫₀^2 x·e^(−3x) dx.") == {}
+
+
+def test_whole_notation_replaced():
+    subs = lookup.task_substitutions("Переведите шестнадцатеричное число 3A0B₁₆ в десятичную систему.",
+                                     "Переведите шестнадцатеричное число FFDB₁₆ в десятичную систему.")
+    assert subs == {"3A0B₁₆": "FFDB₁₆"}
+
+
+def test_swaps_in_one_pass():
+    ex = {"task": "Для реакции взяли 10 г H₂ и 96 г O₂.", "ref_diagnosis": "H₂ в недостатке, O₂ в избытке",
+          "ref_hints": "Сравни H₂ и O₂ | Расчёт по H₂", "ref_check": "Сколько O₂ останется?", "topic": "zz", "language": "ru"}
+    out = lookup.adapt_reference(ex, {"task": "Для реакции взяли 54 г O₂ и 32 г H₂."})
+    assert out["ref_diagnosis"] == "O₂ в недостатке, H₂ в избытке"
