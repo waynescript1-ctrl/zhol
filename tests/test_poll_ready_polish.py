@@ -45,6 +45,30 @@ def test_ready_rule_backend_is_warning_not_ok():
         assert t in targets, t
 
 
+# технические слова, которых нет в подписях для учителя: они — только в мелкой строке .ready-tech
+JARGON = re.compile(r"GET |POST |/health|/demo/|service worker|correct_answer|бэкенд|TUTOR_BACKEND|llamacpp", re.I)
+
+
+def test_ready_labels_without_jargon():
+    for lang in ("ru", "kk"):
+        d = _dict(READY_JS, lang)
+        bad = {k: v for k, v in d.items() if k != "foot" and JARGON.search(v)}
+        assert not bad, (lang, bad)
+        # маршруты для техники — в подписи внизу страницы, с пометкой, что это для технической проверки
+        assert "/demo/tutor" in d["foot"] and "техни" in d["foot"].lower()
+
+
+def test_ready_tech_details_are_secondary():
+    """Адреса и поля — мелкой строкой (.ready-tech, 12 px) под обычной подписью, не вместо неё."""
+    assert '<span class="ready-tech" hidden></span>' in READY_JS
+    for tech in ["'GET /health'", "'GET /demo/samples'", "'POST /demo/tutor · sample_id='", "'web/phrases.js'"]:
+        assert tech in READY_JS, tech
+    css = (WEB / "ready.css").read_text(encoding="utf-8")
+    block = css[css.index(".ready-tech {"):]
+    block = block[:block.index("}")]
+    assert "font-size: 12px" in block and "color: var(--muted)" in block
+
+
 # ---------- в браузере ----------
 
 def _free_port() -> int:
@@ -117,6 +141,13 @@ def test_ready_without_model_warns(base, browser, lang):
         assert summary != ("Готово к показу" if lang == "ru" else "Көрсетуге дайын")
         assert ("Модель не подключена" if lang == "ru" else "Модель қосылмаған") in row.inner_text()
         assert not row.locator(".ready-fix").is_hidden()
+        # жаргон — только мелкой строкой: подпись и пояснение без него
+        server = pg.locator("[data-check=server]")
+        assert "/health" not in server.locator(".ready-detail").inner_text()
+        assert server.locator(".ready-tech").inner_text() == "GET /health"
+        sizes = pg.evaluate("""() => ['.ready-detail', '.ready-tech'].map(s =>
+            parseFloat(getComputedStyle(document.querySelector('[data-check=server] ' + s)).fontSize))""")
+        assert sizes[1] < sizes[0] and sizes[1] >= 12
         assert not errors, errors
     finally:
         ctx.close()
@@ -130,7 +161,11 @@ def test_ready_with_model_is_ok(base, browser):
                                                      body='{"backend": "llamacpp", "samples": 10}'))
         pg.goto(base + "/web/ready.html")
         _ready_done(pg)
-        assert pg.get_attribute("[data-check=backend]", "data-state") == "ok"
-        assert "шаблон" not in pg.inner_text("[data-check=backend]")
+        row = pg.locator("[data-check=backend]")
+        assert row.get_attribute("data-state") == "ok"
+        assert row.locator(".ready-detail").inner_text() == "Модель подключена"
+        assert row.locator(".ready-tech").inner_text() == "GET /demo/info · TUTOR_BACKEND=llamacpp"
+        assert row.locator(".ready-fix").is_hidden()
+        assert not errors, errors
     finally:
         ctx.close()

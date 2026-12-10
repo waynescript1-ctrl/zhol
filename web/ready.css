@@ -23,6 +23,11 @@
 .ready-body { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .ready-label { font-weight: 600; font-size: 16px; color: var(--text); }
 .ready-detail { color: var(--muted); font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
+/* техническая подробность (адрес, поле, имя кэша) — вторым планом: мельче подписи, моноширинным шрифтом */
+.ready-tech {
+  color: var(--muted); font-size: 12px; line-height: 1.4; overflow-wrap: anywhere;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
 .ready-fix {
   margin: 6px 0 0; padding: 8px 12px; border-radius: var(--radius-sm); font-size: 14px; line-height: 1.45;
   background: var(--bad-soft); color: var(--text); border-left: 3px solid var(--bad);
