@@ -124,13 +124,15 @@ def test_missing_columns_human_names(client, ui, human):
 
 
 @pytest.mark.parametrize("ui,start,hint", [
-    ("ru", "В файле нет нужных колонок: задача (task), верный ответ (correct_answer), ответ ученика (student_answer).",
+    ("ru", "В файле нет нужных колонок: верный ответ (correct_answer).",
      "Похоже, это скачанный отчёт. Загрузите ответы класса в CSV."),
-    ("kk", "Кестеде мына бағандар жоқ: есеп (task), дұрыс жауап (correct_answer), оқушының жауабы (student_answer).",
+    ("kk", "Кестеде мына бағандар жоқ: дұрыс жауап (correct_answer).",
      "Бұл жүктеп алынған нәтиже сияқты. Сыныптың жауаптарын CSV түрінде жүктеңіз."),
 ])
 def test_downloaded_report_uploaded_back(client, ui, start, hint):
-    """Отчёт кабинета («Скачать отчёт CSV») загружен обратно: сообщение на языке интерфейса и подсказка."""
+    """Отчёт кабинета («Скачать отчёт CSV») загружен обратно: сообщение на языке интерфейса и подсказка.
+    Колонки «Задача» и «Ответ ученика» отчёта узнаются по названию (HEADER_SYNONYMS), а верного ответа
+    в отчёте нет — его и называет сообщение."""
     body = "task,correct_answer,student_answer\n2+2,4,5\n".encode()
     report = client.post(f"/class/check?format=csv&sep=semicolon&ui_lang={ui}", content=body,
                          headers={"Content-Type": "text/csv"}).content

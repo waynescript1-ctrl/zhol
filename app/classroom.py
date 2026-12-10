@@ -1,9 +1,11 @@
 """Проверка всего класса: POST /class/check.
 
 Учитель присылает таблицу ответов класса (CSV или JSON-список записей с полями /tutor
-плюс необязательные student, topic, error_type, id). Каждая запись проходит через тот же
-Tutor.answer, что и POST /tutor, по одной за раз. В ответе — разбор по записям и сводка:
-доля верных по предметам, темам и языкам, самые частые ошибки, кому из учеников нужна помощь.
+плюс необязательные student, topic, error_type, id). Колонки можно назвать и по-русски или
+по-казахски: «Задача», «Верный ответ», «Ответ ученика», «Есеп», «Дұрыс жауап»… (HEADER_SYNONYMS).
+Каждая запись проходит через тот же Tutor.answer, что и POST /tutor, по одной за раз. В ответе —
+разбор по записям и сводка: доля верных по предметам, темам и языкам, самые частые ошибки, кому
+из учеников нужна помощь.
 
 Без сети и без библиотек сверх requirements.txt: CSV читается модулем csv, тело
 multipart/form-data (загрузка файла из формы) — модулем email из стандартной библиотеки.
@@ -172,8 +174,46 @@ def error_message(e: InputError, ui: str) -> str:
     return msg + " " + L["err_columns_report"] if e.fmt.get("report") else msg
 
 
+# Названия колонок по-русски и по-казахски — как их пишет учитель в своей таблице («Задача; Верный ответ;
+# Ответ ученика; Ученик; Тема; Предмет» / «Есеп; Дұрыс жауап; Оқушы жауабы; Оқушы; Тақырып; Пән»).
+# Регистр, пробелы, «_» и «ё»/«е» не важны.
+HEADER_SYNONYMS = {
+    "task": ("задача", "задание", "условие", "условие задачи", "есеп", "есептің шарты", "тапсырма"),
+    "correct_answer": ("верный ответ", "правильный ответ", "дұрыс жауап"),
+    "student_answer": ("ответ ученика", "оқушы жауабы", "оқушының жауабы"),
+    "student": ("ученик", "ученица", "имя", "имя ученика", "фио", "оқушы", "оқушының аты", "аты-жөні",
+                "аты жөні"),
+    "topic": ("тема", "тақырып"),
+    "subject": ("предмет", "пән"),
+    "language": ("язык", "язык задачи", "тіл", "есептің тілі"),
+    "error_type": ("тип ошибки", "қате түрі"),
+}
+
+
+def _plain_header(name) -> str:
+    text = str(name or "").strip().lower().replace("ё", "е")
+    return re.sub(r"[\s_]+", " ", text)
+
+
+_HEADER_ALIASES = {_plain_header(alias): key for key, names in HEADER_SYNONYMS.items() for alias in names}
+
+# предмет словом («Математика», «Физика») — тем же кодом, что в примерах и пакетах (math, physics…)
+SUBJECT_NAMES = {
+    "математика": "math", "алгебра": "math", "геометрия": "math", "физика": "physics",
+    "химия": "chemistry", "информатика": "informatics",
+}
+
+
 def header_key(name) -> str:
-    return re.sub(r"\s+", "_", str(name or "").strip().lower())
+    """Ключ колонки: латинское имя как есть (task, correct_answer…) или по русскому/казахскому названию."""
+    return _HEADER_ALIASES.get(_plain_header(name)) or re.sub(r"\s+", "_", str(name or "").strip().lower())
+
+
+def subject_code(value):
+    """«Математика» / «физика» → math / physics; код и незнакомое название — как есть."""
+    if not isinstance(value, str):
+        return value
+    return SUBJECT_NAMES.get(_plain_header(value), value)
 
 
 def unsafe_cell(value: str) -> str:
@@ -197,7 +237,8 @@ def parse_csv(text: str) -> list[dict]:
     missing = [c for c in required if c not in fields]
     if missing:
         # отчёт кабинета (report_csv) с локализованными заголовками — частая ошибка: подсказываем прямо
-        report = any(header_key(L["student_answer"]) in fields and header_key(L["diagnosis"]) in fields
+        raw = {_plain_header(f) for f in (reader.fieldnames or [])}
+        report = any(_plain_header(L["student_answer"]) in raw and _plain_header(L["diagnosis"]) in raw
                      for L in LABELS.values())
         raise InputError(400, "err_columns", missing=tuple(missing), report=report)
     rows = []
@@ -306,6 +347,7 @@ def check_rows(records: list, tutor, normalize_row) -> list[dict]:
             out.append({"n": n, "status": "skipped", "reason": "not_text"})
             continue
         rec = fill_answer({header_key(k): v for k, v in rec.items()})
+        rec["subject"] = subject_code(rec.get("subject"))
         row = normalize_row(rec)
         student = plain(rec.get("student"))[:MAX_NAME_CHARS]
         item = {

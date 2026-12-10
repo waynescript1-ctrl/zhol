@@ -635,6 +635,19 @@ button:hover:not(:disabled):not(.primary) {
   text-align: center;
 }
 
+/* «Скачать шаблон CSV» под зоной загрузки */
+.load-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0 0;
+}
+@media (max-width: 600px) {
+  .load-tools button {
+    width: 100%;
+  }
+}
+
 /* ---------- Панель отчёта ---------- */
 .toolbar {
   display: flex;

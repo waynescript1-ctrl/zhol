@@ -5,6 +5,7 @@
 в браузере (Playwright, если установлен; иначе пропуск)."""
 from __future__ import annotations
 
+import json
 import os
 import re
 import shutil
@@ -136,3 +137,88 @@ def test_student_card_title_not_under_header(browser, base_url, viewport):
         assert not errors, errors
     finally:
         ctx.close()
+
+
+# ---------------------------------------------------------------- свой CSV: русские и казахские колонки, шаблон
+
+@pytest.fixture(scope="module")
+def client():
+    from fastapi.testclient import TestClient
+
+    from app.server import app
+    with TestClient(app) as c:
+        yield c
+
+
+def post_csv(client, text: str, **params):
+    return client.post("/class/check", content=text.encode("utf-8"), params=params,
+                       headers={"Content-Type": "text/csv"})
+
+
+RU_HEAD = "Задача; Верный ответ; Ответ ученика; Ученик; Тема; Предмет"
+KK_HEAD = "Есеп; Дұрыс жауап; Оқушы жауабы; Оқушы; Тақырып; Пән"
+
+
+@pytest.mark.parametrize("head", [RU_HEAD, KK_HEAD, RU_HEAD.upper(), "  задача ;верный_ответ;ОТВЕТ  УЧЕНИКА;ученик;тема;предмет"])
+def test_own_csv_with_localized_columns(client, head):
+    body = head.replace("; ", ";") + "\nНайдите 15% от 240.;36;36;Аня;проценты;Математика\n" \
+                                     "Найдите 15% от 240.;36;3,6;Боря;проценты;Физика\n"
+    r = post_csv(client, body)
+    assert r.status_code == 200, r.json()
+    data = r.json()
+    assert data["summary"]["checked"] == 2 and data["summary"]["correct"] == 1
+    assert [x["student"] for x in data["rows"]] == ["Аня", "Боря"]
+    assert [x["topic"] for x in data["rows"]] == ["проценты", "проценты"]
+    # предмет словом — тем же кодом, что в примерах (подпись на странице — на языке интерфейса)
+    assert [x["subject"] for x in data["rows"]] == ["math", "physics"]
+
+
+def test_header_synonyms_yo_and_kk_variants():
+    from app.classroom import header_key
+    assert header_key("Оқушының жауабы") == "student_answer"
+    assert header_key("ОҚУШЫ ЖАУАБЫ") == "student_answer"
+    assert header_key("Тип ошибки") == "error_type" and header_key("Қате түрі") == "error_type"
+    assert header_key("Тема") == "topic" and header_key("Тақырып") == "topic"
+    assert header_key("correct_answer") == "correct_answer" and header_key("Correct Answer") == "correct_answer"
+    assert header_key("Своя колонка") == "своя_колонка"
+
+
+def test_missing_localized_column_named(client):
+    r = post_csv(client, "Задача;Ответ ученика\nx;1\n")
+    assert r.status_code == 400
+    assert r.json()["message"] == "В файле нет нужных колонок: верный ответ (correct_answer)."
+
+
+def node_value(block_name: str, expr: str) -> str:
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("нет node")
+    from _node import run_node
+    block = JS[JS.index(f"/* {block_name}:begin */"):JS.index(f"/* {block_name}:end */")]
+    # JSON: text-режим subprocess превращает \r\n в \n, а переводы строк здесь проверяются
+    out = run_node(node, block + f"\nprocess.stdout.write(JSON.stringify({expr}));\n")
+    assert out.returncode == 0, out.stderr
+    return json.loads(out.stdout)
+
+
+def test_template_csv_passes_class_check(client):
+    text = node_value("template", "TEMPLATE_CSV")
+    assert text.startswith("﻿") and "\r\n" in text
+    lines = text.lstrip("﻿").splitlines()
+    assert lines[0] == "student;task;correct_answer;student_answer;topic;subject"
+    assert len(lines) == 3
+    data = post_csv(client, text).json()
+    assert data["summary"]["checked"] == 2
+    assert [x["correct"] for x in data["rows"]] == [True, False]
+    assert {x["language"] for x in data["rows"]} == {"ru", "kk"}
+    # у тем шаблона есть казахские названия: в kk-кабинете они переведены
+    from app.classroom import topic_names_kk
+    assert {x["topic"] for x in data["rows"]} <= set(topic_names_kk())
+
+
+def test_template_button_and_hint():
+    assert re.search(r'<button[^>]*id="template"[^>]*data-i18n="template"', HTML)
+    assert "$('template').addEventListener('click', downloadTemplate)" in JS
+    for word in ("«Задача»", "«Верный ответ»", "«Ответ ученика»", "«Есеп»", "«Дұрыс жауап»", "«Оқушы жауабы»"):
+        assert word in JS, word
+    assert "Разделитель — запятая или точка с запятой" in JS and "Бөлгіш — үтір немесе нүктелі үтір" in JS

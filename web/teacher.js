@@ -25,7 +25,7 @@
       load_eyebrow: 'загрузка',
       load_title: 'Ответы класса',
       drop_title: 'Перетащите CSV-файл сюда',
-      drop_hint: 'или нажмите, чтобы выбрать файл. Нужны колонки <code>task</code>, <code>correct_answer</code>, <code>student_answer</code>; для списка учеников добавьте <code>student</code>. До 200 записей.',
+      drop_hint: 'или нажмите, чтобы выбрать файл. Нужны колонки «Задача», «Верный ответ», «Ответ ученика» — или <code>task</code>, <code>correct_answer</code>, <code>student_answer</code>. По желанию: «Ученик» (<code>student</code>), «Тема» (<code>topic</code>), «Предмет» (<code>subject</code>). Разделитель — запятая или точка с запятой; до 200 записей.',
       checking: 'Репетитор проверяет записи…',
       done: 'Готово: проверено {n} из {t}.',
       err_network: 'Сервер не ответил. Проверьте, что «Жол» запущен.',
@@ -198,6 +198,8 @@
       pairs_col_who: 'Ученик',
       pairs_col_mate: 'Сядет рядом',
       pairs_col_topic: 'Тема',
+      template: 'Скачать шаблон CSV',
+      log_template: 'Скачан шаблон CSV',
     },
     kk: {
       skip: 'Мазмұнға өту',
@@ -219,7 +221,7 @@
       load_eyebrow: 'жүктеу',
       load_title: 'Сынып жауаптары',
       drop_title: 'CSV файлын осында сүйреп әкеліңіз',
-      drop_hint: 'немесе файлды таңдау үшін басыңыз. <code>task</code>, <code>correct_answer</code>, <code>student_answer</code> бағандары керек; оқушылар тізімі үшін <code>student</code> бағанын қосыңыз. 200 жазбаға дейін.',
+      drop_hint: 'немесе файлды таңдау үшін басыңыз. «Есеп», «Дұрыс жауап», «Оқушы жауабы» бағандары керек — немесе <code>task</code>, <code>correct_answer</code>, <code>student_answer</code>. Қаласаңыз: «Оқушы» (<code>student</code>), «Тақырып» (<code>topic</code>), «Пән» (<code>subject</code>). Бөлгіш — үтір немесе нүктелі үтір; 200 жазбаға дейін.',
       checking: 'Репетитор жазбаларды тексеріп жатыр…',
       done: 'Дайын: {t} жазбаның ішінен {n} тексерілді.',
       err_network: 'Сервер жауап бермеді. «Жол» іске қосылғанын тексеріңіз.',
@@ -392,6 +394,8 @@
       pairs_col_who: 'Оқушы',
       pairs_col_mate: 'Қасына отырады',
       pairs_col_topic: 'Тақырып',
+      template: 'CSV шаблонын жүктеп алу',
+      log_template: 'CSV шаблоны жүктелді',
     },
   };
 
@@ -1106,6 +1110,31 @@
     return html;
   }
 
+  // ---------- Файлы из браузера: шаблон CSV и отчёт ----------
+  function saveFile(text, name) {
+    const url = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  /* template:begin */
+  // Шаблон своей таблицы: латинские колонки, «;» (так сохраняет Excel с русской локалью), BOM для Excel
+  // и две строки-примера — верный ответ и неверный (13 → 1011 вместо 1101: цифры в обратном порядке).
+  const TEMPLATE_CSV = '\uFEFF' + [
+    'student;task;correct_answer;student_answer;topic;subject',
+    'Айгерим;Резисторы 4 Ом и 6 Ом соединены последовательно. Найдите общее сопротивление цепи в омах.;10;10;последовательное соединение резисторов;physics',
+    'Нурлан;13 ондық санын екілік санау жүйесіне аударыңыз.;1101;1011;перевод из десятичной системы в двоичную;informatics',
+  ].join('\r\n') + '\r\n';
+  /* template:end */
+  function downloadTemplate() {
+    saveFile(TEMPLATE_CSV, state.lang === 'kk' ? 'zhauaptar-shablony.csv' : 'shablon-otvetov.csv');
+    log('log_template');
+  }
+
   // ---------- Отчёт CSV и печать ----------
   async function exportCsv() {
     if (!state.input) return;
@@ -1720,6 +1749,7 @@
   // ---------- События ----------
   document.querySelectorAll('.lang button').forEach((b) => b.addEventListener('click', () => setLang(b.dataset.lang)));
   $('pick').addEventListener('click', () => $('file').click());
+  $('template').addEventListener('click', downloadTemplate);
   $('demo').addEventListener('click', loadDemo);
   $('local').addEventListener('click', () => openLessons());
   $('lessons-demo').addEventListener('click', () => (state.demoLessons ? hideDemoLessons() : showDemoLessons()));
