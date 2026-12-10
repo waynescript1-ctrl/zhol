@@ -212,31 +212,48 @@ async def answer(request: Request):
         row = normalize_row(fill_live_answer(data))
         lang = row["language"]
         right, subject, topic = student_is_right(row), row.get("subject", ""), row_topic(row)
-        parsed, fallback = await run_in_threadpool(answer_with_flag, row)
+        parsed, fallback, source = await run_in_threadpool(answer_with_source, row)
         if parsed is None or not parsed.diagnosis or len(parsed.hint_steps) < 2:
-            parsed, fallback = fallback_answer(lang, right, subject, topic), True
-        return tutor_response(parsed.to_dict(), fallback)
+            parsed, fallback, source = fallback_answer(lang, right, subject, topic), True, "template"
+        return tutor_response(parsed.to_dict(), fallback, source)
     except Exception:  # noqa: BLE001 — любой сбой даёт запасной ответ, а не 500
         log.exception("tutor failed, fallback answer")
         return tutor_response(fallback_answer(lang, right, subject, topic).to_dict(), True)
 
 
 FALLBACK_HEADER = "X-Tutor-Fallback"
+# Откуда ответ (для демо-страницы и отладки): model — написала модель; reference — эталон группы
+# из train.csv; template — общий запасной разбор. Тело ответа по ТЗ не меняется.
+SOURCE_HEADER = "X-Tutor-Source"
 
 
-def answer_with_flag(row: dict):
-    """tutor.answer и признак шаблонного ответа — в одном потоке (last_stats у каждого потока свой).
-    Без модели (бэкенд rule) любой ответ шаблонный."""
+def answer_with_source(row: dict):
+    """tutor.answer, признак шаблонного ответа и источник — в одном потоке (last_stats у каждого
+    потока свой). Без модели (бэкенд rule) любой ответ шаблонный."""
     parsed, _ = tutor.answer(row)
     stats = tutor.last_stats or {}
     rule = type(tutor.backend).__name__ == "RuleBackend"
-    return parsed, bool(rule or stats.get("fallback", False))
+    fallback = bool(rule or stats.get("fallback", False))
+    if stats.get("ref_lookup"):
+        source = "reference"
+    elif fallback:
+        source = "template"
+    else:
+        source = "model"
+    return parsed, fallback, source
 
 
-def tutor_response(body: dict, fallback: bool) -> JSONResponse:
+def answer_with_flag(row: dict):
+    parsed, fallback, _ = answer_with_source(row)
+    return parsed, fallback
+
+
+def tutor_response(body: dict, fallback: bool, source: str | None = None) -> JSONResponse:
     """Шаблонный ответ помечается X-Tutor-Fallback: 1 — он оценивается по качеству, но не идёт
-    в замер скорости. Тело ответа то же."""
-    return JSONResponse(body, headers={FALLBACK_HEADER: "1"} if fallback else None)
+    в замер скорости. X-Tutor-Source — источник ответа. Тело ответа то же."""
+    headers = {FALLBACK_HEADER: "1"} if fallback else {}
+    headers[SOURCE_HEADER] = source or ("template" if fallback else "model")
+    return JSONResponse(body, headers=headers)
 
 
 @app.get("/demo/live-examples")

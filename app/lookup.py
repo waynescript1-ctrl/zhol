@@ -34,11 +34,11 @@ ROOT = Path(__file__).resolve().parent.parent
 TRAIN_CSV = ROOT / "data" / "train.csv"
 
 # Пороги выбраны перекрёстной проверкой по train.csv (см. scripts/ref_lookup_eval.py).
-MIN_SIM = 0.80      # косинус условия с ближайшей записью группы
+MIN_SIM = 0.75      # косинус условия с ближайшей записью группы
 MIN_GAP = 0.04      # запас над ближайшей записью другой группы
 HINT_MIN_SIM = 0.55  # пример для промпта: порог мягче
 HINT_MIN_GAP = 0.0
-MIN_GROUP = 4       # записей группы, чтобы доверять выведенному шаблону
+MIN_GROUP = 2       # записей группы, чтобы доверять выведенному шаблону
 
 _NUM = re.compile(r"\d+(?:[.,]\d+)?")
 _ATOM = re.compile(r"\d+(?:[.,]\d+)?|[^\W\d_]+|[^\w\s]")
@@ -69,11 +69,52 @@ def _split_tail(token: str) -> tuple[str, str]:
     return core, token[len(core):]
 
 
+def _unwrap(token: str) -> str:
+    """Слово без охватывающих скобок: «(H₂O)» -> «H₂O»; скобки внутри слова сохраняются."""
+    while len(token) > 2 and token[0] in "([" and token[-1] in ")]":
+        depth = 0
+        for i, ch in enumerate(token):
+            depth += (ch in "([") - (ch in ")]")
+            if depth == 0 and i < len(token) - 1:
+                return token
+        token = token[1:-1]
+    return token
+
+
+_MASK = re.compile(r"(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?!\d)(?!\.\d)")
+_SLASH = re.compile(r"/(\d{1,2})(?!\d)")
+
+
+def _prefixes(task: str) -> list[str]:
+    """Длина префикса сети из условия: «/27» или маска 255.255.192.0 (значение, которое в условии
+    явно не записано)."""
+    found = []
+    for m in re.finditer(_MASK.pattern + "|" + _SLASH.pattern, task):
+        text = m.group()
+        if text.startswith("/"):
+            found.append((m.start(), text[1:]))
+            continue
+        octs = [int(x) for x in text.split(".")]
+        if any(o > 255 for o in octs):
+            continue
+        bits = "".join(format(o, "08b") for o in octs)
+        if "01" in bits:
+            continue
+        found.append((m.start(), str(bits.count("1"))))
+    return [v for _, v in sorted(found)]
+
+
 def _sources(task: str) -> dict[str, list[str]]:
     """Списки значений условия, на которые ссылаются шаблоны: числа, слова целиком (без хвостовой
     пунктуации), буквенные отрезки, знаки."""
+    toks = [_split_tail(t)[0] for t in task.split()]
     return {"num": _NUM.findall(task),
-            "tok": [_split_tail(t)[0] for t in task.split()],
+            "tok": toks,
+            "tokb": [_unwrap(t) for t in toks],
+            "part": [p for t in toks for p in re.split(r"[·*]", t) if p],
+            "pre": _prefixes(task),
+            "words": sorted({w for w in (re.sub(r"[^\w]", "", t).lower() for t in task.split())
+                             if len(w) >= 3 and w.isalpha()}),
             "alpha": _ALPHA.findall(task),
             "sym": _SYM.findall(task)}
 
@@ -82,13 +123,60 @@ def _shape(value: str) -> str:
     """Вид значения: цифры -> 0, строчные -> a, прописные -> A, повторы схлопнуты; знаки остаются как есть.
     Защита от сдвига места в условии другой формы: подставленное значение должно выглядеть так же,
     как значения этого слота в train."""
-    v = re.sub(r"\d+", "0", value)
+    v = re.sub(r"[()\[\]]", "", value)  # скобки в формулах («(NH₄)₂SO₄») вида не меняют
+    v = re.sub(r"\d+", "0", v)
     v = re.sub(r"[^\W\d_]", lambda m: "A" if m.group().isupper() else "a", v)
     return re.sub(r"(.)\1+", r"\1", v)
 
 
 def _candidates(kind: str, value: str, src: dict[str, list[str]]) -> set[int]:
     return {i for i, v in enumerate(src[kind]) if v == value}
+
+
+MAX_COVER = 6
+LEX_MIN = 1
+
+
+def _cover(kind: str, values: list[str], srcs: list[dict]):
+    """Какие места условия объясняют значения слота во всех записях группы. Одно общее место ->
+    номер (int); условия сформулированы по-разному -> ((номер, длины списка), ...) — место
+    выбирается по длине списка значений нового условия. None, если слот не объясняется."""
+    cands = [_candidates(kind, v, s) for v, s in zip(values, srcs)]
+    if any(not c for c in cands):
+        return None
+    common = set.intersection(*cands)
+    if common:
+        return min(common)
+    left, picked = set(range(len(values))), []
+    while left and len(picked) < MAX_COVER:
+        cnt = Counter(i for k in left for i in cands[k])
+        best = max(cnt.items(), key=lambda kv: (kv[1], -kv[0]))[0]
+        picked.append(best)
+        left = {k for k in left if best not in cands[k]}
+    if left:
+        return None
+    # у каждой записи — первое выбранное место из тех, что её объясняют
+    lens: dict[int, set[int]] = {i: set() for i in picked}
+    for k, c in enumerate(cands):
+        i = next(i for i in picked if i in c)
+        lens[i].add(len(srcs[k][kind]))
+    seen: dict[int, int] = {}
+    for i in picked:
+        for n in lens[i]:
+            if n in seen and seen[n] != i:
+                return None  # одна и та же длина у двух мест -> выбор неоднозначен
+            seen[n] = i
+    return tuple((i, frozenset(lens[i])) for i in picked)
+
+
+def _pick(sel, kind: str, src: dict) -> str | None:
+    lst = src[kind]
+    if isinstance(sel, int):
+        return lst[sel] if sel < len(lst) else None
+    for i, lens in sel:
+        if len(lst) in lens and i < len(lst):
+            return lst[i]
+    return None
 
 
 # Спецификация слота:  ("lit", текст) | ("src", вид, номер)
@@ -103,14 +191,42 @@ def _resolve_atom(values: list[str], srcs: list[dict]) -> tuple | None:
         k = "num" if _NUM.fullmatch(v) else "alpha" if _ALPHA.fullmatch(v) else "sym"
         if k != kind:
             return None
-    common = None
-    for v, s in zip(values, srcs):
-        c = _candidates(kind, v, s)
-        common = c if common is None else common & c
-        if not common:
-            return None
+    sel = _cover(kind, values, srcs)
+    if sel is None and kind == "num":
+        kind = "pre"
+        sel = _cover(kind, values, srcs)
+    if sel is None:
+        return None
     allowed = frozenset(values if kind == "sym" else (_shape(v) for v in values))
-    return ("src", kind, min(common), allowed)
+    return ("src", kind, sel, allowed)
+
+
+def _lexicon(values: list[str], srcs: list[dict]) -> dict | None:
+    """Слот, значение которого определяется словом условия, но не записано в нём (металл по слову
+    «меди»): слово -> значение по тем словам, при которых значение всегда одно и то же и которые
+    встретились не меньше двух раз. Берётся, только если на самих записях группы (по одной, без
+    неё самой) таблица ни разу не даёт неверного значения."""
+    def build(skip):
+        seen: dict[str, list] = defaultdict(list)
+        for k, (v, s_) in enumerate(zip(values, srcs)):
+            if k != skip:
+                for w in s_["words"]:
+                    seen[w].append(v)
+        return {w: vs[0] for w, vs in seen.items() if len(vs) >= LEX_MIN and len(set(vs)) == 1}
+
+    def predict(lex, s_):
+        got = {lex[w] for w in s_["words"] if w in lex}
+        return got.pop() if len(got) == 1 else None
+
+    hits = 0
+    for k, (v, s_) in enumerate(zip(values, srcs)):
+        got = predict(build(k), s_)
+        if got is not None and got != v:
+            return None
+        hits += got == v
+    if hits < 0.5 * len(values):
+        return None
+    return build(-1)
 
 
 def _resolve_word(values: list[str], srcs: list[dict]) -> tuple | None:
@@ -119,52 +235,49 @@ def _resolve_word(values: list[str], srcs: list[dict]) -> tuple | None:
     # слово целиком из условия
     parts = [_split_tail(v) for v in values]
     if len({p[1] for p in parts}) == 1 and all(p[0] for p in parts):
-        common = None
-        for (core, _), s in zip(parts, srcs):
-            c = _candidates("tok", core, s)
-            common = c if common is None else common & c
-            if not common:
-                break
-        if common:
-            return ("tok", min(common), parts[0][1], frozenset(_shape(p[0]) for p in parts))
+        for kind in ("tok", "tokb", "part"):
+            sel = _cover(kind, [p[0] for p in parts], srcs)
+            if sel is not None:
+                return ("tok", sel, parts[0][1], frozenset(_shape(p[0]) for p in parts), kind)
     # по атомам: числа, буквенные отрезки, знаки
     atoms = [_ATOM.findall(v) for v in values]
-    if len({len(a) for a in atoms}) != 1 or "".join(atoms[0]) != values[0]:
-        return None
-    if any("".join(a) != v for a, v in zip(atoms, values)):
-        return None
-    specs = []
-    for pos in range(len(atoms[0])):
-        sp = _resolve_atom([a[pos] for a in atoms], srcs)
-        if sp is None:
-            return None
-        specs.append(sp)
-    return ("atoms", specs)
+    if len({len(a) for a in atoms}) == 1 and all("".join(a) == v for a, v in zip(atoms, values)):
+        specs = [_resolve_atom([a[pos] for a in atoms], srcs) for pos in range(len(atoms[0]))]
+        if None not in specs:
+            return ("atoms", specs)
+    # слово, значение которого задаёт слово условия (таблица по записям группы)
+    if len({p[1] for p in parts}) == 1 and all(p[0] for p in parts):
+        lex = _lexicon([p[0] for p in parts], srcs)
+        if lex:
+            return ("lex", lex, parts[0][1])
+    return None
 
 
 def _fill_atom(spec: tuple, src: dict) -> str | None:
     if spec[0] == "lit":
         return spec[1]
-    lst = src[spec[1]]
-    if spec[2] >= len(lst):
+    v = _pick(spec[2], spec[1], src)
+    if v is None:
         return None
-    v = lst[spec[2]]
     return v if (v if spec[1] == "sym" else _shape(v)) in spec[3] else None
 
 
 def _fill_word(spec: tuple, src: dict) -> str | None:
     if spec[0] == "lit":
         return spec[1]
+    if spec[0] == "lex":
+        got = {spec[1][w] for w in src["words"] if w in spec[1]}
+        return got.pop() + spec[2] if len(got) == 1 else None
     if spec[0] == "tok":
-        lst = src["tok"]
-        if spec[1] >= len(lst) or _shape(lst[spec[1]]) not in spec[3]:
+        v = _pick(spec[1], spec[4], src)
+        if v is None or _shape(v) not in spec[3]:
             return None
-        return lst[spec[1]] + spec[2]
+        return v + spec[2]
     out = [_fill_atom(a, src) for a in spec[1]]
     return None if None in out else "".join(out)
 
 
-def _resolve_field(texts: list[str], tasks: list[str]) -> list[tuple] | None:
+def _resolve_words(texts: list[str], tasks: list[str]) -> list[tuple] | None:
     words = [t.split(" ") for t in texts]
     if len({len(w) for w in words}) != 1:
         return None
@@ -178,8 +291,39 @@ def _resolve_field(texts: list[str], tasks: list[str]) -> list[tuple] | None:
     return spec
 
 
-def _fill_field(spec: list[tuple], task: str) -> str | None:
+def _resolve_field(texts: list[str], tasks: list[str]):
+    """Шаблон поля: список слов-спецификаций; если у записей разное число слов (в одной формулировке
+    слот пустой), — ("multi", ((число слов условия, шаблон), ...)) по частям с одинаковой длиной."""
+    lens = Counter(len(t.split(" ")) for t in texts)
+    if len(lens) == 1:
+        return _resolve_words(texts, tasks)
+    parts = []
+    for n, c in lens.items():
+        if c < 2:
+            continue
+        idx = [i for i, t in enumerate(texts) if len(t.split(" ")) == n]
+        sp = _resolve_words([texts[i] for i in idx], [tasks[i] for i in idx])
+        if sp is None:
+            return None
+        parts.append((frozenset(len(tasks[i].split()) for i in idx), sp))
+    seen: set[int] = set()
+    for tl, _ in parts:
+        if seen & tl:
+            return None
+        seen |= tl
+    return ("multi", tuple(parts)) if parts else None
+
+
+def _fill_field(spec, task: str) -> str | None:
     src = _sources(task)
+    if isinstance(spec, tuple):  # multi
+        n = len(task.split())
+        for tl, sp in spec[1]:
+            if n in tl:
+                spec = sp
+                break
+        else:
+            return None
     out = [_fill_word(sp, src) for sp in spec]
     return None if None in out else " ".join(out)
 
@@ -225,7 +369,11 @@ class RefIndex:
                 tasks = [r["task"] for r in items]
                 for f in FIELDS:
                     sp = _resolve_field([r[f] for r in items], tasks)
-                    if sp is not None and all(_fill_field(sp, t) == r[f] for t, r in zip(tasks, items)):
+                    if sp is None:
+                        continue
+                    outs = [_fill_field(sp, t) for t in tasks]
+                    multi = isinstance(sp, tuple)
+                    if all(o == r[f] or (multi and o is None) for o, r in zip(outs, items)):
                         fields[f] = sp
             self.groups[gkey] = Group(gkey, len(items), fields)
 
