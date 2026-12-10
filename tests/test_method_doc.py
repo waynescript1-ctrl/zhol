@@ -100,8 +100,8 @@ def test_quoted_phrases_match_code():
     code = "".join((ROOT / f).read_text(encoding="utf-8")
                    for f in ["web/phrases.js", "web/practice.js", "app/tutor.py"])
     for phrase in ["Пока не сходится. Разберём этот вариант.", "Как ты оцениваешь свой ответ?",
-                   "Қаншалықты сенімдісің?", "Пока неверно", "Әзірге дұрыс емес", "Без подсказок — молодец!",
-                   "Кеңессіз шығардың — жарайсың!", "Неверно. Новый разбор:",
+                   "Қаншалықты сенімдісің?", "Пока неверно", "Әзірге дұрыс емес", "Решено без подсказок.",
+                   "Есеп кеңессіз шешілді.", "Пока не сходится. Разберём:",
                    "Почему выбранный тобой способ решения подходит именно к этой задаче?"]:
         assert phrase in text(), phrase
         assert phrase in code, phrase
@@ -114,7 +114,14 @@ def test_no_forbidden_words():
             assert w not in low, (path.name, w)
 
 
-def test_no_mastery_claim_without_code():
-    """«Освоено» не описывается как готовая функция, пока его нет в коде."""
-    if not git_grep("освоен"):
-        assert "нет" in text().split("## Чего пока нет", 1)[1].split("\n## ", 1)[0]
+def test_mastery_section_matches_code():
+    """Раздел про «Освоено» описывает то, что есть в тренажёре: три задачи подряд."""
+    js = (ROOT / "web" / "practice.js").read_text(encoding="utf-8")
+    assert "const NEED = 3" in js and "Меңгерілді" in js
+    assert "## 8. «Освоено» по теме" in text() and "`NEED = 3`" in text()
+
+
+def test_no_praise_of_person_in_practice():
+    js = (ROOT / "web" / "practice.js").read_text(encoding="utf-8").lower()
+    for w in ("молодец", "жарайсың", "умница"):
+        assert w not in js, w
