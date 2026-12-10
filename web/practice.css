@@ -146,15 +146,11 @@
 
 /* ---------- Размер под палец: кнопки и ссылки не ниже 44 px ---------- */
 button,
-.skip,
-.brand {
+.skip {
   min-height: 44px;
 }
-.nav a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-}
+/* «Жол» и ссылки разделов в шапке: на телефоне 44 px (web/shell.css), на широком экране шапка —
+   60 px, как в кабинете учителя */
 .skip {
   display: inline-flex;
   align-items: center;
