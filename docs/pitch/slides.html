@@ -418,8 +418,9 @@ html.phone #pager { display: none; }
     </tbody>
   </table>
   <!-- Числа: reports/model_history/base.json и ho1.json, score_ref.language (kk 23.84 → 29.33, ru 29.34 → 31.44);
-       то же в README.md (первый экран) и docs/MODEL_HISTORY.md, таблица «Версии». -->
-  <p class="ho">Невиданные темы, <!--n:holdout_rows-->354<!--/n--> записи, близость к эталону:
+       то же в README.md (первый экран) и docs/MODEL_HISTORY.md, таблица «Версии». Это версия ho1 (рецепт релиза
+       без синтетики, обучена без отложенных тем), а не модель в образе F2 — docs/pitch/QA.md, вопрос 30. -->
+  <p class="ho">Невиданные темы, <!--n:holdout_rows-->354<!--/n--> записи, близость к эталону, версия ho1:
     <b>kk 23,8 → 29,3 <em>+5,5</em></b> · <b>ru 29,3 → 31,4 <em>+2,1</em></b></p>
   <!-- reports/speed_models/README.md: 63,1 ток/с и 334 МБ против 48,4 ток/с и 447 МБ у следующей из 7 моделей -->
   <p class="ho">Самая быстрая и лёгкая из 7 моделей на одном стенде — reports/speed_models</p>
@@ -446,8 +447,9 @@ html.phone #pager { display: none; }
     </tbody>
   </table>
   <!-- Числа: reports/model_history/base.json и ho1.json, score_ref.language (kk 23.84 → 29.33, ru 29.34 → 31.44);
-       то же в README.md (первый экран) и docs/MODEL_HISTORY.md, таблица «Версии». -->
-  <p class="ho">Темы, которых модель не видела, <!--n:holdout_rows-->354<!--/n--> записи — близость к эталону выросла сильнее на казахском:
+       то же в README.md (первый экран) и docs/MODEL_HISTORY.md, таблица «Версии». Это версия ho1 (рецепт релиза
+       без синтетики, обучена без отложенных тем), а не модель в образе F2 — docs/pitch/QA.md, вопрос 30. -->
+  <p class="ho">Темы, которых версия ho1 не видела, <!--n:holdout_rows-->354<!--/n--> записи — близость к эталону выросла сильнее на казахском:
     <b>kk 23,8 → 29,3 <em>+5,5</em></b> · <b>ru 29,3 → 31,4 <em>+2,1</em></b></p>
   <p class="foot">Замеры — <b>BENCH_REPORT.md в репозитории</b>: полный прогон data/check.csv; близость к эталону — bench/score_ref.py; невиданные темы — reports/model_history/.</p>
 </section>
