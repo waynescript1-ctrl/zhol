@@ -35,16 +35,16 @@
   },
   "release_quant": null,
   "tests_total": {
-    "raw": 3542,
-    "text": "3542",
+    "raw": 3810,
+    "text": "3810",
     "source": {
       "command": "pytest --collect-only -q",
       "date": "2026-12-10"
     }
   },
   "traps_total": {
-    "raw": 683,
-    "text": "683",
+    "raw": 832,
+    "text": "832",
     "source": {
       "command": "pytest --collect-only -q",
       "path": "tests/traps",
@@ -208,7 +208,7 @@
     "source": {
       "file": "docs/BEYOND.md",
       "rule": "строки «N. » в начале",
-      "sha256": "aa0052cf4571d1e2dfba82131e722e0770b58b71ab15e068c927548b7d9b1263",
+      "sha256": "2b63103e526427d3a16f18674a136897d02bb9619534b25e00bbf7f559d28b33",
       "date": "2026-12-10"
     }
   },
@@ -275,5 +275,14 @@
   "lang_fixed_ru_base": null,
   "lang_fixed_ru_ours": null,
   "lang_fixed_kk_base": null,
-  "lang_fixed_kk_ours": null
+  "lang_fixed_kk_ours": null,
+  "traps_leak_numerals": {
+    "raw": 149,
+    "text": "149",
+    "source": {
+      "command": "pytest --collect-only -q",
+      "path": "tests/traps/test_trap_leak_numerals.py",
+      "date": "2026-12-10"
+    }
+  }
 }
