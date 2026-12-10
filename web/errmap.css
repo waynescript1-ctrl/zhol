@@ -64,6 +64,12 @@
 .em-row-btn:focus-visible, .em-n:focus-visible, .em-close:focus-visible, .em-on {
   outline: 2px solid var(--em-focus); outline-offset: -2px; box-shadow: none;
 }
+/* клетка с числом в фокусе: двойной контур внутри клетки — снаружи цвет текста, под ним цвет листа.
+   Синий контур на синих ступенях шкалы почти не виден; цвет текста контрастен к любой ступени
+   (не ниже 3:1 в обеих темах), а светлая полоса отделяет контур от заливки. */
+.em-cell .em-n:focus-visible {
+  outline: 2px solid var(--em-ink); outline-offset: -2px; box-shadow: inset 0 0 0 4px var(--em-bg);
+}
 
 .em-foot { display: flex; flex-wrap: wrap; align-items: baseline; gap: .5rem 1.5rem; margin-top: .75rem; }
 .em-legend { display: inline-flex; align-items: baseline; gap: .35rem; font-size: .8em; line-height: 1.4; color: var(--em-muted); }
@@ -131,6 +137,11 @@
   .em-many .em-cell::before { padding: 0 .75rem; font-size: max(12px, .8em); }
   .em-many .em-cell .em-n { width: 3.5rem; flex: none; min-height: 2.75rem; }
   .em-many .em-sum { background: color-mix(in srgb, var(--em-ink) 3%, transparent); }
+  /* фокус: тот же двойной контур, но по краю всей плитки (подпись и число), со скруглёнными углами */
+  .em-cell:has(> .em-n:focus-visible) {
+    outline: 2px solid var(--em-ink); outline-offset: -2px; box-shadow: inset 0 0 0 4px var(--em-bg);
+  }
+  .em-cell:has(> .em-n:focus-visible) > .em-n:focus-visible { outline: 0; box-shadow: none; }
 }
 
 @media print {

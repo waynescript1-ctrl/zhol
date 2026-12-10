@@ -140,7 +140,9 @@ html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
   scroll-behavior: smooth;
-  scroll-padding-top: 72px;
+  /* переходы к разделам и карточке ученика — под липкой шапкой: её фактическую высоту (--stick-h)
+     выставляет web/teacher.js (syncSticky); 60px — пока скрипт не отработал */
+  scroll-padding-top: calc(var(--stick-h, 60px) + 12px);
 }
 html,
 body {
@@ -631,6 +633,19 @@ button:hover:not(:disabled):not(.primary) {
 .empty {
   color: var(--muted);
   text-align: center;
+}
+
+/* «Скачать шаблон CSV» под зоной загрузки */
+.load-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0 0;
+}
+@media (max-width: 600px) {
+  .load-tools button {
+    width: 100%;
+  }
 }
 
 /* ---------- Панель отчёта ---------- */
@@ -1252,9 +1267,6 @@ td .meter {
   }
   .back-link {
     padding: 6px 4px;
-  }
-  html {
-    scroll-padding-top: 120px;
   }
   .page-hero-actions button {
     flex: 1 1 100%;
@@ -2185,7 +2197,7 @@ body.sheet-open {
 @media print {
   @page {
     size: A4;
-    margin: 15mm;
+    margin: 12mm;
   }
   body.sheet-open > *:not(#sheet) {
     display: none !important;
@@ -2204,14 +2216,279 @@ body.sheet-open {
   .print-sheet .sheet-key {
     border-color: #000 !important;
   }
+  /* листок — одна страница A4 на обоих языках (6 задач; казахские условия длиннее): плотнее строки,
+     две линии для ответа по 26px */
+  .print-sheet h2 {
+    margin: 0 0 4px;
+    font-size: 18px;
+  }
+  .print-sheet .sheet-head {
+    padding: 2px 0 8px;
+  }
+  .print-sheet .sheet-head p {
+    margin: 0 0 3px;
+  }
+  .print-sheet .sheet-topics {
+    font-size: 12px;
+    line-height: 1.35;
+  }
+  .print-sheet .sheet-tasks {
+    margin: 10px 0 0;
+  }
+  .print-sheet .sheet-tasks li {
+    margin: 0 0 10px;
+  }
   .print-sheet .sheet-task {
-    font-size: 14px;
+    margin: 0 0 2px;
+    font-size: 13.5px;
+    line-height: 1.4;
   }
   .print-sheet .sheet-ans,
   .print-sheet .sheet-key {
     font-size: 12px;
   }
+  .print-sheet .sheet-lines span {
+    height: 26px;
+  }
+  .print-sheet .sheet-key {
+    margin: 10px 0 0;
+    padding-top: 6px;
+  }
   .sheet-tasks li {
     break-inside: avoid;
+  }
+}
+
+/* ---------- Ключ ответов к листку: только учителю, печатается отдельной страницей ---------- */
+.sheet-key-box {
+  margin: 32px 0 0;
+  padding: 16px 0 0;
+  border-top: 2px dashed var(--line-strong);
+  scroll-margin-top: 80px; /* под липкой строкой кнопок листка */
+}
+.sheet-key-box:focus {
+  outline: none;
+}
+.key-meta {
+  margin: 0 0 10px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.key-list {
+  margin: 0;
+  padding-left: 1.6em;
+}
+.key-list li {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+.key-task {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.key-ans {
+  display: inline-block;
+  margin-left: 12px;
+  font-family: var(--mono);
+  font-size: 17px;
+  white-space: nowrap;
+  color: var(--text);
+}
+.sheet-key-actions {
+  margin: 16px 0 0;
+}
+@media (max-width: 600px) {
+  .sheet-key-actions button {
+    width: 100%;
+    min-height: 44px;
+  }
+}
+@media print {
+  /* «Печать» листка — без ключа; «Печать ключа» (body.print-key) — только ключ, своей страницей */
+  #sheet .sheet-key-box {
+    display: none !important;
+  }
+  body.print-key #sheet .sheet-page {
+    display: none !important;
+  }
+  body.print-key #sheet .sheet-key-box:not([hidden]) {
+    display: block !important;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .key-list li {
+    break-inside: avoid;
+    border-color: #000 !important;
+  }
+  .key-task {
+    color: #000 !important;
+  }
+}
+
+/* ---------- Печать отчёта: шапка с названием и датой, без журнала, подсказок и пустых блоков ---------- */
+.print-head {
+  display: none;
+}
+@media print {
+  .print-head {
+    display: block;
+    margin: 0 0 10px;
+    padding: 0 0 8px;
+    border-bottom: 1px solid #000;
+  }
+  .print-title {
+    margin: 0 0 2px;
+    font-size: 18px;
+    font-weight: 700;
+  }
+  .print-meta {
+    margin: 0;
+    font-size: 12px;
+    overflow-wrap: anywhere;
+  }
+  /* шапка печати заменяет баннер страницы */
+  .page-hero,
+  #journal-wrap,
+  .is-empty,
+  .em-lead,
+  .pairs-lead,
+  .lessons-note,
+  .lessons-files,
+  #rating > p.muted,
+  #student-card .note {
+    display: none !important;
+  }
+  /* большие разделы делятся между страницами, а не переносятся целиком с пустотой на предыдущей */
+  .card {
+    break-inside: auto;
+    margin: 0 0 10px;
+    padding: 10px 12px;
+    border-radius: 8px;
+  }
+  #summary,
+  #errors {
+    break-inside: avoid;
+  }
+  .card h2 {
+    margin-bottom: 6px;
+    font-size: 17px;
+  }
+  .card h2,
+  .card h3 {
+    break-after: avoid;
+  }
+  .help-first li,
+  .pairs-list li,
+  .students-table tr,
+  .hard-list li {
+    break-inside: avoid;
+  }
+  .help-first li {
+    min-height: 0;
+    padding: 5px 4px;
+  }
+  /* ширина A4 (~700px) попадает в телефонную вёрстку: в печати — компактная сводка, три ошибки в ряд
+     и таблица учеников таблицей, а не карточками */
+  .summary-grid {
+    grid-template-columns: 120px 1fr;
+    gap: 14px;
+    margin-bottom: 10px;
+  }
+  .donut svg {
+    width: 120px;
+    height: 120px;
+    margin: 0;
+  }
+  .bars-grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px 20px;
+  }
+  .top-errors {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+  .top-errors li {
+    padding: 8px 10px;
+  }
+  .students-table {
+    display: table !important;
+    width: 100%;
+  }
+  .students-table thead {
+    display: table-header-group;
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip: auto;
+  }
+  .students-table tbody {
+    display: table-row-group;
+  }
+  .students-table tr {
+    display: table-row;
+    padding: 0;
+  }
+  .students-table th,
+  .students-table td {
+    display: table-cell;
+    padding: 4px 8px 4px 0;
+    border-bottom: 1px solid #000;
+  }
+  .students-table td[data-label]::before {
+    content: none;
+  }
+  /* карта ошибок: подписи не мельче 11px (в печати корень 12px, а .8em давало 9,6px) */
+  .errmap .em-grid th,
+  .errmap .em-legend,
+  .errmap .em-note,
+  .errmap .em-subj {
+    font-size: 11px !important;
+  }
+}
+
+/* ---------- План и листок: панель под шапкой и блок в конце отчёта; «Скрыть имена» ---------- */
+.class-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 14px;
+  padding: 8px 0;
+  background: var(--bg);
+}
+.class-actions[hidden],
+.next-lesson[hidden] {
+  display: none;
+}
+.names-btn[aria-pressed='true'] {
+  background: var(--accent-soft);
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--accent-line);
+}
+.next-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+/* широкий экран: панель липкая под шапкой, нижний блок не нужен. Внутри .page в режиме проектора
+   действует zoom (web/projector.css, --page-zoom): отступ сверху делится на него, чтобы панель
+   вставала ровно под шапку */
+@media (min-width: 1024px) {
+  .class-actions {
+    position: sticky;
+    top: calc(var(--hdr-h, 60px) / var(--page-zoom, 1));
+    z-index: 4;
+    border-bottom: 1px solid var(--line);
+  }
+  .next-lesson {
+    display: none !important;
+  }
+}
+@media (max-width: 600px) {
+  .class-actions button,
+  .next-actions button {
+    flex: 1 1 100%;
+    min-height: 44px;
   }
 }

@@ -57,6 +57,8 @@
   /* ---------- кабинет учителя (px-вёрстка): масштаб содержимого, колонка шире ---------- */
   :root.projector .topbar ~ .page,
   :root.projector .topbar ~ .footer { zoom: 1.28; }
+  /* то же число для липкой панели плана в кабинете (teacher.css): её отступ сверху делится на zoom */
+  :root.projector .topbar ~ .page { --page-zoom: 1.28; }
   :root.projector .topbar ~ .page { max-width: none; padding-left: 24px; padding-right: 24px; }
   :root.projector .nav a { font-size: 16px; }
   :root.projector .card { border-width: 2px; }

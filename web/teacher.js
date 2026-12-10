@@ -25,7 +25,7 @@
       load_eyebrow: 'загрузка',
       load_title: 'Ответы класса',
       drop_title: 'Перетащите CSV-файл сюда',
-      drop_hint: 'или нажмите, чтобы выбрать файл. Нужны колонки <code>task</code>, <code>correct_answer</code>, <code>student_answer</code>; для списка учеников добавьте <code>student</code>. До 200 записей.',
+      drop_hint: 'или нажмите, чтобы выбрать файл. Нужны колонки «Задача», «Верный ответ», «Ответ ученика» — или <code>task</code>, <code>correct_answer</code>, <code>student_answer</code>. По желанию: «Ученик» (<code>student</code>), «Тема» (<code>topic</code>), «Предмет» (<code>subject</code>). Разделитель — запятая или точка с запятой; до 200 записей.',
       checking: 'Репетитор проверяет записи…',
       done: 'Готово: проверено {n} из {t}.',
       err_network: 'Сервер не ответил. Проверьте, что «Жол» запущен.',
@@ -33,7 +33,7 @@
       empty: 'Пока нет данных. Загрузите CSV или откройте пример класса.',
       export: 'Скачать отчёт CSV',
       print: 'Печать',
-      exporting: 'Готовлю отчёт…',
+      print_report: 'Печать отчёта',
       sum_eyebrow: 'сводка',
       sum_title: 'Сводка по классу',
       total: 'Всего записей',
@@ -56,9 +56,10 @@
       err_of: '{c} из {t} {w}',
       help_eyebrow: 'поддержка',
       help_title: 'Кому помочь первым',
-      help_note: 'Сверху — ученики, у которых меньше всего верных ответов. Это не оценка, а подсказка, кому сейчас уделить время.',
+      help_note: 'Сверху — ученики, у которых меньше всего верных ответов. Это не оценка, а подсказка, кому сейчас уделить время. «Нужна поддержка» — верных меньше, чем 3 из 5.',
       help_of: 'верно {c} из {t}',
       support: 'Нужна поддержка',
+      support_hint: 'Верных ответов меньше, чем 3 из 5',
       ok: 'Справляется',
       students_eyebrow: 'ученики',
       students_title: 'Ученики',
@@ -67,9 +68,9 @@
       col_result: 'Верно',
       col_status: 'Состояние',
       col_weak: 'Слабые предметы',
-      col_open: 'Записи',
-      open: 'Записи',
-      open_aria: 'Открыть записи ученика {name}',
+      col_open: 'Ответы',
+      open: 'Ответы',
+      open_aria: 'Открыть ответы ученика {name}',
       no_weak: 'нет',
       no_name: 'Без имени',
       card_eyebrow: 'ученик',
@@ -92,7 +93,7 @@
       log_error: 'Ошибка: {m}',
       log_export: 'Скачан отчёт CSV',
       log_print: 'Отправлено на печать',
-      log_student: 'Открыты записи: {name}',
+      log_student: 'Открыты ответы ученика: {name}',
       log_lang: 'Язык интерфейса: русский',
       demo_name: 'пример класса',
       footer: '«Жол» — офлайн-репетитор. Ответы класса проверяются на этом компьютере и никуда не отправляются.',
@@ -118,7 +119,7 @@
       lessons_hard: 'Где класс ошибался чаще',
       lessons_hard_lead2: 'Темы, где задачи решены после подсказок, не решены или прерваны после неверного ответа. Число — сколько таких задач; сверху — где их больше.',
       lessons_hard_none2: 'Задач, решённых после подсказок, не решённых или прерванных после неверного ответа, нет.',
-      lessons_hard_item: '{n} · учеников: {s}',
+      lessons_hard_item: '{n} {wn} · {s} {w}',
       lessons_by_student: 'Ученики',
       lessons_col_sessions: 'Занятий',
       lessons_col_tasks: 'Задач',
@@ -128,7 +129,7 @@
       log_lessons: 'Открыты занятия на этом компьютере: {n}',
       lessons_draft: 'занятие идёт',
       lessons_broken: 'Журнал занятий на этом компьютере не удалось прочитать: запись повреждена. Новые занятия запишутся в чистый журнал.',
-      lessons_draft_note: 'Занятие, которое ещё идёт, записывается по ходу: незаконченная задача пока считается «прервана».',
+      lessons_draft_note: 'Занятие, которое ещё идёт, записывается по ходу: задача, над которой ученик сейчас работает, пока отмечена как «прервана», но не входит ни в «Где класс ошибался чаще», ни в план.',
       dyn_title: 'Было → стало',
       dyn_lead: 'Сколько задач ученик решил с первой попытки в каждом занятии. Внизу — номер занятия (№), над точкой — число задач. Занятие, которое ещё идёт, не учитывается.',
       dyn_wait: 'Динамика появится после трёх занятий.',
@@ -142,9 +143,9 @@
       lessons_demo: 'Показать на примере занятий',
       lessons_files_add: 'Добавить журналы из файлов',
       lessons_files_remove: 'Убрать добавленные',
-      lessons_files_src: 'Этот ПК + {k} {w}',
-      em_from_merged: 'По занятиям: этот ПК + {k} {w}',
-      lessons_title_merged: 'Занятия: этот ПК + {k} {w}',
+      lessons_files_src: 'журнал этого компьютера и {k} {w}',
+      em_from_merged: 'По занятиям с этого компьютера и из {k} {w}',
+      lessons_title_merged: 'Занятия с этого компьютера и из {k} {w}',
       lessons_files_loaded: 'Загружено: {n} {wn} с {k} {wk}.',
       lessons_files_dups: 'Повторы не учтены: {n}.',
       lessons_files_note: 'Файлы журналов с компьютеров учеников (кнопка «Сохранить журнал в файл» в «Итоге класса»). Читаются только на этой странице: журнал этого компьютера не меняется.',
@@ -169,7 +170,6 @@
       plan_src_files: 'журналы из файлов: {k}',
       plan_errors: '3 частые ошибки класса',
       plan_question: 'Вопрос для обсуждения',
-      plan_discuss: 'Разберите с классом: {topic}',
       plan_people: 'Кому уделить время',
       plan_topics: 'Что повторить завтра',
       plan_pairs: 'Кто с кем сядет',
@@ -197,6 +197,23 @@
       pairs_col_who: 'Ученик',
       pairs_col_mate: 'Сядет рядом',
       pairs_col_topic: 'Тема',
+      template: 'Скачать шаблон CSV',
+      log_template: 'Скачан шаблон CSV',
+      key_open: 'Ключ ответов (только учителю)',
+      key_title: 'Ключ ответов — только для учителя',
+      key_print: 'Печать ключа',
+      key_loading: 'Получаю ответы…',
+      key_err: 'Не удалось получить ответы с сервера. Проверьте, что «Жол» запущен.',
+      key_local: 'Ключ ответов открывается только на компьютере, где запущен «Жол» (адрес localhost): на другие устройства ответы не выдаются.',
+      key_none: 'нет в пакете',
+      log_print_key: 'Ключ ответов отправлен на печать',
+      print_title: 'Отчёт по классу · Жол',
+      names_hide: 'Скрыть имена',
+      alias: 'Ученик {i}',
+      log_names_on: 'Имена скрыты: вместо них номера учеников',
+      log_names_off: 'Имена снова показаны',
+      next_title: 'К следующему уроку',
+      print_meta: 'Источник: {src}. Дата: {d}',
     },
     kk: {
       skip: 'Мазмұнға өту',
@@ -218,7 +235,7 @@
       load_eyebrow: 'жүктеу',
       load_title: 'Сынып жауаптары',
       drop_title: 'CSV файлын осында сүйреп әкеліңіз',
-      drop_hint: 'немесе файлды таңдау үшін басыңыз. <code>task</code>, <code>correct_answer</code>, <code>student_answer</code> бағандары керек; оқушылар тізімі үшін <code>student</code> бағанын қосыңыз. 200 жазбаға дейін.',
+      drop_hint: 'немесе файлды таңдау үшін басыңыз. «Есеп», «Дұрыс жауап», «Оқушы жауабы» бағандары керек — немесе <code>task</code>, <code>correct_answer</code>, <code>student_answer</code>. Қаласаңыз: «Оқушы» (<code>student</code>), «Тақырып» (<code>topic</code>), «Пән» (<code>subject</code>). Бөлгіш — үтір немесе нүктелі үтір; 200 жазбаға дейін.',
       checking: 'Репетитор жазбаларды тексеріп жатыр…',
       done: 'Дайын: {t} жазбаның ішінен {n} тексерілді.',
       err_network: 'Сервер жауап бермеді. «Жол» іске қосылғанын тексеріңіз.',
@@ -226,7 +243,7 @@
       empty: 'Әзірге дерек жоқ. CSV жүктеңіз немесе сынып үлгісін ашыңыз.',
       export: 'Нәтижені CSV түрінде жүктеп алу',
       print: 'Басып шығару',
-      exporting: 'Нәтиже дайындалып жатыр…',
+      print_report: 'Қорытындыны басып шығару',
       sum_eyebrow: 'қорытынды',
       sum_title: 'Сынып бойынша қорытынды',
       total: 'Барлық жазба',
@@ -249,9 +266,10 @@
       err_of: '{t} қатенің {c}-{part}',
       help_eyebrow: 'қолдау',
       help_title: 'Алдымен кімге көмектесу керек',
-      help_note: 'Жоғарыда — дұрыс жауабы ең аз оқушылар. Бұл баға емес: қазір кімге көбірек көңіл бөлу керек екенін көрсетеді.',
+      help_note: 'Жоғарыда — дұрыс жауабы ең аз оқушылар. Бұл баға емес: қазір кімге көбірек көңіл бөлу керек екенін көрсетеді. «Қолдау керек» — дұрыс жауаптары 5 ішінен 3-тен аз.',
       help_of: '{t}-{abl} {c} дұрыс',
       support: 'Қолдау керек',
+      support_hint: 'Дұрыс жауаптары 5 ішінен 3-тен аз',
       ok: 'Үлгеріп жүр',
       students_eyebrow: 'оқушылар',
       students_title: 'Оқушылар',
@@ -260,9 +278,9 @@
       col_result: 'Дұрыс',
       col_status: 'Жағдайы',
       col_weak: 'Әлсіз пәндер',
-      col_open: 'Жазбалар',
-      open: 'Жазбалар',
-      open_aria: '{name} оқушысының жазбаларын ашу',
+      col_open: 'Жауаптар',
+      open: 'Жауаптары',
+      open_aria: '{name} оқушысының жауаптарын ашу',
       no_weak: 'жоқ',
       no_name: 'Аты жоқ',
       card_eyebrow: 'оқушы',
@@ -283,9 +301,9 @@
       log_demo: 'Сынып үлгісі ашылды',
       log_checked: '{n} жазба тексерілді, дұрысы {c}',
       log_error: 'Қате: {m}',
-      log_export: 'Нәтиже CSV түрінде жүктелді',
+      log_export: 'Нәтиже CSV түрінде жүктеп алынды',
       log_print: 'Басып шығаруға жіберілді',
-      log_student: 'Жазбалар ашылды: {name}',
+      log_student: 'Оқушы жауаптары ашылды: {name}',
       log_lang: 'Интерфейс тілі: қазақша',
       demo_name: 'сынып үлгісі',
       footer: '«Жол» — интернетсіз жұмыс істейтін репетитор. Сынып жауаптары осы компьютерде тексеріледі және ешқайда жіберілмейді.',
@@ -321,9 +339,9 @@
       log_lessons: 'Осы компьютердегі сабақтар ашылды: {n}',
       lessons_draft: 'сабақ жүріп жатыр',
       lessons_broken: 'Осы компьютердегі сабақтар журналын оқу мүмкін болмады — жазба бүлінген. Жаңа сабақтар таза журналға жазылады.',
-      lessons_draft_note: 'Әлі жүріп жатқан сабақ барысында жазылады: аяқталмаған есеп әзірге «тоқтатылды» деп саналады.',
+      lessons_draft_note: 'Әлі жүріп жатқан сабақ барысында жазылады: оқушы қазір шығарып жатқан есеп әзірге «тоқтатылды» деп белгіленеді, бірақ «Сынып жиі қателескен тақырыптар» тізіміне де, жоспарға да кірмейді.',
       dyn_title: 'Бұрын → қазір',
-      dyn_lead: 'Оқушы әр сабақта неше есепті бірден шығарды. Төменде — сабақтың нөмірі (№), нүктенің үстінде — есеп саны. Әлі жүріп жатқан сабақ есептелмейді.',
+      dyn_lead: 'Оқушының әр сабақта бірден шығарған есептерінің саны. Төменде — сабақтың нөмірі (№), нүктенің үстінде — есеп саны. Әлі жүріп жатқан сабақ есептелмейді.',
       dyn_wait: 'Динамиканы үш сабақтан кейін көресіз.',
       dyn_wait_names: 'Динамиканы үш сабақтан кейін көресіз: {names}.',
       dyn_point: '{i}-сабақ, {d}: бірден шығарылды — {c}, барлығы {t} есеп.',
@@ -335,9 +353,9 @@
       lessons_demo: 'Сабақтар үлгісін көрсету',
       lessons_files_add: 'Журналдарды файлдардан қосу',
       lessons_files_remove: 'Қосылғандарды алып тастау',
-      lessons_files_src: 'Осы компьютер + файлдар: {k}',
-      em_from_merged: 'Сабақтар бойынша: осы компьютер + файлдар: {k}',
-      lessons_title_merged: 'Сабақтар: осы компьютер + файлдар: {k}',
+      lessons_files_src: 'осы компьютердің журналы және {k} файл',
+      em_from_merged: 'Осы компьютердегі және {k} файлдағы сабақтар бойынша',
+      lessons_title_merged: 'Осы компьютердегі және {k} файлдағы сабақтар',
       lessons_files_loaded: 'Жүктелді: {k} компьютерден {n} сабақ.',
       lessons_files_dups: 'Қайталанғандар есептелмеді: {n}.',
       lessons_files_note: 'Оқушылар компьютерлеріндегі журнал файлдары («Сынып қорытындысы» бөліміндегі «Журналды файлға сақтау» батырмасы). Тек осы бетте оқылады: осы компьютердің журналы өзгермейді.',
@@ -362,7 +380,6 @@
       plan_src_files: 'файлдардағы журналдар: {k}',
       plan_errors: 'Сыныптың жиі кездесетін 3 қатесі',
       plan_question: 'Талқылауға сұрақ',
-      plan_discuss: 'Сыныппен талдаңыз: {topic}',
       plan_people: 'Кімге көбірек уақыт бөлу керек',
       plan_topics: 'Ертең нені қайталау керек',
       plan_pairs: 'Кім кіммен отырады',
@@ -390,6 +407,23 @@
       pairs_col_who: 'Оқушы',
       pairs_col_mate: 'Қасына отырады',
       pairs_col_topic: 'Тақырып',
+      template: 'CSV шаблонын жүктеп алу',
+      log_template: 'CSV шаблоны жүктеп алынды',
+      key_open: 'Жауаптар кілті (тек мұғалімге)',
+      key_title: 'Жауаптар кілті — тек мұғалімге арналған',
+      key_print: 'Кілтті басып шығару',
+      key_loading: 'Жауаптар алынып жатыр…',
+      key_err: 'Серверден жауаптар алынбады. «Жол» іске қосылғанын тексеріңіз.',
+      key_local: 'Жауаптар кілті тек «Жол» іске қосылған компьютерде ашылады (localhost мекенжайы): басқа құрылғыларға жауаптар берілмейді.',
+      key_none: 'жинақта жоқ',
+      log_print_key: 'Жауаптар кілті басып шығаруға жіберілді',
+      print_title: 'Сынып бойынша қорытынды · Жол',
+      names_hide: 'Аттарды жасыру',
+      alias: '{i}-оқушы',
+      log_names_on: 'Аттар жасырылды: орнына оқушылардың нөмірлері',
+      log_names_off: 'Аттар қайта көрсетілді',
+      next_title: 'Келесі сабаққа',
+      print_meta: 'Дереккөз: {src}. Күні: {d}',
     },
   };
 
@@ -401,7 +435,7 @@
   const state = {
     lang: 'kk',
     data: null, // ответ /class/check
-    input: null, // { body: Blob, name: string } — для отчёта CSV
+    input: null, // { body: Blob, name: string } — имя источника; тело — для сообщения об ошибке на новом языке
     student: null, // открытый ученик
     demoRaw: null, // пример занятий (web/teacher.demo.lessons.json) — только в памяти, в localStorage не пишется
     demoLessons: null, // он же в разобранном виде, как readLessons()
@@ -436,8 +470,72 @@
     const k = 'l_' + key;
     return I18N.ru[k] ? t(k) : key;
   }
+  // ---------- Имена: «Скрыть имена» для проектора ----------
+  // Вместо имени — «Ученик N» во всех блоках страницы (номер — по первому появлению в файле, затем в занятиях).
+  // Выбор помнится до закрытия вкладки (sessionStorage); пока его нет, имена скрыты в режиме проектора.
+  // Чистые функции плана и пар работают с настоящими именами; отчёт CSV — тоже с ними: это файл учителя.
+  const NAMES_KEY = 'tutor.teacher.hideNames';
+  let namesChoice = null;
+  try {
+    const v = sessionStorage.getItem(NAMES_KEY);
+    namesChoice = v === '1' ? true : v === '0' ? false : null;
+  } catch (e) {
+    namesChoice = null;
+  }
+  let aliasCache = null;
+  function namesHidden() {
+    return namesChoice !== null ? namesChoice : document.documentElement.classList.contains('projector');
+  }
+  function aliasNumbers() {
+    const map = new Map();
+    const add = (n) => {
+      const k = String(n || '').trim().toLocaleLowerCase();
+      if (k && !map.has(k)) map.set(k, map.size + 1);
+    };
+    ((state.data && state.data.rows) || []).forEach((r) => add(r.student));
+    lessonEntries().forEach((e) => add(e.student.name));
+    return map;
+  }
   function personName(key) {
-    return key ? key : t('no_name');
+    if (!key) return t('no_name');
+    if (!namesHidden()) return key;
+    if (!aliasCache) aliasCache = aliasNumbers();
+    const k = String(key).trim().toLocaleLowerCase();
+    if (!aliasCache.has(k)) aliasCache.set(k, aliasCache.size + 1);
+    return t('alias', { i: aliasCache.get(k) });
+  }
+  // Копии данных для карты ошибок: имена в клетках — те же, что на странице.
+  function shownData() {
+    if (!state.data || !namesHidden()) return state.data;
+    return Object.assign({}, state.data, {
+      rows: (state.data.rows || []).map((r) => Object.assign({}, r, { student: r.student ? personName(r.student) : '' })),
+    });
+  }
+  function shownLessons(list) {
+    if (!namesHidden()) return list;
+    return list.map((e) => Object.assign({}, e, {
+      student: Object.assign({}, e.student, { name: e.student && e.student.name ? personName(e.student.name) : '' }),
+    }));
+  }
+  function syncNamesButtons() {
+    ['names-btn', 'plan-names'].forEach((id) => $(id).setAttribute('aria-pressed', String(namesHidden())));
+  }
+  function applyNames() {
+    aliasCache = null;
+    syncNamesButtons();
+    if (state.data) render();
+    renderLessons();
+    renderJournal();
+  }
+  function toggleNames() {
+    namesChoice = !namesHidden();
+    try {
+      sessionStorage.setItem(NAMES_KEY, namesChoice ? '1' : '0');
+    } catch (e) {
+      /* без сохранения: выбор действует до перезагрузки */
+    }
+    log(namesChoice ? 'log_names_on' : 'log_names_off');
+    applyNames();
   }
 
   // ---------- Язык ----------
@@ -486,7 +584,9 @@
         const hh = String(j.at.getHours()).padStart(2, '0');
         const mm = String(j.at.getMinutes()).padStart(2, '0');
         const ss = String(j.at.getSeconds()).padStart(2, '0');
-        return '<li><time datetime="' + j.at.toISOString() + '">' + hh + ':' + mm + ':' + ss + '</time><span>' + esc(t(j.key, j.args)) + '</span></li>';
+        // имя ученика хранится как есть и показывается так, как сейчас на странице (или «Ученик N»)
+        const args = j.args && 'who' in j.args ? { name: personName(j.args.who) } : j.args;
+        return '<li><time datetime="' + j.at.toISOString() + '">' + hh + ':' + mm + ':' + ss + '</time><span>' + esc(t(j.key, args)) + '</span></li>';
       })
       .join('');
   }
@@ -587,8 +687,13 @@
     $('report').hidden = false;
     $('student-card').hidden = true;
     render();
-    $('summary').focus({ preventScroll: true });
-    $('summary').scrollIntoView({ block: 'start' });
+    // Прокрутка — в следующем кадре: скелет ожидания (web/motion.js, высотой в экран) убирается
+    // наблюдателем aria-busy уже после этого кода. Прокрутка до его удаления (плавная — особенно)
+    // доезжает до старого места сводки и оказывается на высоту скелета ниже неё.
+    requestAnimationFrame(() => {
+      $('summary').focus({ preventScroll: true });
+      $('summary').scrollIntoView({ block: 'start' });
+    });
   }
 
   function takeFile(file) {
@@ -670,6 +775,7 @@
     const te = s.top_errors || { by: 'subject', items: [] };
     const items = (te.items || []).slice(0, 3);
     const wrong = rows.filter((r) => r.status === 'checked' && r.correct === false).length;
+    $('errors').classList.toggle('is-empty', !items.length); // пустой блок не печатается
     if (!items.length) {
       $('errors-note').textContent = t('errors_none');
       $('top-errors').innerHTML = '';
@@ -701,11 +807,12 @@
   // «Кому помочь первым»: меньшая доля верных — выше; при равной доле — у кого больше неверных.
   function helpOrder(students) {
     return students.slice().sort((a, b) => a.share - b.share || (b.total - b.correct) - (a.total - a.correct) ||
-      personName(a.key).localeCompare(personName(b.key)));
+      String(a.key || '').localeCompare(String(b.key || '')));
   }
+  // порог «Нужна поддержка» — как HELP_BELOW = 0.6 в app/classroom.py: верных меньше, чем 3 из 5
   function statusChip(st) {
     return st.needs_help
-      ? '<span class="chip state support">' + esc(t('support')) + '</span>'
+      ? '<span class="chip state support" title="' + esc(t('support_hint')) + '">' + esc(t('support')) + '</span>'
       : '<span class="chip state ok">' + esc(t('ok')) + '</span>';
   }
 
@@ -792,6 +899,7 @@
   function render() {
     const d = state.data;
     if (!d) return;
+    aliasCache = null;
     const s = d.summary;
     $('file-name').textContent = fileLabel();
     renderSummary(s);
@@ -807,7 +915,7 @@
     const st = state.data.summary.students[i];
     if (!st) return;
     state.student = st.key;
-    log('log_student', { name: personName(st.key) });
+    log('log_student', { who: st.key });
     renderStudents(state.data.summary.students);
     renderStudentCard();
     const card = $('student-card');
@@ -830,8 +938,9 @@
   const ST_ORDER = ['solvedFirst', 'solvedNoHints', 'solvedAfter', 'solvedRepeat', 'unsolved', 'skipped', 'interrupted'];
   const ST_ALWAYS = ['solvedFirst', 'solvedAfter', 'unsolved', 'skipped'];
   const ST_HARD = ['solvedAfter', 'unsolved', 'interrupted'];
-  // прерванная задача трудная, если ученик успел дать хотя бы один ответ (он был неверным — иначе задача решена)
-  const isHard = (x) => ST_HARD.includes(x.status) && (x.status !== 'interrupted' || x.answers > 0);
+  // прерванная задача трудная, если ученик успел дать хотя бы один ответ (он был неверным — иначе задача решена);
+  // задача, которую ученик решает прямо сейчас (pureLive), — ещё без итога
+  const isHard = (x, e, i) => ST_HARD.includes(x.status) && (x.status !== 'interrupted' || x.answers > 0) && !pureLive(e, i, x);
 
   // Тот же разбор, что в class.js: битую запись пропускаем, неизвестный исход (незаконченная задача
   // в черновике идущего занятия) считаем «прервана». lessonsBroken — журнал не читается целиком.
@@ -924,8 +1033,8 @@
       people.set(k, p);
     });
     const hard = new Map();
-    entries.forEach((e) => e.tasks.forEach((x) => {
-      if (!isHard(x)) return;
+    entries.forEach((e) => e.tasks.forEach((x, i) => {
+      if (!isHard(x, e, i)) return;
       const k = lessonTopic(x);
       const h = hard.get(k) || { topic: k, n: 0, by: {}, who: new Set() };
       h.n++;
@@ -957,6 +1066,7 @@
   }
   function renderLessons() {
     const sec = $('lessons');
+    aliasCache = null;
     renderErrmap();
     renderExtras();
     renderStudentCard(); // «Было → стало» в карточке берёт те же занятия
@@ -966,12 +1076,13 @@
     $('lessons-local').hidden = demo;
     $('lessons-local').textContent = nf ? t('lessons_files_src', { k: nf, w: ruPlural(nf, 'файл', 'файла', 'файлов') }) : t('lessons_local');
     $('lessons-files-add').hidden = demo;
-    $('lessons-title').textContent = nf && !demo ? t('lessons_title_merged', { k: nf, w: ruPlural(nf, 'файл', 'файла', 'файлов') }) : t('lessons_title');
+    $('lessons-title').textContent = nf && !demo ? t('lessons_title_merged', { k: nf, w: ruPlural(nf, 'файла', 'файлов', 'файлов') }) : t('lessons_title');
     renderFilesBox(demo);
     $('lessons-demo').textContent = t(demo ? 'demo_off' : 'lessons_demo');
     $('lessons-demo').setAttribute('aria-pressed', String(demo));
     const entries = lessonEntries();
     const body = $('lessons-body');
+    sec.classList.toggle('is-empty', !entries.length); // пустой раздел не печатается
     if (!entries.length) {
       body.innerHTML = '<div class="lessons-empty"><p class="lessons-empty-title">' + esc(t(lessonsBroken ? 'lessons_broken' : 'lessons_empty')) + '</p>' +
         '<p class="muted">' + esc(t('lessons_how')) + '</p><div class="lessons-empty-actions"><a class="btn-link" href="/">' + esc(t('lessons_open_tutor')) + ' →</a>' +
@@ -989,13 +1100,14 @@
     html += '<h3>' + esc(t('lessons_hard')) + '</h3><p class="muted small">' + esc(t('lessons_hard_lead2')) + '</p>';
     html += s.hardList.length
       ? '<ol class="hard-list">' + s.hardList.map((h) => '<li><span class="hard-topic">' + esc(h.topic) + '</span><span class="hard-n">' +
-          esc(t('lessons_hard_item', { n: h.n, s: h.who.size })) + '</span><span class="muted hard-by">' +
+          esc(t('lessons_hard_item', { n: h.n, wn: ruPlural(h.n, 'задача', 'задачи', 'задач'), s: h.who.size,
+            w: ruPlural(h.who.size, 'ученик', 'ученика', 'учеников') })) + '</span><span class="muted hard-by">' +
           esc(ST_HARD.filter((st) => h.by[st]).map((st) => stLabel(st) + ': ' + h.by[st]).join(', ')) + '</span></li>').join('') + '</ol>'
       : '<p class="muted">' + esc(t('lessons_hard_none2')) + '</p>';
     html += '<h3>' + esc(t('lessons_by_student')) + '</h3><div class="table-wrap"><table class="students-table lessons-table"><thead><tr>' +
       '<th scope="col">' + esc(t('col_student')) + '</th><th scope="col" class="num">' + esc(t('lessons_col_tasks')) + '</th>' +
       s.cols.map((st) => '<th scope="col" class="num">' + esc(stLabel(st)) + '</th>').join('') + '</tr></thead><tbody>' +
-      s.people.map((p) => '<tr><td class="name">' + esc(p.name || t('no_name')) + (p.group ? ' <span class="muted">· ' + esc(p.group) + '</span>' : '') +
+      s.people.map((p) => '<tr><td class="name">' + esc(personName(p.name)) + (p.group ? ' <span class="muted">· ' + esc(p.group) + '</span>' : '') +
         (p.sessions > 1 ? ' <span class="muted">· ' + esc(t('lessons_col_sessions')) + ': ' + p.sessions + '</span>' : '') +
         (p.draft ? ' <span class="chip live">' + esc(t('lessons_draft')) + '</span>' : '') + '</td>' +
         '<td class="num" data-label="' + esc(t('lessons_col_tasks')) + '">' + p.tasks.length + '</td>' +
@@ -1065,7 +1177,7 @@
     const y = (v) => T + (H - T - B) * (1 - v / max);
     const every = n <= 10 ? 1 : Math.ceil(n / 8); // подписи не наползают друг на друга
     const showLabel = (i) => i === 0 || i === n - 1 || i % every === 0;
-    const name = p.name || t('no_name');
+    const name = personName(p.name);
     const said = pts.map((q, i) => t('dyn_point', { i: i + 1, d: fmtDay(q.started), c: q.first, t: q.total })).join(' ');
     const aria = t('dyn_aria', { name, points: said, a: pts[0].first, b: pts[n - 1].first });
     let svg = '<svg class="dyn-svg" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(aria) + '">';
@@ -1096,39 +1208,146 @@
     let html = '<h3>' + esc(t('dyn_title')) + '</h3>';
     if (ready.length) html += '<p class="muted small">' + esc(t('dyn_lead')) + '</p><div class="dyn-list">' + ready.map(dynChart).join('') + '</div>';
     if (!ready.length || (wait.length && !withNames)) html += '<p class="muted dyn-wait">' + esc(t('dyn_wait')) + '</p>';
-    else if (wait.length) html += '<p class="muted dyn-wait">' + esc(t('dyn_wait_names', { names: wait.map((p) => p.name || t('no_name')).join(', ') })) + '</p>';
+    else if (wait.length) html += '<p class="muted dyn-wait">' + esc(t('dyn_wait_names', { names: wait.map((p) => personName(p.name)).join(', ') })) + '</p>';
     return html;
   }
 
-  // ---------- Отчёт CSV и печать ----------
-  async function exportCsv() {
-    if (!state.input) return;
-    const btn = $('export');
-    btn.disabled = true;
-    setStatus('exporting');
-    try {
-      const res = await fetch('/class/check?format=csv&sep=semicolon&ui_lang=' + state.lang, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/csv' },
-        body: state.input.body,
+  // ---------- Отчёт CSV и печать: файлы (шаблон и отчёт) собираются в браузере ----------
+  function saveFile(text, name) {
+    const url = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  /* template:begin */
+  // Шаблон своей таблицы: латинские колонки, «;» (так сохраняет Excel с русской локалью), BOM для Excel
+  // и две строки-примера — верный ответ и неверный (13 → 1011 вместо 1101: цифры в обратном порядке).
+  const TEMPLATE_CSV = '\uFEFF' + [
+    'student;task;correct_answer;student_answer;topic;subject',
+    'Айгерим;Резисторы 4 Ом и 6 Ом соединены последовательно. Найдите общее сопротивление цепи в омах.;10;10;последовательное соединение резисторов;physics',
+    'Нұрлан;13 ондық санын екілік санау жүйесіне аударыңыз.;1101;1011;перевод из десятичной системы в двоичную;informatics',
+  ].join('\r\n') + '\r\n';
+  /* template:end */
+  function downloadTemplate() {
+    saveFile(TEMPLATE_CSV, state.lang === 'kk' ? 'zhauaptar-shablony.csv' : 'shablon-otvetov.csv');
+    log('log_template');
+  }
+
+  // Отчёт CSV — из уже полученных данных, без повторной проверки.
+  // Те же колонки, подписи и порядок, что у report_csv в app/classroom.py (подписи — LABELS там же), плюс
+  // доля верных числом в процентах: по ней таблицу можно отсортировать. Тексты разбора — те, что на экране.
+  // «;», CRLF и BOM: Excel с русской локалью открывает файл двойным щелчком. Тест запускает блок в node.
+  /* csv:begin */
+  const CSV_LABELS = {
+    ru: {
+      n: '№', id: 'id', student: 'Ученик', subject: 'Предмет', topic: 'Тема', language: 'Язык', task: 'Задача',
+      student_answer: 'Ответ ученика', correct: 'Верно', yes: 'да', no: 'нет', diagnosis: 'Разбор репетитора',
+      hints: 'Подсказки', check_question: 'Проверочный вопрос', skipped: 'не проверено', summary: 'Итого',
+      checked: 'Проверено', correct_count: 'Верных', share: 'Доля верных', share_pct: 'Доля верных, %',
+      total: 'Всего', by_subject: 'По предметам', by_topic: 'По темам', by_language: 'По языкам',
+      top_errors: 'Частые ошибки', error_type: 'Тип ошибки', count: 'Сколько раз', students: 'Ученики',
+      needs_help: 'Нужна поддержка', lang_ru: 'русский', lang_kk: 'казахский', math: 'математика',
+      physics: 'физика', chemistry: 'химия', informatics: 'информатика',
+      reason_empty: 'пустое условие или верный ответ', reason_not_object: 'запись не является объектом',
+      reason_not_text: 'ученик, тема или тип ошибки — не текст',
+    },
+    kk: {
+      n: '№', id: 'id', student: 'Оқушы', subject: 'Пән', topic: 'Тақырып', language: 'Тіл', task: 'Есеп',
+      student_answer: 'Оқушының жауабы', correct: 'Дұрыс', yes: 'иә', no: 'жоқ', diagnosis: 'Репетитор талдауы',
+      hints: 'Кеңестер', check_question: 'Тексеру сұрағы', skipped: 'тексерілмеді', summary: 'Қорытынды',
+      checked: 'Тексерілді', correct_count: 'Дұрыс жауаптар', share: 'Дұрыс жауап үлесі',
+      share_pct: 'Дұрыс жауап үлесі, %', total: 'Барлығы', by_subject: 'Пәндер бойынша',
+      by_topic: 'Тақырыптар бойынша', by_language: 'Тілдер бойынша', top_errors: 'Жиі кездесетін қателер',
+      error_type: 'Қате түрі', count: 'Саны', students: 'Оқушылар', needs_help: 'Қолдау керек',
+      lang_ru: 'орыс тілі', lang_kk: 'қазақ тілі', math: 'математика', physics: 'физика', chemistry: 'химия',
+      informatics: 'информатика', reason_empty: 'есеп немесе дұрыс жауап бос', reason_not_object: 'жазба объект емес',
+      reason_not_text: 'оқушы, тақырып немесе қате түрі — мәтін емес',
+    },
+  };
+  // ячейка не становится формулой в Excel (как safe_cell на сервере); кавычки — только где нужно
+  function csvCell(v) {
+    let s = String(v === null || v === undefined ? '' : v);
+    if (/^[=@\t\r]/.test(s) || (/^[+-]/.test(s) && !/^[+-]\d+(?:[.,]\d+)?$/.test(s))) s = "'" + s;
+    return /[;"\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  }
+  // data — ответ /class/check; ui — 'ru' | 'kk'; names.topic(тема) и names.error(код) — подписи, как на экране;
+  // pct: false — без колонки процентов (ровно как серверный отчёт)
+  function reportCsv(data, ui, names, pct) {
+    const L = CSV_LABELS[ui === 'kk' ? 'kk' : 'ru'];
+    const withPct = pct !== false;
+    const label = (k) => (Object.prototype.hasOwnProperty.call(L, k) ? L[k] : k);
+    const topic = (x) => (names && names.topic ? names.topic(String(x || '')) : String(x || ''));
+    const errName = (k) => (names && names.error ? names.error(k) : k);
+    const ofTotal = (c, n) => (ui === 'kk' ? n + ' ішінен ' + c : c + ' из ' + n);
+    const ofErrors = (c, w) => (ui === 'kk' ? w + ' қатенің ішінен ' + c
+      : c + ' из ' + w + ' ' + (w % 10 === 1 && w % 100 !== 11 ? 'ошибки' : 'ошибок'));
+    const percent = (c, n) => (n ? Math.round((100 * c) / n) : 0);
+    const lines = [];
+    const row = (...cells) => lines.push(cells.map(csvCell).join(';'));
+    const has = (v) => v !== null && v !== undefined;
+    const s = data.summary;
+    row(L.n, L.id, L.student, L.subject, L.topic, L.language, L.task, L.student_answer, L.correct, L.diagnosis,
+      L.hints, L.check_question);
+    (data.rows || []).forEach((r) => {
+      if (r.status !== 'checked') {
+        row(r.n, has(r.id) ? r.id : '', has(r.student) ? r.student : '', label(r.subject || ''), topic(r.topic),
+          r.language ? label('lang_' + r.language) : '', has(r.task) ? r.task : '',
+          has(r.student_answer) ? r.student_answer : '', L.skipped, label('reason_' + r.reason), '', '');
+        return;
+      }
+      const a = r.answer || {};
+      row(r.n, r.id, r.student, label(r.subject), topic(r.topic), label('lang_' + r.language), r.task, r.student_answer,
+        r.correct ? L.yes : L.no, a.diagnosis, (a.hint_steps || []).join(' | '), a.check_question);
+    });
+    const tail = (c, n) => (withPct ? [percent(c, n)] : []);
+    row();
+    row(L.summary);
+    row(L.total, s.total);
+    row(L.checked, s.checked);
+    row(L.correct_count, s.correct);
+    row(L.share, ofTotal(s.correct, s.checked));
+    if (withPct) row(L.share_pct, percent(s.correct, s.checked));
+    [['by_subject', L.subject, label], ['by_topic', L.topic, topic], ['by_language', L.language, (k) => label('lang_' + k)]]
+      .forEach(([key, title, fmt]) => {
+        let groups = s[key] || [];
+        if (!groups.length) return;
+        // как в кабинете: тема с одной записью не попадает в начало «самых трудных»
+        if (key === 'by_topic') groups = groups.slice().sort((a, b) => (a.total < 2) - (b.total < 2));
+        row();
+        row(L[key]);
+        row(title, L.total, L.correct_count, L.share, ...(withPct ? [L.share_pct] : []));
+        groups.forEach((g) => row(fmt(g.key), g.total, g.correct, ofTotal(g.correct, g.total), ...tail(g.correct, g.total)));
       });
-      if (!res.ok) throw new Error(String(res.status));
-      const blob = await res.blob();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = (state.lang === 'kk' ? 'synyp-qorytyndysy' : 'otchet-klassa') + '.csv';
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-      setStatus(null);
-      log('log_export');
-    } catch (e) {
-      setStatus('err_network', null, true);
-    } finally {
-      btn.disabled = false;
+    const te = s.top_errors || { items: [] };
+    if ((te.items || []).length) {
+      row();
+      row(L.top_errors);
+      row(te.by === 'error_type' ? L.error_type : L.subject, L.count);
+      te.items.forEach((e) => row(te.by === 'error_type' ? errName(e.key) : label(e.key), ofErrors(e.count, te.wrong)));
     }
+    if ((s.students || []).length) {
+      row();
+      row(L.students);
+      row(L.student, L.total, L.correct_count, L.share, ...(withPct ? [L.share_pct] : []), L.needs_help);
+      s.students.forEach((st) => row(st.key, st.total, st.correct, ofTotal(st.correct, st.total),
+        ...tail(st.correct, st.total), st.needs_help ? L.yes : L.no));
+    }
+    return '﻿' + lines.map((l) => l + '\r\n').join('');
+  }
+  /* csv:end */
+  function exportCsv() {
+    if (!state.data) return;
+    const ui = state.lang === 'kk' ? 'kk' : 'ru';
+    const csv = reportCsv(state.data, ui, {
+      topic: (x) => (ui === 'kk' && x ? (window.TOPIC_KK || {})[x] || x : x),
+      error: (k) => ((window.ERROR_TYPE_NAME || {})[ui] || {})[k] || k,
+    });
+    saveFile(csv, (ui === 'kk' ? 'synyp-qorytyndysy' : 'otchet-klassa') + '.csv');
+    log('log_export');
   }
 
   // ---------- План на 5 минут и пары взаимопомощи: чистые функции ----------
@@ -1139,9 +1358,14 @@
   function pureAnswers(x) {
     return Array.isArray(x.answers) ? x.answers.length : Number(x.answers) || 0;
   }
+  // Идущее занятие (черновик class.js): последняя задача, записанная «прервана», ещё решается — на сайте
+  // она «идёт разбор». Итога у неё нет: в «Где класс ошибался чаще», план и пары она не попадает.
+  function pureLive(e, i, x) {
+    return !!(e && e.draft) && x.status === 'interrupted' && i === ((e && e.tasks) || []).length - 1;
+  }
   // задача занятия с трудностью: решена после подсказок, не решена или прервана после неверного ответа
-  function pureHard(x) {
-    return PURE_HARD.includes(x.status) && (x.status !== 'interrupted' || pureAnswers(x) > 0);
+  function pureHard(x, e, i) {
+    return PURE_HARD.includes(x.status) && (x.status !== 'interrupted' || pureAnswers(x) > 0) && !pureLive(e, i, x);
   }
   // Ученик → тема → сколько записей/задач с ошибкой (bad) и верных (good).
   // Верно: запись файла с correct=true или задача занятия, решённая с первой попытки.
@@ -1162,10 +1386,10 @@
     ((data && data.rows) || []).forEach((r) => {
       if (r && r.status === 'checked' && typeof r.correct === 'boolean') add(r.student, r.subject, r.topic, r.correct);
     });
-    ((data && data.entries) || []).forEach((e) => (e.tasks || []).forEach((x) => {
+    ((data && data.entries) || []).forEach((e) => (e.tasks || []).forEach((x, i) => {
       const name = e.student && e.student.name;
       if (x.status === 'solvedFirst') add(name, x.subject, x.topic, true);
-      else if (pureHard(x)) add(name, x.subject, x.topic, false);
+      else if (pureHard(x, e, i)) add(name, x.subject, x.topic, false);
     }));
     return facts;
   }
@@ -1229,12 +1453,13 @@
     ((data && data.rows) || []).forEach((r) => {
       if (r && r.status === 'checked' && r.correct === false) bump(r.topic, r.subject);
     });
-    ((data && data.entries) || []).forEach((e) => (e.tasks || []).forEach((x) => { if (pureHard(x)) bump(x.topic, x.subject); }));
+    ((data && data.entries) || []).forEach((e) => (e.tasks || []).forEach((x, i) => { if (pureHard(x, e, i)) bump(x.topic, x.subject); }));
     return [...topics.values()].sort((a, b) => b.n - a.n || a.topic.localeCompare(b.topic));
   }
   // План на 5 минут: три частые ошибки (вопрос для обсуждения — только из записей на языке интерфейса data.lang;
   // на другом языке вопрос не берётся), кому уделить время (до PLAN_PEOPLE имён) и до PLAN_TOPICS тем на повтор.
-  // Если вопрос у всех ошибок один и тот же — он возвращается один раз в question, а у ошибок пустой.
+  // Если у ошибок с вопросом (их не меньше двух) вопрос один и тот же — он возвращается один раз в question,
+  // а у ошибок пустой: на странице он стоит над списком, а не повторяется в каждой ошибке.
   // errorNames — подписи типов ошибок (ERROR_TYPE_NAME).
   function plan(data) {
     const rows = ((data && data.rows) || []).filter((r) => r && r.status === 'checked');
@@ -1267,8 +1492,9 @@
       }
     });
     let question = '';
-    if (errors.length > 1 && errors.every((e) => e.question && e.question === errors[0].question)) {
-      question = errors[0].question;
+    const asked = errors.filter((e) => e.question);
+    if (asked.length > 1 && asked.every((e) => e.question === asked[0].question)) {
+      question = asked[0].question;
       errors.forEach((e) => { e.question = ''; });
     }
     return {
@@ -1472,12 +1698,12 @@
     const EM = window.ErrMap;
     if (!EM) return;
     const open = !$('lessons').hidden;
-    if (!open || (!state.demoRaw && !state.files.length)) {
-      EM.teacher(state.data, open);
+    if (!open || (!state.demoRaw && !state.files.length && !namesHidden())) {
+      EM.teacher(shownData(), open);
       return;
     }
-    // пример занятий или журнал этого компьютера вместе с журналами из файлов
-    EM.teacher(state.data, false);
+    // пример занятий, журнал этого компьютера вместе с журналами из файлов или имена скрыты
+    EM.teacher(shownData(), false);
     const ui = (window.UI && window.UI[state.lang]) || {};
     const kids = [];
     if (state.demoRaw) {
@@ -1488,8 +1714,8 @@
     }
     const raw = state.demoRaw || mergedLessons().lessons;
     const nf = fileCount();
-    const title = !state.demoRaw && nf ? t('em_from_merged', { k: nf, w: ruPlural(nf, 'файл', 'файла', 'файлов') }) : ui.emFromLessons;
-    kids.push(EM.render(EM.fromLessons(raw), { title, lead: ui.emLeadLessons, note: ui.emNoteLessons, emptyHow: ui.emEmptyLessons }));
+    const title = !state.demoRaw && nf ? t('em_from_merged', { k: nf, w: ruPlural(nf, 'файла', 'файлов', 'файлов') }) : ui.emFromLessons;
+    kids.push(EM.render(EM.fromLessons(shownLessons(raw)), { title, lead: ui.emLeadLessons, note: ui.emNoteLessons, emptyHow: ui.emEmptyLessons }));
     $('errmap-body').append(...kids);
     $('errmap').hidden = false;
   }
@@ -1502,9 +1728,9 @@
   function pairsHtml(list) {
     return '<div class="pairs-cols" aria-hidden="true"><span>' + esc(t('pairs_col_who')) + '</span><span></span><span>' +
       esc(t('pairs_col_mate')) + '</span><span>' + esc(t('pairs_col_topic')) + '</span></div><ul class="pairs-list">' + list.map((p) =>
-      '<li><span class="pair-who" data-label="' + esc(t('pairs_col_who')) + '">' + esc(p.who) + '</span>' +
+      '<li><span class="pair-who" data-label="' + esc(t('pairs_col_who')) + '">' + esc(personName(p.who)) + '</span>' +
       '<span class="pair-arrow" aria-hidden="true">→</span>' +
-      '<span class="pair-mate" data-label="' + esc(t('pairs_col_mate')) + '">' + esc(p.mate) + '</span>' +
+      '<span class="pair-mate" data-label="' + esc(t('pairs_col_mate')) + '">' + esc(personName(p.mate)) + '</span>' +
       '<span class="pair-topic" data-label="' + esc(t('pairs_col_topic')) + '">' + p.topics.map((x) => esc(topicLine(x))).join('<br>') + '</span></li>').join('') + '</ul>';
   }
   function renderPairs(inp) {
@@ -1512,14 +1738,14 @@
     sec.hidden = !hasPlanData(inp);
     if (sec.hidden) return;
     const list = pairs(inp);
+    sec.classList.toggle('is-empty', !list.length); // без пар блок не печатается
     const flag = state.demoLessons && inp.entries.length ? '<p class="demo-flag">' + esc(t('demo_flag')) + '</p>' : '';
     $('pairs-body').innerHTML = flag + (list.length
       ? pairsHtml(list)
       : '<p class="muted">' + esc(t('pairs_none')) + '</p>');
   }
-  function renderPlan() {
-    const inp = planInput();
-    const p = plan(inp);
+  // Откуда данные плана и отчёта: файл класса, пример занятий, этот компьютер, журналы из файлов.
+  function sources(inp) {
     const src = [];
     if (state.data) src.push(t('plan_src_file', { name: fileLabel() }));
     if (inp.entries.length && state.demoLessons) src.push(t('plan_src_demo'));
@@ -1527,26 +1753,30 @@
       if (!state.files.length || readLessonsRaw().length) src.push(t('plan_src_lessons'));
       if (state.files.length) src.push(t('plan_src_files', { k: fileCount() }));
     }
+    return src;
+  }
+  // Шапка печатного отчёта: название, источник и дата (на экране не видна).
+  function renderPrintHead() {
+    $('print-title').textContent = t('print_title');
+    $('print-meta').textContent = t('print_meta', { src: sources(planInput()).join(' + '), d: fmtDay(Date.now()) });
+  }
+  function renderPlan() {
+    const inp = planInput();
+    const p = plan(inp);
+    const src = sources(inp);
     const none = '<p class="muted">' + esc(t('plan_nothing')) + '</p>';
     let html = state.demoLessons && inp.entries.length ? '<p class="demo-flag">' + esc(t('demo_flag')) + '</p>' : '';
     html += '<p class="muted plan-src">' + esc(t('plan_src', { src: src.join(' + ') })) + '</p>';
     html += '<section class="plan-block"><h3>' + esc(t('plan_errors')) + '</h3>' + (p.errors.length
       ? (p.question ? '<p class="plan-q plan-q-shared"><span class="plan-q-label">' + esc(t('plan_question')) + ':</span> ' + esc(p.question) + '</p>' : '') +
-        '<ol class="plan-errors">' + p.errors.map((e) => {
-          // общий вопрос показан один раз над списком: у ошибки — только подпись и тема
-          if (p.question) return '<li><p class="plan-err-name">' + esc(cap(e.name || topicLine(e))) + '</p>' +
-            (e.name && e.topic ? '<p class="muted">' + esc(topicLine(e)) + '</p>' : '') + '</li>';
-          // без подписи ошибки и без вопроса в данных — одна нейтральная строка «Разберите с классом: тема»
-          if (!e.name && !e.question) return '<li><p class="plan-err-name">' + esc(t('plan_discuss', { topic: topicLine(e) })) + '</p></li>';
-          return '<li><p class="plan-err-name">' + esc(cap(e.name || topicLine(e))) + '</p>' +
-            (e.name && e.topic ? '<p class="muted">' + esc(topicLine(e)) + '</p>' : '') +
-            (e.question
-              ? '<p class="plan-q"><span class="plan-q-label">' + esc(t('plan_question')) + ':</span> ' + esc(e.question) + '</p>'
-              : '<p class="plan-q">' + esc(t('plan_discuss', { topic: e.name || topicLine(e) })) + '</p>') + '</li>';
-        }).join('') + '</ol>'
+        // у ошибки — подпись (или тема) и тема; вопрос — только свой, если он есть и не общий для всех
+        '<ol class="plan-errors">' + p.errors.map((e) => '<li><p class="plan-err-name">' + esc(cap(e.name || topicLine(e))) + '</p>' +
+          (e.name && e.topic ? '<p class="muted">' + esc(topicLine(e)) + '</p>' : '') +
+          (e.question ? '<p class="plan-q"><span class="plan-q-label">' + esc(t('plan_question')) + ':</span> ' + esc(e.question) + '</p>' : '') +
+          '</li>').join('') + '</ol>'
       : none) + '</section>';
     html += '<section class="plan-block"><h3>' + esc(t('plan_people')) + '</h3>' + (p.people.length
-      ? '<ul class="plan-people">' + p.people.map((n) => '<li>' + esc(n) + '</li>').join('') + '</ul>' : none) + '</section>';
+      ? '<ul class="plan-people">' + p.people.map((n) => '<li>' + esc(personName(n)) + '</li>').join('') + '</ul>' : none) + '</section>';
     html += '<section class="plan-block"><h3>' + esc(t('plan_topics')) + '</h3>' + (p.topics.length
       ? '<ul class="plan-topics">' + p.topics.map((x) => '<li>' + esc(topicLine(x)) + '</li>').join('') + '</ul>' : none) + '</section>';
     const pl = pairs(inp);
@@ -1591,8 +1821,9 @@
         const x = g[i];
         if (!x) continue;
         any = true;
-        if (seen.has(x.id) || out.length >= max) continue;
-        seen.add(x.id);
+        const k = (x.course || '') + '|' + x.id;
+        if (seen.has(k) || out.length >= max) continue;
+        seen.add(k);
         out.push(x);
       }
       if (!any) break;
@@ -1608,10 +1839,12 @@
   async function collectSheet(weak, lang) {
     const courses = await getJson('/courses');
     const q = (name, topic) => '/courses/' + encodeURIComponent(name) + '/tasks?lang=' + lang + (topic ? '&topic=' + encodeURIComponent(topic) : '');
+    // у задачи — имя пакета: по нему и id ключ ответов находит её на сервере
+    const fromCourse = async (name, topic) => (await getJson(q(name, topic))).map((x) => Object.assign({ course: name }, x));
     const groups = [];
     for (const w of weak) {
       const c = courses.find((x) => (x.topics || []).includes(w.topic));
-      if (c) groups.push(await getJson(q(c.name, w.topic)));
+      if (c) groups.push(await fromCourse(c.name, w.topic));
     }
     let tasks = roundRobin(groups, SHEET_MAX);
     let near = false;
@@ -1620,7 +1853,7 @@
       const subjects = [...new Set(weak.map((w) => w.subject).filter(Boolean))];
       const alt = [];
       for (const s of subjects) {
-        for (const c of courses.filter((x) => x.subject === s)) alt.push(byTopic(await getJson(q(c.name, ''))));
+        for (const c of courses.filter((x) => x.subject === s)) alt.push(byTopic(await fromCourse(c.name, '')));
       }
       tasks = roundRobin(alt, SHEET_MAX);
       near = tasks.length > 0;
@@ -1637,6 +1870,7 @@
     const body = $('sheet-body');
     const st = $('sheet-status');
     $('sheet-print').disabled = true;
+    resetSheetKey();
     body.innerHTML = '';
     const weak = weakTopics(planInput());
     if (!weak.length) {
@@ -1663,7 +1897,7 @@
     }
     st.textContent = '';
     const topics = [...new Set(res.tasks.map(sheetTopic))];
-    const date = new Date().toLocaleDateString(state.lang === 'kk' ? 'kk-KZ' : 'ru-RU');
+    const date = fmtDay(Date.now()); // дд.мм.гггг на обоих языках (kk-KZ в браузере даёт 2026-12-10)
     const lines = '<div class="sheet-lines" aria-hidden="true"><span></span><span></span></div>';
     body.innerHTML = src +
       (res.near ? '<p class="muted no-print sheet-near">' + esc(t('sheet_near')) + '</p>' : '') +
@@ -1677,6 +1911,8 @@
         '<p class="sheet-ans">' + esc(t('sheet_answer')) + '</p>' + lines + '</li>').join('') + '</ol>' +
       '<p class="sheet-key">' + esc(t('sheet_key')) + '</p>';
     $('sheet-print').disabled = false;
+    sheetTasks = res.tasks;
+    $('sheet-key-open').disabled = false;
   }
   function openSheet() {
     sheetFrom = document.activeElement;
@@ -1689,17 +1925,97 @@
   }
   function closeSheet() {
     sheetRun++;
+    resetSheetKey();
     $('sheet').hidden = true;
     document.body.classList.remove('sheet-open');
     if (sheetFrom && sheetFrom.focus) sheetFrom.focus();
   }
 
+  // ---------- Ключ ответов к листку (только учителю) ----------
+  // Верные ответы — только к задачам этого листка и только по кнопке: POST /courses/answer-key отвечает
+  // на компьютере, где запущен «Жол» (с телефона ученика по адресу школьной сети — 403, app/courses_api.py).
+  // Ключ печатается отдельной страницей («Печать ключа»); «Печать» листка ключ не печатает (teacher.css).
+  let sheetTasks = [];
+  let keyRun = 0;
+  function resetSheetKey() {
+    keyRun++;
+    sheetTasks = [];
+    $('sheet-key-box').hidden = true;
+    $('sheet-key-body').innerHTML = '';
+    $('sheet-key-status').textContent = '';
+    $('sheet-key-open').disabled = true;
+    $('sheet-key-open').setAttribute('aria-expanded', 'false');
+    $('sheet-key-print').disabled = true;
+    document.body.classList.remove('print-key');
+  }
+  // начало условия — чтобы сверить строку ключа с задачей листка
+  function shortTask(text) {
+    const one = String(text || '').replace(/\s+/g, ' ').trim();
+    return one.length > 90 ? one.slice(0, 89).trimEnd() + '…' : one;
+  }
+  async function toggleSheetKey() {
+    const box = $('sheet-key-box');
+    const btn = $('sheet-key-open');
+    if (!box.hidden) {
+      box.hidden = true;
+      btn.setAttribute('aria-expanded', 'false');
+      return;
+    }
+    box.hidden = false;
+    btn.setAttribute('aria-expanded', 'true');
+    box.scrollIntoView({ block: 'start' });
+    if ($('sheet-key-body').childElementCount) return;
+    const run = ++keyRun;
+    const tasks = sheetTasks.slice();
+    const st = $('sheet-key-status');
+    st.textContent = t('key_loading');
+    let list = null;
+    let local = true;
+    try {
+      const r = await fetch('/courses/answer-key', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tasks: tasks.map((x) => ({ course: x.course, id: x.id })) }),
+      });
+      if (r.status === 403) local = false;
+      else if (r.ok) list = await r.json();
+    } catch (e) {
+      list = null;
+    }
+    if (run !== keyRun) return;
+    if (!Array.isArray(list)) {
+      st.textContent = t(local ? 'key_err' : 'key_local');
+      return;
+    }
+    const by = new Map(list.map((k) => [k.course + '|' + k.id, k.correct_answer]));
+    st.textContent = '';
+    $('sheet-key-body').innerHTML =
+      '<p class="key-meta">' + esc(t('sheet_title')) + ' · ' + esc(t('sheet_date', { d: fmtDay(Date.now()) })) + '</p>' +
+      '<ol class="key-list">' + tasks.map((x) => {
+        const ans = by.get(x.course + '|' + x.id);
+        return '<li><span class="key-task">' + esc(shortTask(x.task)) + '</span>' +
+          (ans ? '<b class="key-ans">' + esc(ans) + '</b>' : '<span class="muted key-ans">' + esc(t('key_none')) + '</span>') + '</li>';
+      }).join('') + '</ol>';
+    $('sheet-key-print').disabled = false;
+  }
+  function printSheetKey() {
+    document.body.classList.add('print-key');
+    log('log_print_key');
+    window.print();
+  }
+  // после печати ключа обычная печать (Ctrl+P) снова печатает листок, а не ключ
+  window.addEventListener('afterprint', () => document.body.classList.remove('print-key'));
+  // дата в шапке печатного отчёта — на момент печати
+  window.addEventListener('beforeprint', renderPrintHead);
+
   // Всё, что строится из файла и занятий вместе: плашка примера, кнопка плана, пары.
   function renderExtras() {
     const inp = planInput();
+    renderPrintHead();
     $('demo-banner').hidden = !(state.demoLessons && !$('lessons').hidden);
-    $('plan-open').hidden = !hasPlanData(inp);
-    $('sheet-open').hidden = !hasPlanData(inp);
+    $('class-actions').hidden = !hasPlanData(inp);
+    $('next').hidden = !hasPlanData(inp);
+    syncSticky();
     if (!$('sheet').hidden) {
       if (hasPlanData(inp)) renderSheet();
       else closeSheet();
@@ -1714,6 +2030,7 @@
   // ---------- События ----------
   document.querySelectorAll('.lang button').forEach((b) => b.addEventListener('click', () => setLang(b.dataset.lang)));
   $('pick').addEventListener('click', () => $('file').click());
+  $('template').addEventListener('click', downloadTemplate);
   $('demo').addEventListener('click', loadDemo);
   $('local').addEventListener('click', () => openLessons());
   $('lessons-demo').addEventListener('click', () => (state.demoLessons ? hideDemoLessons() : showDemoLessons()));
@@ -1725,10 +2042,25 @@
   });
   $('lessons-files-status').addEventListener('click', (e) => { if (e.target.closest('#lessons-files-off')) removeJournalFiles(); });
   $('plan-open').addEventListener('click', openPlan);
+  $('plan-open-end').addEventListener('click', openPlan);
+  $('sheet-open-end').addEventListener('click', openSheet);
+  $('names-btn').addEventListener('click', toggleNames);
+  $('plan-names').addEventListener('click', toggleNames);
+  // проектор включили или выключили (web/projector.js): без выбора учителя имена следуют за ним
+  let projOn = document.documentElement.classList.contains('projector');
+  new MutationObserver(() => {
+    const on = document.documentElement.classList.contains('projector');
+    if (on === projOn) return;
+    projOn = on;
+    if (namesChoice === null) applyNames();
+    syncSticky();
+  }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
   $('plan-close').addEventListener('click', closePlan);
   $('sheet-open').addEventListener('click', openSheet);
   $('sheet-close').addEventListener('click', closeSheet);
-  $('sheet-print').addEventListener('click', () => { log('log_print'); window.print(); });
+  $('sheet-print').addEventListener('click', () => { document.body.classList.remove('print-key'); log('log_print'); window.print(); });
+  $('sheet-key-open').addEventListener('click', toggleSheetKey);
+  $('sheet-key-print').addEventListener('click', printSheetKey);
   $('plan-print').addEventListener('click', () => { log('log_print'); window.print(); });
   $('plan-big').addEventListener('click', () => {
     const on = !$('plan').classList.contains('plan-big');
@@ -1786,6 +2118,30 @@
     window.print();
   });
 
+  // ---------- Высота липкой шапки → отступ прокрутки ----------
+  // Переходы по меню, к сводке и к карточке ученика останавливаются под шапкой: scroll-padding-top
+  // в teacher.css берёт её фактическую высоту (--stick-h). Высота меняется с шириной окна, языком
+  // (меню переносится) и режимом проектора.
+  // --stick-h — шапка и (на широком экране) липкая панель плана: под ними не прячется заголовок раздела
+  function syncSticky() {
+    const top = document.querySelector('.topbar');
+    const h = Math.round(top ? top.getBoundingClientRect().height : 0);
+    const bar = $('class-actions');
+    const stuck = !bar.hidden && getComputedStyle(bar).position === 'sticky';
+    const b = stuck ? Math.round(bar.getBoundingClientRect().height) : 0;
+    const root = document.documentElement.style;
+    root.setProperty('--hdr-h', h + 'px');
+    root.setProperty('--stick-h', h + b + 'px');
+  }
+  if (window.ResizeObserver) {
+    const ro = new ResizeObserver(syncSticky);
+    if (document.querySelector('.topbar')) ro.observe(document.querySelector('.topbar'));
+    ro.observe($('class-actions'));
+  }
+  window.addEventListener('resize', syncSticky);
+
+  syncNamesButtons();
   applyLang();
+  syncSticky();
   if (location.hash === '#lessons') openLessons();
 })();

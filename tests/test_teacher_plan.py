@@ -75,7 +75,7 @@ def test_new_texts_in_both_languages_without_labels():
     from tests.test_teacher_page import dictionaries
 
     d = dictionaries()
-    keys = {"lessons_demo", "demo_off", "demo_flag", "plan_open", "plan_errors", "plan_question", "plan_discuss",
+    keys = {"lessons_demo", "demo_off", "demo_flag", "plan_open", "plan_errors", "plan_question",
             "plan_people", "plan_topics", "pairs_title", "pairs_lead", "pairs_none"}
     assert keys <= d["ru"] & d["kk"]
     body = JS[JS.index("const I18N = {"):JS.index("const LANG_KEY")]
@@ -188,7 +188,7 @@ def test_plan_uses_only_data():
     p = run_pure(data)["plan"]
     assert p["errors"][0] == {"name": names["chain_rule"], "topic": "производная сложной функции",
                               "subject": "math", "question": "Вопрос?"}
-    # нет вопроса в данных — пустая строка (на странице: «Разберите с классом: …»), без выдумки
+    # нет вопроса в данных — пустая строка (на странице только подпись и тема), без выдумки
     assert p["errors"][1]["question"] == "" and p["errors"][1]["name"] == ""
     assert len(p["errors"]) == 2
     # кому уделить время: все, у кого есть ошибки (Боря тоже), меньше верных — выше; Гена (всё верно) — нет
