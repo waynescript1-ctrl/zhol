@@ -133,6 +133,7 @@ SAME_OK_KEYS = {
     "s_math", "s_physics", "s_chemistry", "s_informatics",    # то же в кабинете учителя
     "journal_eyebrow", "nav_journal",                         # «Журнал» — то же слово в kk
     "offline", "pending", "backend", "backend_other", "time_ok",  # «ОФЛАЙН» в live.js; технические подписи: «сервер: …», «бэкенд: », «{ms} мс»
+    "diagnosis",                                              # колонка «Диагноз» отчёта CSV (как LABELS в app/classroom.py)
 }
 # Строки только из чисел, латиницы («JSON», «QR», «CSV»), знаков и «Жол» тоже допустимы.
 SAME_OK_RE = re.compile(r"^[\W\d_]*([A-Za-z0-9.\-+/ ]+|Жол)?[\W\d_]*$")  # только числа/латиница/«Жол»/знаки
