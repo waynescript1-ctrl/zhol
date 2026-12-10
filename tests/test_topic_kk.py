@@ -8,9 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 
 # тема -> причина, по которой перевода пока нет (нужен носитель)
-EXCEPTIONS = {
-    "мёртвая петля": "школьный термин не подтверждён носителем",
-}
+EXCEPTIONS: dict = {}
 
 
 def _topic_kk() -> set:
