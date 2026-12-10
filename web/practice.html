@@ -93,7 +93,8 @@
           <button type="submit" class="primary" id="check" data-i18n="check">Проверить</button>
         </form>
         <p class="field-error" id="answer-err" role="alert"></p>
-        <div class="feedback" id="feedback" hidden aria-live="polite">
+        <p class="visually-hidden" id="fb-live" role="status" aria-live="polite" aria-atomic="true"></p>
+        <div class="feedback" id="feedback" hidden>
           <p class="verdict"><span class="chip" id="verdict"></span></p>
           <p class="mk-msg" id="mk-msg" hidden></p>
           <p class="ms-msg" id="ms-msg" hidden></p>

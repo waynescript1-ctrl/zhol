@@ -2,26 +2,28 @@
 
 16 квадратных кадров 1080×1080 в стиле янтарного терминала, по раскадровке [docs/VIDEO_TECH.md](../docs/VIDEO_TECH.md): номер и длительность каждого кадра те же (всего 175 с). Это титровый слой: поверх него или между ним монтажёр ставит живую запись экрана.
 
+**Какой ролик финальный.** Финальный ролик — живая запись страницы скриптом `docs/demo/record/record_demo.py`: mp4 60–70 с и GIF 20–25 с (шаг 2 ниже; копия — `docs/img/demo.mp4` и `docs/img/demo.gif`). Раскадровка на 175 с из [docs/VIDEO_TECH.md](../docs/VIDEO_TECH.md) с титровыми кадрами этой папки — длинный ролик для выступления, его собирают при монтаже.
+
 | Файл | Что это |
 | --- | --- |
 | `cards/index.html` | все кадры, движок эффектов (шифр, печать с курсором, счётчики, рисование иконок) |
 | `render.py` | запись кадров в mp4 без звука |
 | `out/` | готовые клипы (в git не попадают) |
 
-## Утром после финальной модели: 3 команды
+## После финальной модели: 3 команды
 
 Сначала в `docs/numbers.json` должны стоять финальные числа (их вносит `python scripts/project_numbers.py collect` и `apply` после финального бенча). Из корня репозитория:
 
 ```bash
 make docker-run                                                        # 1. сервис с моделью на :8000 (отдельный терминал, оставить работать)
-.venv/bin/python docs/demo/record/record_demo.py --require-model /private/tmp/claude-501/video/final   # 2. живая запись: mp4 60–70 с и GIF 20–25 с
+.venv/bin/python docs/demo/record/record_demo.py --require-model --pause-read 2.2 --pause-step 1.2 /private/tmp/claude-501/video/final   # 2. живая запись: mp4 60–70 с и GIF 20–25 с
 .venv/bin/python video/render.py --out /private/tmp/claude-501/video/final/cards                     # 3. титровые кадры с числами из docs/numbers.json
 ```
 
 - Перед шагом 2: `curl -s localhost:8000/demo/info` не должен показывать `"backend":"rule"`, и один раз нажать «Разобрать» на `http://localhost:8000/` — первый ответ модели медленнее. С `--require-model` на шаблонах скрипт сразу остановится.
-- Шаг 2 печатает длительность и размер. Если mp4 вышел длиннее 70 с (модель дала много подсказок), повторить с `--pause-read 2.4`. Кадры проверить по [docs/demo/record/README.md](../docs/demo/record/README.md), раздел «Что проверить глазами». Копия в `docs/img/demo.mp4` и `demo.gif` — флаг `--out-docs`.
+- Паузы в шаге 2 короче, чем по умолчанию: с моделью в показе и на главной больше шагов, чем на шаблонах. Пробные прогоны на `rule`: по умолчанию — 67,4 с, с `--pause-read 2.2 --pause-step 1.2` — 58,4 с; расчёт для модели — [docs/demo/record/README.md](../docs/demo/record/README.md), «Длина и паузы». Шаг 2 печатает длительность и размер и пишет «вне 60–70 с», если ролик не уложился. Кадры проверить по [docs/demo/record/README.md](../docs/demo/record/README.md), раздел «Что проверить глазами». Копия в `docs/img/demo.mp4` и `demo.gif` — флаг `--out-docs`.
 - Шаг 3 занимает около 3 минут; итог — `full.mp4` (175 с) и контактный лист `sheet.jpg`. Числа, которых нет в `docs/numbers.json`, в кадрах не показываются.
-- Пробный прогон без модели — так же, но сервис `TUTOR_BACKEND=rule .venv/bin/python -m uvicorn app.server:app --port 8192` и в шаге 2 `--url http://127.0.0.1:8192` без `--require-model`.
+- Пробный прогон без модели — так же, но сервис `TUTOR_BACKEND=rule .venv/bin/python -m uvicorn app.server:app --port 8192` и в шаге 2 `--url http://127.0.0.1:8192` без `--require-model` и без `--pause-read`/`--pause-step` (на шаблонах шагов меньше, по умолчанию ролик — 67,4 с).
 
 ## Просмотр в браузере
 

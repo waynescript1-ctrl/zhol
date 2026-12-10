@@ -1,31 +1,34 @@
 """README.md говорит правду о сайте и командах и не содержит рабочих пометок.
 
 Дополняет test_docs_features.py (функции из списка и их подписи) и test_docs_links.py (ссылки
-на файлы): здесь — все подписи в «ёлочках» из разделов о сайте, цели make, ключи localStorage,
-адреса страниц, оглавление, ширина таблиц и заглушки вне меток <!--n:…-->.
+на файлы): здесь — все подписи в «ёлочках» на первом экране и в разделах о сайте, команды первого экрана,
+цели make, ключи localStorage, адреса страниц, оглавление, якоря, ширина таблиц и заглушки вне
+меток <!--n:…-->.
 """
 from __future__ import annotations
 
 import importlib.util
 import re
 from pathlib import Path
+from urllib.parse import unquote
 
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 README = (ROOT / "README.md").read_text(encoding="utf-8")
 
-# разделы README о сайте: каждая подпись в «ёлочках» в них — текст интерфейса из web/
+# первый экран и разделы README о сайте: каждая подпись в «ёлочках» в них — текст интерфейса из web/
 SITE_SECTIONS = ["Проверить за 5 минут", "Для ученика", "Для учителя", "Показ за 1 минуту",
                  "Русский и казахский", "Без интернета"]
-# «ёлочки» в этих разделах, которые не подпись интерфейса: ссылки на разделы README,
-# падежные формы названий и слово, которого на сайте нарочно нет
+# «ёлочки» в этих местах, которые не подпись интерфейса: падежные формы названий, слово, которого
+# на сайте нарочно нет, и прежняя подпись кнопки на старом снимке экрана
 NOT_LABELS = {
-    "Ограничения": "ссылка на раздел README",
-    "Показ за 1 минуту": "ссылка на раздел README",
     "Вопроса классу": "падеж от «Вопрос классу»",
     "Неверно": "README говорит, что этого слова вместо разбора нет",
+    "Сократ": "подпись снимка на первом экране называет прежнюю подпись кнопки",
 }
+# [«Название»](#якорь) — ссылка на раздел README, а не подпись интерфейса
+SECTION_LINK = re.compile(r"\[«[^»\n]+»\]\(#[^)]+\)")
 
 MARK = re.compile(r"<!--n:[\w.-]+-->.*?<!--/n-->", re.S)
 CODE_SPAN = re.compile(r"`[^`\n]*`")
@@ -45,6 +48,15 @@ def section(title: str) -> str:
     return m.group(1)
 
 
+def intro() -> str:
+    # первый экран и всё до первого раздела второго уровня
+    return README.split("\n## ", 1)[0]
+
+
+def site_texts() -> list[str]:
+    return [intro()] + [section(title) for title in SITE_SECTIONS]
+
+
 def without_code(md: str) -> str:
     md = re.sub(r"^```.*?^```", "", md, flags=re.S | re.M)
     return CODE_SPAN.sub("", md)
@@ -52,8 +64,8 @@ def without_code(md: str) -> str:
 
 def site_labels() -> list[str]:
     out = []
-    for title in SITE_SECTIONS:
-        for q in re.findall(r"«([^»\n]+)»", section(title)):
+    for text in site_texts():
+        for q in re.findall(r"«([^»\n]+)»", SECTION_LINK.sub("", text)):
             q = q.rstrip("…").strip()
             if q not in NOT_LABELS:
                 out.append(q)
@@ -80,13 +92,23 @@ def test_quoted_label_is_in_web(label: str):
 def test_not_labels_are_still_quoted():
     # исключения из списка выше ещё встречаются в README: устаревшее исключение надо убрать
     quoted = set()
-    for title in SITE_SECTIONS:
-        quoted |= {q.rstrip("…").strip() for q in re.findall(r"«([^»\n]+)»", section(title))}
+    for text in site_texts():
+        quoted |= {q.rstrip("…").strip() for q in re.findall(r"«([^»\n]+)»", SECTION_LINK.sub("", text))}
     assert set(NOT_LABELS) <= quoted, set(NOT_LABELS) - quoted
 
 
 def test_word_not_on_site_is_absent():
     assert "«Неверно»" not in WEB and "'Неверно'" not in WEB and '"Неверно"' not in WEB
+
+
+def test_first_screen_runs_the_same_commands():
+    # первый экран: команды запуска стоят до таблицы цифр и оглавления и дословно совпадают
+    # с командами раздела «Запуск за 3 команды»
+    fence = re.compile(r"^```bash\n(.*?)^```", re.S | re.M)
+    first, full = fence.findall(intro()), fence.findall(section("Запуск за 3 команды"))
+    assert first and full and first[0] == full[0], "команды первого экрана расходятся с разделом запуска"
+    assert intro().index(first[0]) < intro().index("| Цифры проекта")
+    assert README.splitlines().index("docker build -t team-image .") < 30, "команды запуска ушли с первого экрана"
 
 
 def test_make_targets_exist():
@@ -113,14 +135,38 @@ def test_page_addresses_exist():
         assert re.search(rf"[\"'?&]{name}[\"'=]", WEB), param
 
 
+def anchor(heading: str) -> str:
+    return re.sub(r"[^\w\- ]", "", heading.strip().lower()).replace(" ", "-")
+
+
 def test_toc_points_to_headings():
     toc = section("Содержание")
     anchors = re.findall(r"\]\(#([^)]+)\)", toc)
-    heads = {re.sub(r"[^\w\- ]", "", h.strip().lower()).replace(" ", "-")
-             for h in re.findall(r"^#{2,3} (.+)$", README, re.M)}
+    heads = {anchor(h) for h in re.findall(r"^#{2,3} (.+)$", without_code(README), re.M)}
     missing = [a for a in anchors if a not in heads]
     assert not missing, missing
     assert len(anchors) >= 10
+
+
+def test_toc_lists_every_section():
+    # каждый раздел второго уровня есть в оглавлении (кроме самого оглавления)
+    anchors = set(re.findall(r"\]\(#([^)]+)\)", section("Содержание")))
+    heads = [h for h in re.findall(r"^## (.+)$", without_code(README), re.M) if h.strip() != "Содержание"]
+    missing = [h for h in heads if anchor(h) not in anchors]
+    assert not missing, f"разделов нет в оглавлении README: {missing}"
+
+
+def test_anchor_links_resolve():
+    # якоря внутри README и ссылки вида README.md#… из docs/ ведут на заголовки README
+    heads = {anchor(h) for h in re.findall(r"^#{1,4} (.+)$", without_code(README), re.M)}
+    bad = [a for a in re.findall(r"\]\(#([^)]+)\)", without_code(README)) if unquote(a) not in heads]
+    readme = (ROOT / "README.md").resolve()
+    for doc in sorted((ROOT / "docs").rglob("*.md")):
+        for target in re.findall(r"\]\(([^)\s]*README\.md#[^)\s]+)\)", doc.read_text(encoding="utf-8")):
+            path, _, frag = target.partition("#")
+            if (doc.parent / path).resolve() == readme and unquote(frag) not in heads:
+                bad.append(f"{doc.relative_to(ROOT).as_posix()}: {target}")
+    assert not bad, f"якоря без заголовка в README: {bad}"
 
 
 def test_no_empty_headings():
