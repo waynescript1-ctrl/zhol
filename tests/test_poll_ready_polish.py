@@ -69,6 +69,13 @@ def test_ready_tech_details_are_secondary():
     assert "font-size: 12px" in block and "color: var(--muted)" in block
 
 
+def test_ready_header_buttons_right_at_any_width():
+    """Тема и Рус/Қаз прижаты вправо не только на телефоне: правило вне @media."""
+    css = (WEB / "ready.css").read_text(encoding="utf-8")
+    flat = re.sub(r"@media[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}", "", re.sub(r"/\*.*?\*/", "", css, flags=re.S))
+    assert ".topbar .nav-fit ~ .theme-btn { margin-left: auto; }" in flat
+
+
 # ---------- в браузере ----------
 
 def _free_port() -> int:
@@ -167,5 +174,25 @@ def test_ready_with_model_is_ok(base, browser):
         assert row.locator(".ready-tech").inner_text() == "GET /demo/info · TUTOR_BACKEND=llamacpp"
         assert row.locator(".ready-fix").is_hidden()
         assert not errors, errors
+    finally:
+        ctx.close()
+
+
+@pytest.mark.parametrize("page", ["ready.html", "teacher.html"])
+@pytest.mark.parametrize("w,h", [(1366, 768), (1920, 1080), (390, 844)])
+def test_header_buttons_on_the_right(base, browser, page, w, h):
+    ctx, pg, errors = _page(browser, "kk", w, h)
+    try:
+        pg.goto(base + "/web/" + page)
+        pg.wait_for_timeout(200)
+        gap = pg.evaluate("""() => {
+            const bar = document.querySelector('.topbar').getBoundingClientRect();
+            const lang = document.querySelector('.topbar .lang').getBoundingClientRect();
+            const theme = document.getElementById('themeBtn').getBoundingClientRect();
+            return { right: bar.right - lang.right, between: lang.left - theme.right };
+        }""")
+        assert gap["right"] <= 30, gap   # у правого края (поля панели — 14–24 px)
+        assert 0 <= gap["between"] <= 24, gap  # тема — рядом с языком
+        assert pg.evaluate("document.documentElement.scrollWidth - innerWidth") <= 0
     finally:
         ctx.close()
