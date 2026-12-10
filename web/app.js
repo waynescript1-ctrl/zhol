@@ -586,12 +586,14 @@
   /* ------------------------------------------------------------ язык интерфейса */
 
   /* Тема: выбор кнопкой хранится в localStorage; без выбора — как в системе (prefers-color-scheme).
-     Атрибут data-theme ставит ещё скрипт в <head>, до отрисовки. */
+     Атрибут data-theme ставит ещё скрипт в <head>, до отрисовки. Кнопка — переключатель, как на других
+     страницах (web/theme.js): подпись постоянная («Тёмная тема»), состояние — в aria-pressed
+     (нажата = тёмная тема включена); подпись не меняется вместе с состоянием. */
   const darkQuery = window.matchMedia("(prefers-color-scheme: dark)");
   const isDark = () => (document.documentElement.dataset.theme || (darkQuery.matches ? "dark" : "light")) === "dark";
   function syncTheme() {
     const b = $("themeBtn");
-    const label = isDark() ? t("themeLight") : t("themeDark");
+    const label = t("themeDark");
     b.setAttribute("aria-label", label);
     b.title = label;
     b.setAttribute("aria-pressed", String(isDark()));

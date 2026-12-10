@@ -161,7 +161,7 @@
   }
   .top .top-menu .teacher-link:hover, .top .top-menu .profile-chip:hover,
   .top .top-menu .proj-btn:hover, .top .top-menu .theme-btn:hover { background: var(--paper-3); }
-  .top .top-menu .proj-btn[aria-pressed="true"] { background: var(--paper-3); }
+  .top .top-menu .proj-btn[aria-pressed="true"], .top .top-menu .theme-btn[aria-pressed="true"] { background: var(--paper-3); }
   .top .top-menu .profile-chip .chip-name { max-width: none; flex: 0 1 auto; }
   .top .top-menu .profile-chip .chip-meta { display: inline; font-size: 13px; color: var(--muted); }
   .top .top-menu .profile-chip::after { content: attr(title); margin-left: auto; padding-left: 8px; font-size: 12px; font-weight: 400; color: var(--muted); }

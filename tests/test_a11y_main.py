@@ -371,3 +371,40 @@ def test_landmarks_headings_and_summary_focus(base_url, browser, size, lang):  #
     assert pg.evaluate(ACTIVE) == "lessonBtn"
     ctx.close()
     assert not errors, errors
+
+
+# ------------------------------------------------------------ кнопка темы: постоянная подпись + aria-pressed (как web/theme.js)
+
+THEME_LABEL = {"ru": "Тёмная тема", "kk": "Қараңғы режим"}
+THEME_STATE = """() => { const b = document.getElementById('themeBtn');
+  return { label: b.getAttribute('aria-label'), title: b.title, text: b.querySelector('.theme-label').textContent,
+           pressed: b.getAttribute('aria-pressed'), theme: document.documentElement.dataset.theme || 'system' }; }"""
+
+
+def test_theme_button_constant_label_static():
+    sync = _fn("syncTheme")
+    assert 'const label = t("themeDark");' in sync and 'setAttribute("aria-pressed", String(isDark()))' in sync
+    assert "themeLight" not in APP and "themeLight" not in (WEB / "phrases.js").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("size", [PHONE, DESK])
+@pytest.mark.parametrize("lang", ["ru", "kk"])
+def test_theme_button_constant_label_with_pressed_state(base_url, browser, size, lang):  # noqa: F811
+    ctx, pg, errors = _page(browser, base_url, size, lang, theme="light")
+    if size == PHONE:
+        pg.click("#menuBtn")
+    light = pg.evaluate(THEME_STATE)
+    pg.click("#themeBtn")
+    dark = pg.evaluate(THEME_STATE)
+    other = "kk" if lang == "ru" else "ru"
+    pg.click(f'.top [data-lang="{other}"]')   # язык сменился — подпись на новом языке, состояние то же
+    switched = pg.evaluate(THEME_STATE)
+    pg.click("#themeBtn")
+    back = pg.evaluate(THEME_STATE)
+    for st in (light, dark):
+        assert st["label"] == st["title"] == st["text"] == THEME_LABEL[lang], st
+    assert light["pressed"] == "false" and dark["pressed"] == "true" and dark["theme"] == "dark"
+    assert switched["label"] == switched["text"] == THEME_LABEL[other] and switched["pressed"] == "true", switched
+    assert back["label"] == THEME_LABEL[other] and back["pressed"] == "false" and back["theme"] == "light", back
+    ctx.close()
+    assert not errors, errors
