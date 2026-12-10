@@ -42,12 +42,21 @@
 .top .lesson-btn .count[hidden] { display: inline-grid; visibility: hidden; }
 
 /* кабинет на 1280–1366: разделы плотнее, чтобы последний пункт помещался и на казахском */
-@media (min-width: 721px) and (max-width: 1500px) {
+@media (min-width: 721px) and (max-width: 1800px) {
   .topbar .nav { gap: 14px; }
   .topbar .nav a { font-size: 14px; }
 }
 /* ссылки в прокручиваемой строке не сжимаются и не наезжают друг на друга */
 .topbar .nav a { flex: none; }
+/* 721–1800 px: разделы — отдельной строкой под панелью (web/teacher.css), во всю ширину, с переносом:
+   видны все пункты целиком, без прокрутки вбок. Поля строки равны полям панели — страница не шире экрана */
+@media (min-width: 721px) and (max-width: 1800px) {
+  .topbar .nav {
+    flex-wrap: wrap; height: auto; overflow: visible; column-gap: 14px; row-gap: 0;
+    margin: 4px -24px 0; padding: 0 24px;
+  }
+  .topbar .nav a { min-height: 40px; }
+}
 /* кабинет: пока разделы не помещаются, у проектора — только значок */
 @media (max-width: 1500px) {
   .topbar .proj-btn .proj-label { display: none; }

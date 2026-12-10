@@ -199,3 +199,14 @@ def test_donut_big_number_alone_total_on_second_line():
         assert re.search(r"^      donut_small: '" + re.escape(small) + "',$", body, re.M)
     fn = js[js.index("function renderDonut"):js.index("function renderSummary")]
     assert "t('donut_small', { c: s.correct, t: s.total })" in fn
+
+
+def test_topbar_sections_wrap_instead_of_scrolling_on_desktop():
+    """Кабинет 721–1800 px: разделы — отдельной строкой под панелью с переносом, без прокрутки вбок
+    (на 1280/1366 «Журнал» обрезался, на kk — и «Сабақтар», «Жұптар»)."""
+    css = (WEB / "teacher.css").read_text(encoding="utf-8")
+    assert "@media screen and (max-width: 1800px) {\n  .topbar {\n    flex-wrap: wrap;" in css
+    shell = (WEB / "shell.css").read_text(encoding="utf-8")
+    block = shell[shell.index("/* 721–1800 px: разделы"):]
+    block = block[: block.index("\n}\n")]
+    assert "flex-wrap: wrap" in block and "overflow: visible" in block
