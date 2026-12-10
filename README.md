@@ -4,6 +4,8 @@
 
 *Жол — интернетсіз жұмыс істейтін репетитор: жауапты айтпайды, жолды көрсетеді.*
 
+[Модель (релиз v1.2)](https://github.com/waynescript1-ctrl/zhol/releases/tag/v1.2) · [Kaggle-ноутбук](kaggle/train.ipynb) · [BENCH_REPORT.md](BENCH_REPORT.md) · [видео 2:00](docs/video/zhol-2min.mp4) · [слайды](docs/pitch/slides.html) · [ИИ-инструменты](docs/AI_TOOLS.md)
+
 - **Ученику:** подсказки по одной вместо готового ответа, повторная попытка, похожая задача, тренажёр по темам и «Тетрадь ошибок».
 - **Учителю:** кабинет с картой ошибок класса, итог занятия с путём ученика и QR-кодом, «Вопрос классу», режим проектора.
 - **Без интернета:** хватает обычного процессора, видеокарта не нужна; данные учеников остаются в браузере этого компьютера.
@@ -445,7 +447,7 @@ python -m bench.score_ref --csv data/synth/holdout_topics.csv bench_results.json
 ├── docker/entrypoint.sh  # запуск llama-server и сервиса в контейнере
 ├── base/Dockerfile       # базовый образ (llama.cpp + Qwen3.5-0.8B)
 ├── models/               # сюда кладётся model.gguf (в git не хранится)
-├── docs/                 # документация, numbers.json, img/, demo/, pitch/
+├── docs/                 # документация, numbers.json, img/, demo/, pitch/, video/ (ролик 2:00)
 ├── video/                # кадры и сборка видео
 ├── Dockerfile
 └── Makefile
