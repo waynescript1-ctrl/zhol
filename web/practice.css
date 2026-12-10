@@ -328,3 +328,81 @@ button,
   min-height: 0;
   margin: 0;
 }
+
+/* ---------- Тетрадь ошибок ---------- */
+.mk-review {
+  margin: 8px 0 0;
+  padding: 8px 12px;
+  border-left: 3px solid var(--accent);
+  border-radius: 0 10px 10px 0;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: 14px;
+  font-weight: 600;
+}
+.mk-msg {
+  margin: 0 0 10px;
+  color: var(--strong);
+  font-size: 14px;
+}
+.mk-head {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 14px 0 4px;
+  font-size: 16px;
+  color: var(--text);
+}
+.mk-offer {
+  margin: 0 0 10px;
+  color: var(--accent-text);
+  font-size: 14px;
+  font-weight: 600;
+}
+.mk-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 10px;
+}
+.mk-list li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--cover);
+}
+.mk-body {
+  flex: 1;
+  min-width: 0;
+}
+.mk-task {
+  margin: 4px 0 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--strong);
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.mk-open {
+  flex: none;
+}
+.mk-count {
+  margin-bottom: 0;
+}
+@media (max-width: 720px) {
+  .mk-list li {
+    flex-wrap: wrap;
+  }
+  .mk-open {
+    flex: 1 1 100%;
+    justify-content: center;
+  }
+}

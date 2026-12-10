@@ -28,6 +28,7 @@
       <a class="back-link" href="/" data-i18n="nav_back">← К репетитору</a>
       <a class="site-link site-link-last" href="/web/teacher.html" data-i18n="open_teacher">Кабинет учителя</a>
       <a href="#task-card" data-i18n="nav_task">Задача</a>
+      <a href="#mistakes" data-i18n="nav_mistakes">Ошибки</a>
       <a href="#progress" data-i18n="nav_progress">Прогресс</a>
       <a href="#report" data-i18n="nav_report">Отчёт</a>
     </nav>
@@ -74,6 +75,7 @@
       </div>
       <div id="task-box" hidden>
         <span class="subj" id="task-topic"></span>
+        <p class="mk-review" id="mk-review" data-i18n="mk_offer" hidden></p>
         <p class="task-text" id="task-text"></p>
         <form class="answer-row" id="answer-form" autocomplete="off">
           <label class="visually-hidden" for="answer" data-i18n="f_answer">Твой ответ</label>
@@ -83,6 +85,7 @@
         <p class="field-error" id="answer-err" role="alert"></p>
         <div class="feedback" id="feedback" hidden aria-live="polite">
           <p class="verdict"><span class="chip" id="verdict"></span></p>
+          <p class="mk-msg" id="mk-msg" hidden></p>
           <p class="diagnosis" id="diagnosis"></p>
           <ol class="hints" id="hints"></ol>
           <p class="check-q" id="check-q" hidden></p>
@@ -95,6 +98,19 @@
         <button type="button" class="link-btn" id="skip" data-i18n="skip_task">Пропустить задачу</button>
       </div>
       <p class="muted" id="task-empty" data-i18n="no_tasks" hidden></p>
+    </section>
+
+    <section class="card" id="mistakes" aria-labelledby="mk-title" tabindex="-1">
+      <span class="eyebrow" data-i18n="mk_eyebrow">ошибки</span>
+      <h2 id="mk-title" data-i18n="mk_title">Тетрадь ошибок</h2>
+      <p class="muted" data-i18n="mk_note"></p>
+      <div class="mk-due" id="mk-due" hidden>
+        <h3 class="mk-head"><span data-i18n="mk_back">Вернуться</span> <span class="topics-n" id="mk-n"></span></h3>
+        <p class="mk-offer" data-i18n="mk_offer"></p>
+        <ul class="mk-list" id="mk-list"></ul>
+      </div>
+      <p class="muted" id="mk-none" data-i18n="mk_none_due" hidden></p>
+      <p class="muted mk-count" id="mk-count"></p>
     </section>
 
     <section class="card" id="progress" aria-labelledby="progress-title" tabindex="-1">
