@@ -15,20 +15,21 @@ COPY web/ web/
 COPY courses/ courses/
 COPY prompts/ prompts/
 COPY data/train.csv data/train.csv
+COPY data/synth/synth_final.csv data/synth/synth_final.csv
 COPY models/ models/
 COPY docker/entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh
 
 # Знакомый тип задачи (тема и тип ошибки однозначно найдены в data/train.csv) — эталонный разбор
 # группы с пометкой X-Tutor-Fallback: 1 (app/lookup.py). Иначе отвечает модель: эталон группы идёт ей
-# примером, шаги и вопрос темы — из эталона, диагноз пишет модель.
+# примером; проверочный вопрос темы — из эталона, диагноз и шаги пишет модель.
 ENV TUTOR_BACKEND=llamacpp \
     MODEL_PATH=/srv/tutor/models/model.gguf \
     LLAMA_URL=http://127.0.0.1:8081 \
     FEWSHOT_K=1 \
     FEWSHOT_MODE=lookup \
     TUTOR_REF_LOOKUP=1 \
-    TUTOR_REF_FIELDS=check,hints
+    TUTOR_REF_FIELDS=check
 
 EXPOSE 8000
 ENTRYPOINT ["/entrypoint.sh"]

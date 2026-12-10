@@ -14,7 +14,8 @@ tests
 kaggle
 train
 base
-data/synth
+data/synth/*
+!data/synth/synth_final.csv
 data/check.csv
 *.gguf
 !models/model.gguf

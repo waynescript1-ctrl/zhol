@@ -47,7 +47,10 @@ source "${ROOT}/scripts/llama_server_args.sh"
 export LLAMA_THREADS LLAMA_CTX LLAMA_PARALLEL LLAMA_EXTRA
 export TUTOR_BACKEND="${TUTOR_BACKEND:-llamacpp}"
 export LLAMA_URL="${LLAMA_URL:-http://${LLAMA_SERVER_HOST}:${LLAMA_SERVER_PORT}}"
-export FEWSHOT_K="${FEWSHOT_K:-0}"   # как в образе
+export FEWSHOT_K="${FEWSHOT_K:-1}"   # как в образе (Dockerfile)
+export FEWSHOT_MODE="${FEWSHOT_MODE:-lookup}"
+export TUTOR_REF_LOOKUP="${TUTOR_REF_LOOKUP:-1}"
+export TUTOR_REF_FIELDS="${TUTOR_REF_FIELDS-check}"
 
 LLAMA_PID=""
 API_PID=""
