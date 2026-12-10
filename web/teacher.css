@@ -1176,9 +1176,9 @@ td .meter {
 .dyn-wait {
   margin: 6px 0 0;
 }
+/* нули тише остальных чисел за счёт цвета --muted, без прозрачности: контраст не ниже 4.5 в обеих темах */
 .lessons-table td.zero {
   color: var(--muted);
-  opacity: 0.6;
 }
 .lessons-empty {
   padding: 18px;

@@ -228,3 +228,11 @@ def test_lang_buttons_44px_on_phone():
     block = block[: block.index("\n}\n")]
     assert ".topbar .lang { height: 46px; }" in block
     assert ".topbar .lang button { height: 44px; min-height: 44px !important; }" in block
+
+
+def test_lessons_zero_cells_without_opacity():
+    """Нули в таблице занятий: цвет --muted без opacity (с opacity 0.6 контраст был 2.9 и 3.7)."""
+    css = (WEB / "teacher.css").read_text(encoding="utf-8")
+    body = css[css.index(".lessons-table td.zero {"):]
+    body = body[: body.index("}")]
+    assert "color: var(--muted);" in body and "opacity" not in body
