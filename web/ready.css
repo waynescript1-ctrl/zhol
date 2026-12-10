@@ -32,6 +32,7 @@
   margin: 6px 0 0; padding: 8px 12px; border-radius: var(--radius-sm); font-size: 14px; line-height: 1.45;
   background: var(--bad-soft); color: var(--text); border-left: 3px solid var(--bad);
 }
+.ready-cmd { white-space: nowrap; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; }
 .ready-item[data-state="warn"] .ready-fix { background: var(--warn-soft); border-left-color: var(--warn); }
 .sr-status {
   position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;

@@ -228,7 +228,17 @@
       var b = document.createElement('b');
       b.textContent = t('what_to_do') + ' ';
       fix.appendChild(b);
-      fix.appendChild(document.createTextNode(t(st.fix)));
+      // команды («make serve») — целиком, без переноса посреди слова
+      var txt = t(st.fix), re = /make [\w-]+/g, last = 0, m;
+      while ((m = re.exec(txt))) {
+        fix.appendChild(document.createTextNode(txt.slice(last, m.index)));
+        var code = document.createElement('code');
+        code.className = 'ready-cmd';
+        code.textContent = m[0];
+        fix.appendChild(code);
+        last = re.lastIndex;
+      }
+      fix.appendChild(document.createTextNode(txt.slice(last)));
     } else {
       fix.hidden = true;
     }

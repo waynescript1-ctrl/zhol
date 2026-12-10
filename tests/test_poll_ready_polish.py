@@ -155,6 +155,10 @@ def test_ready_without_model_warns(base, browser, lang):
         sizes = pg.evaluate("""() => ['.ready-detail', '.ready-tech'].map(s =>
             parseFloat(getComputedStyle(document.querySelector('[data-check=server] ' + s)).fontSize))""")
         assert sizes[1] < sizes[0] and sizes[1] >= 12
+        # команды в подсказке — целиком, без переноса посреди «run-native»
+        cmds = row.locator(".ready-fix .ready-cmd")
+        assert cmds.all_inner_texts() == ["make docker-run", "make run-native"]
+        assert cmds.first.evaluate("e => getComputedStyle(e).whiteSpace") == "nowrap"
         assert not errors, errors
     finally:
         ctx.close()
