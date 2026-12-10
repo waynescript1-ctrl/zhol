@@ -13,7 +13,7 @@
 **Как запустить** — нужен Docker, команды выполняются в корне клона:
 
 ```bash
-curl -L -o models/model.gguf https://github.com/waynescript1-ctrl/zhol/releases/download/v1.1/model.gguf
+curl -fL -o models/model.gguf https://github.com/waynescript1-ctrl/zhol/releases/download/v1.1/model.gguf
 docker build -t team-image .
 docker run --rm -p 8000:8000 --cpuset-cpus=0-3 --cpus=4 --memory=8g --memory-swap=8g --read-only --tmpfs /tmp:size=512m team-image
 ```
@@ -49,7 +49,7 @@ docker run --rm -p 8000:8000 --cpuset-cpus=0-3 --cpus=4 --memory=8g --memory-swa
 Нужен Docker; команды выполняются в корне клона [github.com/waynescript1-ctrl/zhol](https://github.com/waynescript1-ctrl/zhol). Файл модели `model.gguf` (353 545 152 байт) лежит в релизе [v1.1](https://github.com/waynescript1-ctrl/zhol/releases/tag/v1.1): <!--n:release_url-->[ССЫЛКА]<!--/n--> (все релизы — [github.com/waynescript1-ctrl/zhol/releases](https://github.com/waynescript1-ctrl/zhol/releases)), кладётся в `models/`; собран он [Kaggle-ноутбуком](https://www.kaggle.com/code/yako64/ai-tutor-qwen3-5-lora) (копия — [kaggle/train.ipynb](kaggle/train.ipynb)).
 
 ```bash
-curl -L -o models/model.gguf https://github.com/waynescript1-ctrl/zhol/releases/download/v1.1/model.gguf
+curl -fL -o models/model.gguf https://github.com/waynescript1-ctrl/zhol/releases/download/v1.1/model.gguf
 docker build -t team-image .
 docker run --rm -p 8000:8000 --cpuset-cpus=0-3 --cpus=4 --memory=8g --memory-swap=8g --read-only --tmpfs /tmp:size=512m team-image
 ```
@@ -59,9 +59,9 @@ docker run --rm -p 8000:8000 --cpuset-cpus=0-3 --cpus=4 --memory=8g --memory-swa
 Проверка файла: SHA-256 `model.gguf` из `SHA256SUMS` релиза — `bdbd22b50eeb698c986f6ec0f0fef74702f9dbfed0f38c162cecc0ed44369f1c`.
 
 ```bash
-curl -L -o models/SHA256SUMS https://github.com/waynescript1-ctrl/zhol/releases/download/v1.1/SHA256SUMS
-cd models && grep ' \*model.gguf$' SHA256SUMS | sha256sum -c; cd ..           # Linux, Windows (Git Bash)
-cd models && grep ' \*model.gguf$' SHA256SUMS | shasum -a 256 -c; cd ..       # macOS
+curl -fL -o models/SHA256SUMS https://github.com/waynescript1-ctrl/zhol/releases/download/v1.1/SHA256SUMS
+cd models && grep ' model.gguf$' SHA256SUMS | sha256sum -c; cd ..           # Linux, Windows (Git Bash)
+cd models && grep ' model.gguf$' SHA256SUMS | shasum -a 256 -c; cd ..       # macOS
 ```
 
 Запрос — поля строки CSV:
