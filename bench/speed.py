@@ -42,6 +42,7 @@ import math
 import os
 import statistics
 import sys
+import threading
 import time
 import concurrent.futures
 import urllib.error
@@ -51,12 +52,16 @@ from pathlib import Path
 FIELDS = ("id", "subject", "language", "task", "correct_answer", "student_answer")
 
 
+LAST_HEADERS = threading.local()
+
+
 def post_json(url: str, payload: dict, timeout: float) -> tuple[bytes, float]:
     data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
     req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json"})
     start = time.perf_counter()
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         body = resp.read()
+        LAST_HEADERS.value = dict(resp.headers.items())
     return body, time.perf_counter() - start
 
 
@@ -120,14 +125,18 @@ def get_ok(url: str, timeout: float) -> bool:
 def measure(row: dict, tutor_url: str, timeout: float, counter, checker) -> dict:
     """Один запрос к /tutor -> запись с временем, токенами и проверкой."""
     payload = {k: row[k] for k in FIELDS}
+    LAST_HEADERS.value = {}
     try:
         body, elapsed = post_json(tutor_url, payload, timeout)
         raw = json.dumps(json.loads(body), ensure_ascii=False)
         err = None
     except Exception as exc:  # noqa: BLE001
         raw, elapsed, err = "", None, str(exc)
+    headers = {k.lower(): v for k, v in (getattr(LAST_HEADERS, "value", None) or {}).items()}
+    # X-Tutor-Fallback: 1 — шаблонный ответ без модели: по условиям он не идёт в замер скорости
     rec = {"id": row["id"], "language": row["language"], "latency_s": elapsed,
-           "chars": len(raw), "error": err}
+           "chars": len(raw), "error": err, "fallback": headers.get("x-tutor-fallback") == "1",
+           "source": headers.get("x-tutor-source")}
     if err is None:
         if counter:
             rec["tokens"] = counter(raw)
@@ -246,6 +255,10 @@ def main() -> None:
                "errors": len(recs) - len(ok), "all": summarize(ok)}
     if checker:
         summary["passed"] = summarize([r for r in ok if r["passed"]])
+    # Официальная скорость — медиана только по засчитанным ответам модели (без X-Tutor-Fallback)
+    model = [r for r in ok if not r.get("fallback") and (r.get("passed") is not False)]
+    summary["model"] = summarize(model)
+    summary["fallback_share"] = (len(ok) - len([r for r in ok if not r.get("fallback")])) / len(ok) if ok else None
     if cold is not None:
         summary["cold"] = {k: cold.get(k) for k in ("health_ok", "latency_s", "tokens", "error")}
     if args.parallel > 1:
@@ -255,9 +268,12 @@ def main() -> None:
 
     print("\n=== СКОРОСТЬ ===")
     print(f"Ошибок запроса: {summary['errors']} из {len(recs)}")
+    if summary.get("fallback_share") is not None:
+        print(f"Шаблонных ответов (X-Tutor-Fallback, в скорость не идут): {summary['fallback_share']:.0%}")
     for key, s in summary.items():
         if isinstance(s, dict) and key not in ("cold", "parallel"):
-            name = {"all": "все", "passed": "прошли пров."}.get(key, key.replace("lang_", "язык "))
+            name = {"all": "все", "passed": "прошли пров.", "model": "ответы модели"}.get(
+                key, key.replace("lang_", "язык "))
             print(fmt(name, s))
 
     if "cold" in summary:
