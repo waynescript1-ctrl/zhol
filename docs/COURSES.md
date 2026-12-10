@@ -110,7 +110,7 @@ make course-check COURSE=courses/electricity                   # без моде
 
 ## Что нужно для полного цикла
 
-- Шаг `train` идёт на GPU: ~20–30 мин (`data/train.csv` + эталоны пакета, 2 эпохи). Без GPU
+- Шаг `train` идёт на GPU: ~20–30 мин (`data/train.csv` + эталоны пакета; 2 эпохи — свой параметр `--epochs` в `scripts/course.py`, рецепт ho1, не `RECIPE` релизной модели). Без GPU
   цепочка доходит до `merge`, дальше — на машине с GPU с `--start-at train`.
 - Учитель — локальная модель на этапе подготовки данных (OpenAI-совместимый
   `/v1/chat/completions`, `--url`, `--model`). В образ репетитора он не входит: в образе

@@ -37,8 +37,8 @@ LIMIT=10 make check-image   # отладка на 10 записях
 
 Локально и в Kaggle-ноутбуке модель собирает один скрипт, `scripts/final_recipe.py`
 (`make final-recipe`; в ноутбуке — параметры `SYNTH_SHARE = 0.3`, `SYNTH_SOURCE`, `REPO_URL`, `COMMIT`):
-merge `data/train.csv` с синтетикой (`merge_train.py --synth-share 0.3`) → `train_lora.py` → `build_gguf.py`
-(Q4_0 с imatrix и Q8_0, затем `--trim-vocab`: срез словаря Q4_0 тем же `scripts/trim_vocab.py`, что
+merge `data/train.csv` с синтетикой (`merge_train.py --synth-share 0.3`) → `train_lora.py` (`ref_share` 0.7: у 0.7 строк `data/train.csv` в сообщении задачи стоит эталон другой записи той же группы, как в образе) → `build_gguf.py`
+(Q4_0 с imatrix и слоями `ssm` в Q8_0, отдельно Q8_0, затем `--trim-vocab`: срез словаря Q4_0 тем же `scripts/trim_vocab.py`, что
 `make trim-vocab`, с `gguf-py` из llama.cpp `LLAMA_TAG`; результат — `model.gguf`, полный Q4_0 остаётся
 `model-q4_0.gguf`). В конце печатаются коммит, sha256 train-файла, размер и sha256 `model.gguf` и полного Q4_0,
 версии torch, transformers и peft.
@@ -76,7 +76,7 @@ make release-check OFFLINE=1        # только локальные пункт
 
 | файл | что это | откуда |
 |---|---|---|
-| `model.gguf` | Q4_0 с imatrix и урезанным словарём ([docs/VOCAB.md](VOCAB.md)), основной файл: идёт в образ и в `make docker-run` | `model.gguf` из Output Kaggle-ноутбука (= `build/gguf/model.gguf` локально) |
+| `model.gguf` | Q4_0 с imatrix, слоями `ssm` в Q8_0 и урезанным словарём ([docs/VOCAB.md](VOCAB.md)), основной файл: идёт в образ и в `make docker-run` | `model.gguf` из Output Kaggle-ноутбука (= `build/gguf/model.gguf` локально) |
 | `model-full.gguf` | тот же Q4_0 с полным словарём, из него срезан `model.gguf` | `model-full.gguf` из Output ноутбука (= `build/gguf/model-q4_0.gguf` локально) |
 | `SHA256SUMS` | суммы всех файлов выше | `sha256sum model*.gguf > SHA256SUMS` |
 | `build_gguf.json`, `trim_vocab.json`, `final_recipe.json`, `BENCH_REPORT.md` | размеры, sha256, калибровка, отчёт среза, коммит и версии, бенч | Output ноутбука |
