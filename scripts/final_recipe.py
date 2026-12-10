@@ -41,7 +41,7 @@ RECIPE = {
     "seed": 42,
     "targets": "q_proj,k_proj,v_proj,o_proj,gate_proj,up_proj,down_proj",
     "quant_types": "q4_0,q8_0",
-    "q4_extra": "",  # смешанная точность Q4_0: доп. флаги llama-quantize (docs/QUANT.md)
+    "q4_extra": "--tensor-type ssm=q8_0",  # смешанная точность: слои памяти в Q8_0 (bench/QUANT.md)
     "calib_n": 300,
     "eval_csv": "data/check.csv",
     "format": "json",
