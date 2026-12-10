@@ -22,7 +22,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from app.kk_fix import fix_foreign, fix_kk_answer, fix_scripts
-from app.leak import is_same_answer, leaks_answer, mask_answer
+from app.leak import _UNIT_TAIL, _as_number as _leak_as_number, is_same_answer, leaks_answer, mask_answer
+from app.leak import normalize as _leak_normalize
 
 ROOT = Path(__file__).resolve().parent.parent
 SYSTEM_PROMPT = (ROOT / "prompts" / "system.txt").read_text(encoding="utf-8")
@@ -749,9 +750,84 @@ def fallback_texts(lang: str, correct: bool = False, subject: str = "", topic: s
     return {"diagnosis": diag, "hints": [fb["hints"][0], hint, fb["hints"][2]], "check": check}
 
 
+def _unit_tail(text: str) -> str:
+    """Единица после числа («5 км/ч» -> «км/ч», «30°» -> «°»); у голого числа — пусто."""
+    n = _leak_normalize(text)
+    m = _UNIT_TAIL.match(n)
+    return re.sub(r"\s+", "", n[len(m.group(1)):]) if m else ""
+
+
+def _units_conflict(a: str, b: str) -> bool:
+    """У обоих ответов своя единица, и они разные («5 м» и «5 км»): числа совпадают, ответы нет."""
+    ua, ub = _unit_tail(a), _unit_tail(b)
+    return bool(ua) and bool(ub) and ua != ub
+
+
 def student_is_right(row: dict) -> bool:
+    """Ответ ученика совпадает с верным (число, запись, эквиваленты). Единицы: если у обоих ответов
+    они есть и разные, ответ неверный; одна и та же запись без единицы («12» и «12 Ом») — верный."""
     student = str(row.get("student_answer") or "").strip()
-    return bool(student) and is_same_answer(student, row.get("correct_answer", ""))
+    correct = row.get("correct_answer", "")
+    return bool(student) and is_same_answer(student, correct) and not _units_conflict(student, correct)
+
+
+def student_surely_wrong(row: dict) -> bool:
+    """Ученик точно неправ: оба ответа — числа с разными значениями либо числа равны, а единицы разные.
+    Свободный текст («x = 5», «иә»), который student_is_right мог не узнать, сюда не попадает."""
+    student = str(row.get("student_answer") or "").strip()
+    correct = str(row.get("correct_answer") or "")
+    if not student or not correct.strip():
+        return False
+    ns, nc = _leak_as_number(student), _leak_as_number(correct)
+    if ns is None or nc is None:
+        return False
+    return ns != nc or _units_conflict(student, correct)
+
+
+# Утверждение «ошибка есть». Сначала вырезаем отрицания («ошибок нет», «қате жоқ»), потом ищем маркеры.
+_NEG_ERR = re.compile(
+    r"(?:\b(?:нет|без|ни одной|не было|не допустил\w*|не сделал\w*|отсутству\w+|не найден\w*)\W{0,3}"
+    r"(?:\w+\W{1,3}){0,2}?(?:ошибк\w*|неточност\w*)"
+    r"|(?:ошибк\w*|неточност\w*)\W{1,3}(?:нет|не\s+(?:было|найден\w*|допущен\w*)|отсутству\w+)"
+    r"|\bне\s+ошиб\w+"
+    r"|(?:\bқате\w*|\bқателік\w*)\W{1,3}(?:жоқ|емес|кетпе\w*|болмаған|табылмаған)"
+    r"|\bқатесіз\w*|\bқателеспе\w*|\bқате\s+жасамаған\w*|\bқате\s+жасаған\s+жоқ\w*"
+    r"|(?:жоқ|емес)\W{1,3}(?:\w+\W{1,3}){0,2}?қате\w*)", re.I)
+_CLAIM_ERR = re.compile(
+    r"ошибк|ошибоч|ошибся|ошиблась|\bневерн|\bне\s+верн|\bнеправильн|\bне\s+правильн|\bне\s+так\b"
+    r"|\bқате|\bқателес|\bқателік|дұрыс\s+емес|\bбұрыс", re.I)
+# Утверждение «ответ верный» (только диагноз); «неверно» сюда не попадает: \b перед «верн»
+_CLAIM_RIGHT = re.compile(
+    r"\bответ\w*\s+(?:ученика\s+)?верн|\bверно[!.,]|\bвсё\s+верно|\bты\s+прав\b|\bты\s+решил\w*\s+верно"
+    r"|\bрешение\s+верн|\bправильно\s+решил|\bответ\w*\s+правильн"
+    r"|жауабың\s+дұрыс\b|дұрыс\s+жауап\s+бердің|дұрыс\s+шештің|\bдұрыс[!.]", re.I)
+_NEG_RIGHT = re.compile(r"\bне\s+(?:совсем\s+)?(?:верн|правильн)|\bневерн|\bнеправильн|дұрыс\s+емес", re.I)
+
+
+def claims_error(text: str) -> bool:
+    """В тексте утверждается ошибка (ru/kk); «ошибок нет», «қате жоқ», «қателеспедің» не считаются."""
+    return bool(_CLAIM_ERR.search(_NEG_ERR.sub(" ", str(text or ""))))
+
+
+def claims_right(text: str) -> bool:
+    """Диагноз утверждает «ответ верный» (и не говорит «не верно»)."""
+    t = str(text or "")
+    return bool(_CLAIM_RIGHT.search(t)) and not _NEG_RIGHT.search(t)
+
+
+def reconcile_verdict(ans: TutorAnswer, row: dict) -> TutorAnswer:
+    """Согласует ответ модели с проверкой совпадения ответов.
+    Ученик прав, а диагноз, шаг или вопрос утверждают ошибку -> запасной ответ «верно»
+    (подтверждение, проверка, перенос; ответ не раскрывается).
+    Ученик точно неправ (числа), а диагноз говорит «верно» -> запасной ответ «неверно»."""
+    lang = "kk" if row.get("language") == "kk" else "ru"
+    subject, topic = row.get("subject", ""), row_topic(row)
+    if student_is_right(row):
+        if any(claims_error(t) for t in (ans.diagnosis, *ans.hint_steps, ans.check_question)):
+            return fallback_answer(lang, True, subject, topic)
+    elif student_surely_wrong(row) and claims_right(ans.diagnosis):
+        return fallback_answer(lang, False, subject, topic)
+    return ans
 
 
 # длина полей записи: огромный ввод не должен съедать время ответа
@@ -1247,6 +1323,8 @@ class Tutor:
                          "forced_changed": 0}
             tls.stats = None
         ans, raw = self._answer(row)
+        if ans is not None:
+            ans = reconcile_verdict(ans, row)
         out = fix_kk_answer(ans, row)
         if tls is not None:
             try:
