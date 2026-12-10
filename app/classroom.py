@@ -1,9 +1,11 @@
 """Проверка всего класса: POST /class/check.
 
 Учитель присылает таблицу ответов класса (CSV или JSON-список записей с полями /tutor
-плюс необязательные student, topic, error_type, id). Каждая запись проходит через тот же
-Tutor.answer, что и POST /tutor, по одной за раз. В ответе — разбор по записям и сводка:
-доля верных по предметам, темам и языкам, самые частые ошибки, кому из учеников нужна помощь.
+плюс необязательные student, topic, error_type, id). Колонки можно назвать и по-русски или
+по-казахски: «Задача», «Верный ответ», «Ответ ученика», «Есеп», «Дұрыс жауап»… (HEADER_SYNONYMS).
+Каждая запись проходит через тот же Tutor.answer, что и POST /tutor, по одной за раз. В ответе —
+разбор по записям и сводка: доля верных по предметам, темам и языкам, самые частые ошибки, кому
+из учеников нужна помощь.
 
 Без сети и без библиотек сверх requirements.txt: CSV читается модулем csv, тело
 multipart/form-data (загрузка файла из формы) — модулем email из стандартной библиотеки.
@@ -57,20 +59,23 @@ DEMO_SOURCE = "check"
 DEMO_ANSWERS = {
     "1": "378", "23": "1215/2", "2": "90", "13": "8", "19": "4", "28": "30", "20": "2,02",
     "14": "5", "17": "65,6", "58": "1,87", "15": "5", "7": "11", "12": "22,5", "78": "1,82",
-    "22": "8,3",
+    "22": "8,3", "65": "12,75", "48": "6,5",
 }
+
+# прежнее название колонки разбора в отчёте CSV (ru и kk): такой отчёт, загруженный обратно, тоже узнаётся
+OLD_DIAGNOSIS_LABEL = "Диагноз"
 
 LABELS = {
     "ru": {
         "n": "№", "id": "id", "student": "Ученик", "subject": "Предмет", "topic": "Тема",
         "language": "Язык", "task": "Задача", "student_answer": "Ответ ученика",
-        "correct": "Верно", "yes": "да", "no": "нет", "diagnosis": "Диагноз",
+        "correct": "Верно", "yes": "да", "no": "нет", "diagnosis": "Разбор репетитора",
         "hints": "Подсказки", "check_question": "Проверочный вопрос", "status": "Статус",
         "skipped": "не проверено", "summary": "Итого", "checked": "Проверено",
         "correct_count": "Верных", "share": "Доля верных", "total": "Всего",
         "by_subject": "По предметам", "by_topic": "По темам", "by_language": "По языкам",
         "top_errors": "Частые ошибки", "error_type": "Тип ошибки", "count": "Сколько раз",
-        "students": "Ученики", "needs_help": "Нужна помощь",
+        "students": "Ученики", "needs_help": "Нужна поддержка",
         "lang_ru": "русский", "lang_kk": "казахский",
         "math": "математика", "physics": "физика", "chemistry": "химия",
         "informatics": "информатика",
@@ -88,14 +93,14 @@ LABELS = {
     "kk": {
         "n": "№", "id": "id", "student": "Оқушы", "subject": "Пән", "topic": "Тақырып",
         "language": "Тіл", "task": "Есеп", "student_answer": "Оқушының жауабы",
-        "correct": "Дұрыс", "yes": "иә", "no": "жоқ", "diagnosis": "Диагноз",
+        "correct": "Дұрыс", "yes": "иә", "no": "жоқ", "diagnosis": "Репетитор талдауы",
         "hints": "Кеңестер", "check_question": "Тексеру сұрағы", "status": "Күйі",
         "skipped": "тексерілмеді", "summary": "Қорытынды", "checked": "Тексерілді",
         "correct_count": "Дұрыс жауаптар", "share": "Дұрыс жауап үлесі", "total": "Барлығы",
         "by_subject": "Пәндер бойынша", "by_topic": "Тақырыптар бойынша",
         "by_language": "Тілдер бойынша", "top_errors": "Жиі кездесетін қателер",
         "error_type": "Қате түрі", "count": "Саны", "students": "Оқушылар",
-        "needs_help": "Көмек керек", "lang_ru": "орыс тілі", "lang_kk": "қазақ тілі",
+        "needs_help": "Қолдау керек", "lang_ru": "орыс тілі", "lang_kk": "қазақ тілі",
         "math": "математика", "physics": "физика", "chemistry": "химия",
         "informatics": "информатика",
         "err_empty": "Тексеретін жазба жоқ.",
@@ -172,8 +177,46 @@ def error_message(e: InputError, ui: str) -> str:
     return msg + " " + L["err_columns_report"] if e.fmt.get("report") else msg
 
 
+# Названия колонок по-русски и по-казахски — как их пишет учитель в своей таблице («Задача; Верный ответ;
+# Ответ ученика; Ученик; Тема; Предмет» / «Есеп; Дұрыс жауап; Оқушы жауабы; Оқушы; Тақырып; Пән»).
+# Регистр, пробелы, «_» и «ё»/«е» не важны.
+HEADER_SYNONYMS = {
+    "task": ("задача", "задание", "условие", "условие задачи", "есеп", "есептің шарты", "тапсырма"),
+    "correct_answer": ("верный ответ", "правильный ответ", "дұрыс жауап"),
+    "student_answer": ("ответ ученика", "оқушы жауабы", "оқушының жауабы"),
+    "student": ("ученик", "ученица", "имя", "имя ученика", "фио", "оқушы", "оқушының аты", "аты-жөні",
+                "аты жөні"),
+    "topic": ("тема", "тақырып"),
+    "subject": ("предмет", "пән"),
+    "language": ("язык", "язык задачи", "тіл", "есептің тілі"),
+    "error_type": ("тип ошибки", "қате түрі"),
+}
+
+
+def _plain_header(name) -> str:
+    text = str(name or "").strip().lower().replace("ё", "е")
+    return re.sub(r"[\s_]+", " ", text)
+
+
+_HEADER_ALIASES = {_plain_header(alias): key for key, names in HEADER_SYNONYMS.items() for alias in names}
+
+# предмет словом («Математика», «Физика») — тем же кодом, что в примерах и пакетах (math, physics…)
+SUBJECT_NAMES = {
+    "математика": "math", "алгебра": "math", "геометрия": "math", "физика": "physics",
+    "химия": "chemistry", "информатика": "informatics",
+}
+
+
 def header_key(name) -> str:
-    return re.sub(r"\s+", "_", str(name or "").strip().lower())
+    """Ключ колонки: латинское имя как есть (task, correct_answer…) или по русскому/казахскому названию."""
+    return _HEADER_ALIASES.get(_plain_header(name)) or re.sub(r"\s+", "_", str(name or "").strip().lower())
+
+
+def subject_code(value):
+    """«Математика» / «физика» → math / physics; код и незнакомое название — как есть."""
+    if not isinstance(value, str):
+        return value
+    return SUBJECT_NAMES.get(_plain_header(value), value)
 
 
 def unsafe_cell(value: str) -> str:
@@ -197,8 +240,10 @@ def parse_csv(text: str) -> list[dict]:
     missing = [c for c in required if c not in fields]
     if missing:
         # отчёт кабинета (report_csv) с локализованными заголовками — частая ошибка: подсказываем прямо
-        report = any(header_key(L["student_answer"]) in fields and header_key(L["diagnosis"]) in fields
-                     for L in LABELS.values())
+        raw = {_plain_header(f) for f in (reader.fieldnames or [])}
+        # колонка разбора — как в LABELS или «Диагноз», как она называлась в отчётах, скачанных раньше
+        diag = {_plain_header(L["diagnosis"]) for L in LABELS.values()} | {_plain_header(OLD_DIAGNOSIS_LABEL)}
+        report = any(_plain_header(L["student_answer"]) in raw for L in LABELS.values()) and bool(diag & raw)
         raise InputError(400, "err_columns", missing=tuple(missing), report=report)
     rows = []
     for rec in reader:
@@ -306,6 +351,7 @@ def check_rows(records: list, tutor, normalize_row) -> list[dict]:
             out.append({"n": n, "status": "skipped", "reason": "not_text"})
             continue
         rec = fill_answer({header_key(k): v for k, v in rec.items()})
+        rec["subject"] = subject_code(rec.get("subject"))
         row = normalize_row(rec)
         student = plain(rec.get("student"))[:MAX_NAME_CHARS]
         item = {
