@@ -5,6 +5,7 @@
 (computed style) по формуле WCAG; цвета с прозрачностью накладываются на фон под элементом."""
 from __future__ import annotations
 
+import base64
 import json
 import os
 import socket
@@ -173,4 +174,60 @@ def test_class_summary_zeros_readable(base_url, browser, theme):
     assert res["count"] > 0
     assert min(res["ratios"]) >= 4.5, res          # читаемо: AA для обычного текста
     assert res["zeroWeight"] < res["numWeight"]    # и тише остальных чисел
+    assert not errors
+
+
+# ---------------------------------------------------------------- главная, тёмная тема: «Офлайн · ҚАЗ / РУС» на облаке
+
+def _ratio(a, b) -> float:
+    def lum(c):
+        f = [(v / 255 / 12.92) if v / 255 <= 0.03928 else ((v / 255 + 0.055) / 1.055) ** 2.4 for v in c[:3]]
+        return 0.2126 * f[0] + 0.7152 * f[1] + 0.0722 * f[2]
+    x, y = lum(a), lum(b)
+    return (max(x, y) + 0.05) / (min(x, y) + 0.05)
+
+
+def _over(top, bottom):
+    a = top[3]
+    return [top[i] * a + bottom[i] * (1 - a) for i in range(3)]
+
+
+# Самый яркий пиксель «живого облака» (web/glow.js, шейдер): цвет — «lite» (.561, .706, 1), смешанный
+# с прожилками (.93, .96, 1) не больше чем на 0,6; непрозрачность не больше 0,9; под холстом — лист #0F1013.
+_LITE, _VEIN = (0.561, 0.706, 1.0), (0.93, 0.96, 1.0)
+GLOW_MAX = _over([255 * (l * 0.4 + v * 0.6) for l, v in zip(_LITE, _VEIN)] + [0.9], (15, 16, 19))
+
+STATUS = """() => {""" + LUM + """
+  const e = document.querySelector('.hero .hero-status');
+  const cs = getComputedStyle(e);
+  return { glowDark: e.parentElement.classList.contains('glow-dark'), color: parse(cs.color), bg: parse(cs.backgroundColor) };
+}"""
+
+PIX_MIN = """async ([src, fg]) => {""" + LUM + """
+  const img = new Image(); img.src = src; await img.decode();
+  const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+  const x = c.getContext('2d'); x.drawImage(img, 0, 0);
+  const d = x.getImageData(0, 0, c.width, c.height).data;
+  let min = 99;
+  for (let i = 0; i < d.length; i += 4) min = Math.min(min, ratio(fg, [d[i], d[i + 1], d[i + 2]]));
+  return min;
+}"""
+
+
+@pytest.mark.parametrize("viewport", [DESKTOP, PHONE], ids=["1366", "390"])
+def test_hero_status_contrast_on_dark_glow(base_url, browser, viewport):
+    ctx, pg, errors = _open(browser, base_url + "/", theme="dark", viewport=viewport)
+    pg.wait_for_selector(".hero.glow-dark .hero-status")
+    pg.locator(".hero .hero-status").scroll_into_view_if_needed()
+    st = pg.evaluate(STATUS)
+    # 1) по вычисленным стилям: текст на плашке, лежащей на самом ярком пикселе облака
+    assert st["bg"] and st["bg"][3] > 0, st
+    assert _ratio(st["color"], _over(st["bg"], GLOW_MAX)) >= 4.5, st
+    # 2) по пикселям: текст прозрачный, каждый пиксель фона под строкой — не ниже 4.5:1 к цвету текста
+    pg.add_style_tag(content=".hero .hero-status { color: transparent !important; }"
+                             " .hero .hero-status::before { visibility: hidden; }")
+    png = pg.locator(".hero .hero-status").screenshot()
+    low = pg.evaluate(PIX_MIN, ["data:image/png;base64," + base64.b64encode(png).decode(), st["color"]])
+    ctx.close()
+    assert low >= 4.5, low
     assert not errors
