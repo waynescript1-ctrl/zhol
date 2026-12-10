@@ -74,8 +74,6 @@ $env:TUTOR_BACKEND = Get-EnvOr 'TUTOR_BACKEND' 'llamacpp'
 $env:LLAMA_URL = Get-EnvOr 'LLAMA_URL' "http://${LlamaHost}:${LlamaPort}"
 $env:FEWSHOT_K = Get-EnvOr 'FEWSHOT_K' '1'   # как в образе (Dockerfile)
 $env:FEWSHOT_MODE = Get-EnvOr 'FEWSHOT_MODE' 'lookup'
-$env:TUTOR_REF_LOOKUP = Get-EnvOr 'TUTOR_REF_LOOKUP' '1'
-$env:TUTOR_REF_FIELDS = Get-EnvOr 'TUTOR_REF_FIELDS' 'check'
 
 $llama = $null
 $api = $null
