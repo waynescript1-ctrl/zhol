@@ -214,3 +214,100 @@ def test_menu_tab_out_closes_menu(base_url, browser, lang):  # noqa: F811
     assert not s["inMenu"] and not s["open"], s
     ctx.close()
     assert not errors, errors
+
+
+# ------------------------------------------------------------ 3. диктор: одна тихая строка вместо «живого» листа
+
+# все изменения текста в «живых» областях страницы: [id или класс области, текст области]
+LIVE_LOG = r"""() => { window.__live = [];
+  const liveOf = (n) => { const e = n.nodeType === 1 ? n : n.parentElement;
+    return e && e.closest('[aria-live]:not([aria-live=off]),[role=status],[role=alert],[role=log]'); };
+  new MutationObserver((ms) => ms.forEach((m) => { const r = liveOf(m.target); if (!r) return;
+    const t = (r.textContent || '').replace(/\s+/g, ' ').trim();
+    if (t) window.__live.push([r.id || r.className || r.tagName, t]); }))
+  .observe(document.body, { childList: true, subtree: true, characterData: true }); }"""
+TAKE = "() => window.__live.splice(0)"
+SPOKEN = r"""(sel) => { const b = document.querySelector(sel + ' > .body').cloneNode(true);
+  b.querySelectorAll('.stamp, .speak-btn').forEach((n) => n.remove());
+  b.querySelectorAll('p, li, div').forEach((n) => n.append(' '));
+  return b.textContent.replace(/\s+/g, ' ').trim(); }"""
+THINKING = {"ru": "Репетитор думает…", "kk": "Репетитор ойланып жатыр…"}
+
+
+def _status(log):
+    return [t.replace(" ", "").strip() for who, t in log if who == "srStatus"]
+
+
+def test_dialog_is_not_live_static():
+    page = re.search(r'<section class="page" id="page"[^>]*>', INDEX).group(0)
+    assert "aria-live" not in page
+    assert re.search(r'<p class="visually-hidden" id="srStatus" role="status"></p>', INDEX)
+    assert INDEX.index('id="srStatus"') > INDEX.index('<div class="page-inner" id="dialog"></div>\n  </section>')
+    busy = _fn("busy")
+    assert 'role: "status"' not in busy and "announce(" in busy
+    assert '"soc-count", "aria-live"' not in APP
+    assert "tellNew(ev, before)" in _fn("addEvent")
+
+
+@pytest.mark.parametrize("size,lang", [(DESK, "ru"), (PHONE, "kk")])
+def test_run_announces_only_new_reply(base_url, browser, size, lang):  # noqa: F811
+    ctx, pg, errors = _page(browser, base_url, size, lang)
+    assert pg.evaluate("() => document.getElementById('dialog').closest('[aria-live],[role=status],[role=log]')") is None
+    pg.evaluate(LIVE_LOG)
+    _run(pg, mode="explain")
+    pg.wait_for_function("() => document.getElementById('srStatus').textContent.trim().length > 0 && !document.getElementById('waiting')")
+    log = pg.evaluate(TAKE)
+    said = _status(log)
+    # «думает» — один раз и без счётчика секунд, потом — сам разбор ошибки; форма внизу листа не зачитывается
+    assert said == [THINKING[lang], pg.evaluate(SPOKEN, "#dialog .entry.diag")], log
+    assert [who for who, _ in log] == ["srStatus", "srStatus"], log
+    assert pg.evaluate("() => document.getElementById('srStatus').lang") == lang
+    ctx.close()
+    assert not errors, errors
+
+
+@pytest.mark.parametrize("lang", ["ru", "kk"])
+def test_hints_announced_and_pause_still_spoken(base_url, browser, lang):  # noqa: F811
+    ctx, pg, errors = _page(browser, base_url, DESK, lang, think=True)
+    _run(pg, mode="socrates")
+    pg.evaluate(LIVE_LOG)
+    pg.click("#dialog .tail .next")   # подсказка 1 — без паузы
+    pg.wait_for_function("() => document.getElementById('srStatus').textContent.includes(document.querySelector('.steps li.fresh').textContent)")
+    hint = pg.evaluate("() => document.querySelector('.steps li.fresh').textContent.replace(/\\s+/g, ' ').trim()")
+    # пауза перед следующей: строка web/think.js рядом с кнопкой — «живая», видна диктору
+    pause = {"ru": "Подсказка будет доступна через 2 секунды", "kk": "Келесі кеңес 2 секундтан кейін ашылады"}[lang]
+    ready = {"ru": "Подсказка доступна", "kk": "Келесі кеңес дайын"}[lang]
+    pg.wait_for_function(f"() => [...document.querySelectorAll('[aria-live=polite]')].some((n) => n.textContent === {pause!r})")
+    region = pg.evaluate("""() => { const n = [...document.querySelectorAll('#dialog [aria-live=polite]')].find((x) => x.textContent);
+      return { hidden: !!n.closest('[aria-hidden=true],[hidden]'), inStatus: !!n.closest('#srStatus') }; }""")
+    assert region == {"hidden": False, "inStatus": False}
+    pg.wait_for_function(f"() => [...document.querySelectorAll('[aria-live=polite]')].some((n) => n.textContent === {ready!r})", timeout=5000)
+    log = pg.evaluate(TAKE)
+    assert _status(log) == [hint], log
+    assert [t for _, t in log if t in (pause, ready)] == [pause, ready], log
+    # следующая подсказка — снова одна строка с её текстом
+    pg.click("#dialog .tail .next")
+    pg.wait_for_function("() => document.querySelectorAll('.steps li').length >= 2")
+    pg.wait_for_timeout(100)
+    li = pg.evaluate("() => document.querySelector('.steps li.fresh').textContent.replace(/\\s+/g, ' ').trim()")
+    said = _status(pg.evaluate(TAKE))
+    assert len(said) == 1 and said[0].startswith(li), said
+    ctx.close()
+    assert not errors, errors
+
+
+def test_correct_answer_announces_verdict(base_url, browser):  # noqa: F811
+    from app.demo import SAMPLES
+
+    ctx, pg, errors = _page(browser, base_url, DESK, "ru")
+    sid = pg.input_value("#sampleSelect")
+    right = next(s["correct_answer"] for s in SAMPLES if s["id"] == sid)
+    pg.evaluate(LIVE_LOG)
+    _run(pg, answer=right)
+    pg.wait_for_function("() => !document.getElementById('waiting') && document.getElementById('srStatus').textContent.includes('Получилось')")
+    said = _status(pg.evaluate(TAKE))
+    # вердикт — коротко: «Получилось!» и строка репетитора; разбор «почему верно» остаётся на листе
+    assert said[0] == THINKING["ru"] and said[1] == pg.evaluate(SPOKEN, "#dialog .entry.success"), said
+    assert said[1].startswith("Получилось!") and len(said) == 2
+    ctx.close()
+    assert not errors, errors

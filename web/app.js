@@ -1470,9 +1470,50 @@
     renderHistory();
     clearTail();
     sheet.added = null;
+    const before = new Set(dialog.querySelectorAll(".entry"));
     renderEvent(ev);
     renderTail();
+    tellNew(ev, before);
     showSpan(sheet.added || dialog.lastElementChild, dialog.lastElementChild);
+  }
+
+  /* ------------------------------------------------------------ экранный диктор */
+
+  /* Лист разбора — не «живая» область: поля ввода внизу пересобираются на каждое событие, и диктор
+     перечитывал бы форму целиком. Новое он слышит из одной скрытой строки role=status (#srStatus):
+     «Думаю…», вердикт, разбор ошибки или вопрос, подсказку, «Записано». Пауза перед следующей
+     подсказкой озвучивается своей строкой рядом с кнопкой (web/think.js). */
+  function announce(text, lang) {
+    const box = $("srStatus");
+    const s = oneLine(text);
+    if (!box || !s) return;
+    if (lang) box.lang = lang; else box.removeAttribute("lang");
+    // та же фраза ещё раз подряд — текст всё равно меняется, иначе диктор её не повторит
+    box.textContent = box.textContent === s ? s + " " : s;
+  }
+  /* Что сказать о записи листа: реплика репетитора — целиком, без штампа времени и «Читать вслух»;
+     у записи ученика (его ответ он только что набрал сам) — только «Записано в итог.», если есть. */
+  function spoken(entry) {
+    const body = entry.querySelector(":scope > .body");
+    if (!body) return "";
+    if (entry.classList.contains("student")) {
+      const saved = body.querySelector(".saved-note");
+      return saved ? saved.textContent : "";
+    }
+    const copy = body.cloneNode(true);
+    copy.querySelectorAll(".stamp, .speak-btn").forEach((n) => n.remove());
+    copy.querySelectorAll("p, li, div").forEach((n) => n.append(" "));   // абзацы не слипаются
+    return copy.textContent;
+  }
+  function tellNew(ev, before) {
+    let fresh = [...dialog.querySelectorAll(".entry:not(.tail)")].filter((n) => !before.has(n));
+    // верный ответ — вердикт; разбор «почему верно» остаётся на листе, целиком его не зачитываем
+    if (ev.k === "res" && ev.correct) fresh = fresh.filter((n) => n.classList.contains("success"));
+    const parts = fresh.map(spoken);
+    // новая подсказка дописана в уже открытый список — её пункт отдельно
+    const li = ev.k === "hint" ? dialog.querySelector(".steps li.fresh:last-child") : null;
+    if (li && !fresh.some((n) => n.contains(li))) parts.unshift(li.textContent);
+    announce(parts.join(" "), sheet.x.language);
   }
 
   function renderEvent(ev) {
@@ -1736,7 +1777,8 @@
     const x = sheet.x, lang = x.language, L = UI[lang], p = ph(lang);
     const off = r.mode === "socrates" ? 0 : 1;
     const nextBtn = el("button", { type: "button", class: "next", lang }, sheet.revealed ? p.next : p.hintBtn);
-    const counter = el("span", { class: "soc-count", "aria-live": "polite" }, `${sheet.revealed - off} / ${total - off}`);
+    // счётчик создаётся заново на каждый шаг: не «живой» — новую подсказку диктор слышит из #srStatus
+    const counter = el("span", { class: "soc-count" }, `${sheet.revealed - off} / ${total - off}`);
     tail("", "controls", el("div", { class: "soc-controls" }, nextBtn, counter));
     // «Подумай» (web/think.js): перед 2-й и следующими подсказками — пауза от открытия прошлой;
     // мысль, записанная после подсказки, паузу снимает
@@ -1951,12 +1993,20 @@
     const lang = sheet.x.language, L = UI[lang];
     const t0 = performance.now();
     const sec = el("span", { class: "think-sec" }, fmtTick(0, lang));
-    dialog.append(el("div", { class: "entry waiting tail", id: "waiting", role: "status" },
+    // счётчик идёт каждые 0,1 с — это не «живая» область; диктору — одна фраза через announce
+    dialog.append(el("div", { class: "entry waiting tail", id: "waiting" },
       el("span", { class: "mark", "aria-hidden": "true" }),
       el("div", { class: "body" },
         el("span", { class: "dots", "aria-hidden": "true" }, el("i"), el("i"), el("i")),
         el("span", { class: "think", lang }, L.thinking, " ", sec))));
     waitTimer = setInterval(() => { sec.textContent = fmtTick(performance.now() - t0, lang); }, 100);
+    // то, что видно на экране: «Репетитор думает…» (подпись web/motion.js), без неё — «Думаю…»
+    setTimeout(() => {
+      const w = $("waiting");
+      if (!w || !state.busy) return;
+      const shownText = w.querySelector(".mo-think-text");
+      announce(shownText ? shownText.textContent : L.thinking, lang);
+    }, 0);
   }
 
   function submitAnswer(ev) {
@@ -2005,6 +2055,7 @@
       if (sheet !== s) return;
       s.error = true;
       renderTail();
+      announce(UI[x.language].errNet, x.language);
       showSpan(dialog.lastElementChild, dialog.lastElementChild);
     }
   }

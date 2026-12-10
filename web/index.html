@@ -177,10 +177,13 @@
     </aside>
   </div>
 
-  <section class="page" id="page" aria-live="polite" aria-labelledby="pageTitle">
+  <!-- лист разбора — не «живая» область (поля внизу пересобираются на каждый шаг); диктору новое
+       говорит одна скрытая строка #srStatus: реплика, подсказка или вердикт (web/app.js, announce) -->
+  <section class="page" id="page" aria-labelledby="pageTitle">
     <h2 id="pageTitle" class="visually-hidden" data-i18n="dialogTitle"></h2>
     <div class="page-inner" id="dialog"></div>
   </section>
+  <p class="visually-hidden" id="srStatus" role="status"></p>
 </main>
 
 <section class="lesson" id="lessonView" hidden aria-labelledby="lessonTitle">
