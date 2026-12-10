@@ -15,7 +15,7 @@
 **В Docker: «ОШИБКА запуска: нет модели …: положите GGUF-файл в models/model.gguf».**
 Причина: нет ни `models/model.gguf`, ни базовой модели (свой базовый образ без `/opt/models/base.gguf`
 или переопределены `MODEL_PATH`/`BASE_MODEL_PATH`).
-Что сделать: положить модель в `models/model.gguf` и пересобрать; проверить `docker run --rm --entrypoint sh ai-tutor:dev -c 'ls -lh /srv/tutor/models /opt/models'`.
+Что сделать: положить модель в `models/model.gguf` и пересобрать; проверить `docker run --rm --entrypoint sh ai-tutor:dev -c 'ls -lh /srv/tutor/models /opt/models'` (имя образа из `make docker-build`; после `docker build -t team-image .` — `team-image`).
 
 **Без Docker: «ОШИБКА запуска: нет модели …/models/model.gguf».**
 Причина: `scripts/run_native.sh` и `run_native.ps1` базовую модель не подставляют.
