@@ -68,7 +68,10 @@
   </div>
 </header>
 
-<main class="layout" id="workView">
+<!-- main: рабочий экран, итог занятия и итог класса (web/class.js ставит его сразу после #lessonView) -->
+<main id="main">
+<h1 class="visually-hidden" data-i18n="appHeading">Жол — репетитор</h1>
+<div class="layout" id="workView">
   <div class="side">
     <section class="panel task-panel" aria-labelledby="taskTitle">
       <h2 id="taskTitle" class="visually-hidden" data-i18n="taskTitle"></h2>
@@ -184,12 +187,12 @@
     <div class="page-inner" id="dialog"></div>
   </section>
   <p class="visually-hidden" id="srStatus" role="status"></p>
-</main>
+</div>
 
 <section class="lesson" id="lessonView" hidden aria-labelledby="lessonTitle">
   <div class="lesson-sheet">
     <div class="lesson-head">
-      <h2 id="lessonTitle" data-i18n="summaryTitle"></h2>
+      <h2 id="lessonTitle" tabindex="-1" data-i18n="summaryTitle"></h2>
       <div class="lesson-actions">
         <button type="button" class="primary small" id="copyBtn" data-i18n="copy"></button>
         <button type="button" class="ghost" id="printBtn" data-i18n="print"></button>
@@ -201,6 +204,7 @@
     <div id="lessonBody"></div>
   </div>
 </section>
+</main>
 
 <footer class="site-foot"><p data-i18n="footNote"></p></footer>
 

@@ -533,9 +533,12 @@
   function showView(v) {
     if (v === state.view) { renderViewChrome(); if (v === "lesson") renderLesson(); return; }
     if (v === "lesson") state.scroll = { y: window.scrollY, page: $("page").scrollTop, side: document.querySelector(".side").scrollTop };
+    const inLesson = $("lessonView").contains(document.activeElement);
     state.view = v;
     renderViewChrome();
     if (v === "lesson") { renderLesson(); window.scrollTo(0, 0); $("lessonView").scrollTop = 0; return; }
+    // итог закрыт кнопкой «назад» браузера, а фокус был в нём — не терять его на <body>
+    if (inLesson) { const b = shown($("lessonBtn")) ? $("lessonBtn") : taskStart(); if (b) b.focus({ preventScroll: true }); }
     const sc = state.scroll;
     if (sc) requestAnimationFrame(() => {
       $("page").scrollTop = sc.page;
@@ -568,6 +571,9 @@
     if (state.view === "lesson") return;
     history.pushState({ view: "lesson" }, "", "#summary");
     showView("lesson");
+    // фокус — на заголовок итога (как в итоге класса, web/class.js): диктор называет новый экран,
+    // а Tab идёт дальше по листу, а не по скрытой теперь форме задачи
+    $("lessonTitle").focus({ preventScroll: true });
   }
   function closeLesson() {
     if (history.state && history.state.view === "lesson") history.back();

@@ -311,3 +311,63 @@ def test_correct_answer_announces_verdict(base_url, browser):  # noqa: F811
     assert said[1].startswith("Получилось!") and len(said) == 2
     ctx.close()
     assert not errors, errors
+
+
+# ------------------------------------------------------------ 6. h1, всё содержимое в <main>, фокус на заголовок итога
+
+def test_heading_and_main_static():
+    assert INDEX.count("<h1") == 1 and INDEX.count("<main") == 1
+    main = INDEX[INDEX.index("<main"): INDEX.index("</main>")]
+    assert re.search(r'<h1 class="visually-hidden" data-i18n="appHeading">Жол — репетитор</h1>', main)
+    for part in ('id="workView"', 'id="lessonView"', 'id="srStatus"'):
+        assert part in main, part
+    assert re.search(r'<h2 id="lessonTitle" tabindex="-1"', main)
+    phrases = (WEB / "phrases.js").read_text(encoding="utf-8")
+    assert 'appHeading: "Жол — репетитор"' in phrases and 'appHeading: "«Жол» репетиторы"' in phrases
+    assert '$("lessonTitle").focus(' in _fn("openLesson")
+    assert "#lessonTitle:focus { outline: none; }" in STYLE
+
+
+@pytest.mark.parametrize("size", [PHONE, DESK])
+@pytest.mark.parametrize("lang", ["ru", "kk"])
+def test_landmarks_headings_and_summary_focus(base_url, browser, size, lang):  # noqa: F811
+    ctx, pg, errors = _page(browser, base_url, size, lang)
+    s = pg.evaluate("""() => ({
+      mains: document.querySelectorAll('main').length,
+      inMain: ['workView', 'lessonView', 'classView', 'srStatus'].map((id) => !!document.getElementById(id).closest('main')),
+      headings: [...document.querySelectorAll('h1, h2')].filter((h) => !h.closest('[hidden], dialog'))
+        .map((h) => h.tagName + ':' + h.textContent.trim()),
+      over: document.documentElement.scrollWidth - innerWidth })""")
+    assert s["mains"] == 1 and all(s["inMain"]), s
+    assert s["headings"][0] == "H1:" + {"ru": "Жол — репетитор", "kk": "«Жол» репетиторы"}[lang], s
+    assert s["headings"][1:] == ["H2:" + {"ru": "Задача", "kk": "Есеп"}[lang],
+                                 "H2:" + {"ru": "Диалог с репетитором", "kk": "Репетитормен сұхбат"}[lang]], s
+    assert s["over"] <= 0
+    if size == DESK:
+        # одноэкранный стол: <main> — от шапки до низа окна, лист разбора — до низа <main>
+        geo = pg.evaluate("""() => { const m = document.getElementById('main').getBoundingClientRect(),
+          t = document.querySelector('.top').getBoundingClientRect(), p = document.getElementById('page').getBoundingClientRect();
+          return [Math.round(m.top - t.bottom), Math.round(innerHeight - m.bottom), Math.round(m.bottom - p.bottom),
+                  document.documentElement.scrollHeight - innerHeight]; }""")
+        assert geo[0] == 0 and geo[1] == 0 and 0 < geo[2] <= 40 and geo[3] <= 0, geo
+    _run(pg)
+    pg.focus("#lessonBtn")
+    pg.keyboard.press("Enter")
+    pg.wait_for_selector("#lessonView:not([hidden])")
+    assert pg.evaluate(ACTIVE) == "lessonTitle"
+    title = pg.evaluate("() => { const r = document.getElementById('lessonTitle').getBoundingClientRect(); return [r.top, r.bottom, innerHeight]; }")
+    assert 0 <= title[0] and title[1] <= title[2], title
+    pg.keyboard.press("Tab")
+    assert pg.evaluate(ACTIVE) == "copyBtn"
+    if size == DESK:
+        # итог прокручивается сам, страница — нет
+        sc = pg.evaluate("""() => { const v = document.getElementById('lessonView'); v.scrollTop = 99999;
+          return [v.scrollTop > 0, document.documentElement.scrollHeight - innerHeight]; }""")
+        assert sc[0] and sc[1] <= 0, sc
+    # «назад» браузера при фокусе в итоге — фокус на кнопке «Итог занятия», не на <body>
+    pg.focus("#copyBtn")
+    pg.go_back()
+    pg.wait_for_selector("#lessonView", state="hidden")
+    assert pg.evaluate(ACTIVE) == "lessonBtn"
+    ctx.close()
+    assert not errors, errors
