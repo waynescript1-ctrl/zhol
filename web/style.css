@@ -525,6 +525,9 @@ input[type=text]:disabled, select:disabled, textarea:disabled { background-color
 .success .say { color: var(--ok); font-size: 1.18rem; }
 .success .answer { font-size: 1.28rem; font-weight: 600; color: var(--ok); }
 .error .say { color: var(--margin); font-weight: 550; }
+/* «Получилось!» — отмечает шаг (ответ сверен как верный); под ним — сколько задач темы решено за занятие */
+.success .got-it { font-size: .9rem; font-weight: 650; color: var(--ok); letter-spacing: 0; }
+.success .topic-progress { margin-top: .35rem; font-size: .9rem; color: var(--ink-soft); }
 /* прошлый ответ после разбора: зачёркнут нейтральной линией, не красной (перекрывает web/flow.css) */
 .entry.student .answer.ans-wrong { text-decoration-color: var(--line-strong); }
 

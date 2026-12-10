@@ -1407,12 +1407,15 @@
     if (!r.correct && sheet.ansNode) sheet.ansNode.classList.add("ans-wrong");
     const takeStamp = () => { const s = stamp; stamp = null; return s; };
     if (r.correct) {
+      // «Получилось!» — только здесь: сервис сверил ответ с верным (r.correct); ниже — счёт задач темы
+      const got = el("p", { class: "got-it", lang }, L.gotIt);
+      const progress = topicProgress(x, lang);
       if (sheet.answers === 1) {
-        add("✓", "success", takeStamp(), say(named(p.already), "say", lang));
+        add("✓", "success", takeStamp(), got, say(named(p.already), "say", lang), progress);
         if (r.data) explainBlock(r, true, null);
       } else {
         // ответ ученика уже стоит строкой выше («Попытка N»); не повторяем число под «верно»
-        add("✓", "success", takeStamp(), say(named(p.success), "say", lang));
+        add("✓", "success", takeStamp(), got, say(named(p.success), "say", lang), progress);
       }
       return;
     }
@@ -1421,6 +1424,20 @@
     // после второй и следующих ошибок — другой вопрос: что изменилось в решении
     if (r.mode === "socrates") add("?", "soc", takeStamp(), el("p", { class: "say soc-q", lang }, sheet.own > 1 && p.socAgain ? p.socAgain : p.socOpen));
     else explainBlock(r, false, takeStamp());
+  }
+
+  /* Сколько задач той же темы (и предмета) решено в этом занятии к этой задаче включительно:
+     задачи до неё — по их итогу, сама она — решена (её ответ только что сверен как верный).
+     Повтор той же задачи считается один раз. У своей задачи темы нет — строки нет. */
+  function topicProgress(x, lang) {
+    if (!x.topic) return null;
+    const upto = lesson.tasks.indexOf(x);
+    const seen = new Set();
+    lesson.tasks.forEach((y, i) => {
+      if (y.topic !== x.topic || y.subject !== x.subject) return;
+      if (y === x || (i < upto && isSolved(y))) seen.add(y.sampleId || y.task);
+    });
+    return el("p", { class: "topic-progress", lang }, UI[lang].topicSolved(topicLabel(x, lang), seen.size));
   }
 
   /* Разбор уже начинается со своей подводки с двоеточием («Жауабың дұрыс емес: …») —
