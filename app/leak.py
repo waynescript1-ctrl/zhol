@@ -1649,7 +1649,24 @@ def _time_spans(text: str, answer: str, correct_num: Fraction | None, task: str,
     return spans
 
 
+_ASSIGN_SIGNS = re.compile(r"[<>≤≥≠≈!]")
+# слева от «=» — только имя: x, y₁, m, f′(2), P(A); «2x = 70» и «35 = 70» — не ответ «70»
+_ANSWER_NAME = re.compile(r"\s*[^\W\d_][\w′'’]*(?:\([^()=]*\))?\s*")
+
+
+def answer_value_text(text: str) -> str:
+    """Ответ вида «<имя> = <значение>» («x = 5», «f′(2) = 90», «m = 4 кг») -> «<значение>».
+    Только один знак «=», без неравенств и с именем слева; иначе текст как есть
+    («x1 = 2, x2 = 3», «2x = 70» не трогаем)."""
+    t = str(text or "")
+    if t.count("=") != 1 or _ASSIGN_SIGNS.search(t):
+        return t
+    lhs, rhs = t.split("=", 1)
+    return rhs.strip() if _ANSWER_NAME.fullmatch(lhs) and rhs.strip() else t
+
+
 def is_same_answer(a: str, b: str) -> bool:
+    a, b = answer_value_text(a), answer_value_text(b)
     ia, ib = _interval(a), _interval(b)
     if ia is not None or ib is not None:
         return ia == ib
