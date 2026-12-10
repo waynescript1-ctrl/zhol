@@ -257,3 +257,49 @@ def test_practice_placeholder_contrast(base_url, browser, theme, lang):
         assert r["text"], r                      # подсказка есть
         assert r["ratio"] >= 4.5, r
     assert not errors
+
+
+# ---------------------------------------------------------------- тренажёр: вердикт озвучивается
+
+LIVE = """() => {
+  const e = document.getElementById('fb-live');
+  if (!e) return null;
+  const cs = getComputedStyle(e), r = e.getBoundingClientRect();
+  return { role: e.getAttribute('role'), live: e.getAttribute('aria-live'), hidden: e.hidden || cs.display === 'none'
+             || cs.visibility === 'hidden' || !!e.closest('[hidden], [aria-hidden="true"]'),
+           w: r.width, h: r.height, text: e.textContent,
+           feedbackLive: document.getElementById('feedback').getAttribute('aria-live'),
+           insideFeedback: !!e.closest('#feedback') };
+}"""
+VERDICT = {"ru": "Пока неверно", "kk": "Әзірге дұрыс емес"}
+
+
+@pytest.mark.parametrize("lang", ["ru", "kk"])
+def test_practice_verdict_in_permanent_status(base_url, browser, lang):
+    ctx, pg, errors = _open(browser, base_url + "/web/practice.html", lang=lang)
+    pg.wait_for_selector("#answer:not([disabled])")
+    before = pg.evaluate(LIVE)
+    # область есть в дереве доступности ещё до ответа: не hidden, не внутри скрытого #feedback
+    assert before and before["role"] == "status" and before["live"] == "polite"
+    assert not before["hidden"] and not before["insideFeedback"]
+    assert before["w"] <= 1 and before["h"] <= 1          # визуально скрыта
+    assert before["text"] == ""
+    assert before["feedbackLive"] is None                  # одна живая область — без двойной озвучки
+    _wrong_answer(pg)
+    pg.wait_for_function("document.getElementById('fb-live').textContent.length > 0")
+    text = pg.evaluate("document.getElementById('fb-live').textContent")
+    assert text.startswith(VERDICT[lang]), text
+    assert pg.evaluate("document.getElementById('diagnosis').textContent") in text
+    # следующая подсказка — диктору только она
+    hint_n = pg.evaluate("document.querySelectorAll('#hints li').length")
+    pg.click("#next-hint")
+    pg.wait_for_function("document.querySelectorAll('#hints li').length > %d" % hint_n)
+    new_hint = pg.evaluate("[...document.querySelectorAll('#hints li')].pop().textContent")
+    pg.wait_for_function("document.getElementById('fb-live').textContent.length > 0")
+    text = pg.evaluate("document.getElementById('fb-live').textContent")
+    assert text.startswith(new_hint[:20]) and VERDICT[lang] not in text, text
+    # новая задача — область очищается
+    pg.click("#skip")
+    pg.wait_for_function("document.getElementById('fb-live').textContent === ''")
+    ctx.close()
+    assert not errors
