@@ -385,3 +385,41 @@ def test_theme_button_label_follows_page_language(base_url, browser):
     ctx.close()
     assert st["label"] == THEME_LABEL["kk"] and st["pressed"] == "true", st
     assert not errors
+
+
+# ---------------------------------------------------------------- показ /?tour=1: кнопка выхода и фокус после выхода
+
+@pytest.mark.parametrize("viewport", [DESKTOP, PHONE], ids=["1366", "390"])
+def test_tour_exit_button_name(base_url, browser, viewport):
+    ctx, pg, errors = _open(browser, base_url + "/?tour=1&n=2", viewport=viewport)
+    pg.wait_for_selector(".zt-root .zt-exit")
+    # обложка двуязычная: имя кнопки — на двух языках, как у остальных двуязычных кнопок показа
+    cover = pg.get_by_role("button", name="Шығу · Выход", exact=True)
+    assert cover.count() == 1 and cover.is_visible()
+    assert pg.get_by_role("button", name="Esc", exact=True).count() == 0
+    pg.keyboard.press("ArrowRight")             # задача 1 — по-русски
+    pg.wait_for_selector(".zt-meta[lang='ru']")
+    assert pg.get_by_role("button", name="Выход", exact=True).count() == 1
+    pg.keyboard.press("2")                      # задача 2 — қазақша
+    pg.wait_for_selector(".zt-meta[lang='kk']")
+    assert pg.get_by_role("button", name="Шығу", exact=True).count() == 1
+    ctx.close()
+    assert not errors
+
+
+@pytest.mark.parametrize("how", ["esc", "button", "begin"])
+def test_tour_exit_returns_focus_to_task_picker(base_url, browser, how):
+    ctx, pg, errors = _open(browser, base_url + "/?tour=1&n=1")
+    pg.wait_for_selector(".zt-root .zt-exit")
+    if how == "esc":
+        pg.keyboard.press("Escape")
+    elif how == "button":
+        pg.click(".zt-root .zt-exit")
+    else:                                       # последний слайд: «Сабақты бастау · Начать заниматься»
+        pg.keyboard.press("End")
+        pg.click(".zt-root .zt-begin")
+    pg.wait_for_function("!document.querySelector('.zt-root')")
+    focus = _active(pg)
+    ctx.close()
+    assert focus == "sampleSelect"              # не BODY: ученик продолжает с выбора задачи
+    assert not errors
