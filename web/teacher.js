@@ -626,6 +626,11 @@
       $(id).disabled = busy;
     });
     document.querySelector('main').setAttribute('aria-busy', String(busy));
+    // проверка идёт долго (модель разбирает каждую запись): индикатор — в поле зрения
+    if (busy) {
+      const r = $('loader').getBoundingClientRect();
+      if (r.top < 0 || r.bottom > window.innerHeight) $('loader').scrollIntoView({ block: 'center' });
+    }
   }
 
   // Имя источника: имя файла как есть или ключ словаря ({ key }) — тогда переводится при смене языка.
@@ -2032,6 +2037,16 @@
   $('pick').addEventListener('click', () => $('file').click());
   $('template').addEventListener('click', downloadTemplate);
   $('demo').addEventListener('click', loadDemo);
+  // Меню разделов: ссылка на раздел, которого сейчас нет на странице (нет данных), скрыта
+  function syncNav() {
+    document.querySelectorAll('.nav a[href^="#"]').forEach((a) => {
+      const sec = document.getElementById(a.getAttribute('href').slice(1));
+      a.hidden = !!sec && !!sec.closest('[hidden]');
+    });
+  }
+  new MutationObserver(syncNav).observe(document.querySelector('main'),
+    { attributes: true, attributeFilter: ['hidden'], subtree: true });
+  syncNav();
   $('local').addEventListener('click', () => openLessons());
   $('lessons-demo').addEventListener('click', () => (state.demoLessons ? hideDemoLessons() : showDemoLessons()));
   $('lessons-body').addEventListener('click', (e) => { if (e.target.closest('.demo-lessons-btn')) showDemoLessons(); });
