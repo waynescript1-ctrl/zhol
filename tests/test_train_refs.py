@@ -71,3 +71,37 @@ def test_eval_rows_use_inference_lookup():
     got = lookup_refs([new], ref)
     assert want and got[0] is not None and got[0]["id"] == want[0]["id"]
     assert lookup_refs([mk(901, lang="kk")], ref) == [None]  # группы на этом языке нет
+
+
+def test_answer_loss_equals_full_logits_loss():
+    """Логиты только в позициях ответа дают тот же лосс, что полный model(..., labels=...)."""
+    import pytest
+    torch = pytest.importorskip("torch")
+    pytest.importorskip("peft")
+    pytest.importorskip("transformers")
+    from train.train_lora import answer_loss
+
+    class Out:
+        def __init__(self, logits):
+            self.logits = logits
+
+    class Tiny(torch.nn.Module):  # срез скрытых состояний — как transformers slice_logits_to_keep
+        def __init__(self):
+            super().__init__()
+            torch.manual_seed(0)
+            self.emb, self.head = torch.nn.Embedding(50, 8), torch.nn.Linear(8, 50)
+
+        def forward(self, input_ids, attention_mask=None, logits_to_keep=0):
+            h = self.emb(input_ids)
+            if isinstance(logits_to_keep, torch.Tensor) and logits_to_keep.dtype == torch.bool:
+                h = h[logits_to_keep]
+            return Out(self.head(h))
+
+    m = Tiny()
+    ids = torch.randint(0, 50, (3, 9))
+    lab = torch.full((3, 9), -100)
+    lab[0, 5:9], lab[1, 3:6], lab[2, 7:9] = ids[0, 5:9], ids[1, 3:6], ids[2, 7:9]
+    logits = m(ids).logits
+    full = torch.nn.functional.cross_entropy(logits[:, :-1].reshape(-1, 50).float(), lab[:, 1:].reshape(-1),
+                                             ignore_index=-100)
+    assert torch.allclose(answer_loss(m, ids, lab, torch.ones_like(ids)), full)

@@ -72,13 +72,25 @@ def batches(items: list[dict], bs: int, pad_id: int, shuffle: bool):
         yield ids, lab, att
 
 
+def answer_loss(model, ids, lab, att):
+    """Лосс по токенам ответа — то же значение, что model(..., labels=lab).loss (среднее по токенам
+    с меткой, логиты в float32), но логиты считаются только в позициях, которые предсказывают токен
+    ответа: при словаре 248 тыс. полные логиты длинного промпта (эталон группы в сообщении) не
+    помещаются в 12 ГБ видеопамяти."""
+    keep = torch.zeros_like(lab, dtype=torch.bool)
+    keep[:, :-1] = lab[:, 1:] != -100  # логит позиции t предсказывает токен t+1
+    out = model(input_ids=ids, attention_mask=att, logits_to_keep=keep)
+    logits = out.logits.reshape(-1, out.logits.shape[-1]).float()
+    return torch.nn.functional.cross_entropy(logits, lab[:, 1:][keep[:, :-1]])
+
+
 @torch.no_grad()
 def eval_loss(model, items, bs, pad_id, device) -> float:
     model.eval()
     total, count = 0.0, 0
     for ids, lab, att in batches(items, bs, pad_id, shuffle=False):
-        out = model(input_ids=ids.to(device), attention_mask=att.to(device), labels=lab.to(device))
-        total += out.loss.item()
+        loss = answer_loss(model, ids.to(device), lab.to(device), att.to(device))
+        total += loss.item()
         count += 1
     model.train()
     return total / max(count, 1)
@@ -173,9 +185,8 @@ def main() -> None:
     while step < total_steps:
         for ids, lab, att in batches(train_items, args.bs, pad_id, shuffle=True):
             with torch.autocast(device_type="cuda", dtype=torch.float16, enabled=device == "cuda"):
-                out = model(input_ids=ids.to(device), attention_mask=att.to(device),
-                            labels=lab.to(device))
-            scaler.scale(out.loss / args.grad_accum).backward()
+                loss = answer_loss(model, ids.to(device), lab.to(device), att.to(device))
+            scaler.scale(loss / args.grad_accum).backward()
             micro += 1
             if micro % args.grad_accum:
                 continue
@@ -187,7 +198,7 @@ def main() -> None:
             sched.step()
             step += 1
             if step % 25 == 0:
-                print(f"step {step}/{total_steps} loss {out.loss.item():.4f}", flush=True)
+                print(f"step {step}/{total_steps} loss {loss.item():.4f}", flush=True)
             if step % steps_per_epoch == 0:
                 print(f"eval loss step {step}: "
                       f"{safe_eval(model, eval_items, args.bs, pad_id, device):.4f}", flush=True)
