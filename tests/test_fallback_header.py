@@ -81,3 +81,13 @@ def test_source_header(monkeypatch):
         assert r.headers["X-Tutor-Source"] == src
         assert (r.headers.get("X-Tutor-Fallback") == "1") == flag
         assert set(r.json()) == {"diagnosis", "hint_steps", "check_question"}
+
+
+def test_kk_verdict_false_alarms_do_not_replace_answer():
+    from app.tutor import claims_error, claims_right
+    # оговорка «верно только при нормальных условиях» — не вердикт «ответ верный»
+    assert not claims_right("Сен 22,4 л/моль молярлық көлемін қолдандың, бірақ ол тек қалыпты жағдайда дұрыс.")
+    assert claims_right("Дұрыс! Жауабың сәйкес келді.")
+    # «қате оң нәтиже» — термин «ложноположительный», не утверждение об ошибке
+    assert not claims_error("Дұрыс: сен науқастардың үлесін және қате оң нәтижелерді ескердің.")
+    assert claims_error("Сен есептеуде қате жібердің.")

@@ -139,11 +139,20 @@ def reference_json(row: dict) -> str:
 def build_messages(row: dict, fewshot: list[dict], mode: str = "json") -> list[dict]:
     compact = mode == "compact"
     messages = [{"role": "system", "content": SYSTEM_PROMPT_COMPACT if compact else SYSTEM_PROMPT}]
-    for ex in fewshot:
-        messages.append({"role": "user", "content": user_message(ex, mode)})
-        messages.append({"role": "assistant",
-                         "content": reference_compact(ex) if compact else reference_json(ex)})
-    messages.append({"role": "user", "content": user_message(row, mode)})
+    # FEWSHOT_PLACE=inline: образец группы идёт не отдельным диалогом, а в том же сообщении,
+    # что и задача, — как опорный разбор этого типа ошибки, который модель подстраивает под задачу
+    inline = os.getenv("FEWSHOT_PLACE", "").strip() == "inline"
+    if not inline:
+        for ex in fewshot:
+            messages.append({"role": "user", "content": user_message(ex, mode)})
+            messages.append({"role": "assistant",
+                             "content": reference_compact(ex) if compact else reference_json(ex)})
+    text = user_message(row, mode)
+    if inline and fewshot:
+        refs = "\n".join(reference_compact(ex) if compact else reference_json(ex) for ex in fewshot)
+        text += ("\n\nОпорный разбор задачи того же типа (тема и ошибка те же, числа другие). "
+                 "Держись его формулировок и структуры, но числа и детали бери из этой задачи:\n" + refs)
+    messages.append({"role": "user", "content": text})
     return messages
 
 
@@ -799,6 +808,8 @@ _NEG_ERR = re.compile(
     r"|\bне\s+ошиб\w+"
     r"|(?:\bқате\w*|\bқателік\w*)\W{1,3}(?:жоқ|емес|кетпе\w*|болмаған|табылмаған)"
     r"|\bқатесіз\w*|\bқателеспе\w*|\bқате\s+жасамаған\w*|\bқате\s+жасаған\s+жоқ\w*"
+    # «қате оң / қате теріс нәтиже» — термин «ложноположительный / ложноотрицательный», не утверждение об ошибке
+    r"|\bқате\s+(?:оң|теріс)\b"
     r"|(?:жоқ|емес)\W{1,3}(?:\w+\W{1,3}){0,2}?қате\w*)", re.I)
 _CLAIM_ERR = re.compile(
     r"ошибк|ошибоч|ошибся|ошиблась|\bневерн|\bне\s+верн|\bнеправильн|\bне\s+правильн|\bне\s+так\b"
@@ -807,7 +818,9 @@ _CLAIM_ERR = re.compile(
 _CLAIM_RIGHT = re.compile(
     r"\bответ\w*\s+(?:ученика\s+)?верн|\bверно[!.,]|\bвсё\s+верно|\bты\s+прав\b|\bты\s+решил\w*\s+верно"
     r"|\bрешение\s+верн|\bправильно\s+решил|\bответ\w*\s+правильн"
-    r"|жауабың\s+дұрыс\b|дұрыс\s+жауап\s+бердің|дұрыс\s+шештің|\bдұрыс[!.]", re.I)
+    r"|жауабың\s+дұрыс\b|дұрыс\s+жауап\s+бердің|дұрыс\s+шештің"
+    # «Дұрыс!» — вердикт только в начале диагноза; «…тек қалыпты жағдайда дұрыс.» — оговорка, не вердикт
+    r"|^\W*дұрыс[!.]", re.I)
 _NEG_RIGHT = re.compile(r"\bне\s+(?:совсем\s+)?(?:верн|правильн)|\bневерн|\bнеправильн|дұрыс\s+емес", re.I)
 
 
