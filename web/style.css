@@ -374,12 +374,12 @@ input[type=text]:disabled, select:disabled, textarea:disabled { background-color
 }
 .badge::before { content: ""; width: 6px; height: 6px; border-radius: 1px; background: var(--line-strong); }
 [class*="st-solved"] .badge::before { background: var(--ok); }
-.st-unsolved .badge::before { background: var(--margin); }
+.st-unsolved .badge::before { background: var(--muted); }
 .st-active .badge::before { background: var(--pen); }
 .h-task { margin-top: .15rem; color: var(--ink); line-height: 1.45; }
 .h-answers { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; margin-top: .2rem; }
 .h-answers .ans { font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ink-soft); }
-.h-answers .ans.no { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--margin); }
+.h-answers .ans.no { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--line-strong); }
 .h-answers .ans.ok { color: var(--ok); }
 .h-answers .arrow { color: var(--line-strong); }
 .h-take { margin-top: .2rem; color: var(--ink-soft); font-style: italic; }
@@ -469,7 +469,8 @@ input[type=text]:disabled, select:disabled, textarea:disabled { background-color
   text-align: center; font-weight: 600; font-size: 1rem; line-height: 1.85rem;
   color: var(--line-strong);
 }
-.diag .mark, .error .mark { color: var(--margin); }   /* «!» на полях — только у разбора ошибки */
+.error .mark { color: var(--margin); }   /* «!» на полях у сбоя сервиса */
+.diag .mark { color: var(--pen); }       /* разбор ответа — не красным: «давай разберём», а не «неверно» */
 .entry .body { max-width: 44rem; min-width: 0; }
 .entry .body p, .entry .body li { overflow-wrap: anywhere; }   /* длинное «слово» без пробелов переносится */
 .entry p { margin: 0; }
@@ -524,6 +525,22 @@ input[type=text]:disabled, select:disabled, textarea:disabled { background-color
 .success .say { color: var(--ok); font-size: 1.18rem; }
 .success .answer { font-size: 1.28rem; font-weight: 600; color: var(--ok); }
 .error .say { color: var(--margin); font-weight: 550; }
+/* «Получилось!» — отмечает шаг (ответ сверен как верный); под ним — сколько задач темы решено за занятие */
+.success .got-it { font-size: .9rem; font-weight: 650; color: var(--ok); letter-spacing: 0; }
+.success .topic-progress { margin-top: .35rem; font-size: .9rem; color: var(--ink-soft); }
+/* прошлый ответ после разбора: зачёркнут нейтральной линией, не красной (перекрывает web/flow.css) */
+.entry.student .answer.ans-wrong { text-decoration-color: var(--line-strong); }
+
+/* телефон: смена языка одним нажатием в шапке; на широком экране — обычный переключатель «Рус/Қаз» */
+.lang-quick { display: none; }
+@media (max-width: 800px) {
+  .top .lang-quick {
+    display: inline-flex; align-items: center; justify-content: center; flex: none; order: 0;
+    box-sizing: border-box; min-width: 48px; height: 44px; min-height: 44px; padding: 0 10px;
+    border: 1px solid var(--line-strong); border-radius: var(--radius-ctl); background: transparent;
+    color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; line-height: 1; cursor: pointer;
+  }
+}
 
 .soc-controls { display: flex; flex-wrap: wrap; gap: .8rem; align-items: center; }
 .soc-count { font-size: .7rem; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -604,7 +621,7 @@ input[type=text]:disabled, select:disabled, textarea:disabled { background-color
 .status-row li::before { content: ""; width: 6px; height: 6px; border-radius: 1px; background: var(--line-strong); }
 .status-row li b { color: var(--ink); font-weight: 650; font-variant-numeric: tabular-nums; }
 .status-row li[class*="st-solved"]::before { background: var(--ok); }
-.status-row li.st-unsolved::before { background: var(--margin); }
+.status-row li.st-unsolved::before { background: var(--muted); }
 .status-row li.st-active::before { background: var(--pen); }
 
 .lesson-sec { margin-top: 1.35rem; }

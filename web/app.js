@@ -632,6 +632,10 @@
     });
     document.querySelectorAll(".lang-switch button").forEach((b) =>
       b.setAttribute("aria-pressed", String(b.dataset.lang === state.ui)));
+    const other = state.ui === "ru" ? "kk" : "ru";
+    $("langQuick").textContent = other === "ru" ? "Рус" : "Қаз";
+    $("langQuick").lang = other;
+    $("langQuick").setAttribute("aria-label", t("langQuick"));
     $("obGoal").placeholder = t("obGoalPh");
     $("studentAnswer").placeholder = answerPh();
     if (topConf) topConf.setLang(state.ui);
@@ -714,6 +718,8 @@
 
   document.querySelectorAll(".lang-switch button").forEach((b) =>
     b.addEventListener("click", () => { state.ui = b.dataset.lang; store.set("tutor.ui", state.ui); applyUi(); }));
+  // телефон: язык — одним нажатием прямо в шапке, без меню
+  $("langQuick").addEventListener("click", () => { state.ui = state.ui === "ru" ? "kk" : "ru"; store.set("tutor.ui", state.ui); applyUi(); });
 
   /* ------------------------------------------------------------ сеть и время ответа */
 
@@ -1407,12 +1413,15 @@
     if (!r.correct && sheet.ansNode) sheet.ansNode.classList.add("ans-wrong");
     const takeStamp = () => { const s = stamp; stamp = null; return s; };
     if (r.correct) {
+      // «Получилось!» — только здесь: сервис сверил ответ с верным (r.correct); ниже — счёт задач темы
+      const got = el("p", { class: "got-it", lang }, L.gotIt);
+      const progress = topicProgress(x, lang);
       if (sheet.answers === 1) {
-        add("✓", "success", takeStamp(), say(named(p.already), "say", lang));
+        add("✓", "success", takeStamp(), got, say(named(p.already), "say", lang), progress);
         if (r.data) explainBlock(r, true, null);
       } else {
         // ответ ученика уже стоит строкой выше («Попытка N»); не повторяем число под «верно»
-        add("✓", "success", takeStamp(), say(named(p.success), "say", lang));
+        add("✓", "success", takeStamp(), got, say(named(p.success), "say", lang), progress);
       }
       return;
     }
@@ -1423,15 +1432,38 @@
     else explainBlock(r, false, takeStamp());
   }
 
+  /* Сколько задач той же темы (и предмета) решено в этом занятии к этой задаче включительно:
+     задачи до неё — по их итогу, сама она — решена (её ответ только что сверен как верный).
+     Повтор той же задачи считается один раз. У своей задачи темы нет — строки нет. */
+  function topicProgress(x, lang) {
+    if (!x.topic) return null;
+    const upto = lesson.tasks.indexOf(x);
+    const seen = new Set();
+    lesson.tasks.forEach((y, i) => {
+      if (y.topic !== x.topic || y.subject !== x.subject) return;
+      if (y === x || (i < upto && isSolved(y))) seen.add(y.sampleId || y.task);
+    });
+    return el("p", { class: "topic-progress", lang }, UI[lang].topicSolved(topicLabel(x, lang), seen.size));
+  }
+
   /* Разбор уже начинается со своей подводки с двоеточием («Жауабың дұрыс емес: …») —
      тогда своя подводка не нужна, иначе два двоеточия подряд. */
   const ownLead = (d) => /^[^.!?:]{1,40}:/.test(String(d || "").trim());
+  /* Подводка-вердикт в начале разбора («Ответ неверный:», «Жауабың дұрыс емес:») на листе ученика
+     заменяется мягкой подводкой тона («Давай разберём…» / «Талдап көрейік…»); остальной текст разбора —
+     как вернул сервис. В блоке JSON и в итоге занятия текст не меняется. */
+  const VERDICT_LEAD = /^\s*(?:ответ\s+неверн(?:ый|о)|неверно|жауабың\s+(?:дұрыс\s+емес|қате)|дұрыс\s+емес)\s*[:.,!—–-]\s*/iu;
+  const softDiag = (d) => {
+    const text = String(d || "");
+    const rest = text.replace(VERDICT_LEAD, "");
+    return rest.trim() ? rest : text;
+  };
 
   function explainBlock(r, correct, stamp) {
     const lang = sheet.x.language, p = ph(lang);
     const diag = add(correct ? "" : "!", "diag", stamp,
-      correct || ownLead(r.data.diagnosis) ? null : el("p", { class: "lead", lang }, p.diagIntro),
-      el("p", { class: "model", lang }, r.data.diagnosis));
+      correct || ownLead(softDiag(r.data.diagnosis)) ? null : el("p", { class: "lead", lang }, p.diagIntro),
+      el("p", { class: "model", lang }, correct ? r.data.diagnosis : softDiag(r.data.diagnosis)));
     const parts = [diag];
     const steps = r.data.hint_steps || [];
     if (steps.length) {
@@ -1470,7 +1502,7 @@
     }
     sheet.list.querySelectorAll("li.fresh").forEach((li) => li.classList.remove("fresh"));
     const lead = i === 1 ? p.diagIntro : TONE[lang].step(i - 1, steps.length, toneOf());
-    const text = i === 1 ? r.data.diagnosis : steps[i - 2];
+    const text = i === 1 ? softDiag(r.data.diagnosis) : steps[i - 2];
     const li = el("li", { class: "fresh" });
     if (lead && !(i === 1 && ownLead(text))) li.append(el("span", { class: "step-lead" }, lead), " ");
     li.append(text);
