@@ -410,6 +410,7 @@
     files: [], // журналы из файлов других компьютеров: [{ name, device, lessons }] — только в памяти страницы
     fileErrors: [], // [{ name, error }] — файлы последнего выбора, которые не удалось прочитать
     journal: [], // [{ at: Date, key, args }]
+    status: null, // строка состояния: { key, args, error } или { text, error, body } — см. setStatus
   };
 
   try {
@@ -459,6 +460,8 @@
     if (state.data) render();
     renderLessons();
     renderJournal();
+    drawStatus();
+    reaskStatus();
   }
   function setLang(lang) {
     if (lang === state.lang) return;
@@ -491,11 +494,36 @@
   }
 
   // ---------- Состояние загрузки ----------
-  function setBusy(busy, text, isError) {
-    $('loader').hidden = !busy;
+  // Строка состояния хранится ключом словаря с параметрами, а не готовым текстом: applyLang перерисовывает
+  // её на новом языке. Ошибку файла сервер присылает готовым текстом на языке запроса (text) — при смене
+  // языка тот же файл (body) отправляется ещё раз с новым ui_lang, и строка берёт новый текст (reaskStatus).
+  function setStatus(key, args, isError, extra) {
+    state.status = key || (extra && extra.text) ? Object.assign({ key, args: args || null, error: !!isError }, extra) : null;
+    drawStatus();
+  }
+  function drawStatus() {
+    const s = state.status;
     const st = $('status');
-    st.textContent = text || '';
-    st.classList.toggle('error', !!isError);
+    st.textContent = !s ? '' : s.text != null ? s.text : t(s.key, s.args);
+    st.classList.toggle('error', !!(s && s.error));
+  }
+  async function reaskStatus() {
+    const s = state.status;
+    if (!s || !s.body) return;
+    try {
+      const res = await fetch('/class/check?ui_lang=' + state.lang, { method: 'POST', headers: { 'Content-Type': 'text/csv' }, body: s.body });
+      const data = await res.json();
+      if (state.status === s && !res.ok && data && data.message) {
+        s.text = data.message;
+        drawStatus();
+      }
+    } catch (e) {
+      /* остаётся прежний текст */
+    }
+  }
+  function setBusy(busy, key, args, isError, extra) {
+    $('loader').hidden = !busy;
+    setStatus(key, args, isError, extra);
     ['pick', 'demo', 'export', 'file'].forEach((id) => {
       $(id).disabled = busy;
     });
@@ -512,12 +540,14 @@
     // от последней удачной загрузки, а не от файла, который не прочитался
     const prev = state.input;
     state.input = { body, name };
-    const fail = (msg) => {
+    // key — ключ словаря (сеть), msg — готовый текст сервера про сам файл
+    const fail = (key, msg) => {
       state.input = prev;
-      setBusy(false, msg, true);
-      log('log_error', { m: msg });
+      if (key) setBusy(false, key, null, true);
+      else setBusy(false, null, null, true, { text: msg, body });
+      log('log_error', { m: key ? t(key) : msg });
     };
-    setBusy(true, t('checking'));
+    setBusy(true, 'checking');
     let res;
     try {
       res = await fetch('/class/check?ui_lang=' + state.lang, {
@@ -526,7 +556,7 @@
         body,
       });
     } catch (e) {
-      fail(t('err_network'));
+      fail('err_network');
       return;
     }
     let data = null;
@@ -536,13 +566,14 @@
       data = null;
     }
     if (!res.ok || !data || !data.summary) {
-      fail((data && data.message) || t('err_network'));
+      if (data && data.message) fail(null, data.message);
+      else fail('err_network');
       return;
     }
     state.data = data;
     state.student = null;
     const s = data.summary;
-    setBusy(false, t('done', { n: s.checked, t: s.total }));
+    setBusy(false, 'done', { n: s.checked, t: s.total });
     log('log_checked', { n: s.checked, c: s.correct });
     $('empty').hidden = true;
     $('report').hidden = false;
@@ -555,7 +586,7 @@
   function takeFile(file) {
     if (!file) return;
     if (!/\.csv$/i.test(file.name) && !/csv|text\/plain|excel/i.test(file.type || '')) {
-      setBusy(false, t('err_type'), true);
+      setBusy(false, 'err_type', null, true);
       return;
     }
     log('log_file', { name: file.name });
@@ -563,14 +594,14 @@
   }
 
   async function loadDemo() {
-    setBusy(true, t('checking'));
+    setBusy(true, 'checking');
     let text;
     try {
       const r = await fetch('/web/teacher.demo.csv');
       if (!r.ok) throw new Error(String(r.status));
       text = await r.text();
     } catch (e) {
-      setBusy(false, t('err_network'), true);
+      setBusy(false, 'err_network', null, true);
       return;
     }
     log('log_demo');
@@ -1062,7 +1093,7 @@
     if (!state.input) return;
     const btn = $('export');
     btn.disabled = true;
-    $('status').textContent = t('exporting');
+    setStatus('exporting');
     try {
       const res = await fetch('/class/check?format=csv&sep=semicolon&ui_lang=' + state.lang, {
         method: 'POST',
@@ -1079,11 +1110,10 @@
       a.click();
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-      $('status').textContent = '';
+      setStatus(null);
       log('log_export');
     } catch (e) {
-      $('status').textContent = t('err_network');
-      $('status').classList.add('error');
+      setStatus('err_network', null, true);
     } finally {
       btn.disabled = false;
     }
@@ -1386,7 +1416,7 @@
       if (!r.ok) throw new Error(String(r.status));
       v = await r.json();
     } catch (e) {
-      setBusy(false, t('err_network'), true);
+      setBusy(false, 'err_network', null, true);
       return;
     }
     // время в файле — минуты от начала примера; пример «прошёл» за последний час

@@ -169,8 +169,20 @@ def test_failed_upload_keeps_previous_report_source():
     fn = js[js.index("async function check(body, name)"):]
     fn = fn[: fn.index("\n  }\n")]
     assert "const prev = state.input;" in fn and "state.input = prev;" in fn
-    # обе ветки ошибки идут через fail()
-    assert fn.count("fail(") == 2 and "setBusy(false, msg, true)" in fn
+    # все ветки ошибки идут через fail(): сеть — ключом словаря, ответ сервера — текстом вместе с файлом
+    assert fn.count("fail(") == 3 and "{ text: msg, body }" in fn
+
+
+def test_status_line_follows_language():
+    """Строка состояния хранится ключом с параметрами и перерисовывается в applyLang; текст ошибки файла
+    от сервера при смене языка запрашивается заново с новым ui_lang. В #status напрямую никто не пишет."""
+    js = (WEB / "teacher.js").read_text(encoding="utf-8")
+    apply = js[js.index("function applyLang()"):js.index("function setLang(")]
+    assert "drawStatus();" in apply and "reaskStatus();" in apply
+    assert js.count("$('status').textContent") == 0
+    reask = js[js.index("async function reaskStatus()"):js.index("function setBusy(")]
+    assert "'/class/check?ui_lang=' + state.lang" in reask and "state.status === s" in reask
+    assert not re.search(r"setBusy\([^)]*t\(", js), "в setBusy передаётся ключ, а не готовый текст"
 
 
 def test_donut_big_number_alone_total_on_second_line():
