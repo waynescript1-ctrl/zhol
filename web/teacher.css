@@ -2447,3 +2447,48 @@ body.sheet-open {
     font-size: 11px !important;
   }
 }
+
+/* ---------- План и листок: панель под шапкой и блок в конце отчёта; «Скрыть имена» ---------- */
+.class-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 14px;
+  padding: 8px 0;
+  background: var(--bg);
+}
+.class-actions[hidden],
+.next-lesson[hidden] {
+  display: none;
+}
+.names-btn[aria-pressed='true'] {
+  background: var(--accent-soft);
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--accent-line);
+}
+.next-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+/* широкий экран: панель липкая под шапкой, нижний блок не нужен. Внутри .page в режиме проектора
+   действует zoom (web/projector.css, --page-zoom): отступ сверху делится на него, чтобы панель
+   вставала ровно под шапку */
+@media (min-width: 1024px) {
+  .class-actions {
+    position: sticky;
+    top: calc(var(--hdr-h, 60px) / var(--page-zoom, 1));
+    z-index: 4;
+    border-bottom: 1px solid var(--line);
+  }
+  .next-lesson {
+    display: none !important;
+  }
+}
+@media (max-width: 600px) {
+  .class-actions button,
+  .next-actions button {
+    flex: 1 1 100%;
+    min-height: 44px;
+  }
+}
