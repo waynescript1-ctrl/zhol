@@ -24,7 +24,7 @@ from transformers import AutoTokenizer, get_cosine_schedule_with_warmup
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from train.targets import prompt_messages, target_text  # noqa: E402
+from train.targets import REF_SHARE, lookup_refs, prompt_messages, reference_plan, target_text  # noqa: E402
 
 
 def load_model(model_id: str, dtype):
@@ -41,9 +41,10 @@ def read_rows(path: Path) -> list[dict]:
         return [r for r in csv.DictReader(f) if r.get("ref_diagnosis")]
 
 
-def encode(tok, row: dict, max_len: int, fmt: str = "json") -> dict:
-    # fmt=compact: строки «диагноз / - шаг / ? вопрос» и вердикт кода в промпте (train/targets.py)
-    prompt = tok.apply_chat_template(prompt_messages(row, fmt), tokenize=False,
+def encode(tok, row: dict, max_len: int, fmt: str = "json", ref: dict | None = None) -> dict:
+    # fmt=compact: строки «диагноз / - шаг / ? вопрос» и вердикт кода в промпте (train/targets.py);
+    # ref — эталон группы в сообщении задачи, как в образе с FEWSHOT_PLACE=inline
+    prompt = tok.apply_chat_template(prompt_messages(row, fmt, ref), tokenize=False,
                                      add_generation_prompt=True, enable_thinking=False)
     answer = target_text(row, fmt) + tok.eos_token
     p_ids = tok(prompt, add_special_tokens=False)["input_ids"]
@@ -71,13 +72,25 @@ def batches(items: list[dict], bs: int, pad_id: int, shuffle: bool):
         yield ids, lab, att
 
 
+def answer_loss(model, ids, lab, att):
+    """Лосс по токенам ответа — то же значение, что model(..., labels=lab).loss (среднее по токенам
+    с меткой, логиты в float32), но логиты считаются только в позициях, которые предсказывают токен
+    ответа: при словаре 248 тыс. полные логиты длинного промпта (эталон группы в сообщении) не
+    помещаются в 12 ГБ видеопамяти."""
+    keep = torch.zeros_like(lab, dtype=torch.bool)
+    keep[:, :-1] = lab[:, 1:] != -100  # логит позиции t предсказывает токен t+1
+    out = model(input_ids=ids, attention_mask=att, logits_to_keep=keep)
+    logits = out.logits.reshape(-1, out.logits.shape[-1]).float()
+    return torch.nn.functional.cross_entropy(logits, lab[:, 1:][keep[:, :-1]])
+
+
 @torch.no_grad()
 def eval_loss(model, items, bs, pad_id, device) -> float:
     model.eval()
     total, count = 0.0, 0
     for ids, lab, att in batches(items, bs, pad_id, shuffle=False):
-        out = model(input_ids=ids.to(device), attention_mask=att.to(device), labels=lab.to(device))
-        total += out.loss.item()
+        loss = answer_loss(model, ids.to(device), lab.to(device), att.to(device))
+        total += loss.item()
         count += 1
     model.train()
     return total / max(count, 1)
@@ -112,6 +125,12 @@ def main() -> None:
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--format", choices=["json", "compact"], default="json",
                     help="формат ответа модели: json (как раньше) или compact (JSON собирает сервис)")
+    ap.add_argument("--ref-share", type=float, nargs="?", const=REF_SHARE, default=0.0,
+                    help="доля строк --ref-csv, у которых в сообщении задачи стоит эталон другой записи "
+                         f"той же группы, как в образе (FEWSHOT_PLACE=inline); без значения — {REF_SHARE}; "
+                         "0 (по умолчанию) — без эталонов, как в v1.1; синтетика всегда без эталона")
+    ap.add_argument("--ref-csv", default=str(ROOT / "data" / "train.csv"),
+                    help="откуда брать эталоны групп (тот же файл, что FEWSHOT_CSV в образе)")
     # 18 из 24 слоёв Qwen3.5 — линейное внимание (Gated DeltaNet): его проекции называются
     # in_proj_qkv / in_proj_z / in_proj_a / in_proj_b / out_proj, без них эти слои не обучаются
     ap.add_argument("--targets", default="q_proj,k_proj,v_proj,o_proj,gate_proj,up_proj,down_proj,"
@@ -128,8 +147,16 @@ def main() -> None:
     rows = read_rows(Path(args.train))
     for extra in args.extra:
         rows += read_rows(Path(extra))
-    train_items = [encode(tok, r, args.max_len, args.format) for r in rows]
-    eval_items = [encode(tok, r, args.max_len, args.format) for r in read_rows(Path(args.eval))]
+    eval_rows = read_rows(Path(args.eval))
+    train_refs, eval_refs = [None] * len(rows), [None] * len(eval_rows)
+    if args.ref_share > 0:
+        ref_rows = read_rows(Path(args.ref_csv))
+        train_refs = reference_plan(rows, ref_rows, args.ref_share, args.seed)
+        eval_refs = lookup_refs(eval_rows, ref_rows)  # проверочный набор — как в образе: группа по условию
+        print(f"ref-share {args.ref_share}: эталон группы у {sum(x is not None for x in train_refs)} "
+              f"из {len(rows)} строк train, у {sum(x is not None for x in eval_refs)} из {len(eval_rows)} eval")
+    train_items = [encode(tok, r, args.max_len, args.format, ref) for r, ref in zip(rows, train_refs)]
+    eval_items = [encode(tok, r, args.max_len, args.format, ref) for r, ref in zip(eval_rows, eval_refs)]
     print(f"format {args.format}")
     print(f"train {len(train_items)}  eval {len(eval_items)}  "
           f"max tokens {max(len(x['input_ids']) for x in train_items)}")
@@ -158,9 +185,8 @@ def main() -> None:
     while step < total_steps:
         for ids, lab, att in batches(train_items, args.bs, pad_id, shuffle=True):
             with torch.autocast(device_type="cuda", dtype=torch.float16, enabled=device == "cuda"):
-                out = model(input_ids=ids.to(device), attention_mask=att.to(device),
-                            labels=lab.to(device))
-            scaler.scale(out.loss / args.grad_accum).backward()
+                loss = answer_loss(model, ids.to(device), lab.to(device), att.to(device))
+            scaler.scale(loss / args.grad_accum).backward()
             micro += 1
             if micro % args.grad_accum:
                 continue
@@ -172,7 +198,7 @@ def main() -> None:
             sched.step()
             step += 1
             if step % 25 == 0:
-                print(f"step {step}/{total_steps} loss {out.loss.item():.4f}", flush=True)
+                print(f"step {step}/{total_steps} loss {loss.item():.4f}", flush=True)
             if step % steps_per_epoch == 0:
                 print(f"eval loss step {step}: "
                       f"{safe_eval(model, eval_items, args.bs, pad_id, device):.4f}", flush=True)

@@ -46,6 +46,7 @@ RECIPE = {
     "eval_csv": "data/check.csv",
     "format": "json",
     "trim_vocab": True,
+    "ref_share": 0.0,  # 0 — без эталона группы в сообщении (v1.1); --ref-share -> 0.7 (train/targets.py REF_SHARE)
 }
 
 
@@ -136,6 +137,8 @@ def step_train(a, r: dict, st: dict) -> None:
            "--targets", r["targets"]]
     if r["format"] != "json":  # json — без флага, команда прежних сборок не меняется
         cmd += ["--format", r["format"]]
+    if r.get("ref_share"):  # 0 — без флага, команда v1.1 не меняется
+        cmd += ["--ref-share", str(r["ref_share"]), "--ref-csv", a.train_csv]
     run(cmd, a.dry_run)
 
 
@@ -232,11 +235,14 @@ def main(argv: list[str] | None = None) -> int:
                     help="формат ответа модели; compact — строки, JSON собирает сервис")
     ap.add_argument("--kk-imperative", action="store_true",
                     help="merge: kk-шаги из 3-го лица в повелительное (по умолчанию выкл, рецепт F2 без него)")
+    ap.add_argument("--ref-share", type=float, nargs="?", const=0.7, default=RECIPE["ref_share"],
+                    help="train: доля строк train.csv с эталоном другой записи той же группы в сообщении "
+                         "задачи, как в образе (FEWSHOT_PLACE=inline); без значения — 0.7; по умолчанию 0")
     ap.add_argument("--dry-run", action="store_true")
     a = ap.parse_args(argv)
     a.work = a.work if a.work.is_absolute() else ROOT / a.work
 
-    r = dict(RECIPE, synth_share=a.synth_share, format=a.format)
+    r = dict(RECIPE, synth_share=a.synth_share, format=a.format, ref_share=a.ref_share)
     if a.no_trim_vocab:
         r["trim_vocab"] = False
     if a.epochs is not None:

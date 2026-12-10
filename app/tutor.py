@@ -143,14 +143,16 @@ def reference_json(row: dict) -> str:
     }, ensure_ascii=False)
 
 
-def build_messages(row: dict, fewshot: list[dict], mode: str = "json") -> list[dict]:
+def build_messages(row: dict, fewshot: list[dict], mode: str = "json",
+                   place: str | None = None) -> list[dict]:
     compact = mode == "compact"
     messages = [{"role": "system", "content": SYSTEM_PROMPT_COMPACT if compact else SYSTEM_PROMPT}]
     # FEWSHOT_PLACE=inline: эталон той же группы (FEWSHOT_MODE=lookup) идёт не отдельным диалогом,
     # а в том же сообщении, что и задача, — как опорный разбор этого типа ошибки, который модель
     # повторяет с числами задачи. Пример другой темы (группа не нашлась) остаётся отдельным диалогом:
-    # повторять его дословно нельзя
-    inline = (os.getenv("FEWSHOT_PLACE", "").strip() == "inline"
+    # повторять его дословно нельзя. place задаёт место явно (обучение, train/targets.py), иначе — FEWSHOT_PLACE
+    place = os.getenv("FEWSHOT_PLACE", "") if place is None else place
+    inline = (place.strip() == "inline"
               and bool(fewshot) and all(ex.get("_group") for ex in fewshot))
     if not inline:
         for ex in fewshot:

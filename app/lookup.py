@@ -445,6 +445,27 @@ class RefIndex:
         ranked = sorted(self.group_rows[gkey], key=lambda r: -self._cos(vec, self._vec(features(r["task"]))))
         return ranked[:k]
 
+    def group_key(self, row: dict) -> tuple:
+        """Группа записи по её собственным полям: (язык, верно ли решил ученик, тема, тип ошибки)."""
+        right = str(row.get("is_correct", "")).strip().lower() == "true"
+        et = (row.get("error_type") or "").strip() if self.level == "group" else ""
+        return _lang(row.get("language")), right, row.get("topic"), et
+
+    def same_group_rows(self, row: dict, k: int = 1) -> list[dict]:
+        """Другие записи группы самой записи (не по сходству условия, а по её полям), ближайшие по
+        условию — как в nearest_rows. Сама запись (тот же id, либо тот же объект) не берётся.
+        Нужно обучению: эталон группы в сообщении задачи, как в образе (train/targets.py)."""
+        if k <= 0:
+            return []
+        rid = row.get("id")
+        others = [r for r in self.group_rows.get(self.group_key(row), [])
+                  if r is not row and (rid is None or r.get("id") != rid)]
+        if not others:
+            return []
+        vec = self._vec(features(str(row.get("task") or "")))
+        ranked = sorted(others, key=lambda r: -self._cos(vec, self._vec(features(r["task"]))))
+        return ranked[:k]
+
 
 _INDEX: dict[str, RefIndex] = {}
 _FAILED = False
