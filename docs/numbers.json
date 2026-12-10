@@ -17,12 +17,26 @@
   "synthetic_data": null,
   "quality_holdout_base": null,
   "quality_holdout_ours": null,
-  "repo_url": null,
-  "kaggle_url": null,
+  "repo_url": {
+    "raw": "https://github.com/waynescript1-ctrl/zhol",
+    "text": "https://github.com/waynescript1-ctrl/zhol",
+    "source": {
+      "file": null,
+      "date": "2026-12-10"
+    }
+  },
+  "kaggle_url": {
+    "raw": "https://www.kaggle.com/code/yako64/ai-tutor-qwen3-5-lora",
+    "text": "https://www.kaggle.com/code/yako64/ai-tutor-qwen3-5-lora",
+    "source": {
+      "file": null,
+      "date": "2026-12-10"
+    }
+  },
   "release_quant": null,
   "tests_total": {
-    "raw": 2591,
-    "text": "2591",
+    "raw": 3072,
+    "text": "3072",
     "source": {
       "command": "pytest --collect-only -q",
       "date": "2026-12-10"
@@ -189,12 +203,12 @@
     }
   },
   "beyond_items": {
-    "raw": 51,
-    "text": "51",
+    "raw": 57,
+    "text": "57",
     "source": {
       "file": "docs/BEYOND.md",
       "rule": "строки «N. » в начале",
-      "sha256": "b93dbfcb255f14c6dd2db9724a2ac36b0e7d4c23a90f7b1ae4b0b1a5a8875047",
+      "sha256": "f6dfa40da209fc561b3a78fcd8d195fab7205aa359faa51676024a4a7dad4d63",
       "date": "2026-12-10"
     }
   },
