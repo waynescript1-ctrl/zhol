@@ -1,6 +1,109 @@
 /* Тренажёр ученика: задачи учебного пакета (GET /courses/{name}/tasks — без верных ответов),
    проверка и разбор репетитора (POST /courses/{name}/answer), прогресс в localStorage,
    отчёт CSV для кабинета учителя (POST /courses/{name}/report). Без библиотек и без сети. */
+/* mistakes:begin — тетрадь ошибок: чистая логика без DOM (её проверяет tests/test_mistake_book.py через node).
+   Задача с ошибкой (неверный ответ, дальше — подсказки) записывается с датой ошибки и шагом интервала.
+   Шаг 0 — задача возвращается через 1 день после ошибки, шаг 1 — через 3 дня. Решил при повторе
+   с первой попытки (без подсказок) — шаг вперёд, после последнего шага задача уходит из тетради.
+   Снова ошибся — дата ошибки обновляется, шаг снова 0. Время приходит только через now(). */
+(function (root) {
+  'use strict';
+  const KEY = 'zhol.mistakes.v1';
+  const STEPS = [1, 3]; // дни после ошибки
+  const MAX = 200; // не больше стольких задач: самые старые уходят первыми
+  const DAY = 864e5;
+
+  // номер календарного дня по местному времени: «через 1 день» = на следующий день, в любой час
+  function dayNum(ts) {
+    return Math.floor((ts - new Date(ts).getTimezoneOffset() * 60000) / DAY);
+  }
+  const str = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
+  // старые или битые данные не роняют страницу: берём только целые записи
+  function clean(raw) {
+    const list = raw && typeof raw === 'object' && Array.isArray(raw.items) ? raw.items : [];
+    const out = [];
+    const seen = new Set();
+    for (const it of list) {
+      if (!it || typeof it !== 'object') continue;
+      const course = str(it.course, 200);
+      const id = typeof it.id === 'number' ? String(it.id) : str(it.id, 200);
+      const at = Number(it.at);
+      const step = Number(it.step);
+      if (!course || !id || !Number.isFinite(at) || at <= 0) continue;
+      const k = course + '\n' + id;
+      if (seen.has(k)) continue;
+      seen.add(k);
+      out.push({
+        course, id, topic: str(it.topic, 300), task: str(it.task, 2000), at,
+        step: Number.isInteger(step) && step >= 0 && step < STEPS.length ? step : 0,
+      });
+    }
+    return out.slice(-MAX);
+  }
+
+  function create(store, now) {
+    let items = [];
+    try {
+      items = clean(JSON.parse(store.getItem(KEY) || 'null'));
+    } catch (e) {
+      items = [];
+    }
+    function write() {
+      try {
+        store.setItem(KEY, JSON.stringify({ v: 1, items }));
+      } catch (e) {
+        /* хранилище недоступно — тетрадь живёт до перезагрузки */
+      }
+    }
+    const find = (course, id) => items.find((x) => x.course === course && x.id === String(id)) || null;
+    function isDue(it) {
+      return !!it && dayNum(now()) - dayNum(it.at) >= STEPS[it.step];
+    }
+    return {
+      // ошибка: записать задачу (или обновить дату ошибки и начать интервалы заново)
+      add(course, task) {
+        const id = String(task.id);
+        let it = find(course, id);
+        if (!it) {
+          it = { course, id };
+          items.push(it);
+          if (items.length > MAX) items.splice(0, items.length - MAX);
+        }
+        it.topic = str(task.topic, 300);
+        it.task = str(task.task, 2000);
+        it.at = now();
+        it.step = 0;
+        write();
+        return it;
+      },
+      // решено с первой попытки при повторе: 'next' — вернётся ещё раз, 'done' — ушла из тетради
+      passed(course, id) {
+        const it = find(course, id);
+        if (!isDue(it)) return null;
+        if (it.step + 1 < STEPS.length) {
+          it.step += 1;
+          write();
+          return 'next';
+        }
+        items = items.filter((x) => x !== it);
+        write();
+        return 'done';
+      },
+      get: find,
+      isDue,
+      list: (course) => items.filter((x) => x.course === course),
+      due: (course) => items.filter((x) => x.course === course && isDue(x)).sort((a, b) => a.at - b.at),
+      clear(course) {
+        items = items.filter((x) => x.course !== course);
+        write();
+      },
+    };
+  }
+
+  root.JolMistakes = { create, clean, dayNum, KEY, STEPS };
+})(typeof window !== 'undefined' ? window : globalThis);
+/* mistakes:end */
+
 (function () {
   'use strict';
 
@@ -56,6 +159,19 @@
       offline: 'Сервер репетитора недоступен. Запусти сервис и обнови страницу.',
       failed: 'Не получилось: {msg}',
       tasks_count: '{n} {w}',
+      nav_mistakes: 'Ошибки',
+      mk_eyebrow: 'ошибки',
+      mk_title: 'Тетрадь ошибок',
+      mk_note: 'Сюда попадают задачи, решённые после подсказок или не решённые. Через 1 день и через 3 дня после ошибки они вернутся сюда.',
+      mk_back: 'Вернуться',
+      mk_offer: 'Повтори — теперь без подсказок?',
+      mk_open: 'Решить снова',
+      mk_empty: 'Тетрадь пуста. Задачи с ошибками попадут сюда сами.',
+      mk_none_due: 'Сегодня повторять нечего. Задачи вернутся в свой день.',
+      mk_count: 'В тетради задач: {n}.',
+      mk_added: 'Задача записана в тетрадь ошибок: вернёмся к ней завтра.',
+      mk_next: 'Без подсказок — молодец! Вернёмся к этой задаче ещё раз через пару дней.',
+      mk_done: 'Без подсказок — молодец! Задача ушла из тетради ошибок.',
       footer: 'Жол · тренажёр по учебным пакетам · работает без интернета',
       nav_back: '← К репетитору',
     },
@@ -98,7 +214,7 @@
       reset_confirm: 'Осы браузердегі осы пакет бойынша үлгерім өшірілсін бе?',
       report_eyebrow: 'мұғалімге',
       report_title: 'Мұғалімге қорытынды',
-      report_note: 'Әр есеп бойынша бірінші талпыныс жазылған CSV файл. Мұғалім оны мұғалім кабинетінде ашады: «CSV жүктеу». Файлда дұрыс жауаптар жоқ: мұғалім кабинеті оларды серверден есеп нөмірі бойынша алады.',
+      report_note: 'Әр есеп бойынша бірінші талпыныс жазылған CSV файл. Мұғалім оны мұғалім кабинетінде ашады: «CSV файлын ашу». Файлда дұрыс жауаптар жоқ: мұғалім кабинеті оларды серверден есеп нөмірі бойынша алады.',
       export: 'Мұғалімге қорытынды (CSV)',
       open_teacher: 'Мұғалім кабинеті',
       exported: 'Қорытынды сақталды: {name}.',
@@ -109,6 +225,19 @@
       offline: 'Репетитор сервері қолжетімсіз. Сервисті іске қосып, бетті жаңарт.',
       failed: 'Болмады: {msg}',
       tasks_count: '{n} есеп',
+      nav_mistakes: 'Қателер',
+      mk_eyebrow: 'қателер',
+      mk_title: 'Қате дәптері',
+      mk_note: 'Мұнда кеңестен кейін шығарылған немесе шығарылмаған есептер жиналады. Қатеден 1 күн және 3 күн өткен соң олар осында қайта шығады.',
+      mk_back: 'Қайталау',
+      mk_offer: 'Қайтала — енді кеңессіз шығара аласың ба?',
+      mk_open: 'Қайта шығару',
+      mk_empty: 'Дәптер бос. Қатесі бар есептер мұнда өзі түседі.',
+      mk_none_due: 'Бүгін қайталайтын есеп жоқ. Есептер өз күнінде қайта шығады.',
+      mk_count: 'Дәптердегі есептер саны: {n}.',
+      mk_added: 'Есеп қате дәптеріне жазылды: ертең оған қайта ораламыз.',
+      mk_next: 'Кеңессіз шығардың — жарайсың! Бұл есепке бірнеше күннен кейін тағы бір рет ораламыз.',
+      mk_done: 'Кеңессіз шығардың — жарайсың! Есеп қате дәптерінен шықты.',
       footer: 'Жол · оқу пакеттері бойынша жаттықтырғыш · интернетсіз жұмыс істейді',
       nav_back: '← Репетиторға',
     },
@@ -145,6 +274,16 @@
   }
   const $ = (id) => document.getElementById(id);
   const saved = load();
+  // Всё время страницы — через now(): в проверках подставляют свою дату.
+  function now() {
+    return Date.now();
+  }
+  // Тетрадь ошибок — в своём ключе localStorage рядом с KEY; без хранилища — только в памяти.
+  const store = {
+    getItem: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    setItem: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* без сохранения */ } },
+  };
+  const book = window.JolMistakes.create(store, now);
   const fromProfile = profileName();
   const ownName = typeof saved.student === 'string' ? saved.student : '';
   const state = {
@@ -161,6 +300,7 @@
     shown: 0,
     hintsFor: null, // id задачи, к которой открыты подсказки
     busy: false,
+    firstTry: true, // первая попытка этого показа задачи: подсказок ещё не было
   };
 
   // «Насколько ты уверен?» под строкой ответа (web/confid.js, тексты — web/phrases.js).
@@ -348,6 +488,8 @@
     $('task-empty').hidden = !!x;
     $('feedback').hidden = true;
     state.hintsFor = null;
+    state.firstTry = true;
+    $('mk-review').hidden = !(x && book.isDue(book.get(state.course, x.id)));
     syncMain();
     if (!x) {
       $('task-count').textContent = '';
@@ -394,6 +536,74 @@
     }
     record(x, value, data.correct, sure);
     showFeedback(data);
+    noteMistake(x, !!data.correct);
+  }
+
+  // ---------- Тетрадь ошибок ----------
+  // Неверный ответ (дальше — подсказки) записывает задачу в тетрадь. Верно с первой попытки,
+  // когда задача пришла на повтор, — шаг интервала вперёд или задача уходит из тетради.
+  function noteMistake(x, correct) {
+    let key = '';
+    if (!correct) {
+      book.add(state.course, x);
+      key = 'mk_added';
+    } else if (state.firstTry) {
+      const r = book.passed(state.course, x.id);
+      if (r) key = r === 'done' ? 'mk_done' : 'mk_next';
+    }
+    state.firstTry = false;
+    $('mk-review').hidden = true;
+    const msg = $('mk-msg');
+    msg.textContent = key ? t(key) : '';
+    msg.hidden = !key;
+    renderMistakes();
+  }
+  function taskTopic(x) {
+    return state.lang === 'kk' ? (x.topic_kk || topicName(x.topic)) : x.topic;
+  }
+  function renderMistakes() {
+    const all = book.list(state.course);
+    const byId = new Map(state.tasks.map((x) => [String(x.id), x]));
+    // на повтор — задачи этого пакета на языке страницы, чей день настал
+    const due = book.due(state.course).map((it) => byId.get(it.id)).filter(Boolean);
+    $('mk-count').textContent = all.length ? t('mk_count', { n: all.length }) : t('mk_empty');
+    $('mk-due').hidden = !due.length;
+    $('mk-none').hidden = !all.length || due.length > 0;
+    $('mk-n').textContent = due.length ? '· ' + due.length : '';
+    const list = $('mk-list');
+    list.textContent = '';
+    for (const x of due) {
+      const li = document.createElement('li');
+      const body = document.createElement('div');
+      body.className = 'mk-body';
+      const topic = document.createElement('span');
+      topic.className = 'subj';
+      topic.textContent = taskTopic(x);
+      const text = document.createElement('p');
+      text.className = 'mk-task';
+      text.textContent = x.task;
+      body.append(topic, text);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'mk-open';
+      btn.textContent = t('mk_open');
+      btn.setAttribute('aria-label', t('mk_open') + ': ' + taskTopic(x));
+      btn.addEventListener('click', () => openReview(x));
+      li.append(body, btn);
+      list.appendChild(li);
+    }
+  }
+  function openReview(x) {
+    if (!pool().includes(x)) {
+      state.topic = '';
+      $('topic').value = '';
+      save();
+    }
+    state.current = x;
+    answerError('');
+    renderTask();
+    $('task-card').scrollIntoView({ block: 'start' });
+    $('answer').focus({ preventScroll: true });
   }
 
   function record(x, value, correct, level) {
@@ -533,6 +743,7 @@
       li.append(head, meter);
       list.appendChild(li);
     }
+    renderMistakes();
   }
 
   // ---------- Отчёт для учителя ----------
@@ -604,6 +815,7 @@
   $('reset').addEventListener('click', () => {
     if (!window.confirm(t('reset_confirm'))) return;
     state.progress[state.course] = {};
+    book.clear(state.course);
     save();
     renderProgress();
   });
