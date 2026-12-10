@@ -103,6 +103,93 @@
   root.JolMistakes = { create, clean, dayNum, KEY, STEPS };
 })(typeof window !== 'undefined' ? window : globalThis);
 /* mistakes:end */
+/* mastery:begin — «Освоено» по теме и «Цель на сегодня»: чистая логика без DOM
+   (её проверяет tests/test_mastery.py через node). Новой схемы нет: всё лежит в том же объекте
+   zhol.practice.v1, в необязательных полях mastery и goal; без них старый прогресс читается как раньше.
+   Серия темы: задача темы решена с 1-й или 2-й попытки — закрашен кружок; три подряд — тема освоена.
+   Вторая неверная попытка начинает серию заново; освоенная тема остаётся освоенной.
+   Цель на сегодня — счёт решённых задач за календарный день (номер дня даёт вызывающий код через now()). */
+(function (root) {
+  'use strict';
+  const NEED = 3; // кружков в серии
+  const GOAL = 3; // задач в цели на сегодня
+  const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+  const okRun = (v) => (Number.isInteger(v) && v >= 0 ? Math.min(v, NEED) : 0);
+
+  // старый прогресс без серии: задачи темы, решённые не позже второй попытки (порядок не известен)
+  function seed(records, topic) {
+    let run = 0;
+    if (isObj(records)) {
+      for (const id of Object.keys(records)) {
+        const r = records[id];
+        if (isObj(r) && r.topic === topic && r.solved === true && Number.isInteger(r.tries) && r.tries >= 1 && r.tries <= 2) run += 1;
+      }
+    }
+    run = Math.min(run, NEED);
+    return { run, done: run >= NEED };
+  }
+  function entry(m, course, topic) {
+    const c = isObj(m) && isObj(m[course]) ? m[course] : null;
+    const e = c && isObj(c[topic]) ? c[topic] : null;
+    return e ? { run: okRun(e.run), done: e.done === true } : null;
+  }
+  // состояние темы: записанная серия, а если её ещё нет — из старого прогресса
+  function topicState(m, course, topic, records) {
+    return entry(m, course, topic) || seed(records, topic);
+  }
+  // попытка по задаче темы; attempt — номер попытки при этом показе задачи (1, 2, …)
+  function hit(m, course, topic, records, attempt, correct) {
+    const before = topicState(m, course, topic, records);
+    const event = correct && attempt <= 2 ? 'win' : !correct && attempt === 2 ? 'miss' : null;
+    if (!event || !isObj(m)) return { event: null, run: before.run, done: before.done, justDone: false, restarted: false };
+    const run = event === 'win' ? Math.min(before.run + 1, NEED) : 0;
+    const done = before.done || run >= NEED;
+    if (!isObj(m[course])) m[course] = {};
+    m[course][topic] = { run, done };
+    return { event, run, done, justDone: done && !before.done, restarted: event === 'miss' && before.run > 0 };
+  }
+  // «можно идти дальше»: первая неосвоенная тема по порядку — когда хотя бы одна тема уже освоена
+  function nextTopic(m, course, order, records) {
+    const st = order.map((tp) => topicState(m, course, tp, records));
+    if (!st.some((s) => s.done)) return null;
+    const i = st.findIndex((s) => !s.done);
+    return i >= 0 ? order[i] : null;
+  }
+  // битые поля не роняют страницу: берём только целые записи
+  function clean(raw) {
+    const out = {};
+    if (!isObj(raw)) return out;
+    for (const course of Object.keys(raw)) {
+      if (!isObj(raw[course])) continue;
+      for (const topic of Object.keys(raw[course])) {
+        const e = entry(raw, course, topic);
+        if (e) (out[course] = out[course] || {})[topic] = e;
+      }
+    }
+    return out;
+  }
+
+  function goalClean(raw) {
+    const g = isObj(raw) ? raw : {};
+    return {
+      on: g.on === true,
+      day: Number.isInteger(g.day) ? g.day : 0,
+      n: Number.isInteger(g.n) && g.n > 0 ? g.n : 0,
+    };
+  }
+  const goalToday = (g, day) => (g.day === day ? g.n : 0);
+  function goalHit(g, day) {
+    if (g.day !== day) {
+      g.day = day;
+      g.n = 0;
+    }
+    g.n += 1;
+    return g.n;
+  }
+
+  root.JolMastery = { NEED, GOAL, seed, topicState, hit, nextTopic, clean, goalClean, goalToday, goalHit };
+})(typeof window !== 'undefined' ? window : globalThis);
+/* mastery:end */
 
 (function () {
   'use strict';
