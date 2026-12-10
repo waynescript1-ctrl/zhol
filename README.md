@@ -417,7 +417,7 @@ python -m bench.score_ref --csv data/synth/holdout_topics.csv bench_results.json
 | `LLAMA_THREADS` | `4`, но не больше доступных ядер | потоки `llama-server` (`-t`) |
 | `LLAMA_CTX` | `2048` | контекст (`-c`) |
 | `LLAMA_PARALLEL` | `1` | параллельные слоты (`-np`) |
-| `LLAMA_EXTRA` | пусто | дополнительные флаги `llama-server` |
+| `LLAMA_EXTRA` | в образе `--spec-type ngram-simple`, иначе пусто | дополнительные флаги `llama-server`. В образе — спекулятивное декодирование по n-граммам: черновик следующих токенов берётся из уже написанного текста (условие задачи, пример в промпте), модель проверяет его за один шаг. Вторая модель не нужна, текст ответа тот же, ответ быстрее. Выключить: `-e LLAMA_EXTRA=` |
 | `LLAMA_WAIT` | `60` | сколько секунд ждать загрузку модели, потом выход с кодом 1 |
 | `LLAMA_BIN` | `/app/llama-server` | путь к `llama-server` |
 | `LLAMA_SERVER_HOST`, `LLAMA_SERVER_PORT` | `127.0.0.1`, `8081` | где слушает `llama-server` ([scripts/llama_server_args.sh](scripts/llama_server_args.sh)) |
