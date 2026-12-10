@@ -162,3 +162,11 @@ def test_no_banned_words():
     low = README.lower()
     hits = [w for w in mod.FORBIDDEN if w in low]
     assert not hits, hits
+
+
+def test_release_downloads_match_release_link():
+    # команды скачивания и ссылка на релиз называют один и тот же тег; сумма записана целиком
+    tags = set(re.findall(r"zhol/releases/tag/([\w.-]+)", README))
+    downloads = set(re.findall(r"zhol/releases/download/([\w.-]+)/", README))
+    assert tags and downloads and downloads <= tags, (tags, downloads)
+    assert re.search(r"SHA-256 `model\.gguf`[^\n]*`[0-9a-f]{64}`", README)
