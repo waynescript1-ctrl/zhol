@@ -23,8 +23,8 @@ RUN chmod +x /entrypoint.sh
 # Отвечает модель на каждую задачу. Пример в промпте — эталон из data/train.csv той группы (тема, язык,
 # вердикт, тип ошибки), которую определило условие (app/lookup.py).
 # FEWSHOT_PLACE=inline: эталон своей группы идёт в сообщении задачи — модель повторяет его формулировки
-# с числами этой задачи. FEWSHOT_ADAPT=1: числа и формулы условия примера в эталоне заранее заменены
-# на числа и формулы этой задачи. FEWSHOT_GROUP_VOCAB=0.15: группа не принимается, если больше 15 % слов
+# с числами этой задачи; модель v1.2 обучена на таких сообщениях и сама ставит числа своей задачи.
+# FEWSHOT_ADAPT=0: эталон идёт как есть, без заранее подставленных чисел (так модель обучалась). FEWSHOT_GROUP_VOCAB=0.15: группа не принимается, если больше 15 % слов
 # условия нет в задачах группы (похожая задача другой темы). FEWSHOT_LOOKUP_FALLBACK=none: группы нет
 # (новая тема) — ответ без примера.
 ENV TUTOR_BACKEND=llamacpp \
@@ -33,7 +33,7 @@ ENV TUTOR_BACKEND=llamacpp \
     FEWSHOT_K=1 \
     FEWSHOT_MODE=lookup \
     FEWSHOT_PLACE=inline \
-    FEWSHOT_ADAPT=1 \
+    FEWSHOT_ADAPT=0 \
     FEWSHOT_GROUP_VOCAB=0.15 \
     FEWSHOT_LOOKUP_FALLBACK=none \
     LLAMA_EXTRA="--spec-type ngram-simple --spec-ngram-simple-size-n 4 --spec-ngram-simple-size-m 16"
