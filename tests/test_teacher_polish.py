@@ -550,9 +550,9 @@ def i18n(lang: str) -> dict:
 
 def test_labels_natural_ru_kk():
     ru, kk = i18n("ru"), i18n("kk")
-    assert ru["lessons_hard_item"] == "{n} {wn} · {s} {ws}" and kk["lessons_hard_item"] == "{n} есеп · {s} оқушы"
+    assert ru["lessons_hard_item"] == "{n} {wn} · {s} {w}" and kk["lessons_hard_item"] == "{n} есеп · {s} оқушы"
     assert "wn: ruPlural(h.n, 'задача', 'задачи', 'задач')" in JS
-    assert "ws: ruPlural(h.who.size, 'ученик', 'ученика', 'учеников')" in JS
+    assert "w: ruPlural(h.who.size, 'ученик', 'ученика', 'учеников')" in JS
     for k in ("lessons_files_src", "em_from_merged", "lessons_title_merged"):
         assert "ПК" not in ru[k] and "+" not in ru[k] and "+" not in kk[k] and "файлдар:" not in kk[k], k
     assert ru["open"] == ru["col_open"] == "Ответы" and kk["col_open"] == "Жауаптар"

@@ -120,7 +120,7 @@
       lessons_hard: 'Где класс ошибался чаще',
       lessons_hard_lead2: 'Темы, где задачи решены после подсказок, не решены или прерваны после неверного ответа. Число — сколько таких задач; сверху — где их больше.',
       lessons_hard_none2: 'Задач, решённых после подсказок, не решённых или прерванных после неверного ответа, нет.',
-      lessons_hard_item: '{n} {wn} · {s} {ws}',
+      lessons_hard_item: '{n} {wn} · {s} {w}',
       lessons_by_student: 'Ученики',
       lessons_col_sessions: 'Занятий',
       lessons_col_tasks: 'Задач',
@@ -145,8 +145,8 @@
       lessons_files_add: 'Добавить журналы из файлов',
       lessons_files_remove: 'Убрать добавленные',
       lessons_files_src: 'журнал этого компьютера и {k} {w}',
-      em_from_merged: 'По занятиям с этого компьютера и из {k} {wg}',
-      lessons_title_merged: 'Занятия с этого компьютера и из {k} {wg}',
+      em_from_merged: 'По занятиям с этого компьютера и из {k} {w}',
+      lessons_title_merged: 'Занятия с этого компьютера и из {k} {w}',
       lessons_files_loaded: 'Загружено: {n} {wn} с {k} {wk}.',
       lessons_files_dups: 'Повторы не учтены: {n}.',
       lessons_files_note: 'Файлы журналов с компьютеров учеников (кнопка «Сохранить журнал в файл» в «Итоге класса»). Читаются только на этой странице: журнал этого компьютера не меняется.',
@@ -999,7 +999,7 @@
     $('lessons-local').hidden = demo;
     $('lessons-local').textContent = nf ? t('lessons_files_src', { k: nf, w: ruPlural(nf, 'файл', 'файла', 'файлов') }) : t('lessons_local');
     $('lessons-files-add').hidden = demo;
-    $('lessons-title').textContent = nf && !demo ? t('lessons_title_merged', { k: nf, wg: ruPlural(nf, 'файла', 'файлов', 'файлов') }) : t('lessons_title');
+    $('lessons-title').textContent = nf && !demo ? t('lessons_title_merged', { k: nf, w: ruPlural(nf, 'файла', 'файлов', 'файлов') }) : t('lessons_title');
     renderFilesBox(demo);
     $('lessons-demo').textContent = t(demo ? 'demo_off' : 'lessons_demo');
     $('lessons-demo').setAttribute('aria-pressed', String(demo));
@@ -1024,7 +1024,7 @@
     html += s.hardList.length
       ? '<ol class="hard-list">' + s.hardList.map((h) => '<li><span class="hard-topic">' + esc(h.topic) + '</span><span class="hard-n">' +
           esc(t('lessons_hard_item', { n: h.n, wn: ruPlural(h.n, 'задача', 'задачи', 'задач'), s: h.who.size,
-            ws: ruPlural(h.who.size, 'ученик', 'ученика', 'учеников') })) + '</span><span class="muted hard-by">' +
+            w: ruPlural(h.who.size, 'ученик', 'ученика', 'учеников') })) + '</span><span class="muted hard-by">' +
           esc(ST_HARD.filter((st) => h.by[st]).map((st) => stLabel(st) + ': ' + h.by[st]).join(', ')) + '</span></li>').join('') + '</ol>'
       : '<p class="muted">' + esc(t('lessons_hard_none2')) + '</p>';
     html += '<h3>' + esc(t('lessons_by_student')) + '</h3><div class="table-wrap"><table class="students-table lessons-table"><thead><tr>' +
@@ -1637,7 +1637,7 @@
     }
     const raw = state.demoRaw || mergedLessons().lessons;
     const nf = fileCount();
-    const title = !state.demoRaw && nf ? t('em_from_merged', { k: nf, wg: ruPlural(nf, 'файла', 'файлов', 'файлов') }) : ui.emFromLessons;
+    const title = !state.demoRaw && nf ? t('em_from_merged', { k: nf, w: ruPlural(nf, 'файла', 'файлов', 'файлов') }) : ui.emFromLessons;
     kids.push(EM.render(EM.fromLessons(raw), { title, lead: ui.emLeadLessons, note: ui.emNoteLessons, emptyHow: ui.emEmptyLessons }));
     $('errmap-body').append(...kids);
     $('errmap').hidden = false;
