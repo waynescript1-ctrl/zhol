@@ -2512,3 +2512,6 @@ body.sheet-open {
 @media screen {
   .chip.state, .chip.state.ok, .chip.state.support { background: none; border-color: transparent; }
 }
+
+/* меню разделов: ссылка на раздел без данных скрыта (teacher.js, syncNav) */
+.nav a[hidden] { display: none !important; }

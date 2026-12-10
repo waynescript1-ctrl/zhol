@@ -183,7 +183,8 @@
     return fmt(d[key] !== undefined ? d[key] : (T.ru[key] !== undefined ? T.ru[key] : key), vars);
   }
   function msText(ms) {
-    return Math.round(ms).toLocaleString(lang === 'kk' ? 'kk-KZ' : 'ru-RU').replace(/ /g, ' ');
+    // kk-KZ в Chromium разделяет тысячи запятой («8,491» читается как 8,5) — группы пробелом для обоих языков
+    return Math.round(ms).toLocaleString('ru-RU').replace(/ /g, ' ');
   }
 
   // ---------- разметка списка ----------
