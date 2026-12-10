@@ -548,7 +548,13 @@
     $("workView").hidden = v !== "work";
     $("lessonView").hidden = v !== "lesson";
     $("lessonBtn").setAttribute("aria-pressed", String(v === "lesson"));
-    $("lessonBtnText").textContent = v === "lesson" ? "← " + t("backToTask") : t("lessonBtn");
+    // на узком телефоне — короткая подпись (web/shell.css); полная остаётся в title и для экранного диктора
+    const full = v === "lesson" ? t("backToTask") : t("lessonBtn");
+    const short = v === "lesson" ? t("backToTaskShort") : t("lessonBtnShort");
+    const arrow = v === "lesson" ? "← " : "";
+    $("lessonBtnText").replaceChildren(el("span", { class: "lb-full" }, arrow + full),
+      el("span", { class: "lb-short", "aria-hidden": "true" }, arrow + short));
+    $("lessonBtn").title = full;
     // подвал — внутри прокручиваемого итога, под листом: на большом экране он не ложится поверх листа
     const foot = document.querySelector(".site-foot");
     if (foot) {

@@ -5,15 +5,20 @@
 from __future__ import annotations
 
 import re
+import json
+import shutil
 from pathlib import Path
 
 import pytest
 
+from tests._node import run_node
 from tests.test_run_reach import base_url, browser  # noqa: F401  (фикстуры)
 
 ROOT = Path(__file__).resolve().parents[1]
 WEB = ROOT / "web"
 STYLE = (WEB / "style.css").read_text(encoding="utf-8")
+SHELL = (WEB / "shell.css").read_text(encoding="utf-8")
+APP = (WEB / "app.js").read_text(encoding="utf-8")
 PHRASES = (WEB / "phrases.js").read_text(encoding="utf-8")
 
 PHONES = [(360, 740), (390, 844)]
@@ -127,5 +132,73 @@ def test_onboarding_actions_always_visible(base_url, browser, w, h, lang):  # no
     assert pg.evaluate("() => document.documentElement.scrollWidth - innerWidth") <= 0
     pg.click("#obSkip")  # нажимается без прокрутки
     assert pg.evaluate("() => document.getElementById('onboarding').open") is False
+    ctx.close()
+    assert not errors, errors
+
+
+# ------------------------------------------------------------ шапка: «Итог занятия» / «← К задаче» без многоточия
+
+LABELS = {"ru": ("Итог занятия", "К задаче", "Итог занятия", "К задаче"),
+          "kk": ("Сабақ қорытындысы", "Есепке оралу", "Қорытынды", "Есепке")}
+
+
+def test_lesson_button_labels_static():
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("нет node")
+    out = run_node(node, "globalThis.window = globalThis;\n"
+                   f"require({json.dumps(str(WEB / 'phrases.js'))});\n"
+                   "const k = ['lessonBtn', 'backToTask', 'lessonBtnShort', 'backToTaskShort'];\n"
+                   "process.stdout.write(JSON.stringify(Object.fromEntries(['ru', 'kk'].map((l) => [l, k.map((x) => UI[l][x])]))));\n")
+    assert out.returncode == 0, out.stderr
+    got = json.loads(out.stdout)
+    assert got == {lang: list(v) for lang, v in LABELS.items()}
+    # полная подпись — в title; короткая скрыта от экранного диктора, полная скрыта только с экрана
+    body = APP[APP.index("function renderViewChrome()"):]
+    body = body[: body.index("\n  }\n")]
+    assert '$("lessonBtn").title = full;' in body
+    assert '"lb-short", "aria-hidden": "true"' in body
+    narrow = _media(SHELL, "(max-width: 480px)")
+    assert re.search(r"\.lb-full\s*\{[^}]*position: absolute[^}]*clip: rect\(0 0 0 0\)", narrow)
+    assert ".top .lesson-btn .lb-short { display: inline; }" in narrow
+    assert ".top .lesson-btn .lb-short { display: none; }" in SHELL
+
+
+HEADER_BTN = """() => {
+  const b = document.getElementById('lessonBtn'), t = document.getElementById('lessonBtnText');
+  const shown = [...t.children].filter((c) => c.getBoundingClientRect().width > 1).map((c) => c.textContent);
+  return { shown, title: b.title, cut: t.scrollWidth > t.clientWidth + 1,
+           inView: b.getBoundingClientRect().right <= innerWidth, over: document.documentElement.scrollWidth - innerWidth };
+}"""
+
+
+def _start_task(pg, base_url):
+    """Первая задача из списка, неверный ответ «1», режим «Объяснить»: в занятии одна задача."""
+    pg.goto(base_url + "/")
+    pg.wait_for_selector("#onboarding[open]")
+    pg.click("#obSkip")
+    pg.wait_for_function("() => document.querySelectorAll('#sampleSelect option').length > 0")
+    pg.fill("#studentAnswer", "1")
+    pg.click("[data-mode=explain]")
+
+
+@pytest.mark.parametrize("w,h", PHONES + [(1366, 768)])
+@pytest.mark.parametrize("lang", ["ru", "kk"])
+def test_lesson_button_fits(base_url, browser, w, h, lang):  # noqa: F811
+    full, back, short, back_short = LABELS[lang]
+    ctx, pg, errors = _page(browser, base_url, w, h, lang)
+    _start_task(pg, base_url)
+    pg.click("#runBtn")
+    pg.wait_for_selector("#lessonCount:not([hidden])")
+    r = pg.evaluate(HEADER_BTN)
+    assert r["shown"] == [short if w <= 480 else full], r
+    assert r["title"] == full and not r["cut"] and r["inView"] and r["over"] <= 0, r
+    assert pg.get_by_role("button", name=full).count() == 1  # имя кнопки для диктора — полное
+    pg.click("#lessonBtn")
+    pg.wait_for_selector("#lessonView:not([hidden])")
+    r = pg.evaluate(HEADER_BTN)
+    assert r["shown"] == ["← " + (back_short if w <= 480 else back)], r
+    assert r["title"] == back and not r["cut"] and r["inView"] and r["over"] <= 0, r
+    assert pg.get_by_role("button", name=back).count() == 1
     ctx.close()
     assert not errors, errors
