@@ -266,6 +266,52 @@ html.show-marks #stage.r43 mark.tbd { font-size: 22px; line-height: 1.2; padding
 #stage.r43 .person b { font-size: 34px; }
 #stage.r43 .bye { font-size: 36px; }
 
+/* Телефон в портрете (ширина < 600 px и меньше высоты): сцена не масштабируется — иначе текст
+   мельче 12 px. Все слайды идут одной лентой сверху вниз без масштаба, сетки — в одну колонку.
+   Класс phone ставит скрипт внизу (fit). Текст — не мельче 13 px. */
+html.phone, html.phone body { height: auto; }
+html.phone body { overflow: auto; }
+html.phone #stage { position: static; width: auto; height: auto; transform: none !important; }
+html.phone .slide { position: relative; inset: auto; display: flex; padding: 64px 18px 32px; border-bottom: 1px solid var(--line); }
+html.phone .slide.live, html.phone .slide.title { padding-bottom: 40px; }
+html.phone .arc { display: none; }
+html.phone .brand { top: 18px; left: 18px; font-size: 20px; }
+html.phone .brand svg { width: 26px; height: 26px; }
+html.phone .num { top: 21px; right: 18px; font-size: 17px; }
+html.phone .num::before { margin-right: 6px; }
+html.phone .kicker { top: 19px; right: 56px; font-size: 16px; }
+html.phone h1, html.phone .live h1, html.phone .slide.metrics h1, html.phone .slide.changes h1, html.phone .slide.extra h1 { font-size: 30px; margin-bottom: 14px; }
+html.phone .lead { font-size: 18px; }
+html.phone .foot { font-size: 14px; margin-top: 18px; }
+html.phone .trio, html.phone .flow, html.phone .tasks, html.phone .grid5, html.phone .team { grid-template-columns: 1fr; gap: 10px; margin-top: 16px; }
+html.phone .grid5 .card, html.phone .task.live-one { grid-column: auto; }
+html.phone .card, html.phone .grid5 .card { padding: 12px 14px; }
+html.phone .card b, html.phone .grid5 .card b, html.phone .step b { font-size: 19px; }
+html.phone .card span, html.phone .grid5 .card span { font-size: 16px; }
+html.phone .step { padding: 12px 14px; }
+html.phone .step small { font-size: 15px; margin-bottom: 6px; }
+html.phone .arrow { height: 18px; transform: rotate(90deg); font-size: 20px; }
+html.phone .rule { font-size: 21px; margin-top: 18px; padding-left: 14px; }
+html.phone .kk { font-size: 17px; }
+html.phone .url { font-size: 15px; padding: 10px 12px; word-break: break-all; }
+html.phone .task { padding: 12px 14px; }
+html.phone .task i { font-size: 18px; margin-bottom: 6px; }
+html.phone .task b, html.phone .task span, html.phone .task small, html.phone .keys { font-size: 16px; }
+html.phone kbd, html.phone .task small kbd { font-size: 14px; }
+html.phone table, html.phone .slide.metrics table, html.phone .slide.changes table { font-size: 14px; }
+html.phone th { font-size: 13px; }
+html.phone th, html.phone td, html.phone .slide.metrics td, html.phone .slide.metrics th, html.phone .slide.changes td { padding: 6px 8px; }
+html.phone .slide.metrics th:nth-child(4), html.phone .slide.metrics td.how { display: none; }
+html.phone .slide.changes td.where { white-space: normal; width: 42%; }
+html.phone .ho, html.phone .slide.metrics .ho { font-size: 15px; }
+html.phone .person { padding: 16px 18px; }
+html.phone .person b { font-size: 26px; }
+html.phone .person em { font-size: 16px; margin: 6px 0 8px; }
+html.phone .person span { font-size: 16px; }
+html.phone .bye { font-size: 24px; margin-top: 24px; }
+html.phone .bye small { font-size: 16px; }
+html.phone #pager { display: none; }
+
 /* служебное: номер слайда и подсказка */
 #pager {
   position: fixed; right: 14px; bottom: 10px; font: 500 13px/1 var(--mono);
@@ -474,6 +520,10 @@ html.show-marks #stage.r43 mark.tbd { font-size: 22px; line-height: 1.2; padding
   var cur = 0;
 
   function fit() {
+    /* Телефон в портрете — лента слайдов без масштаба (класс phone на html). */
+    var phone = window.innerWidth < 600 && window.innerWidth < window.innerHeight;
+    document.documentElement.classList.toggle("phone", phone);
+    if (phone) { stage.classList.remove("r43"); stage.style.transform = ""; return; }
     /* Экран 4:3 и близкие — сцена 1024×768 (класс r43), иначе 1280×720. */
     var r43 = window.innerWidth / window.innerHeight < 1.5;
     var W = r43 ? 1024 : 1280, H = r43 ? 768 : 720;
@@ -488,6 +538,7 @@ html.show-marks #stage.r43 mark.tbd { font-size: 22px; line-height: 1.2; padding
     pager.textContent = (cur + 1) + " / " + slides.length;
     document.title = "Жол — " + slides[cur].dataset.title;
     if (location.hash !== "#" + (cur + 1)) history.replaceState(null, "", "#" + (cur + 1));
+    if (document.documentElement.classList.contains("phone") && cur) slides[cur].scrollIntoView({ block: "start" });
   }
 
   function fromHash() {
