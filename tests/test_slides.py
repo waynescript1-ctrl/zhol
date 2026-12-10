@@ -92,3 +92,47 @@ def test_slides_fit_and_readable(w, h, variant):
         br.close()
     assert not errors
     assert not remote
+
+
+@pytest.mark.parametrize("w,h", [(390, 844), (360, 740)])
+def test_slides_on_phone_read_as_one_column(w, h):
+    # portrait phone: no stage scaling, all slides in one scrolling column, text >= 12 px, no overflow
+    sync_playwright = _browser()
+    with sync_playwright() as p:
+        try:
+            br = p.chromium.launch()
+        except Exception as e:  # Playwright browser is not installed
+            pytest.skip(f"chromium: {e}")
+        ctx = br.new_context(viewport={"width": w, "height": h}, offline=True)
+        pg = ctx.new_page()
+        errors = []
+        pg.on("pageerror", lambda e: errors.append(str(e)))
+        pg.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+        pg.goto(SLIDES.as_uri())
+        res = pg.evaluate(r"""() => {
+          const small = [], out = [];
+          for (const sl of document.querySelectorAll('.slide')) {
+            const tw = document.createTreeWalker(sl, NodeFilter.SHOW_TEXT); let n;
+            while ((n = tw.nextNode())) {
+              if (!n.textContent.trim() || n.parentElement.closest('[aria-hidden=true]')) continue;
+              const r = document.createRange(); r.selectNodeContents(n);
+              const b = r.getBoundingClientRect(); if (!b.width) continue;
+              const t = n.textContent.trim().slice(0, 30);
+              if (parseFloat(getComputedStyle(n.parentElement).fontSize) < 12) small.push(t);
+              if (b.right > innerWidth + 1 || b.left < -1) out.push(t);
+            }
+          }
+          const shown = [...document.querySelectorAll('.slide')].filter(s => s.offsetHeight > 0).length;
+          return {small, out, shown, phone: document.documentElement.classList.contains('phone'),
+                  hscroll: document.documentElement.scrollWidth > innerWidth};
+        }""")
+        assert res["phone"] and res["shown"] == 6, res
+        assert not res["small"], res["small"]
+        assert not res["out"], res["out"]
+        assert not res["hscroll"]
+        pg.keyboard.press("5")
+        assert pg.evaluate("location.hash") == "#5"
+        assert pg.evaluate("scrollY") > 0
+        ctx.close()
+        br.close()
+    assert not errors
