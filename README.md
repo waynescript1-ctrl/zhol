@@ -404,6 +404,8 @@ python -m bench.score_ref --csv data/synth/holdout_topics.csv bench_results.json
 4. Поднимает `llama-server` с флагами образа ([scripts/llama_server_args.sh](scripts/llama_server_args.sh)) и прогоняет бенч на `data/check.csv`.
 5. Печатает коммит, SHA-256 и размер `model.gguf`: по ним видно, что файл в релизе собран из этого коммита.
 
+Прогон 10.12 (версия 14, Tesla T4, код коммита `0adee68`): SHA-256 обучающего файла совпал с локальной сборкой (`03aac5b1…`), `model.gguf` того же размера, что в релизе v1.1 (353 545 152 байта), бенч на `data/check.csv`: корректный JSON 100 %, утечки 0 %, язык 100 % — «метрики эквивалентны релизу». SHA-256 самой модели другой (`55b08f89…`): обучение на другом GPU даёт другие веса, это ноутбук и печатает.
+
 ## Квантование
 
 [scripts/build_gguf.py](scripts/build_gguf.py) (`make gguf`): слитая модель → f16 → imatrix на текстах в том виде, в каком их видит модель в сервисе (системный промпт, сообщение, эталонный JSON; ru и kk поровну) → кванты Q4_0, IQ4_NL, Q4_K_M, Q8_0. Размеры и SHA-256 пишутся в `build_gguf.json`.
