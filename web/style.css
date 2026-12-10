@@ -861,8 +861,8 @@ dialog::backdrop { background: rgba(10, 10, 11, .45); }
 
 /* Одна сетка: поля и кнопки одной высоты (--ctl), радиус 10px, отступы — шаг .5rem.
    Синий — только главная кнопка, выбранное и фокус; остальное — оттенки серого.
-   Подписи — обычным шрифтом серым; моноширинный — только для чисел. Баннер один: тонкая дуга
-   пути с узлами и слабое пятно за заголовком; рамки в рамке нет. */
+   Подписи — обычным шрифтом серым; моноширинный — только для чисел. Баннер один: синее пятно
+   за заголовком; рамки в рамке нет. */
 :root {
   --bg: var(--desk);            /* значок «Жол» заливает узлы цветом фона */
   --ctl: 2.5rem;                /* высота полей и кнопок */
@@ -972,19 +972,14 @@ input[type=text]:focus, select:focus, textarea:focus { border-color: var(--pen);
 .check .body { background: var(--paper-3); border-left-color: var(--line-strong); }
 .check .lead { color: var(--muted); }
 
-/* ---------- баннер «Жол»: без рамки (он уже внутри листа), одна тонкая дуга и слабое пятно;
+/* ---------- баннер «Жол»: без рамки (он уже внутри листа), синее пятно без дуги;
    шаги под заголовком — простые подписи без второй линии */
 @media screen {
   .hero {
     background-color: transparent; border: 0; box-shadow: none; padding-top: 2.5rem; padding-bottom: 1.5rem;
-    background-image:
-      url("data:image/svg+xml,%3Csvg xmlns='http%3A//www.w3.org/2000/svg' width='12' height='12'%3E%3Ccircle cx='6' cy='6' r='4.5' fill='none' stroke='%232F5BFF' stroke-width='1.5'/%3E%3C/svg%3E"),
-      var(--arc-node),
-      var(--arc-node),
-      var(--arc-curve),
-      var(--glow);
-    background-size: 12px 12px, 12px 12px, 12px 12px, 100% 100%, 100% 100%;
-    background-position: calc(94% + 5.3px) calc(52% + .2px), calc(9% - 4.9px) calc(20% - 3.6px), calc(5.5% - 5.3px) calc(90% + 4.8px), 0 0, 0 0;
+    background-image: var(--glow);
+    background-size: 100% 100%;
+    background-position: 0 0;
     background-repeat: no-repeat;
   }
   .hero-steps::before, .hero-steps::after, .hero-steps li::before { content: none; }
@@ -1000,30 +995,13 @@ input[type=text]:focus, select:focus, textarea:focus { border-color: var(--pen);
   .lesson-head::before { font-family: var(--sans); font-size: .75rem; letter-spacing: 0; text-transform: none; color: var(--muted); }
   .lesson-head h2 { font-size: 1.9rem !important; letter-spacing: -.025em; }
 }
-/* дуга: тонкая серая линия, растянутая по баннеру; толщина не зависит от размера */
-:root {
-  --arc-curve: url("data:image/svg+xml,%3Csvg xmlns='http%3A//www.w3.org/2000/svg' viewBox='0 0 1000 300' preserveAspectRatio='none'%3E%3Cpath d='M55 270 C 62 160, 72 90, 90 60 C 130 22, 300 12, 520 12 C 760 12, 880 20, 915 60 C 935 85, 940 120, 940 156' fill='none' stroke='rgba(10,10,11,.2)' stroke-width='1.25' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
-  --arc-node: url("data:image/svg+xml,%3Csvg xmlns='http%3A//www.w3.org/2000/svg' width='12' height='12'%3E%3Ccircle cx='6' cy='6' r='4.5' fill='%23FFFFFF' stroke='rgba(10,10,11,.4)' stroke-width='1.5'/%3E%3C/svg%3E");
-}
-@media screen {
-  :root[data-theme="dark"] {
-    --arc-curve: url("data:image/svg+xml,%3Csvg xmlns='http%3A//www.w3.org/2000/svg' viewBox='0 0 1000 300' preserveAspectRatio='none'%3E%3Cpath d='M55 270 C 62 160, 72 90, 90 60 C 130 22, 300 12, 520 12 C 760 12, 880 20, 915 60 C 935 85, 940 120, 940 156' fill='none' stroke='rgba(255,255,255,.26)' stroke-width='1.25' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
-    --arc-node: url("data:image/svg+xml,%3Csvg xmlns='http%3A//www.w3.org/2000/svg' width='12' height='12'%3E%3Ccircle cx='6' cy='6' r='4.5' fill='%230D0E11' stroke='rgba(255,255,255,.5)' stroke-width='1.5'/%3E%3C/svg%3E");
-  }
-}
-@media screen and (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --arc-curve: url("data:image/svg+xml,%3Csvg xmlns='http%3A//www.w3.org/2000/svg' viewBox='0 0 1000 300' preserveAspectRatio='none'%3E%3Cpath d='M55 270 C 62 160, 72 90, 90 60 C 130 22, 300 12, 520 12 C 760 12, 880 20, 915 60 C 935 85, 940 120, 940 156' fill='none' stroke='rgba(255,255,255,.26)' stroke-width='1.25' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
-    --arc-node: url("data:image/svg+xml,%3Csvg xmlns='http%3A//www.w3.org/2000/svg' width='12' height='12'%3E%3Ccircle cx='6' cy='6' r='4.5' fill='%230D0E11' stroke='rgba(255,255,255,.5)' stroke-width='1.5'/%3E%3C/svg%3E");
-  }
-}
 /* телефон: в шапке — значок, проектор, тема, язык; ниже — ученик и итог */
 @media screen and (max-width: 800px), screen and (max-height: 599.98px) {
   .teacher-link { display: none; }
   .top .proj-btn { order: 2; }
   .top { row-gap: .5rem; }
 }
-/* на узком экране дуга мешает тексту: остаётся только слабое пятно */
+/* на узком экране — то же слабое пятно */
 @media screen and (max-width: 640px) {
   .hero { background-image: var(--glow); background-size: 100% 100%; background-position: 0 0; }
 }

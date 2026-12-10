@@ -1,18 +1,23 @@
-"""Заставки (главная, тренажёр, кабинет): живое облако и дуга пути с узлами — на всех трёх."""
+"""Заставки: синее живое облако на баннерах главной, тренажёра и кабинета; дуги пути нет нигде."""
 from pathlib import Path
 
-WEB = Path(__file__).resolve().parents[1] / "web"
-GLOW = (WEB / "glow.css").read_text(encoding="utf-8")
+ROOT = Path(__file__).resolve().parents[1]
+WEB = ROOT / "web"
 
 
-def test_arc_drawn_above_glow_on_every_hero():
-    assert ".hero::after, .page-hero::after {" in GLOW
-    block = GLOW.split(".hero::after, .page-hero::after {", 1)[1].split("}", 1)[0]
-    assert "var(--arc-curve)" in block and "var(--arc-node)" in block
-    assert "z-index: 0" in block and "pointer-events: none" in block
+def test_no_arc_anywhere():
+    for f in list(WEB.glob("*.css")) + list(WEB.glob("*.html")) + [ROOT / "docs/pitch/slides.html"]:
+        text = f.read_text(encoding="utf-8")
+        assert "--arc-curve" not in text and "--arc-node" not in text, f.name
+        assert 'class="arc"' not in text, f.name
 
 
-def test_every_hero_page_loads_glow():
+def test_glow_on_every_hero_page():
     for page in ("index.html", "practice.html", "teacher.html"):
         html = (WEB / page).read_text(encoding="utf-8")
-        assert '/web/glow.css' in html and '/web/glow.js' in html, page
+        assert "/web/glow.css" in html and "/web/glow.js" in html, page
+
+
+def test_light_theme_glow_is_visible():
+    js = (WEB / "glow.js").read_text(encoding="utf-8")
+    assert "(dark ? 1.05 : 0.8)" in js

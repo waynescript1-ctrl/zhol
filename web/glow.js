@@ -324,7 +324,7 @@
 
     function theme() {
       var dark = opt.light ? false : isDark();
-      var g = (opt.gain || 1) * (dark ? 1.05 : 0.42) * (isProjector() ? 1.12 : 1);
+      var g = (opt.gain || 1) * (dark ? 1.05 : 0.8) * (isProjector() ? 1.12 : 1);
       st.baseGain = g; st.vein = dark ? 1 : 0;
       host.classList.toggle("glow-dark", dark);
     }
@@ -466,7 +466,7 @@
     var hs = document.querySelectorAll(".hero:not([data-glow])");
     for (var i = 0; i < hs.length; i++) attach(hs[i], { target: ".hero-name" });
     var ph = document.querySelectorAll(".page-hero:not([data-glow])");
-    for (var j = 0; j < ph.length; j++) attach(ph[j], { target: "h1", gain: 0.5, size: 0.75 });
+    for (var j = 0; j < ph.length; j++) attach(ph[j], { target: "h1", gain: 0.7, size: 0.75 });
   }
   function soon() { if (!pending) pending = requestAnimationFrame(scan); }
   function start() {
