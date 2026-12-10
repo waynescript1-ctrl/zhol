@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Переснять 10 скриншотов docs/img/*.png одной командой.
+"""Переснять 12 скриншотов docs/img/*.png одной командой.
 
 Нужен запущенный сервис (для кадров без модели достаточно бэкенда rule):
   TUTOR_BACKEND=rule python -m uvicorn app.server:app --port 8198
@@ -7,11 +7,13 @@
 
 Профиль вымышленный (имя «Айгерім», класс «10 А»), пауза «Подумай» снята. Всё на экране приходит от сервиса:
 скрипт нажимает кнопки и вводит тексты, подписей и ответов не добавляет. На rule в кадре плашка «Без модели».
-Нужен Playwright (chromium). PNG пережимаются без потерь (PIL optimize), если PIL есть.
+Нужен Playwright (chromium). PNG пережимаются без потерь (PIL optimize), если PIL есть и файл от этого
+становится меньше; без PIL скрипт об этом пишет.
 """
 from __future__ import annotations
 
 import argparse
+import datetime
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
@@ -25,6 +27,11 @@ def new_ctx(pw, w, h, scale, theme, lang, mobile=False):
                       locale="ru-RU" if lang == "ru" else "kk-KZ", is_mobile=mobile, has_touch=mobile)
     c.add_init_script(f"try{{localStorage.setItem('tutor.theme','{theme}')}}catch(e){{}}")
     return b, c
+
+
+def set_ui(c, lang):
+    """Язык интерфейса без анкеты (тренажёр, «Вопрос классу»)."""
+    c.add_init_script(f"try{{localStorage.setItem('tutor.ui',JSON.stringify('{lang}'))}}catch(e){{}}")
 
 
 def onboard(c, base, lang):
@@ -51,15 +58,24 @@ def clean(p):
     p.wait_for_timeout(500)
 
 
-def save(p, name, **kw):
+def save(p, name, element=None, **kw):
+    """Кадр страницы или одного блока (element — CSS-селектор)."""
     clean(p)
     path = OUT / name
-    p.screenshot(path=str(path), **kw)
-    try:
+    if element:
+        p.locator(element).screenshot(path=str(path), **kw)
+    else:
+        p.screenshot(path=str(path), **kw)
+    try:  # пережатый файл оставляем, только если он меньше снятого Chromium
         from PIL import Image
-        Image.open(path).save(path, optimize=True)
+        tmp = path.with_suffix(".opt.png")
+        Image.open(path).save(tmp, optimize=True)
+        if tmp.stat().st_size < path.stat().st_size:
+            tmp.replace(path)
+        else:
+            tmp.unlink()
     except ImportError:
-        pass
+        print("  PIL нет: PNG не пережат")
     print("OK", name, path.stat().st_size // 1024, "КБ")
 
 
@@ -134,16 +150,65 @@ def tour(pw, base, lang):
 
 
 def practice(pw, base):
+    """«Цель на сегодня», кружки темы, неверный ответ → строка о тетради ошибок и первая подсказка."""
     b, c = new_ctx(pw, 1180, 1160, 1, "dark", "ru")
     onboard(c, base, "ru")
     p = c.new_page()
     p.goto(base + "/web/practice.html")
     p.wait_for_selector("#task-box:not([hidden])")
+    p.check("#goal-on")
     p.fill("#answer", "100000")
     p.click("#check")
     p.wait_for_selector("#feedback:not([hidden])")
     p.wait_for_timeout(600)
+    # кнопки под разбором целиком в кадре
+    p.evaluate("document.querySelector('#feedback').scrollIntoView({block: 'end'})")
     save(p, "practice.png")
+    b.close()
+
+
+def practice_mistakes(pw, base):
+    """Тетрадь ошибок на следующий день: две задачи с неверным ответом в списке «Вернуться»."""
+    b, c = new_ctx(pw, 1180, 900, 1, "dark", "ru")
+    set_ui(c, "ru")
+    p = c.new_page()
+    p.goto(base + "/web/practice.html")
+    for wrong in ("100000", "7"):
+        p.wait_for_selector("#task-box:not([hidden])")
+        p.fill("#answer", wrong)
+        p.click("#check")
+        p.wait_for_selector("#feedback:not([hidden])")
+        p.click("#next-task")
+        p.wait_for_timeout(500)
+    # повтор через 1 день: новая вкладка, часы браузера на сутки вперёд
+    q = c.new_page()
+    q.clock.set_system_time(datetime.datetime.now() + datetime.timedelta(days=1, hours=1))
+    q.goto(base + "/web/practice.html")
+    q.wait_for_selector("#mk-due:not([hidden])")
+    q.wait_for_timeout(600)
+    save(q, "practice-mistakes.png", element="#mistakes")
+    b.close()
+
+
+def poll(pw, base):
+    """«Вопрос классу» на экране класса: четыре варианта, руки посчитаны клавишами 1–3."""
+    b, c = new_ctx(pw, 1280, 760, 1, "dark", "ru")
+    set_ui(c, "ru")
+    p = c.new_page()
+    p.goto(base + "/web/poll.html")
+    p.wait_for_selector("#editView")
+    p.fill("#question", "Сколько будет 2³ · 2²?")
+    p.click("#addOpt")
+    p.click("#addOpt")
+    for i, text in enumerate(("32", "64", "10", "16")):
+        p.locator("#optList .poll-opt input.poll-input").nth(i).fill(text)
+    p.locator(".poll-typical input").nth(1).check()  # пометка только для учителя, классу не видна
+    p.click("#showBtn")
+    p.wait_for_selector("#showView:not([hidden])")
+    for key in "1" * 17 + "2" * 7 + "3":
+        p.keyboard.press(key)
+    p.wait_for_timeout(600)
+    save(p, "poll.png")
     b.close()
 
 
@@ -189,7 +254,6 @@ def lesson(pw, base):
     p.click("#runBtn")
     p.wait_for_selector("#waiting", state="detached")
     p.wait_for_timeout(1200)
-    p.screenshot(path="/tmp/sh/l3.png")
     p.click("#lessonBtn")
     p.wait_for_selector("#lessonView:not([hidden])")
     p.wait_for_timeout(1200)
@@ -211,14 +275,18 @@ def main():
         "tour-desktop-ru": lambda pw: tour(pw, a.url, "ru"),
         "tour-desktop-kk": lambda pw: tour(pw, a.url, "kk"),
         "practice": lambda pw: practice(pw, a.url),
+        "practice-mistakes": lambda pw: practice_mistakes(pw, a.url),
+        "poll": lambda pw: poll(pw, a.url),
         "teacher": lambda pw: teacher(pw, a.url),
         "similar-task-ru": lambda pw: lesson(pw, a.url),  # заодно снимает lesson-path-ru
         "lesson-path-ru": lambda pw: lesson(pw, a.url),
     }
+    run = [k for k in jobs if not only or k in only]
+    if "similar-task-ru" in run and "lesson-path-ru" in run:
+        run.remove("lesson-path-ru")  # одно занятие даёт оба кадра
     with sync_playwright() as pw:
-        for k, f in jobs.items():
-            if not only or k in only:
-                f(pw)
+        for k in run:
+            jobs[k](pw)
 
 
 if __name__ == "__main__":
