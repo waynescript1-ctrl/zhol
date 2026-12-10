@@ -222,8 +222,28 @@ _KK_LOOKALIKE = str.maketrans("ıİəƏ", "іІәӘ")
 _KK_LOOKALIKE_SET = set("ıİəƏ")
 
 
+# Латинская «I» в начале кириллического слова («Imпликация», F2: 71111). Это может быть и «И»,
+# и казахская «І» («іздеу», «ішкі»), поэтому «И» ставим только для начал слов из kk-полей эталонов,
+# синтетики и наборов проверки, где после «и» идёт согласная; ни одно из них не встречается с «і»
+# (tests/test_kk_native.py). Остальные слова не трогаем.
+_I_STEMS = frozenset("инвер интег импли изото импул идеал индук итера индек итеру интер".split())
+
+
+def _latin_i_word(w: str) -> str | None:
+    rest = w[1:]
+    if w[:1] != "I" or len(w) < 5 or not any("Ѐ" <= ch <= "ӿ" for ch in rest):
+        return None
+    if any("a" <= ch.lower() <= "z" and ch not in _HOMO_SET for ch in rest):
+        return None
+    cand = "И" + rest.translate(_HOMO)
+    return cand if cand[:5].lower() in _I_STEMS else None
+
+
 def _fix_word(m: re.Match) -> str:
     w = m.group(0)
+    fixed = _latin_i_word(w)
+    if fixed is not None:
+        return fixed
     if _KK_LOOKALIKE_SET & set(w) and any("Ѐ" <= ch <= "ӿ" for ch in w):
         w = w.translate(_KK_LOOKALIKE)
     latin = [ch for ch in w if "a" <= ch.lower() <= "z"]
@@ -351,13 +371,21 @@ KK_FORMS: dict[str, str] = {
     "секундтен": "секундтан",          # 0, 1
     "мүлні": "мүлде",                  # 0, 15 («Егер ауру мүлде кездеспесе …», шаблон Байеса)
     "көлдене": "көлденең",             # 0, 15 (F2: 1434, 737, 1510 «көлдене перпендикуляр»)
+    "жалғастар": "жалғастыр",          # 0, 15 (F2: 71021 «нөлге тең болғанша жалғастар»)
+    "қосылғылар": "қосылғыштар",       # 0, «қосылғыш*» 65 (F2: 71051)
+    "қосылғыларды": "қосылғыштарды",   # 0, «қосылғыш*» 65
 }
 # «Дұрыс: ты …» — русское «ты» сразу после «Дұрыс:» (в эталонах всегда «Дұрыс: сен …»)
 _DURYS_TY = re.compile(r"^(\s*Дұрыс:\s+)ты(?=\s)")
+# «Егер ауру мүлні болса» (F2: 177, 814, 981, 1175): одна замена «мүлні» -> «мүлде» давала
+# «мүлде болса» — противоположный смысл. В эталонах «мүлде кездеспесе» 30 раз, «мүлде болса» 0.
+# Стоит до KK_FORMS, поэтому ловит и уже исправленное «мүлде болса».
+_MULDE_BOLSA = re.compile(r"(?<![\w-])([Мм])үл(?:ні|де)\s+болса(?![\w-])")
 
 
 def fix_forms(text: str) -> str:
     text = _DURYS_TY.sub(r"\1сен", text)
+    text = _MULDE_BOLSA.sub(r"\1үлде кездеспесе", text)
     for bad, good in KK_FORMS.items():
         text = re.sub(rf"(?<![\w-]){bad}(?![\w-])", good, text)
         text = re.sub(rf"(?<![\w-]){bad.capitalize()}(?![\w-])", good.capitalize(), text)
@@ -462,6 +490,38 @@ _ADDRESS_SG = re.compile(r"(?<![\w-])([Аа]дрес)(қа|ға|ка|ды|ты|�
                          r"(?![\w-])")
 
 
+# Несуществующие основы и опечатки терминов: неверная форма в kk-полях эталонов, синтетики и наборов
+# проверки — 0, верная — есть (tests/test_kk_native.py). Только начало слова, окончание сохраняется.
+# «қышқұрдың» (F2: 1461) -> «қышқылдың» (қышқыл* 288); «таппамадың» (72049) -> «таппадың» (2);
+# «Куат» (70060) -> «Қуат» (78); «ЕҚК» (70150) -> «ЭҚК» (91)
+_STEM_TYPOS = (
+    (re.compile(r"(?<![\w-])([Ққ])ышқұр"), r"\1ышқыл"),
+    (re.compile(r"(?<![\w-])([Тт])аппамад"), r"\1аппад"),
+    (re.compile(r"(?<![\w-])Куат"), "Қуат"),
+    (re.compile(r"(?<![\w-])куат"), "қуат"),
+    (re.compile(r"(?<![\w-])ЕҚК(?![^\W\d_])"), "ЭҚК"),
+)
+# «22,4 л/моль молярлық массасына бөл» (F2: 72049): 22,4 л/моль — молярлық көлем. Только сразу
+# после «л/моль»: в эталонах «л/моль молярлық масса» 0, «л/моль молярлық көлем» 32; без единицы
+# «молярлық масса» почти всегда верна и не трогается
+_MOLAR_VOLUME = re.compile(r"(л/моль\s+молярлық\s+)масса(сына|сын|сы|ға)?(?![\w-])")
+_MOLAR_VOLUME_SUFFIX = {None: "", "сына": "ге", "сын": "ін", "сы": "і", "ға": "ге"}
+# «Ом-ы есептеу үшін», «Ом-ты есептеп», «Ом-ы: R = U / I» (F2: 70129): Ом как величина вместо
+# «кедергі». Только без числа впереди (единица после числа — «12 Ом-нан» — верна) и только перед
+# «есепте…/тап…/таб…» или двоеточием; «Ом-ды кОм-ға аудар» не трогается. В эталонах без числа — 0
+_OHM_AS_QTY = re.compile(r"(?<![\w-])(?<!\d)(?<!\d\s)Ом-(?:ы|ты|ды|ны)(?=\s+(?:есепте|тап|таб))")
+# «Ом-ы:» — только в начале поля или предложения (шаг-заголовок); «Тізбектің Ом-ы:» не трогаем
+_OHM_AS_QTY_COLON = re.compile(r"(?:^|(?<=[.!?]\s))Ом-ы(?=:)")
+
+
+def fix_terms(text: str) -> str:
+    for rx, good in _STEM_TYPOS:
+        text = rx.sub(good, text)
+    text = _MOLAR_VOLUME.sub(lambda m: m.group(1) + "көлем" + _MOLAR_VOLUME_SUFFIX[m.group(2)], text)
+    text = _OHM_AS_QTY_COLON.sub("Кедергі", text)
+    return _OHM_AS_QTY.sub("кедергіні", text)
+
+
 def _case_word(sound: str, harm: str, suffix: str) -> str | None:
     if not suffix:
         return ""
@@ -518,7 +578,7 @@ def fix_kk_text(text: str) -> str:
         return text
     text = fix_unit_suffixes(fix_number_suffixes(text))
     text = _RU_LI.sub(_li, fix_calques(_RU_CMP.sub(_cmp, text)))
-    text = fix_recurring(fix_formula_letters(text))
+    text = fix_terms(fix_recurring(fix_formula_letters(text)))
     return fix_stutter(fix_verbal_noun(fix_particles(fix_forms(text))))
 
 
