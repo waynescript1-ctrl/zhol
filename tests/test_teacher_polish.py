@@ -415,3 +415,65 @@ def test_report_print_head_and_fonts(browser, base_url, lang, title):
         assert not errors, errors
     finally:
         ctx.close()
+
+
+# ---------------------------------------------------------------- задача, которую решают сейчас
+
+def pure_run(expr: str, data: dict):
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("нет node")
+    from _node import run_node
+    block = JS[JS.index("/* pure:begin */"):JS.index("/* pure:end */")]
+    script = block + "\nconst d = JSON.parse(require('fs').readFileSync(0, 'utf8'));\n" \
+                     "process.stdout.write(JSON.stringify(" + expr + "));\n"
+    out = run_node(node, script, stdin=json.dumps(data))
+    assert out.returncode == 0, out.stderr
+    return json.loads(out.stdout)
+
+
+def lesson(name, tasks, draft=False, started=1000):
+    return {"student": {"name": name, "group": ""}, "started": started, "ended": started + 60, "draft": draft,
+            "tasks": tasks}
+
+
+def task(topic, status, answers):
+    return {"subject": "math", "topic": topic, "status": status, "answers": answers}
+
+
+def test_live_task_of_ongoing_lesson_not_counted():
+    """Черновик идущего занятия: последняя «прервана» ещё решается — без итога, в трудное не идёт.
+    Та же задача в законченном занятии (или не последняя в черновике) — прервана после неверного ответа."""
+    data = {"entries": [
+        lesson("Аня", [task("дроби", "unsolved", 1), task("корни", "interrupted", 2)], draft=True),
+        lesson("Боря", [task("степени", "interrupted", 1), task("корни", "solvedFirst", 0)], draft=True),
+        lesson("Вика", [task("логарифмы", "interrupted", 1)], draft=False),
+        lesson("Гена", [task("корни", "solvedFirst", 0)]),
+    ]}
+    got = pure_run("{ weak: weakTopics(d).map((x) => x.topic).sort(), "
+                   "live: d.entries.map((e) => e.tasks.map((x, i) => pureLive(e, i, x))) }", data)
+    assert got["weak"] == ["дроби", "логарифмы", "степени"]
+    assert got["live"] == [[False, True], [False, False], [False], [False]]
+    # пары: у Ани по корням итога нет — в пару с Геной она не попадает
+    pairs = pure_run("pairs(d)", data)
+    assert all(p["who"] != "Аня" or all(t["topic"] != "корни" for t in p["topics"]) for p in pairs)
+
+
+def test_lessons_hard_list_skips_live_task(browser, base_url):
+    now = 1_765_000_000_000
+    journal = {"v": 1, "entries": [
+        lesson("Аня", [dict(task("дроби", "unsolved", [{"t": "1/3"}]), task="1/2+1/3", language="ru"),
+                       dict(task("корни", "interrupted", [{"t": "5"}]), task="√16", language="ru")],
+               draft=True, started=now),
+    ]}
+    storage = {"tutor.class": json.dumps(journal, ensure_ascii=False)}
+    ctx, page, errors = open_page(browser, base_url, lang="ru", reduced="reduce", storage=storage)
+    try:
+        page.click("#local")
+        page.wait_for_selector("#lessons:not([hidden]) .hard-list")
+        hard = page.inner_text("#lessons .hard-list")
+        assert "дроби" in hard and "корни" not in hard
+        assert "в «Где класс ошибался чаще» и план не входит" in page.inner_text("#lessons")
+        assert not errors, errors
+    finally:
+        ctx.close()

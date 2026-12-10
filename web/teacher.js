@@ -128,7 +128,7 @@
       log_lessons: 'Открыты занятия на этом компьютере: {n}',
       lessons_draft: 'занятие идёт',
       lessons_broken: 'Журнал занятий на этом компьютере не удалось прочитать: запись повреждена. Новые занятия запишутся в чистый журнал.',
-      lessons_draft_note: 'Занятие, которое ещё идёт, записывается по ходу: незаконченная задача пока считается «прервана».',
+      lessons_draft_note: 'Занятие, которое ещё идёт, записывается по ходу: задача, над которой ученик сейчас работает, пока отмечена «прервана» и в «Где класс ошибался чаще» и план не входит.',
       dyn_title: 'Было → стало',
       dyn_lead: 'Сколько задач ученик решил с первой попытки в каждом занятии. Внизу — номер занятия (№), над точкой — число задач. Занятие, которое ещё идёт, не учитывается.',
       dyn_wait: 'Динамика появится после трёх занятий.',
@@ -333,7 +333,7 @@
       log_lessons: 'Осы компьютердегі сабақтар ашылды: {n}',
       lessons_draft: 'сабақ жүріп жатыр',
       lessons_broken: 'Осы компьютердегі сабақтар журналын оқу мүмкін болмады — жазба бүлінген. Жаңа сабақтар таза журналға жазылады.',
-      lessons_draft_note: 'Әлі жүріп жатқан сабақ барысында жазылады: аяқталмаған есеп әзірге «тоқтатылды» деп саналады.',
+      lessons_draft_note: 'Әлі жүріп жатқан сабақ барысында жазылады: оқушы қазір шығарып жатқан есеп әзірге «тоқтатылды» деп белгіленеді, бірақ «Сынып жиі қателескен тақырыптар» тізіміне де, жоспарға да кірмейді.',
       dyn_title: 'Бұрын → қазір',
       dyn_lead: 'Оқушы әр сабақта неше есепті бірден шығарды. Төменде — сабақтың нөмірі (№), нүктенің үстінде — есеп саны. Әлі жүріп жатқан сабақ есептелмейді.',
       dyn_wait: 'Динамиканы үш сабақтан кейін көресіз.',
@@ -859,8 +859,9 @@
   const ST_ORDER = ['solvedFirst', 'solvedNoHints', 'solvedAfter', 'solvedRepeat', 'unsolved', 'skipped', 'interrupted'];
   const ST_ALWAYS = ['solvedFirst', 'solvedAfter', 'unsolved', 'skipped'];
   const ST_HARD = ['solvedAfter', 'unsolved', 'interrupted'];
-  // прерванная задача трудная, если ученик успел дать хотя бы один ответ (он был неверным — иначе задача решена)
-  const isHard = (x) => ST_HARD.includes(x.status) && (x.status !== 'interrupted' || x.answers > 0);
+  // прерванная задача трудная, если ученик успел дать хотя бы один ответ (он был неверным — иначе задача решена);
+  // задача, которую ученик решает прямо сейчас (pureLive), — ещё без итога
+  const isHard = (x, e, i) => ST_HARD.includes(x.status) && (x.status !== 'interrupted' || x.answers > 0) && !pureLive(e, i, x);
 
   // Тот же разбор, что в class.js: битую запись пропускаем, неизвестный исход (незаконченная задача
   // в черновике идущего занятия) считаем «прервана». lessonsBroken — журнал не читается целиком.
@@ -953,8 +954,8 @@
       people.set(k, p);
     });
     const hard = new Map();
-    entries.forEach((e) => e.tasks.forEach((x) => {
-      if (!isHard(x)) return;
+    entries.forEach((e) => e.tasks.forEach((x, i) => {
+      if (!isHard(x, e, i)) return;
       const k = lessonTopic(x);
       const h = hard.get(k) || { topic: k, n: 0, by: {}, who: new Set() };
       h.n++;
@@ -1276,9 +1277,14 @@
   function pureAnswers(x) {
     return Array.isArray(x.answers) ? x.answers.length : Number(x.answers) || 0;
   }
+  // Идущее занятие (черновик class.js): последняя задача, записанная «прервана», ещё решается — на сайте
+  // она «идёт разбор». Итога у неё нет: в «Где класс ошибался чаще», план и пары она не попадает.
+  function pureLive(e, i, x) {
+    return !!(e && e.draft) && x.status === 'interrupted' && i === ((e && e.tasks) || []).length - 1;
+  }
   // задача занятия с трудностью: решена после подсказок, не решена или прервана после неверного ответа
-  function pureHard(x) {
-    return PURE_HARD.includes(x.status) && (x.status !== 'interrupted' || pureAnswers(x) > 0);
+  function pureHard(x, e, i) {
+    return PURE_HARD.includes(x.status) && (x.status !== 'interrupted' || pureAnswers(x) > 0) && !pureLive(e, i, x);
   }
   // Ученик → тема → сколько записей/задач с ошибкой (bad) и верных (good).
   // Верно: запись файла с correct=true или задача занятия, решённая с первой попытки.
@@ -1299,10 +1305,10 @@
     ((data && data.rows) || []).forEach((r) => {
       if (r && r.status === 'checked' && typeof r.correct === 'boolean') add(r.student, r.subject, r.topic, r.correct);
     });
-    ((data && data.entries) || []).forEach((e) => (e.tasks || []).forEach((x) => {
+    ((data && data.entries) || []).forEach((e) => (e.tasks || []).forEach((x, i) => {
       const name = e.student && e.student.name;
       if (x.status === 'solvedFirst') add(name, x.subject, x.topic, true);
-      else if (pureHard(x)) add(name, x.subject, x.topic, false);
+      else if (pureHard(x, e, i)) add(name, x.subject, x.topic, false);
     }));
     return facts;
   }
@@ -1366,7 +1372,7 @@
     ((data && data.rows) || []).forEach((r) => {
       if (r && r.status === 'checked' && r.correct === false) bump(r.topic, r.subject);
     });
-    ((data && data.entries) || []).forEach((e) => (e.tasks || []).forEach((x) => { if (pureHard(x)) bump(x.topic, x.subject); }));
+    ((data && data.entries) || []).forEach((e) => (e.tasks || []).forEach((x, i) => { if (pureHard(x, e, i)) bump(x.topic, x.subject); }));
     return [...topics.values()].sort((a, b) => b.n - a.n || a.topic.localeCompare(b.topic));
   }
   // План на 5 минут: три частые ошибки (вопрос для обсуждения — только из записей на языке интерфейса data.lang;
