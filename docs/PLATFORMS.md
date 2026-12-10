@@ -38,12 +38,32 @@
 | Linux amd64 (Docker Desktop на Windows 11, WSL2) | `docker build`, `docker run` с официальными лимитами | проверено: `/health` отвечает, `-t 4`; с `--cpus=2 --cpuset-cpus=0-1` — `-t 2` |
 | Windows 11 x64, без Docker | `scripts/run_native.ps1` (PowerShell 5.1) | проверено: `/health`, `POST /tutor` на ru и kk — корректный JSON; Ctrl+C гасит llama-server и сервис |
 | Windows 11 x64, Git Bash, без Docker | `scripts/run_native.sh` | проверено: `/health`, `POST /tutor` ru и kk, SIGINT и SIGTERM гасят оба процесса |
-| Ryzen 5 4600 (AVX2, без AVX-512), Docker | | не проверено (ожидается бэкенд `haswell`) |
-| Intel Core i5 13-го поколения, Docker | | не проверено (ожидается бэкенд `alderlake`) |
-| macOS Apple Silicon (M4), Docker | нативный arm64-вариант базового образа | не проверено: на нашей машине нет arm64; по манифесту базового образа arm64 есть |
+| Intel Core i5-13400F (13-е поколение, Alderlake), Docker, 10.12.2026 | `docker build -t zhol:plat .`; `docker run -d --cpus=4 --memory=8g --network none zhol:plat` (без сети: запросы через `docker exec ... curl 127.0.0.1:8000`) | проверено: `/health` отвечает через 2,4 с после `docker run` (лимит 60 с); загружен `libggml-cpu-alderlake.so`; `POST /tutor` на ru и kk — HTTP 200, корректный JSON (`diagnosis`, `hint_steps`, `check_question`), заголовка `X-Tutor-Fallback` нет; ответ 1-2 с |
+| Ryzen 5 4600 (Zen 2: AVX2, FMA, F16C, BMI2; без AVX-512 и AVX-VNNI), Docker | нативно не проверялось, нет такой машины. Набор инструкций воспроизведён на i5: во временном контейнере все `libggml-cpu-*.so`, кроме `haswell`, перенесены в `/tmp/off` (`--entrypoint sh`, затем `/entrypoint.sh`), в `/proc/<pid>/maps` llama-server виден только `libggml-cpu-haswell.so` | проверено на i5 только по набору инструкций: `/health` через 2,5 с, ru и kk — HTTP 200, корректный JSON, без `X-Tutor-Fallback`; время `/tutor` 1,0-2,1 с, как с `alderlake` (1,0-2,0 с) в тех же условиях. Скорость на самом Ryzen это не показывает: частота, кэш и память другие. Переменной окружения для выбора бэкенда ggml в b13075 в `libggml-base.so` не найдено (искали строки `GGML_*`), поэтому бэкенд скрывали удалением файлов |
+| macOS Apple Silicon (M4), Docker: образ `linux/arm64` | `docker buildx build --platform linux/arm64 --load -t zhol:arm64 .`; `docker run --platform linux/arm64 --cpus=4 --memory=8g --network none -e LLAMA_WAIT=900 -e LLAMA_WARMUP_TIMEOUT=300 -e LLAMA_TIMEOUT=600 -e TUTOR_TIME_BUDGET=600 zhol:arm64`, под эмуляцией QEMU на x86-машине (10.12.2026) | образ arm64 собирается (1,19 ГБ, `aarch64`), llama-server `b13075` для aarch64 стартует и грузит `libggml-cpu-armv9.2_2.so` (под QEMU), `/health` ответил через 62 с (с лимитами по умолчанию llama-server не успевал: прогрев занял 41 с). `POST /tutor` на ru и kk — HTTP 200 и корректный JSON; с лимитами по умолчанию (`LLAMA_TIMEOUT=25`, `TUTOR_TIME_BUDGET=20`) эмуляция не укладывается и сервис отдаёт запасной ответ с `X-Tutor-Fallback`, с увеличенными таймаутами заголовка нет. Время одного `/tutor` под эмуляцией 110-226 с. **Скорость под эмуляцией не показатель** и ничего не говорит о M4; на реальном M4 не запускалось |
 | macOS Apple Silicon, без Docker | `scripts/run_native.sh` + `llama-server` для macOS | не проверено |
-| Linux arm64, Docker | нативный arm64-вариант базового образа | не проверено: на нашей машине нет arm64; по манифесту базового образа arm64 есть |
+| Linux arm64, Docker | нативный arm64-вариант базового образа | нативно не проверено; тот же образ `linux/arm64` запускался под эмуляцией (см. строку про M4) |
 | Linux arm64 / amd64, без Docker | `scripts/run_native.sh` | не проверено на Linux (сам скрипт проверен в Git Bash) |
+
+### Память на длинном прогоне
+
+10.12.2026, i5-13400F, `--cpus=4 --memory=8g --network none`, образ `zhol:plat`, первые 100 записей `data/check.csv`
+по одной подряд (скрипт внутри контейнера по `127.0.0.1:8000`), `docker stats --no-stream`, MEM USAGE:
+
+| Запись | умолчания (`--cache-ram 256`) | `LLAMA_EXTRA="--ctx-checkpoints 0"` |
+| --- | --- | --- |
+| до прогона (после прогрева) | 445 МиБ | 406 МиБ |
+| после 25 | 718 МиБ | 675 МиБ |
+| после 50 | 731 МиБ | 743 МиБ |
+| после 100 | 741 МиБ | 743 МиБ |
+| среднее время ответа, с (записи 1-25 / 26-50 / 51-100) | 2,4 / 2,5 / 2,9 | 3,3 / 3,2 / 3,6 |
+
+Рост за 100 записей: 296 МиБ с умолчаниями (меньше 300 МиБ), но почти весь он в первых 25 записях
+(+273 МиБ: подгрузка страниц модели и буферы); с 26-й по 100-ю запись только +23 МиБ, то есть линейного роста
+по ~40 МБ на запрос нет. Флаг `--ctx-checkpoints N` в b13075 есть; с `0` память та же (743 МиБ), так что он не нужен.
+Среднее время во втором прогоне выше, но разница, скорее всего, шум от фоновой нагрузки на машине (повторных
+замеров не делали). Во всех прогонах 100/100 ответов с корректным JSON; запасной ответ (`X-Tutor-Fallback`) был у одной записи из первых
+25 в каждом прогоне. Предел `--memory=8g` далеко.
 
 ## Запуск без Docker
 
