@@ -22,7 +22,8 @@ from fastapi.responses import JSONResponse
 from fastapi import FastAPI, Request
 from fastapi.concurrency import run_in_threadpool
 
-from app.tutor import LlamaCppBackend, Tutor, clip_row, fallback_answer, normalize_language, row_topic, student_is_right
+from app.tutor import (LlamaCppBackend, Tutor, TutorAnswer, answer_is_fallback, clip_row, fallback_answer,
+                       normalize_language, row_topic, student_is_right, template_fill_on)
 
 log = logging.getLogger("tutor")
 
@@ -228,7 +229,7 @@ async def answer(request: Request):
         right, subject, topic = student_is_right(row), row.get("subject", ""), row_topic(row)
         parsed, fallback, source = await run_in_threadpool(answer_with_source, row)
         if parsed is None or not parsed.diagnosis or len(parsed.hint_steps) < 2:
-            parsed, fallback, source = fallback_answer(lang, right, subject, topic), True, "template"
+            parsed, fallback, source = complete_answer(parsed, lang, right, subject, topic, fallback, source)
         return tutor_response(parsed.to_dict(), fallback, source)
     except Exception:  # noqa: BLE001 — любой сбой даёт запасной ответ, а не 500
         log.exception("tutor failed, fallback answer")
@@ -255,6 +256,24 @@ def answer_with_source(row: dict):
     else:
         source = "model"
     return parsed, fallback, source
+
+
+def complete_answer(parsed, lang: str, right: bool, subject: str, topic: str, fallback: bool, source: str):
+    """Ответ без диагноза или с одним шагом: недостающие поля дополняются запасными текстами, поля модели
+    остаются (они уже прошли проверки утечки и языка в tutor.answer). Шаблонным ответ становится, только
+    если модели нечего оставить. TUTOR_TEMPLATE_FILL=1 — прежнее поведение: весь ответ запасной."""
+    fb = fallback_answer(lang, right, subject, topic)
+    if parsed is None or template_fill_on() or not (parsed.diagnosis or parsed.hint_steps):
+        return fb, True, "template"
+    hints = list(parsed.hint_steps)
+    for h in fb.hint_steps:
+        if len(hints) >= 2:
+            break
+        if h not in hints:
+            hints.append(h)
+    out = TutorAnswer(parsed.diagnosis or fb.diagnosis, hints[:4], parsed.check_question or fb.check_question)
+    flag = fallback or answer_is_fallback(True, out)
+    return out, flag, "template" if flag else source
 
 
 def answer_with_flag(row: dict):

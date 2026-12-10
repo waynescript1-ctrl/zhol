@@ -259,7 +259,8 @@ JUNK_KK = {"diagnosis": "Сен тізімнің элементтерін қат
            "check_question": "Қабырғасы үш сантиметр шаршының ауданы қалай табылады?"}
 
 
-def test_junk_diagnosis_replaced_steps_kept():
+def test_junk_diagnosis_replaced_steps_kept(monkeypatch):
+    monkeypatch.setenv("TUTOR_TEMPLATE_FILL", "1")  # прежнее поведение
     t = make(JUNK_RU)
     ans, _ = t.answer(ROW_RU)
     diag, step = mistake.texts(mistake.detect(ROW_RU["task"], "40 см²", "26 см²"), "ru")
@@ -278,7 +279,8 @@ def test_good_diagnosis_untouched():
     assert t.last_stats["mistake_type"] == "area_perimeter" and t.last_stats["mistake_fields"] == 0
 
 
-def test_kk_junk_replaced():
+def test_kk_junk_replaced(monkeypatch):
+    monkeypatch.setenv("TUTOR_TEMPLATE_FILL", "1")
     t = make(JUNK_KK)
     ans, _ = t.answer(ROW_KK)
     assert ans.diagnosis == mistake.TEMPLATES["area_perimeter"]["kk"]["area"]

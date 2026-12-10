@@ -132,7 +132,8 @@ def test_check_with_new_number_kept():
     (KK_WRONG, "Екілік іздеу 100 санын құيدан келген массивте неше салыстыру керек?"),
     (KK_WRONG, "Ток екі есе артса, кернеу қалай өзгерeді?"),
 ])
-def test_check_script_replaced(row, q):
+def test_check_script_replaced(row, q, monkeypatch):
+    monkeypatch.setenv("TUTOR_TEMPLATE_FILL", "1")  # прежнее поведение: вопрос сразу из банка
     out, tr = run(TutorAnswer("Диагноз есть тут.", ["a b c d", "e f g h"], q), row)
     lang = row["language"]
     assert out.check_question in CHECK_BANK["physics"][lang] and tr["check_reason"] == "script"
@@ -174,14 +175,16 @@ def test_kk_mixed_step_replaced_by_fallback_when_needed():
     assert tr["script_fields"] == 1
 
 
-def test_kk_mixed_diagnosis_replaced():
+def test_kk_mixed_diagnosis_replaced(monkeypatch):
+    monkeypatch.setenv("TUTOR_TEMPLATE_FILL", "1")
     ans = TutorAnswer("Сен Imпликацияны қате оқыдың.", ["Ақиқат кестесін толық жаз", "Әр жолды жеке тексер"],
                       KK_CHECK)
     out, tr = run(ans, KK_WRONG)
     assert out.diagnosis == fallback_texts("kk", False, "physics")["diagnosis"] and tr["script_fields"] == 1
 
 
-def test_foreign_script_in_ru_and_kk_fields():
+def test_foreign_script_in_ru_and_kk_fields(monkeypatch):
+    monkeypatch.setenv("TUTOR_TEMPLATE_FILL", "1")
     ru = TutorAnswer("Ты ошибся в 計算 напряжения.", ["Переведи ток в амперы", "Умножь ток на 電阻",
                                                       "Сравни с ответом"], RU_CHECK)
     out, tr = run(ru, RU_WRONG)

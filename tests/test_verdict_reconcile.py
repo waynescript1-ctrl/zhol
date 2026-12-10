@@ -79,7 +79,8 @@ def test_claims_right():
     ("ru", "В решении есть ошибка: ты неверно сложил.", ["Пересчитай сумму", "Сравни с условием"], "Где ошибка?"),
     ("kk", "Жауабың қате: қосуда қателестің.", ["Қосындыны қайта есепте", "Шартпен салыстыр"], "Қате қайда?"),
 ])
-def test_right_student_with_invented_error_is_replaced(mode, lang, diag, steps, check):
+def test_right_student_with_invented_error_is_replaced(mode, lang, diag, steps, check, monkeypatch):
+    monkeypatch.setenv("TUTOR_TEMPLATE_FILL", "1")  # прежнее поведение: весь ответ запасной
     r = row(lang, "7", "7")
     out = run(TutorAnswer(diag, steps, check), r, mode)
     fb = fallback_answer(lang, True, "math")

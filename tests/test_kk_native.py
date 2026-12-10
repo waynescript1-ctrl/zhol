@@ -130,7 +130,8 @@ def test_reconcile_wrong_student_told_right_gets_new_error_text():
     assert out.diagnosis == FALLBACK["kk"]["diagnosis"]
 
 
-def test_apply_mistake_area_perimeter_kk():
+def test_apply_mistake_area_perimeter_kk(monkeypatch):
+    monkeypatch.setenv("TUTOR_TEMPLATE_FILL", "1")
     row = {"id": "m2", "subject": "math", "language": "kk",
            "task": "Тіктөртбұрыштың ұзындығы 5 см, ені 8 см. Оның ауданын табыңыз.",
            "correct_answer": "40 см²", "student_answer": "26 см²"}
