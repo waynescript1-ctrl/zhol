@@ -562,6 +562,8 @@ class LookupRetriever:
                 got = index.nearest_rows(row, student_is_right(row), k)
             except Exception:  # noqa: BLE001
                 got = []
+            if got and not group_words_ok(index, row):
+                got = []  # похожее условие другой темы: в нём слова, которых нет в задачах группы
             if got:
                 # пометка: пример — эталон той же группы (тема, вердикт, тип ошибки), а не просто похожее условие
                 return [{**r, "_group": "1"} for r in got]
@@ -668,3 +670,48 @@ def adapt_reference(example: dict, row: dict) -> dict:
         if f in out:
             out[f] = sub(out[f])
     return out
+
+
+# ---------------------------------------------------------------- слова условия и словарь группы (FEWSHOT_GROUP_VOCAB)
+
+_DIGITS = re.compile(r"[\d⁰-⁹₀-₉²³¹]")
+_VOCAB: dict[tuple, frozenset[str]] = {}
+
+
+def _word_norm(tok: str) -> str:
+    return tok.lower().strip(_PUNCT + "—-")
+
+
+def _content_word(tok: str) -> bool:
+    """Обычное слово: без цифр (в том числе индексов ₂, ²) и без заглавных внутри (формулы вроде NaCl, H₂O)."""
+    return not _DIGITS.search(tok) and not any(c.isupper() for c in tok[1:]) and len(_word_norm(tok)) > 1
+
+
+def group_unknown_words(index, gkey, task: str) -> list[str]:
+    """Слова условия, которых нет ни в одной задаче группы gkey в train.csv. Задачи одной группы написаны
+    по одному шаблону и отличаются числами и веществами; похожее условие другой темы («из десятичной в
+    двоичную» против «из шестнадцатеричной в десятичную») даёт такие слова."""
+    if gkey not in _VOCAB:
+        _VOCAB[gkey] = frozenset(_word_norm(t) for r in index.group_rows.get(gkey, []) for t in _TOKEN.findall(r["task"]))
+    vocab = _VOCAB[gkey]
+    return [t for t in _TOKEN.findall(task or "") if _content_word(t) and _word_norm(t) not in vocab]
+
+
+def group_words_ok(index, row: dict) -> bool:
+    """FEWSHOT_GROUP_VOCAB=доля: группа принимается, если доля слов условия вне словаря её задач не больше
+    этой доли. Замер (0.15): группы check.csv сохранились у 100 из 100 задач, у train.csv по одной записи —
+    у 1995 из 2000; ложных групп у задач новых тем 187 → 21. Без переменной проверка выключена."""
+    raw = os.getenv("FEWSHOT_GROUP_VOCAB", "").strip()
+    if not raw:
+        return True
+    try:
+        limit = float(raw)
+        from app.tutor import student_is_right
+        task = str(row.get("task") or "")
+        gkey, _s1, _s2 = index.classify(task, _lang(row.get("language")), student_is_right(row))
+    except Exception:  # noqa: BLE001
+        return True
+    if gkey is None:
+        return True
+    words = [t for t in _TOKEN.findall(task) if _content_word(t)]
+    return len(group_unknown_words(index, gkey, task)) <= limit * max(1, len(words))

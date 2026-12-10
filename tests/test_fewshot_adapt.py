@@ -36,3 +36,26 @@ def test_inline_message_uses_adapted_reference(monkeypatch):
            "subject": "информатика", "topic": "zz-test", "language": "ru"}
     text = "\n".join(m["content"] for m in tutor.build_messages(row, [ex]) if isinstance(m.get("content"), str))
     assert "Умножь на 64" in text and "Умножь на 200" not in text
+
+
+def test_group_rejected_for_other_topic_words(monkeypatch):
+    """«Из десятичной в двоичную» похоже на «из шестнадцатеричной в десятичную», а арифметическая
+    прогрессия — на геометрическую: слова условия не из словаря группы, эталон не подставляется."""
+    monkeypatch.setenv("FEWSHOT_GROUP_VOCAB", "0.15")
+    r = lookup.LookupRetriever()
+    other = [{"language": "ru", "task": "Переведите десятичное число 198 в двоичную систему счисления.",
+              "correct_answer": "11000110", "student_answer": "7777"},
+             {"language": "ru", "task": "Найдите сумму первых 5 членов арифметической прогрессии 3, 7, 11, ...",
+              "correct_answer": "55", "student_answer": "35"}]
+    for row in other:
+        assert not any(ex.get("_group") for ex in r.top(row, 1))
+
+
+def test_group_kept_for_check_rows(monkeypatch):
+    import csv
+    from pathlib import Path
+    monkeypatch.setenv("FEWSHOT_GROUP_VOCAB", "0.15")
+    r = lookup.LookupRetriever()
+    rows = list(csv.DictReader(open(Path(lookup.__file__).resolve().parents[1] / "data" / "check.csv", encoding="utf-8-sig")))
+    kept = sum(1 for row in rows if any(ex.get("_group") for ex in r.top(row, 1)))
+    assert kept == len(rows)
