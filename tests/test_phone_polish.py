@@ -264,3 +264,56 @@ def test_students_result_no_repeat(base_url, browser, w, h, lang):  # noqa: F811
     assert pg.evaluate("() => document.documentElement.scrollWidth - innerWidth") <= 0
     ctx.close()
     assert not errors, errors
+
+
+# ------------------------------------------------------------ главная: один вопрос «Насколько уверен?» во время разбора
+
+def test_top_confidence_hidden_static():
+    body = APP[APP.index("function syncForm()"):]
+    body = body[: body.index("\n  }\n")]
+    assert "topConf.node.hidden = active;" in body
+    # значение верхнего выбора читается при «Разобрать» (до сброса) и уходит в журнал первой попытки
+    run = APP[APP.index('$("runBtn").addEventListener("click"'):]
+    run = run[: run.index("\n  });\n")]
+    assert run.index("const conf = !example && topConf ? topConf.value : null;") < run.index("resetTopConf();")
+
+
+VISIBLE_CONF = """() => [...document.querySelectorAll('.conf')].filter((c) => c.getClientRects().length)
+  .map((c) => c.closest('.answer-field') ? 'top' : c.closest('.retry-entry') ? 'sheet' : 'other')"""
+LOG_CONF = """() => JSON.parse(sessionStorage.getItem('tutor.lesson')).tasks
+  .map((t) => t.log.filter((e) => e.k === 'ans').map((e) => e.conf || null))"""
+
+
+@pytest.mark.parametrize("w,h", [(390, 844), (1366, 768)])
+@pytest.mark.parametrize("lang", ["ru", "kk"])
+@pytest.mark.parametrize("mode", ["explain", "socrates"])
+def test_one_confidence_block_during_review(base_url, browser, w, h, lang, mode):  # noqa: F811
+    ctx, pg, errors = _page(browser, base_url, w, h, lang)
+    _start_task(pg, base_url)
+    pg.click(f"[data-mode={mode}]")
+    assert pg.evaluate(VISIBLE_CONF) == ["top"]
+    pg.click(".answer-field .conf-seg [data-conf=sure]")
+    pg.click("#runBtn")
+    pg.wait_for_selector(".tail.retry-entry form.retry input")
+    # во время разбора — только блок у поля нового ответа
+    assert pg.evaluate(VISIBLE_CONF) == ["sheet"]
+    assert pg.evaluate("() => document.querySelector('.answer-field .conf').hidden") is True
+    # выбор сверху записан в журнал первой попытки, выбор на листе — во вторую
+    pg.click(".tail.retry-entry .conf-seg [data-conf=think]")
+    pg.fill(".tail.retry-entry form.retry input", "2")
+    pg.click(".tail.retry-entry form.retry button[type=submit]")
+    pg.wait_for_function("() => JSON.parse(sessionStorage.getItem('tutor.lesson')).tasks[0].log"
+                         ".filter((e) => e.k === 'res').length === 2", timeout=20000)
+    assert pg.evaluate(LOG_CONF) == [["sure", "think"]]
+    assert pg.evaluate(VISIBLE_CONF) == ["sheet"]
+    # задача закончена («Пропустить задачу») — верхний блок снова на месте, без прежнего выбора
+    pg.locator(".tail.retry-entry .quiet-links button.link").last.click()
+    pg.wait_for_function("() => !document.querySelector('.answer-field .conf').hidden")
+    assert pg.evaluate(VISIBLE_CONF) == ["top"]
+    assert pg.evaluate("() => document.querySelectorAll('.answer-field .conf [aria-checked=true]').length") == 0
+    # итог: уверенная ошибка учтена
+    pg.click("#lessonBtn")
+    pg.wait_for_selector("#lessonView:not([hidden]) .conf-line")
+    assert pg.evaluate("() => document.documentElement.scrollWidth - innerWidth") <= 0
+    ctx.close()
+    assert not errors, errors

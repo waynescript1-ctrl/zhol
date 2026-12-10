@@ -1163,7 +1163,9 @@
       .forEach((id) => { $(id).disabled = active || state.busy; });
     // вкладки во время разбора открыты: нажатие спросит, закончить ли текущую задачу (switchSource)
     ["srcSample", "srcCustom"].forEach((id) => { $(id).disabled = state.busy; });
-    if (topConf) topConf.disable(active || state.busy);
+    // во время разбора свой выбор уверенности — у поля нового ответа на листе; верхний блок скрыт,
+    // чтобы на экране не было двух одинаковых вопросов. Задача закончена — он снова на месте
+    if (topConf) { topConf.disable(active || state.busy); topConf.node.hidden = active; }
     // «пример ошибки» — только во вкладке «Из списка» (у задачи учителя нет «типичной ошибки» из набора),
     // только если ответ из набора действительно неверный и только пока задача не в работе
     const s = currentSample();
