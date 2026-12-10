@@ -2506,3 +2506,9 @@ body.sheet-open {
   .chip.support::before { background: var(--warn); }
   .chip.skip::before { background: var(--line-strong); }
 }
+
+/* «Кому помочь первым»: отметка — точка и текст, как у остальных отметок, без рамки
+   (рамка без внутренних отступов прижимала текст к краю) */
+@media screen {
+  .chip.state, .chip.state.ok, .chip.state.support { background: none; border-color: transparent; }
+}
