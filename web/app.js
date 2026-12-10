@@ -1684,7 +1684,8 @@
 
   function retryBox() {
     const x = sheet.x, lang = x.language, L = UI[lang], p = ph(lang);
-    const needThought = wrongOwn(x) >= 2; // со 2-го неверного ответа — сначала мысль
+    // со 2-го неверного ответа — поле «Мой ход мысли» над ответом; необязательное: пустое не мешает проверке
+    const needThought = wrongOwn(x) >= 2;
     const errId = nextId("retry-err"), thoughtErrId = nextId("thought-err");
     const thought = needThought ? el("textarea", { rows: "2", maxlength: "200", lang, placeholder: L.thoughtNeedPh,
       "aria-label": L.thoughtNeed, class: "need-thought", "aria-describedby": thoughtErrId }) : null;
@@ -1699,7 +1700,7 @@
     const conf = window.JolConf ? window.JolConf.widget(lang) : null;
     tail("✎", "retry-entry",
       p.retry ? el("p", { class: "lead", lang }, p.retry) : null,
-      needThought ? el("p", { class: "aside need-thought-lead", lang }, L.thoughtNeed) : null,
+      needThought ? el("p", { class: "aside need-thought-lead", lang }, L.thoughtNeed, el("span", { class: "opt" }, ` · ${L.optional}`)) : null,
       thought, thoughtErr, form, err, conf ? conf.node : null, el("div", { class: "quiet-links" }, skip));
     const clearErr = (n, box) => { box.textContent = ""; n.removeAttribute("aria-invalid"); };
     input.addEventListener("input", () => clearErr(input, err));
@@ -1709,8 +1710,7 @@
       if (state.busy) return;
       const v = input.value.trim();
       const th = thought ? oneLine(thought.value) : "";
-      if (thought && !th) { thoughtErr.textContent = L.thoughtFill; thought.setAttribute("aria-invalid", "true"); thought.focus(); return; }
-      if (thought && th.length < THOUGHT_MIN) { thoughtErr.textContent = L.thoughtShort; thought.setAttribute("aria-invalid", "true"); thought.focus(); return; }
+      if (th && th.length < THOUGHT_MIN) { thoughtErr.textContent = L.thoughtShort; thought.setAttribute("aria-invalid", "true"); thought.focus(); return; }
       if (!v) { err.textContent = L.errFillAnswer; input.setAttribute("aria-invalid", "true"); input.focus(); return; }
       if (!hasDigit(v)) { err.textContent = L.errNumber; input.setAttribute("aria-invalid", "true"); input.focus(); return; }
       submitAnswer({ k: "ans", text: v, thought: th || undefined, conf: (conf && conf.value) || undefined });
