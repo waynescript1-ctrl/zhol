@@ -177,3 +177,13 @@
   .top .menu-btn { width: 44px; padding: 0; }
   .top .menu-btn .menu-label { display: none; }
 }
+/* «Итог занятия» в шапке: до 480 px — короткая подпись («Қорытынды», «← Есепке»), полная по-казахски
+   рядом с «Рус» и «☰» обрезалась многоточием. Полная подпись остаётся в title кнопки и в её имени
+   для экранного диктора (скрыта только с экрана); по-русски обе подписи одинаковые. */
+.top .lesson-btn .lb-short { display: none; }
+@media (max-width: 480px) {
+  .top .lesson-btn .lb-full {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+  }
+  .top .lesson-btn .lb-short { display: inline; }
+}

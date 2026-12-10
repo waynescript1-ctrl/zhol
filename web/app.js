@@ -548,7 +548,13 @@
     $("workView").hidden = v !== "work";
     $("lessonView").hidden = v !== "lesson";
     $("lessonBtn").setAttribute("aria-pressed", String(v === "lesson"));
-    $("lessonBtnText").textContent = v === "lesson" ? "← " + t("backToTask") : t("lessonBtn");
+    // на узком телефоне — короткая подпись (web/shell.css); полная остаётся в title и для экранного диктора
+    const full = v === "lesson" ? t("backToTask") : t("lessonBtn");
+    const short = v === "lesson" ? t("backToTaskShort") : t("lessonBtnShort");
+    const arrow = v === "lesson" ? "← " : "";
+    $("lessonBtnText").replaceChildren(el("span", { class: "lb-full" }, arrow + full),
+      el("span", { class: "lb-short", "aria-hidden": "true" }, arrow + short));
+    $("lessonBtn").title = full;
     // подвал — внутри прокручиваемого итога, под листом: на большом экране он не ложится поверх листа
     const foot = document.querySelector(".site-foot");
     if (foot) {
@@ -1157,7 +1163,9 @@
       .forEach((id) => { $(id).disabled = active || state.busy; });
     // вкладки во время разбора открыты: нажатие спросит, закончить ли текущую задачу (switchSource)
     ["srcSample", "srcCustom"].forEach((id) => { $(id).disabled = state.busy; });
-    if (topConf) topConf.disable(active || state.busy);
+    // во время разбора свой выбор уверенности — у поля нового ответа на листе; верхний блок скрыт,
+    // чтобы на экране не было двух одинаковых вопросов. Задача закончена — он снова на месте
+    if (topConf) { topConf.disable(active || state.busy); topConf.node.hidden = active; }
     // «пример ошибки» — только во вкладке «Из списка» (у задачи учителя нет «типичной ошибки» из набора),
     // только если ответ из набора действительно неверный и только пока задача не в работе
     const s = currentSample();
