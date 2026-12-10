@@ -16,8 +16,8 @@
 
 ```bash
 make docker-run                                                        # 1. сервис с моделью на :8000 (отдельный терминал, оставить работать)
-.venv/bin/python docs/demo/record/record_demo.py --require-model --pause-read 2.2 --pause-step 1.2 /private/tmp/claude-501/video/final   # 2. живая запись: mp4 60–70 с и GIF 20–25 с
-.venv/bin/python video/render.py --out /private/tmp/claude-501/video/final/cards                     # 3. титровые кадры с числами из docs/numbers.json
+.venv/bin/python docs/demo/record/record_demo.py --require-model --pause-read 2.2 --pause-step 1.2 video/out/final   # 2. живая запись: mp4 60–70 с и GIF 20–25 с
+.venv/bin/python video/render.py --out video/out/final/cards                   # 3. титровые кадры с числами из docs/numbers.json
 ```
 
 - Перед шагом 2: `curl -s localhost:8000/demo/info` не должен показывать `"backend":"rule"`, и один раз нажать «Разобрать» на `http://localhost:8000/` — первый ответ модели медленнее. С `--require-model` на шаблонах скрипт сразу остановится.
