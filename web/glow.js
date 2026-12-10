@@ -15,7 +15,6 @@
   var mqDark = window.matchMedia ? matchMedia("(prefers-color-scheme: dark)") : null;
   var instances = [];
   var t0 = performance.now();
-  var stats = { frames: 0, sum: 0 };   // среднее время отрисовки кадра (для замеров: ZholGlow.stats())
 
   function reduced() { return !!(mqReduce && mqReduce.matches); }
   function isDark() {
@@ -225,9 +224,7 @@
       // курсор с инерцией
       st.mx = lerp(st.mx, aim.x, 0.06); st.my = lerp(st.my, aim.y, 0.06); st.mp = lerp(st.mp, aim.p, 0.05);
       st.wa = waveStart < 0 ? 1 : Math.min(1, (now - waveStart) / 1400);
-      var a = performance.now();
       rnd.draw(st);
-      stats.frames++; stats.sum += performance.now() - a;
     }
 
     function local(e) {
@@ -317,9 +314,5 @@
     else window.addEventListener("load", later);
   }
 
-  window.ZholGlow = {
-    attach: attach,
-    stats: function () { return { frames: stats.frames, avgMs: stats.frames ? stats.sum / stats.frames : 0 }; },
-    resetStats: function () { stats.frames = 0; stats.sum = 0; }
-  };
+  window.ZholGlow = { attach: attach };
 })();
