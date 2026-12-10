@@ -4,11 +4,13 @@
 Шаги (каждый можно запустить отдельно, результаты — в --work):
   record  — кабинет учителя и тренажёр заново, светлая тема (функции из montage.py, модель отвечает по-настоящему);
   cards   — текстовые карточки и подложки окна: HTML → Playwright, покадрово (анимации на паузе, currentTime = t);
-  audio   — музыка офлайн через ffmpeg (aevalsrc: pad, бас, арпеджио; реверб свёрткой с затухающим шумом; whoosh на переходах);
-  build   — сборка: окна продукта (скругление, тень, наезд 1.00→1.04), переходы только через чёрный, звук, ровно 120 с.
+  audio   — музыка офлайн: MIDI (до мажор, 108 BPM, C–G–Am–F; фортепиано, струнные, челеста, тихие ударные,
+            арфа на стыках) → video/render_music.swift (встроенные инструменты macOS, gs_instruments.dls) → loudnorm −16 LUFS;
+  build   — сборка: окна продукта целиком (скругление, тень, медленный дрейф 1.00→1.03 без наездов),
+            переходы через чёрный, звук, ровно 120 с.
 
-  python video/keynote.py all --rec /private/tmp/claude-501/vid/rec --url http://127.0.0.1:8000 \
-      --out /private/tmp/claude-501/vid/zhol-keynote.mp4
+  Нужны macOS (swift и встроенный банк инструментов), ffmpeg, Playwright и запущенный сервис с моделью.
+  python video/keynote.py all --url http://127.0.0.1:8000      # результат — в video/out/ (в git не попадает)
 
 Текст на экране — только из списка фактов (см. CARDS/CAPTIONS ниже). Ответы в окнах — настоящие ответы модели.
 """
@@ -660,11 +662,11 @@ def main(argv=None) -> int:
     ap.add_argument("step", choices=["record", "plan", "cards", "audio", "build", "all"])
     ap.add_argument("--fresh-audio", action="store_true", help="audio: синтезировать дорожки заново")
     ap.add_argument("--only", default="", help="build: пересобрать только эти клипы (через запятую)")
-    ap.add_argument("--rec", default="/private/tmp/claude-501/vid/rec", help="каталог живой записи record_demo.py")
+    ap.add_argument("--rec", default="video/out/rec", help="каталог живой записи record_demo.py")
     ap.add_argument("--url", default="http://127.0.0.1:8000")
-    ap.add_argument("--work", default="/private/tmp/claude-501/vid/kn")
-    ap.add_argument("--out", default="/private/tmp/claude-501/vid/zhol-keynote-v3.mp4")
-    ap.add_argument("--phone", default="/private/tmp/claude-501/vid/zhol-keynote-v3-phone.mp4")
+    ap.add_argument("--work", default="video/out/keynote")
+    ap.add_argument("--out", default="video/out/zhol-keynote.mp4")
+    ap.add_argument("--phone", default="video/out/zhol-keynote-phone.mp4")
     args = ap.parse_args(argv)
     Path(args.work).mkdir(parents=True, exist_ok=True)
     steps = ["record", "plan", "cards", "audio", "build"] if args.step == "all" else [args.step]
