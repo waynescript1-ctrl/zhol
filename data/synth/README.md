@@ -116,3 +116,10 @@ kk 30 из 277 (10,8 %); больше всего `diag_hedge` (ru 5, kk 16) и `
 ```
 
 Чистка идёт после балансировки ru/kk в `synth_final.csv`, поэтому kk теряет немного больше строк.
+
+## Третий круг (tasks_r3.csv)
+
+51 новый генератор в `gen_tasks_r3.py` (math 14, physics 15, chemistry 10, informatics 12), список id в `topics_r3.txt`.
+Темы сверяются с `data/eval/unseen_courses.csv`, `holdout_topics.csv`, `check.csv`, `train.csv` (`leaks()`); пересекающиеся пропущены.
+
+    python data/synth/gen_tasks.py --topics @data/synth/topics_r3.txt --out data/synth/tasks_r3.csv --seed 20261210 --id-start 80001
