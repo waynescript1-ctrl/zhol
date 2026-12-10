@@ -123,5 +123,5 @@
     };
   }
 
-  window.JolConf = { LEVELS, cleanAnswer, answersFromLog, sureWrong, widget };
+  window.JolConf = { cleanAnswer, answersFromLog, sureWrong, widget };
 })();

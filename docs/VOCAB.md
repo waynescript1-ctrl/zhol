@@ -9,10 +9,42 @@
 `scripts/trim_vocab.py` вырезает лишние строки матрицы и пересобирает токенизатор внутри GGUF.
 Квантованные блоки копируются как есть (строки независимы), поэтому качество квантования не меняется.
 
+## Где срез делается
+
+Срез — последний шаг финального рецепта: `scripts/final_recipe.py` (локально `make final-recipe`, в Kaggle-ноутбуке
+`kaggle/train.ipynb` с `TRIM_VOCAB = True`) вызывает `scripts/build_gguf.py --trim-vocab`, и тот после квантования
+запускает ту же команду, что `make trim-vocab`:
+
 ```
-make trim-vocab MODEL=models/model.gguf OUT=models/model-trim.gguf
+python scripts/trim_vocab.py --model OUT/model-q4_0.gguf --out OUT/model.gguf \
+    --gguf-py <llama.cpp b13075>/gguf-py --report OUT/trim_vocab.json
+```
+
+Параметры по умолчанию (тексты `DEFAULT_TEXT_GLOBS`, запас по виду, токенизатор `Qwen/Qwen3.5-0.8B` из кэша HF),
+`gguf-py` из того же клона llama.cpp, что конвертер (`--llama-cpp`, в ноутбуке `/tmp/build/llama.cpp/gguf-py`).
+Имена файлов:
+
+| файл | что это |
+|---|---|
+| `model.gguf` | Q4_0 с imatrix и урезанным словарём: идёт в образ (`models/model.gguf`) и в релиз |
+| `model-q4_0.gguf` (в Output ноутбука и в релизе — `model-full.gguf`) | тот же Q4_0 с полным словарём, из него сделан срез |
+| `trim_vocab.json` | отчёт: сколько токенов осталось и по какой причине, размеры до и после |
+
+`--no-trim-vocab` у `final_recipe.py` (или `TRIM_VOCAB = False` в ноутбуке) отключает срез, тогда основной файл —
+полный Q4_0. Отдельно, для любого GGUF:
+
+```
+make trim-vocab MODEL=models/model-full.gguf OUT=models/model.gguf
 # нет пакета gguf: GGUF_PY=<llama.cpp>/gguf-py
 ```
+
+Детерминизм. Из того же полного Q4_0 и текстов того же коммита получается тот же файл бит-в-бит: шаг среза
+`build_gguf.py` на F2 `model-q4_0.gguf` (sha256 `46f91411…e98f`) с текстами коммита `be5278c` дал
+`9fb48bc3fd99f5e08d519dd9960a5030d95a2c5b9d92854fda063166fea40166`, 58 352 токена, 334 089 824 Б, ровно как
+ручной `make trim-vocab`; одинаково с transformers 5.14.1 и с transformers 4.57.6 + numpy 2.2.6 (их ставит
+`requirements-convert_hf_to_gguf.txt` llama.cpp в ноутбуке). Список токенов зависит от текстов в репозитории (`data/`, `prompts/`, `web/*.js`):
+на коммите `a43106d` с новыми текстами (36 файлов вместо 32) тот же Q4_0 дал 58 597 токенов (334 303 456 Б), поэтому срез и бенч
+делаются на одном коммите, а сверяется `model.gguf` из того же прогона.
 
 ## Что остаётся
 

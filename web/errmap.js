@@ -251,5 +251,5 @@
     document.querySelectorAll("[data-em='nav']").forEach((n) => { n.textContent = t("emTitle"); });
   }
 
-  window.ErrMap = { fromLessons, fromReport, render, lessons, teacher, readLog, level };
+  window.ErrMap = { fromLessons, render, lessons, teacher };
 })();

@@ -38,7 +38,9 @@ LIMIT=10 make check-image   # отладка на 10 записях
 Локально и в Kaggle-ноутбуке модель собирает один скрипт, `scripts/final_recipe.py`
 (`make final-recipe`; в ноутбуке — параметры `SYNTH_SHARE = 0.3`, `SYNTH_SOURCE`, `REPO_URL`, `COMMIT`):
 merge `data/train.csv` с синтетикой (`merge_train.py --synth-share 0.3`) → `train_lora.py` → `build_gguf.py`
-(Q4_0 с imatrix = `model.gguf`, и Q8_0). В конце печатаются коммит, sha256 train-файла, sha256 `model.gguf`,
+(Q4_0 с imatrix и Q8_0, затем `--trim-vocab`: срез словаря Q4_0 тем же `scripts/trim_vocab.py`, что
+`make trim-vocab`, с `gguf-py` из llama.cpp `LLAMA_TAG`; результат — `model.gguf`, полный Q4_0 остаётся
+`model-q4_0.gguf`). В конце печатаются коммит, sha256 train-файла, размер и sha256 `model.gguf` и полного Q4_0,
 версии torch, transformers и peft.
 
 - Совпадает бит-в-бит: train-файл после merge (при том же коммите, то есть тех же `train.csv` и
@@ -46,6 +48,10 @@ merge `data/train.csv` с синтетикой (`merge_train.py --synth-share 0.
 - Не совпадает: sha256 `model.gguf` и точные веса. Причина: обучение на разных GPU (Kaggle T4 и локальный),
   разные версии torch и CUDA, порядок операций с плавающей запятой; imatrix и квантование наследуют разницу.
   Сверять по метрикам бенча на `data/check.csv`, а не по sha модели.
+- Срез словаря детерминирован: из того же полного Q4_0 и текстов того же коммита получается тот же файл бит-в-бит
+  (проверено: шаг среза `build_gguf.py` на F2 `model-q4_0.gguf` с текстами коммита `be5278c` дал sha256
+  `9fb48bc3…0166`, как ручной `make trim-vocab`). Список токенов зависит от текстов репозитория (`data/`,
+  `prompts/`, `web/*.js`), поэтому на другом коммите число оставленных токенов может отличаться.
 - Если файла синтетики нет в коде, обучение идёт только на `data/train.csv`, скрипт пишет об этом
   (`--require-synth` превращает это в ошибку; `train sha256` тогда равен sha256 `data/train.csv`).
 - Для проверки, что в релизе лежит именно собранная модель, как и прежде сверяется sha256 `models/model.gguf`
@@ -70,11 +76,11 @@ make release-check OFFLINE=1        # только локальные пункт
 
 | файл | что это | откуда |
 |---|---|---|
-| `model.gguf` | Q4_0 с imatrix, основной файл для `make docker-run` | `model.gguf` из Output Kaggle-ноутбука (= `build/gguf/model-q4_0.gguf` локально) |
-| `model-trim.gguf` | тот же Q4_0 с урезанным словарём, быстрее на CPU | `make trim-vocab MODEL=model.gguf OUT=model-trim.gguf` ([docs/VOCAB.md](VOCAB.md)) |
+| `model.gguf` | Q4_0 с imatrix и урезанным словарём ([docs/VOCAB.md](VOCAB.md)), основной файл: идёт в образ и в `make docker-run` | `model.gguf` из Output Kaggle-ноутбука (= `build/gguf/model.gguf` локально) |
+| `model-full.gguf` | тот же Q4_0 с полным словарём, из него срезан `model.gguf` | `model-full.gguf` из Output ноутбука (= `build/gguf/model-q4_0.gguf` локально) |
 | `model-q8_0.gguf` | Q8_0, запасной вариант для сравнения качества | Output ноутбука |
 | `SHA256SUMS` | суммы всех файлов выше | `sha256sum model*.gguf > SHA256SUMS` |
-| `build_gguf.json`, `final_recipe.json`, `BENCH_REPORT.md` | размеры, sha256, калибровка, коммит и версии, бенч | Output ноутбука |
+| `build_gguf.json`, `trim_vocab.json`, `final_recipe.json`, `BENCH_REPORT.md` | размеры, sha256, калибровка, отчёт среза, коммит и версии, бенч | Output ноутбука |
 
 Числа (размеры, метрики, скорость) в релиз и в описание берутся только из [reports/](../reports/README.md),
 `BENCH_REPORT.md` и `docs/numbers.json`; вручную их не переписывать.
@@ -83,9 +89,9 @@ make release-check OFFLINE=1        # только локальные пункт
 
 1. Прогон `kaggle/train.ipynb` (Run All, [kaggle/README.md](../kaggle/README.md)); `python scripts/kaggle_prepare.py --check` перед запуском.
 2. Скачать Output: `kaggle kernels output yako64/ai-tutor-qwen3-5-lora -p out/`.
-3. `make trim-vocab MODEL=out/model.gguf OUT=out/model-trim.gguf`, затем `cd out && sha256sum model*.gguf > SHA256SUMS`.
+3. `cd out && sha256sum model*.gguf > SHA256SUMS` (срез словаря уже сделан в ноутбуке, отдельный `make trim-vocab` не нужен).
 4. Положить `out/model.gguf` в `models/`, прогнать `make check-image`, закоммитить `BENCH_REPORT.md`; sha256 в отчёте, `docs/numbers.json` и `SHA256SUMS` совпадают (`make numbers`).
-5. Создать релиз и прикрепить файлы: `gh release create vX.Y out/model*.gguf out/SHA256SUMS out/build_gguf.json out/final_recipe.json --title vX.Y`.
+5. Создать релиз и прикрепить файлы: `gh release create vX.Y out/model*.gguf out/SHA256SUMS out/build_gguf.json out/trim_vocab.json out/final_recipe.json --title vX.Y`.
 6. `make release-check REPO=owner/name TAG=vX.Y KAGGLE=yako64/ai-tutor-qwen3-5-lora`.
 
 Проверка скачанного файла и запуск (как в README):
@@ -97,4 +103,4 @@ sha256sum -c --ignore-missing SHA256SUMS      # Windows: Get-FileHash models/mod
 make docker-run
 ```
 
-Для варианта `model-trim.gguf` — положить его в `models/model.gguf` под этим именем (путь `MODEL_PATH` в образе один) и проверить по `SHA256SUMS` до переименования.
+Для сравнения с полным словарём — положить `model-full.gguf` в `models/model.gguf` под этим именем (путь `MODEL_PATH` в образе один) и проверить по `SHA256SUMS` до переименования.

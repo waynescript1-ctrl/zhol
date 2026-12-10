@@ -42,7 +42,9 @@ CLASS = [dict(RU, student="Айгерим"), dict(KK, student="Нурлан"),
           "correct_answer": "90", "student_answer": "90", "student": "Иван"}]
 
 # внешняя ссылка: http(s):// на любой хост, кроме локального
-EXTERNAL_URL = re.compile(r"https?://(?!localhost\b|127\.0\.0\.1\b|0\.0\.0\.0\b)[^\s\"'`)<>]+", re.I)
+# пространства имён XML (SVG, XLink) — идентификаторы, браузер по ним ничего не загружает
+EXTERNAL_URL = re.compile(r"https?://(?!localhost\b|127\.0\.0\.1\b|0\.0\.0\.0\b"
+                          r"|www\.w3\.org/(?:2000/svg|1999/xlink|XML/1998/namespace)\b)[^\s\"'`)<>]+", re.I)
 
 
 class Skip(Exception):

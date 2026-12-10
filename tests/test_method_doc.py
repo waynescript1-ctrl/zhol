@@ -35,7 +35,7 @@ def paths(md: str) -> list[str]:
     out = set()
     for target in re.findall(r"\]\(([^)#\s]+)(?:#[^)]*)?\)", md):
         if not re.match(r"^[a-z]+:", target):
-            out.add(str((METHOD.parent / target).resolve().relative_to(ROOT)))
+            out.add((METHOD.parent / target).resolve().relative_to(ROOT).as_posix())
     for p in re.findall(r"`((?:app|web|tests|docs|prompts)/[\w./-]+)`", md):
         out.add(p)
     return sorted(out)

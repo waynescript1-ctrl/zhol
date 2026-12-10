@@ -4,6 +4,37 @@
 
 Ученик ошибся в задаче ЕНТ или первого курса — Жол называет ошибку, даёт 2–4 шага к решению и проверочный вопрос, **но верный ответ не называет**. Работает без интернета, на обычном процессоре, по-русски и по-казахски.
 
+## Запуск за 3 команды
+
+Нужен Docker; команды выполняются в корне клона [github.com/waynescript1-ctrl/zhol](https://github.com/waynescript1-ctrl/zhol). Файл модели `model.gguf` прикреплён к [релизу GitHub](https://github.com/waynescript1-ctrl/zhol/releases) и кладётся в `models/`; собран он [Kaggle-ноутбуком](https://www.kaggle.com/code/yako64/ai-tutor-qwen3-5-lora) (копия — [kaggle/train.ipynb](kaggle/train.ipynb)).
+
+```bash
+curl -L -o models/model.gguf https://github.com/waynescript1-ctrl/zhol/releases/latest/download/model.gguf
+docker build -t team-image .
+docker run --rm -p 8000:8000 --cpuset-cpus=0-3 --cpus=4 --memory=8g --memory-swap=8g --read-only --tmpfs /tmp:size=512m team-image
+```
+
+Третья команда — официальный запуск из [ТЗ](docs/TZ.md#L137) с портом 8000 вместо внутренней сети `evalnet`. То же через `make`: `make docker-build`, `make docker-run`. Модель загружена, когда `curl localhost:8000/health` отвечает; страница репетитора — http://localhost:8000/.
+
+Запрос — поля строки CSV:
+
+```bash
+curl -s localhost:8000/tutor -H 'Content-Type: application/json' -d '{
+  "subject": "math", "language": "ru", "task": "Найдите f′(2), если f(x) = (5x − 1)^2.",
+  "correct_answer": "90", "student_answer": "18"}'
+```
+
+Ответ модели в образе (4 CPU, 3,56 с; запись 2 в [reports/image_f1/BENCH_REPORT.md](reports/image_f1/BENCH_REPORT.md), версия F1):
+
+```json
+{"diagnosis": "Ты продифференцировал внешнюю степень, но не умножил на производную внутренней функции.",
+ "hint_steps": ["Это сложная функция: внешняя — степень, внутренняя — линейная",
+                "По правилу цепочки f′(x) = n·(внутренняя)^(n−1)·(внутренняя)′",
+                "Найди производную выражения 5x − 1 и подставь x = 2"],
+ "check_question": "Чему равна производная (2x)³ по твоему способу и если сначала раскрыть скобки?"}
+```
+
+Верный ответ (90) в разборе не назван. Без Docker и без модели, чтобы посмотреть интерфейс (шаблонные ответы): `pip install -r requirements.txt && make serve`. Полная проверка образа в условиях запуска — `make check-image`; если не запускается — [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
 **Проверить за 5 минут** (нужен только Python, без модели):
 
 | Шаг | Что должно получиться |
@@ -11,20 +42,12 @@
 | `pip install -r requirements.txt && make serve` | открывается http://localhost:8000/; без модели ответы шаблонные (бэкенд `rule`) — [«Запуск»](#запуск) |
 | http://localhost:8000/web/ready.html | итог «Готово к показу», строка бэкенда — «Без модели: ответы по шаблонам» — [«Показ за 1 минуту»](#показ-за-1-минуту) |
 | `make check` | бенч на 5 записях отрабатывает без модели — [«Без модели»](#без-модели-за-минуту) |
-| `pip install -r requirements-dev.txt && python -m pytest -q` | все тесты проходят (<!--n:tests_total-->2591<!--/n-->) — [«Разработчику»](#разработчику) |
+| `pip install -r requirements-dev.txt && python -m pytest -q` | все тесты проходят (<!--n:tests_total-->3154<!--/n-->) — [«Разработчику»](#разработчику) |
 | `make verify` | тесты, цифры, ссылки, бенч `rule` на 5 записях, секреты, запреты |
 
 - **Кому:** школьникам и студентам первого курса (математика, физика, химия, информатика) и их учителям — в классе, где нет интернета и видеокарты.
 - **Главное отличие:** перед отправкой каждый разбор проверяется кодом на верный ответ — в той же записи, в другой (`0,61` вместо `0.610`, дробь, степень, интервал), в других единицах («36 км/ч» вместо 10 м/с) и словами на ru и kk; найденное маскируется, а если подсказку не спасти, приходит запасной разбор без ответа. Тесты-ловушки: <!--n:traps_total-->683<!--/n-->, из них на другие единицы — <!--n:traps_leak_units-->83<!--/n-->. Формы, которые защита сознательно не ловит (например, грубое округление дроби до целого, числа в других системах счисления), перечислены в [tests/LEAK_FINDINGS.md](tests/LEAK_FINDINGS.md) и в [«Ограничениях»](#ограничения).
 - **Для класса целиком:** тренажёр ученика, итог занятия с путём ученика и QR-кодом, кабинет учителя с картой ошибок, режим проектора.
-
-**Запуск одной командой** (нужен только Python; без модели — шаблонные ответы, чтобы посмотреть интерфейс):
-
-```bash
-pip install -r requirements.txt && make serve     # http://localhost:8000/
-```
-
-С моделью — три команды Docker, см. [«Запуск»](#запуск).
 
 ![Жол: разбор задачи по физике в режиме «Сократ»](docs/img/site-desktop-ru.png)
 
@@ -32,7 +55,7 @@ pip install -r requirements.txt && make serve     # http://localhost:8000/
 
 | Цифры проекта | |
 | --- | --- |
-| Тесты (`pytest`) | <!--n:tests_total-->2591<!--/n--> |
+| Тесты (`pytest`) | <!--n:tests_total-->3154<!--/n--> |
 | Ловушки на утечку, формат, язык и вход ([tests/traps/](tests/traps/README.md)) | <!--n:traps_total-->683<!--/n--> |
 | Учебные пакеты / задачи в них ([courses/](docs/COURSES.md)) | <!--n:courses-->3<!--/n--> / <!--n:course_tasks_total-->440<!--/n--> |
 | Записи отложенных тем, которых модель не видела при обучении | <!--n:holdout_rows-->354<!--/n--> |
@@ -43,6 +66,7 @@ pip install -r requirements.txt && make serve     # http://localhost:8000/
 
 ## Содержание
 
+- [Запуск за 3 команды](#запуск-за-3-команды)
 - [Как это работает](#как-это-работает)
 - [Для ученика](#для-ученика)
 - [Для учителя](#для-учителя)
@@ -107,6 +131,7 @@ flowchart LR
 | QR итога | Итог занятия в QR-коде на экране итога — его можно отсканировать телефоном; свой кодировщик без библиотек и сети | [web/qr.js](web/qr.js) |
 | Задача учителя | Вкладка рядом с «Из списка»: предмет, условие, верный ответ и ответ ученика вводятся вручную. Верный ответ хранится только в памяти страницы и после перезагрузки вводится заново | [web/app.js](web/app.js) |
 | Тренажёр | Задачи учебного пакета по темам, ru и kk, проверка ответа на сервере, отчёт для учителя | [web/practice.html](web/practice.html), [docs/PRACTICE.md](docs/PRACTICE.md) |
+| Тетрадь ошибок | В тренажёре: задача с ошибкой возвращается через 1 день, затем через 3 дня; хранится только в браузере | [web/practice.js](web/practice.js), тесты [tests/test_mistake_book.py](tests/test_mistake_book.py) |
 | Живое ожидание | Пока идёт запрос — скелетон и «думает…» ровно столько, сколько длится запрос; мягкое появление ответа | [web/motion.js](web/motion.js) |
 | Живое облако | Синий светящийся туман за заголовком, тянется к курсору; WebGL с откатом на Canvas2D, статичный кадр при `prefers-reduced-motion` | [web/glow.js](web/glow.js) |
 
@@ -120,6 +145,7 @@ flowchart LR
 | Карта ошибок | Строки — предмет и тема, столбцы — чем закончилась задача, в клетке — сколько задач; нажатие открывает задачи клетки с ответами учеников. Только счёт, без процентов; верного ответа нет | [web/errmap.js](web/errmap.js) |
 | Итог класса | Журнал занятий на этом компьютере (`localStorage`), открывается в кабинете кнопкой «Занятия на этом компьютере». Кнопка «Сохранить журнал в файл» в итоге класса скачивает файл без верных ответов; в кабинете «Добавить журналы из файлов» сливает журналы с нескольких компьютеров в памяти страницы | [web/class.js](web/class.js), [web/teacher.js](web/teacher.js) |
 | План на 5 минут и пары | Лист для следующего урока: три частые ошибки с проверочным вопросом, кому уделить время, что повторить завтра. «Пары взаимопомощи» — кто с кем сядет. Только имена и счёт, без оценок | [web/teacher.js](web/teacher.js), [docs/TEACHER.md](docs/TEACHER.md) |
+| Листок для печати | «Листок для печати» в кабинете: задачи учебных пакетов по темам, где класс чаще ошибался, ru и kk, поле для имени и ответа; верных ответов на листке нет (ключ у учителя) | [web/teacher.js](web/teacher.js), тесты [tests/test_print_sheet.py](tests/test_print_sheet.py) |
 | Занятия на примере | «Показать на примере занятий» (кабинет) — пять учеников с готовыми занятиями из `web/teacher.demo.lessons.json`, с плашкой «Пример — не настоящие данные» | [web/teacher.demo.lessons.json](web/teacher.demo.lessons.json) |
 | Режим проектора | Кнопка «Проектор», клавиша `P` или адрес с `?projector=1` (`?projector=0` — выключить): крупнее шрифт, толще линии, выше контраст. На главной, в тренажёре и в кабинете | [web/projector.js](web/projector.js) |
 | Режим класса | Файл класса проверяется пакетно: `POST /class/check` | [app/classroom.py](app/classroom.py), [docs/CLASS_MODE.md](docs/CLASS_MODE.md) |
@@ -190,10 +216,10 @@ make check          # бенч на 5 записях
 
 ### С моделью (три команды)
 
-Нужны Docker и `make`. Файл `model.gguf` лежит в релизе: <!--n:release_url-->[ССЫЛКА]<!--/n-->
+Нужны Docker и `make`. Файл `model.gguf` лежит в релизе: <!--n:release_url-->[ССЫЛКА]<!--/n--> (все релизы — [github.com/waynescript1-ctrl/zhol/releases](https://github.com/waynescript1-ctrl/zhol/releases)).
 
 ```bash
-curl -L -o models/model.gguf "$MODEL_URL"   # MODEL_URL — ссылка на model.gguf из релиза
+curl -L -o models/model.gguf https://github.com/waynescript1-ctrl/zhol/releases/latest/download/model.gguf
 make docker-build
 make docker-run                             # 4 CPU, 8 ГБ без свопа, read-only, порт 8000
 ```
@@ -224,7 +250,7 @@ make verify                # тесты, цифры, ссылки, бенч rule
 
 ## Проверка и цифры
 
-Репозиторий: <!--n:repo_url-->[ССЫЛКА]<!--/n-->. Каждое требование с файлом, тестом и командой — [docs/EVALUATION.md](docs/EVALUATION.md); что есть сверх требований (<!--n:beyond_items-->51<!--/n--> пунктов) — [docs/BEYOND.md](docs/BEYOND.md).
+Репозиторий: <!--n:repo_url-->https://github.com/waynescript1-ctrl/zhol<!--/n-->. Каждое требование с файлом, тестом и командой — [docs/EVALUATION.md](docs/EVALUATION.md); что есть сверх требований (<!--n:beyond_items-->57<!--/n--> пунктов) — [docs/BEYOND.md](docs/BEYOND.md).
 
 ### Было → стало
 
@@ -252,6 +278,7 @@ make verify                # тесты, цифры, ссылки, бенч rule
 | [bench/score_ref.py](bench/score_ref.py) | близость ответа к эталонному разбору (chrF) |
 | [bench/analyze.py](bench/analyze.py) | разбор по предмету, языку и верности ответа ученика, худшие записи |
 | [bench/judge_local.py](bench/judge_local.py) | рубрика качества разбора локальным оценщиком вне образа ([bench/JUDGE.md](bench/JUDGE.md)) |
+| [scripts/compare.py](scripts/compare.py) (`make compare`) | несколько моделей или образов на одной машине в одинаковых условиях: JSON, утечки, язык, время, ток/с ([docs/PLATFORMS.md](docs/PLATFORMS.md)) |
 | `python -m pytest` | формат и язык ответа, любые тела запроса, обрезанный JSON, бюджет времени, утечки, казахские правки, веб-страницы ([tests/](tests/)) |
 
 Проверка на отложенных темах (нужен `llama-server` с моделью, обученной на `train_minus_holdout.csv`):
@@ -300,7 +327,7 @@ python -m bench.score_ref --csv data/synth/holdout_topics.csv bench_results.json
 
 ## Kaggle-ноутбук
 
-Ноутбук: <!--n:kaggle_url-->[ССЫЛКА]<!--/n--> (копия — [kaggle/train.ipynb](kaggle/train.ipynb), метаданные — [kaggle/kernel-metadata.json](kaggle/kernel-metadata.json)). Kaggle, GPU T4, Internet On, «Run All».
+Ноутбук: <!--n:kaggle_url-->https://www.kaggle.com/code/yako64/ai-tutor-qwen3-5-lora<!--/n--> (копия — [kaggle/train.ipynb](kaggle/train.ipynb), метаданные — [kaggle/kernel-metadata.json](kaggle/kernel-metadata.json)). Kaggle, GPU T4, Internet On, «Run All».
 
 1. Клонирует репозиторий; если в первой ячейке задан `COMMIT`, переключается на него.
 2. Запускает `train/train_lora.py` с параметрами из первой ячейки (`TRAIN_CSV`, `EXTRA_CSV`, эпохи, lr, батч, rank).

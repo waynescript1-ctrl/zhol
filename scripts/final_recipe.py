@@ -10,7 +10,9 @@
     python scripts/final_recipe.py all --format compact ...  # модель пишет строки, JSON собирает сервис
 
 Шаги: merge (data/train.csv + синтетика, если файл есть) -> train (LoRA + слияние в <work>/merged)
--> gguf (f16 -> imatrix -> Q4_0 и Q8_0 в <work>/gguf; model-q4_0.gguf = model.gguf) -> report.
+-> gguf (f16 -> imatrix -> Q4_0 и Q8_0 в <work>/gguf, затем срез словаря Q4_0 scripts/trim_vocab.py:
+model.gguf = урезанная Q4_0, которая идёт в образ; model-q4_0.gguf = полная Q4_0) -> report.
+--no-trim-vocab отключает срез (тогда model.gguf не собирается, основной файл — model-q4_0.gguf).
 Если файла синтетики нет, обучение идёт только на data/train.csv, и об этом печатается сообщение.
 """
 
@@ -42,6 +44,7 @@ RECIPE = {
     "calib_n": 300,
     "eval_csv": "data/check.csv",
     "format": "json",
+    "trim_vocab": True,
 }
 
 
@@ -136,6 +139,8 @@ def step_gguf(a, r: dict, st: dict) -> None:
     cmd = [sys.executable, "scripts/build_gguf.py", str(a.work / "merged"), "--out", str(a.work / "gguf"),
            "--llama-cpp", str(a.llama_cpp), "--bin", str(a.bin), "--types", r["quant_types"],
            "--calib-n", str(r["calib_n"]), "--seed", str(r["seed"]), "--threads", str(a.threads)]
+    if r["trim_vocab"]:  # срез словаря Q4_0 -> model.gguf (gguf-py из --llama-cpp)
+        cmd += ["--trim-vocab"]
     run(cmd, a.dry_run)
     write_format(a.work / "gguf", r["format"], a.dry_run)
 
@@ -149,8 +154,28 @@ def write_format(gguf_dir: Path, fmt: str, dry: bool) -> None:
         (gguf_dir / "model.format").write_text(fmt + "\n", encoding="utf-8")
 
 
+def model_paths(a, r: dict) -> tuple[Path, Path | None]:
+    """Основной файл (идёт в образ) и полный Q4_0, из которого срезан словарь (None без среза)."""
+    gguf = a.work / "gguf"
+    if r["trim_vocab"]:
+        model = Path(a.model) if a.model else gguf / "model.gguf"
+        full = Path(a.full_model) if a.full_model else gguf / "model-q4_0.gguf"
+        return model, full
+    return (Path(a.model) if a.model else gguf / "model-q4_0.gguf"), None
+
+
+def print_file(label: str, path: Path, st: dict, key: str) -> None:
+    if path.exists():
+        st[key + "_sha256"] = sha256(path)
+        st[key + "_bytes"] = path.stat().st_size
+        print(f"{label:15s}:", path, f"{st[key + '_bytes']} bytes")
+        print(f"{'  sha256':15s}:", st[key + "_sha256"])
+    else:
+        print(f"{label:15s}: нет файла", path)
+
+
 def step_report(a, r: dict, st: dict) -> None:
-    model = Path(a.model) if a.model else a.work / "gguf" / "model-q4_0.gguf"
+    model, full = model_paths(a, r)
     st.update(commit=commit_sha(), torch=version("torch"), transformers=version("transformers"),
               peft=version("peft"), recipe=r)
     print("---- итог рецепта ----")
@@ -159,12 +184,10 @@ def step_report(a, r: dict, st: dict) -> None:
     print("format         :", r["format"])
     print("train sha256   :", st.get("train_sha256", "?"))
     print("train sha256 LF:", st.get("train_sha256_lf", "?"))
-    if model.exists():
-        st["model_sha256"] = sha256(model)
-        print("model.gguf     :", model, f"{model.stat().st_size} bytes")
-        print("model sha256   :", st["model_sha256"])
-    else:
-        print("model.gguf     : нет файла", model)
+    print("trim_vocab     :", r["trim_vocab"])
+    print_file("model.gguf" + (" (срез)" if full else ""), model, st, "model")
+    if full:
+        print_file("полный Q4_0", full, st, "model_full")
     print("torch          :", st["torch"])
     print("transformers   :", st["transformers"])
     print("peft           :", st["peft"])
@@ -189,7 +212,13 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--llama-cpp", type=Path, default=None)
     ap.add_argument("--bin", type=Path, default=None)
     ap.add_argument("--threads", type=int, default=4)
-    ap.add_argument("--model", default=None, help="путь к model.gguf для report (по умолчанию <work>/gguf/model-q4_0.gguf)")
+    ap.add_argument("--model", default=None,
+                    help="путь к model.gguf для report (по умолчанию <work>/gguf/model.gguf, "
+                         "без среза — <work>/gguf/model-q4_0.gguf)")
+    ap.add_argument("--full-model", default=None,
+                    help="полный Q4_0 для report (по умолчанию <work>/gguf/model-q4_0.gguf)")
+    ap.add_argument("--no-trim-vocab", action="store_true",
+                    help="не срезать словарь: основной файл — полный Q4_0 (model-q4_0.gguf)")
     ap.add_argument("--require-synth", action="store_true", help="ошибка, если файла синтетики нет")
     ap.add_argument("--format", choices=["json", "compact"], default=RECIPE["format"],
                     help="формат ответа модели; compact — строки, JSON собирает сервис")
@@ -198,6 +227,8 @@ def main(argv: list[str] | None = None) -> int:
     a.work = a.work if a.work.is_absolute() else ROOT / a.work
 
     r = dict(RECIPE, synth_share=a.synth_share, format=a.format)
+    if a.no_trim_vocab:
+        r["trim_vocab"] = False
     if a.epochs is not None:
         r["epochs"] = a.epochs
     if a.calib_n is not None:

@@ -66,5 +66,5 @@
     return sec;
   }
 
-  window.JolPath = { render, kindOf };
+  window.JolPath = { render };
 })();

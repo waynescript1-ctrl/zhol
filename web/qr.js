@@ -1,9 +1,9 @@
 /* QR-код итога занятия — свой кодировщик, без библиотек и без сети.
    Байтовый режим (UTF-8), уровень коррекции M, версии 1–15 (выбирается наименьшая подходящая),
    все 8 масок со штрафами по стандарту ISO/IEC 18004.
-   window.JolQR.encode(text) → { size, version, mask, get(x, y) } или null, если текст длиннее 412 байт;
-   window.JolQR.summaryText(rc) / card(rc) — текст итога занятия (сокращается, пока не влезет) и карточка;
-   window.JolQR.svg(qr, opts) — SVG-элемент с белым полем 4 модуля (тихая зона). */
+   window.JolQR.card(rc) — карточка с QR-кодом итога занятия (её вызывает app.js); внутри:
+   encode(text) → { size, version, mask, get(x, y) } или null, если текст длиннее 412 байт;
+   summaryText(rc) — текст итога (сокращается, пока не влезет); svg(qr, opts) — SVG с белым полем 4 модуля. */
 (function () {
   "use strict";
 
@@ -282,5 +282,5 @@
     return box;
   }
 
-  window.JolQR = { encode, svg, byteCap, MAX_VERSION, summaryText, card };
+  window.JolQR = { card };
 })();

@@ -56,7 +56,7 @@ def broken(path: Path) -> list[str]:
             continue
         dest = ROOT / rel.lstrip("/") if rel.startswith("/") else path.parent / rel
         if not dest.exists():
-            out.append(f"{path.relative_to(ROOT)}:{no}: {target}")
+            out.append(f"{path.relative_to(ROOT).as_posix()}:{no}: {target}")
     return out
 
 
