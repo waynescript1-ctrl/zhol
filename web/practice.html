@@ -65,6 +65,13 @@
           <select id="topic"></select>
         </label>
       </div>
+      <div class="goal">
+        <label class="goal-toggle">
+          <input type="checkbox" id="goal-on">
+          <span data-i18n="goal_toggle">Цель на сегодня: 3 задачи</span>
+        </label>
+        <p class="goal-line" id="goal-line" aria-live="polite" hidden></p>
+      </div>
       <p class="status" id="status" role="status" aria-live="polite"></p>
     </section>
 
@@ -74,7 +81,10 @@
         <span class="task-count" id="task-count"></span>
       </div>
       <div id="task-box" hidden>
-        <span class="subj" id="task-topic"></span>
+        <div class="task-topic-row">
+          <span class="subj" id="task-topic"></span>
+          <span class="ms-task" id="task-ms" role="img" hidden></span>
+        </div>
         <p class="mk-review" id="mk-review" data-i18n="mk_offer" hidden></p>
         <p class="task-text" id="task-text"></p>
         <form class="answer-row" id="answer-form" autocomplete="off">
@@ -86,6 +96,7 @@
         <div class="feedback" id="feedback" hidden aria-live="polite">
           <p class="verdict"><span class="chip" id="verdict"></span></p>
           <p class="mk-msg" id="mk-msg" hidden></p>
+          <p class="ms-msg" id="ms-msg" hidden></p>
           <p class="diagnosis" id="diagnosis"></p>
           <ol class="hints" id="hints"></ol>
           <p class="check-q" id="check-q" hidden></p>
@@ -118,6 +129,7 @@
       <h2 id="progress-title" data-i18n="progress_title">Прогресс по темам</h2>
       <p class="muted" id="progress-total"></p>
       <p class="conf-line" id="progress-conf" hidden></p>
+      <p class="muted ms-note" data-i18n="ms_note"></p>
       <details class="topics-fold" id="progress-fold">
         <summary><span data-i18n="by_topics">По темам</span> <span class="topics-n" id="progress-n"></span></summary>
         <ul class="bars" id="progress-list"></ul>

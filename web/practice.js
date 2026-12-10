@@ -259,6 +259,16 @@
       mk_added: 'Задача записана в тетрадь ошибок: вернёмся к ней завтра.',
       mk_next: 'Без подсказок — молодец! Вернёмся к этой задаче ещё раз через пару дней.',
       mk_done: 'Без подсказок — молодец! Задача ушла из тетради ошибок.',
+      ms_done: 'Освоено',
+      ms_next: 'можно идти дальше',
+      ms_run: 'Серия по теме: {n} из 3',
+      ms_note: 'Кружок закрашивается, когда задача темы решена с первой или второй попытки. Три подряд — тема освоена.',
+      ms_win: 'Кружок по теме закрашен: {n} из 3.',
+      ms_just: 'Тема освоена. Можно идти дальше.',
+      ms_just_next: 'Тема освоена. Можно идти дальше: {topic}.',
+      ms_restart: 'Серия по теме начинается заново — следующая задача её продолжит.',
+      goal_toggle: 'Цель на сегодня: 3 задачи',
+      goal_line: 'Сегодня: {n} из {total} задач',
       footer: 'Жол · тренажёр по учебным пакетам · работает без интернета',
       nav_back: '← К репетитору',
     },
@@ -325,6 +335,16 @@
       mk_added: 'Есеп қате дәптеріне жазылды: ертең оған қайта ораламыз.',
       mk_next: 'Кеңессіз шығардың — жарайсың! Бұл есепке бірнеше күннен кейін тағы бір рет ораламыз.',
       mk_done: 'Кеңессіз шығардың — жарайсың! Есеп қате дәптерінен шықты.',
+      ms_done: 'Меңгерілді',
+      ms_next: 'әрі қарай жүруге болады',
+      ms_run: 'Тақырып бойынша серия: {n} / 3',
+      ms_note: 'Тақырыптың есебі бірінші немесе екінші талпыныстан шықса, дөңгелек боялады. Қатарынан үшеуі — тақырып меңгерілді.',
+      ms_win: 'Тақырып бойынша дөңгелек боялды: {n} / 3.',
+      ms_just: 'Тақырып меңгерілді. Әрі қарай жүруге болады.',
+      ms_just_next: 'Тақырып меңгерілді. Әрі қарай жүруге болады: {topic}.',
+      ms_restart: 'Тақырып бойынша серия қайта басталады — келесі есеп оны жалғастырады.',
+      goal_toggle: 'Бүгінгі мақсат: 3 есеп',
+      goal_line: 'Бүгін: {n} / {total} есеп',
       footer: 'Жол · оқу пакеттері бойынша жаттықтырғыш · интернетсіз жұмыс істейді',
       nav_back: '← Репетиторға',
     },
@@ -371,6 +391,8 @@
     setItem: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* без сохранения */ } },
   };
   const book = window.JolMistakes.create(store, now);
+  const M = window.JolMastery;
+  const today = () => window.JolMistakes.dayNum(now()); // календарный день — как в тетради ошибок
   const fromProfile = profileName();
   const ownName = typeof saved.student === 'string' ? saved.student : '';
   const state = {
@@ -380,6 +402,9 @@
     course: saved.course || '',
     topic: saved.topic || '',
     progress: saved.progress && typeof saved.progress === 'object' ? saved.progress : {},
+    mastery: M.clean(saved.mastery), // серии «Освоено» по темам: { пакет: { тема: { run, done } } }
+    goal: M.goalClean(saved.goal), // цель на сегодня: { on, day, n }, по умолчанию выключена
+    attempt: 0, // номер попытки при этом показе задачи
     courses: [],
     tasks: [], // задачи пакета на текущем языке, без верных ответов
     current: null,
@@ -408,7 +433,7 @@
     try {
       localStorage.setItem(KEY, JSON.stringify({
         lang: state.lang, student: state.student, fromProfile: state.fromProfile, course: state.course,
-        topic: state.topic, progress: state.progress,
+        topic: state.topic, progress: state.progress, mastery: state.mastery, goal: state.goal,
       }));
     } catch (e) {
       /* хранилище недоступно — работаем без сохранения */
@@ -480,6 +505,7 @@
     document.title = t('title') + ' · Жол';
     if (conf) conf.setLang(state.lang);
     renderCourses();
+    renderGoal();
   }
 
   // ---------- Пакеты и темы ----------
@@ -576,6 +602,9 @@
     $('feedback').hidden = true;
     state.hintsFor = null;
     state.firstTry = true;
+    state.attempt = 0;
+    $('ms-msg').hidden = true;
+    renderTaskDots();
     $('mk-review').hidden = !(x && book.isDue(book.get(state.course, x.id)));
     syncMain();
     if (!x) {
@@ -621,9 +650,75 @@
       $('check').disabled = false;
       $('check').textContent = t('check');
     }
+    // серия темы считается по прогрессу до этой попытки — поэтому раньше record()
+    state.attempt += 1;
+    const ms = M.hit(state.mastery, state.course, x.topic, courseProgress(), state.attempt, !!data.correct);
+    if (data.correct) M.goalHit(state.goal, today());
     record(x, value, data.correct, sure);
     showFeedback(data);
     noteMistake(x, !!data.correct);
+    noteMastery(ms);
+    renderGoal();
+  }
+
+  // ---------- «Освоено» по теме и цель на сегодня ----------
+  function topicOrder() {
+    const info = courseInfo();
+    const present = new Set(state.tasks.map((x) => x.topic));
+    return (info ? info.topics : []).filter((k) => present.has(k));
+  }
+  function topicState(topic) {
+    return M.topicState(state.mastery, state.course, topic, courseProgress());
+  }
+  // три кружка; закрашены — по текущей серии
+  function dots(run, cls) {
+    const box = document.createElement('span');
+    box.className = 'ms-dots' + (cls ? ' ' + cls : '');
+    box.setAttribute('aria-hidden', 'true');
+    for (let i = 0; i < M.NEED; i++) {
+      const d = document.createElement('span');
+      d.className = 'ms-dot' + (i < run ? ' on' : '');
+      box.appendChild(d);
+    }
+    return box;
+  }
+  function renderTaskDots() {
+    const box = $('task-ms');
+    box.textContent = '';
+    const x = state.current;
+    box.hidden = !x;
+    if (!x) return;
+    const s = topicState(x.topic);
+    box.appendChild(dots(s.run));
+    if (s.done) {
+      const chip = document.createElement('span');
+      chip.className = 'ms-chip';
+      chip.textContent = t('ms_done');
+      box.appendChild(chip);
+    }
+    box.setAttribute('aria-label', s.done ? t('ms_done') + '. ' + t('ms_run', { n: s.run }) : t('ms_run', { n: s.run }));
+  }
+  function noteMastery(ms) {
+    let text = '';
+    if (ms.justDone) {
+      const next = M.nextTopic(state.mastery, state.course, topicOrder(), courseProgress());
+      text = next ? t('ms_just_next', { topic: topicName(next) }) : t('ms_just');
+    } else if (ms.event === 'win' && !ms.done) {
+      text = t('ms_win', { n: ms.run });
+    } else if (ms.restarted) {
+      text = t('ms_restart');
+    }
+    const el = $('ms-msg');
+    el.textContent = text;
+    el.hidden = !text;
+    renderTaskDots();
+  }
+  function renderGoal() {
+    const on = state.goal.on;
+    $('goal-on').checked = on;
+    const line = $('goal-line');
+    line.hidden = !on;
+    line.textContent = on ? t('goal_line', { n: Math.min(M.goalToday(state.goal, today()), M.GOAL), total: M.GOAL }) : '';
   }
 
   // ---------- Тетрадь ошибок ----------
@@ -811,6 +906,7 @@
       }
     }
     $('progress-n').textContent = order.length ? '· ' + order.length : '';
+    const next = M.nextTopic(state.mastery, state.course, order, p);
     for (const topic of order) {
       const g = totals[topic];
       const share = g.total ? g.solved / g.total : 0;
@@ -827,10 +923,26 @@
       const fill = document.createElement('span');
       fill.style.width = Math.round(share * 100) + '%';
       meter.appendChild(fill);
-      li.append(head, meter);
+      const s = M.topicState(state.mastery, state.course, topic, p);
+      const row = document.createElement('div');
+      row.className = 'ms-row';
+      const sr = document.createElement('span');
+      sr.className = 'visually-hidden';
+      sr.textContent = t('ms_run', { n: s.run });
+      row.append(dots(s.run), sr);
+      if (s.done || topic === next) {
+        const chip = document.createElement('span');
+        chip.className = s.done ? 'ms-chip' : 'ms-chip ms-go';
+        chip.textContent = t(s.done ? 'ms_done' : 'ms_next');
+        row.appendChild(chip);
+      }
+      li.classList.toggle('ms-next-topic', topic === next);
+      li.append(head, meter, row);
       list.appendChild(li);
     }
     renderMistakes();
+    if (state.current) renderTaskDots();
+    renderGoal();
   }
 
   // ---------- Отчёт для учителя ----------
@@ -902,11 +1014,17 @@
   $('reset').addEventListener('click', () => {
     if (!window.confirm(t('reset_confirm'))) return;
     state.progress[state.course] = {};
+    state.mastery[state.course] = {};
     book.clear(state.course);
     save();
     renderProgress();
   });
   $('export').addEventListener('click', exportCsv);
+  $('goal-on').addEventListener('change', () => {
+    state.goal.on = $('goal-on').checked;
+    save();
+    renderGoal();
+  });
 
   // темы прогресса: на широком экране список открыт, на телефоне свёрнут в одну строку
   if (window.matchMedia && !window.matchMedia('(max-width: 720px)').matches) $('progress-fold').open = true;
