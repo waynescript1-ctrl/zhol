@@ -1133,7 +1133,7 @@ label.think-setting input[type="checkbox"] { width: 1.375rem; height: 1.375rem; 
   .theme-btn { min-height: 44px; min-width: 44px; }
 }
 
-/* ------------------------------------------------------------ размер текста */
+/* ------------------------------------------------------------ размер текста и «Читать вслух» */
 
 .text-size { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem .8rem;
   margin-top: .9rem; font-size: .78rem; color: var(--ink-soft); }
@@ -1142,4 +1142,8 @@ label.think-setting input[type="checkbox"] { width: 1.375rem; height: 1.375rem; 
 .text-size-ctl button:disabled { opacity: .45; cursor: default; }
 .text-size-ctl output { min-width: 6.5em; text-align: center; font-weight: 600; color: var(--ink); }
 
-@media print { .text-size { display: none !important; } }
+.speak-btn { display: inline-flex; align-items: center; gap: .4rem; margin-top: .6rem; max-width: 100%;
+  min-height: 2.75rem; padding: .35rem .85rem; font-size: .84rem; white-space: normal; text-align: left; }
+.speak-btn[aria-pressed="true"] { border-color: var(--pen); color: var(--pen-text); }
+.speak-icon { flex: none; font-size: 1em; line-height: 1; }
+@media print { .speak-btn, .text-size { display: none !important; } }

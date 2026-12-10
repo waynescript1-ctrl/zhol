@@ -1227,11 +1227,86 @@
     if (delta > 0) (box || window).scrollBy({ top: delta, behavior: instant ? "auto" : smooth() });
   }
 
+  /* «Читать вслух» у разбора репетитора (window.speechSynthesis). Кнопка есть, только если
+     в браузере есть голос для языка разбора (ru-* для ru, kk-* для kk); голоса нет — нет и кнопки.
+     Читается только то, что уже на листе (разбор, шаги, проверочный вопрос); верного ответа
+     в разборе нет, и сюда он не добавляется. Повторное нажатие — стоп. */
+  const synth = "speechSynthesis" in window && typeof window.SpeechSynthesisUtterance === "function" ? window.speechSynthesis : null;
+  function voiceFor(lang) {
+    if (!synth) return null;
+    const want = String(lang || "").toLowerCase();
+    return synth.getVoices().find((v) => {
+      const vl = String(v.lang || "").toLowerCase().replace("_", "-");
+      return vl === want || vl.startsWith(want + "-");
+    }) || null;
+  }
+  let speaking = null;   // кнопка, чей текст сейчас читается
+  function stopSpeech() {
+    if (!synth) return;
+    const b = speaking;
+    speaking = null;
+    synth.cancel();
+    if (b) markSpeak(b, false);
+  }
+  function markSpeak(b, on) {
+    const L = UI[b.lang] || UI[state.ui];
+    b.setAttribute("aria-pressed", String(on));
+    b.querySelector(".speak-label").textContent = on ? L.readStop : L.readAloud;
+  }
+  /* Текст для чтения: из узлов записи, без самой кнопки. */
+  const speakText = (entry) => [...entry.querySelectorAll(".body p, .body li")]
+    .map((n) => n.textContent.trim()).filter(Boolean).join(" \n");
+  function speak(b) {
+    if (speaking === b) { stopSpeech(); return; }
+    stopSpeech();
+    const voice = voiceFor(b.lang);
+    const entries = b.speakEntries ? b.speakEntries() : [];
+    const text = entries.map(speakText).filter(Boolean).join(" \n");
+    if (!voice || !text) return;
+    const u = new SpeechSynthesisUtterance(text);
+    u.voice = voice;
+    u.lang = voice.lang;
+    const done = () => { if (speaking === b) { speaking = null; markSpeak(b, false); } };
+    u.onend = done;
+    u.onerror = done;
+    speaking = b;
+    markSpeak(b, true);
+    synth.speak(u);
+  }
+  function speakButton(lang, entries) {
+    const b = el("button", { type: "button", class: "ghost speak-btn", lang, "aria-pressed": "false" },
+      el("span", { class: "speak-icon", "aria-hidden": "true" }, "🔊"), el("span", { class: "speak-label" }));
+    b.speakEntries = entries;
+    b.addEventListener("click", () => speak(b));
+    markSpeak(b, false);
+    return b;
+  }
+  /* Поставить кнопку в запись разбора — только если голос для языка есть. */
+  function attachSpeak(host, lang, entries) {
+    host.dataset.speakLang = lang;
+    host.speakEntries = entries;
+    syncSpeak(host);
+  }
+  function syncSpeak(host) {
+    const have = host.querySelector(":scope > .body > .speak-btn");
+    if (voiceFor(host.dataset.speakLang)) {
+      if (!have) host.querySelector(":scope > .body").append(speakButton(host.dataset.speakLang, host.speakEntries));
+    } else if (have) {
+      if (speaking === have) stopSpeech();
+      have.remove();
+    }
+  }
+  // голоса в Chrome приходят не сразу: появились (или пропали) — расставить кнопки заново
+  if (synth && synth.addEventListener) synth.addEventListener("voiceschanged", () =>
+    dialog.querySelectorAll("[data-speak-lang]").forEach(syncSpeak));
+  window.addEventListener("pagehide", stopSpeech);
+
   function openSheet(x) {
     sheet = { x, own: 0, answers: 0, turn: null, revealed: 0, replied: false, list: null, error: false, added: null };
     // разбор идёт на языке задачи: lang на листе, чтобы экранный диктор читал подписи («Твой ответ»,
     // «Пропустить задачу», «Новый ответ») с верным произношением и в kk-интерфейсе
     dialog.lang = x.language;
+    stopSpeech();
     dialog.replaceChildren();
     greet(x);
     x.log.forEach(renderEvent);
@@ -1240,6 +1315,7 @@
   }
 
   function clearSheet() {
+    stopSpeech();
     sheet = null;
     lesson.shown = null;
     saveLesson();
@@ -1353,23 +1429,26 @@
 
   function explainBlock(r, correct, stamp) {
     const lang = sheet.x.language, p = ph(lang);
-    add(correct ? "" : "!", "diag", stamp,
+    const diag = add(correct ? "" : "!", "diag", stamp,
       correct || ownLead(r.data.diagnosis) ? null : el("p", { class: "lead", lang }, p.diagIntro),
       el("p", { class: "model", lang }, r.data.diagnosis));
+    const parts = [diag];
     const steps = r.data.hint_steps || [];
     if (steps.length) {
       const list = el("ol", { class: "steps", lang });
       steps.forEach((h) => list.append(el("li", null, h)));
-      add("", "path", correct ? null : el("p", { class: "lead", lang }, p.stepsIntro), list);
+      parts.push(add("", "path", correct ? null : el("p", { class: "lead", lang }, p.stepsIntro), list));
     }
     sheet.revealed = hintTotal(r);
-    checkEntry(r);
+    const check = checkEntry(r);
+    if (check) parts.push(check);
+    attachSpeak(diag, lang, () => parts.filter((n) => n.isConnected));
   }
 
   function checkEntry(r) {
     const lang = sheet.x.language;
-    if (!r.data || !r.data.check_question) return;
-    add("?", "check",
+    if (!r.data || !r.data.check_question) return null;
+    return add("?", "check",
       el("p", { class: "lead", lang }, ph(lang).checkIntro),
       el("p", { class: "model", lang }, r.data.check_question));
   }
@@ -1386,7 +1465,8 @@
     const i = sheet.revealed;
     if (!sheet.list) {
       sheet.list = el("ol", { class: "steps reveal", lang });
-      add("", "path", sheet.list);
+      const pathEntry = add("", "path", sheet.list);
+      attachSpeak(pathEntry, lang, () => [pathEntry]);   // читает только уже открытые подсказки
     }
     sheet.list.querySelectorAll("li.fresh").forEach((li) => li.classList.remove("fresh"));
     const lead = i === 1 ? p.diagIntro : TONE[lang].step(i - 1, steps.length, toneOf());
