@@ -260,3 +260,14 @@ def test_group_coverage_floor_on_train_and_exactness(index):
             hits += 1
             ok += all(got[f] == r[f] for f in lookup.FIELDS)
     assert ok == hits and hits > len(ROWS[1::3]) * 0.9
+
+
+def test_lookup_fallback_none_gives_no_example(monkeypatch):
+    from app.tutor import Tutor
+    monkeypatch.setenv("FEWSHOT_MODE", "lookup")
+    monkeypatch.setenv("FEWSHOT_K", "1")
+    monkeypatch.setenv("FEWSHOT_LOOKUP_FALLBACK", "none")
+    t = Tutor("rule")
+    row = {"task": "Совершенно новая задача про квантовую хромодинамику глюонов", "correct_answer": "7",
+           "student_answer": "8", "subject": "physics", "language": "ru"}
+    assert t._shots(row) == []

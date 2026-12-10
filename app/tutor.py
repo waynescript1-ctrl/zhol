@@ -1669,8 +1669,11 @@ class Tutor:
             # FEWSHOT_MODE=lookup — примеры из группы, которую определило условие (app/lookup.py);
             # если группа не выбралась, обычный подбор по похожим условиям
             from app import lookup as _lookup
+            # FEWSHOT_LOOKUP_FALLBACK=none — без найденной группы (новая тема) модель отвечает без примера:
+            # пример другой темы удлиняет промпт и не помогает
+            fb = None if os.getenv("FEWSHOT_LOOKUP_FALLBACK", "").strip() == "none" else self.retriever
             self.retriever = _lookup.LookupRetriever(
-                self.retriever, _lookup.RefIndex(_lookup.load_rows(src)) if src else None)
+                fb, _lookup.RefIndex(_lookup.load_rows(src)) if src else None)
         self.k = k
         # FEWSHOT_K_RU / FEWSHOT_K_KK — своё число примеров для языка запроса (поле language);
         # так настройка для казахского не меняет ответы на русском
