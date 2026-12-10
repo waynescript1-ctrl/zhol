@@ -222,3 +222,45 @@ def test_tour_kbd_size(base_url, browser, lang):  # noqa: F811
     assert len(sizes) >= 5 and min(sizes) >= 12, sizes  # →, пробел, ←, Esc в нижней строке
     ctx.close()
     assert not errors, errors
+
+
+# ------------------------------------------------------------ кабинет: «Верно: 0 из 3» без второго «верно»
+
+TEACHER = (WEB / "teacher.js").read_text(encoding="utf-8")
+
+
+def test_students_result_cell_static():
+    assert "of_right" not in TEACHER  # «{c} из {t} верно» под столбцом «Верно» повторял слово
+    row = TEACHER[TEACHER.index("function renderStudents("):]
+    row = row[: row.index("\n  }\n")]
+    assert "data-label=\"' + esc(t('col_result')) + '\">' + esc(t('of', { c: st.correct, t: st.total }))" in row
+
+
+# подпись столбца (на телефоне — data-label перед значением, на 1366 — заголовок) и значение: слова не повторяются
+RESULT_CELLS = """() => {
+  const head = document.querySelector('.students-table thead th:nth-child(2)').textContent.trim();
+  return [...document.querySelectorAll('#students-body td.num')].map((td) => {
+    const before = getComputedStyle(td, '::before').content;
+    const label = before && before !== 'none' ? before.replace(/^"|"$/g, '') : head;
+    return { label, text: td.innerText.trim() };
+  });
+}"""
+
+
+@pytest.mark.parametrize("w,h", [(360, 740), (390, 844), (1366, 768)])
+@pytest.mark.parametrize("lang", ["ru", "kk"])
+def test_students_result_no_repeat(base_url, browser, w, h, lang):  # noqa: F811
+    ctx, pg, errors = _page(browser, base_url, w, h, lang)
+    pg.goto(base_url + "/web/teacher.html")
+    pg.click("#demo")
+    pg.wait_for_selector("#students-body td.num")
+    cells = pg.evaluate(RESULT_CELLS)
+    assert cells
+    for c in cells:
+        label = {x.lower() for x in re.findall(r"\w+", c["label"])}
+        assert label == {"верно" if lang == "ru" else "дұрыс"}, c
+        assert not label & {x.lower() for x in re.findall(r"\w+", c["text"])}, c
+        assert re.fullmatch(r"\d+ из \d+" if lang == "ru" else r"\d+ ішінен \d+", c["text"]), c
+    assert pg.evaluate("() => document.documentElement.scrollWidth - innerWidth") <= 0
+    ctx.close()
+    assert not errors, errors
