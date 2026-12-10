@@ -3,12 +3,13 @@
    Всё остальное (запросы к серверу: /demo/*, /tutor, /class/*, /courses/*, /health) он не перехватывает:
    они идут напрямую в сеть, а при её отсутствии страница сама показывает ошибку на ru/kk.
    Ответы здесь не подделываются. */
-const CACHE = 'zhol-static-v37';
+const CACHE = 'zhol-static-v38';
 const ASSETS = [
   '/',
   '/web/teacher.html',
   '/web/practice.html',
   '/web/ready.html',
+  '/web/poll.html',
   '/web/index.html',
   '/web/app.js',
   '/web/tour.js',
@@ -24,6 +25,8 @@ const ASSETS = [
   '/web/practice.css',
   '/web/ready.js',
   '/web/ready.css',
+  '/web/poll.js',
+  '/web/poll.css',
   '/web/teacher.demo.csv',
   '/web/teacher.demo.lessons.json',
   '/web/pwa.js',
