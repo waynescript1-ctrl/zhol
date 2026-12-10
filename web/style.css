@@ -1208,7 +1208,11 @@ label.think-setting input[type="checkbox"] { width: 1.375rem; height: 1.375rem; 
 .speak-btn { display: inline-flex; align-items: center; gap: .4rem; margin-top: .6rem; max-width: 100%;
   min-height: 2.75rem; padding: .35rem .85rem; font-size: .84rem; white-space: normal; text-align: left; }
 .speak-btn[aria-pressed="true"] { border-color: var(--pen); color: var(--pen-text); }
-.speak-icon { flex: none; font-size: 1em; line-height: 1; }
+.speak-icon { flex: none; width: 1.05rem; height: 1.05rem; fill: none; stroke: currentColor; stroke-width: 1.8;
+  stroke-linecap: round; stroke-linejoin: round; }
+.speak-icon .i-stop { display: none; }
+.speak-btn[aria-pressed="true"] .speak-icon .i-play { display: none; }
+.speak-btn[aria-pressed="true"] .speak-icon .i-stop { display: inline; }
 @media print { .speak-btn, .text-size { display: none !important; } }
 
 /* метка источника разбора на листе: «Ответ: модель / эталон / шаблон» (web/app.js, sourceTag).
