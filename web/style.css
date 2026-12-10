@@ -63,24 +63,13 @@
   --ring: 0 0 0 2px var(--pen-line);
   --label-track: .14em;   /* разрядка моноширинных меток */
 
-  /* отступы */
-  --s-1: .25rem;
-  --s-2: .5rem;
-  --s-3: .75rem;
-  --s-4: 1rem;
-  --s-5: 1.5rem;
-  --s-6: 2rem;
-  --s-7: 3rem;
-
   /* движение */
   --ease: cubic-bezier(.25, .1, .25, 1);
   --dur: .18s;
 
   --sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans", "Helvetica Neue", Arial, sans-serif;
-  --serif: var(--sans);   /* один шрифт на всё */
   --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
 
-  --gutter: 0px;
   /* размер текста (A− / A+ в профиле): 1 / 1.15 / 1.3, ставит web/app.js; все rem растут вместе с ним */
   --text-scale: 1;
   font-size: calc(18px * var(--text-scale));
