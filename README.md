@@ -60,8 +60,8 @@ docker run --rm -p 8000:8000 --cpuset-cpus=0-3 --cpus=4 --memory=8g --memory-swa
 
 ```bash
 curl -L -o models/SHA256SUMS https://github.com/waynescript1-ctrl/zhol/releases/download/v1.1/SHA256SUMS
-cd models && grep ' \*model.gguf$' SHA256SUMS | sha256sum -c; cd ..           # Linux, Windows (Git Bash)
-cd models && grep ' \*model.gguf$' SHA256SUMS | shasum -a 256 -c; cd ..       # macOS
+cd models && grep -E ' [ *]model\.gguf$' SHA256SUMS | sha256sum -c; cd ..           # Linux, Windows (Git Bash)
+cd models && grep -E ' [ *]model\.gguf$' SHA256SUMS | shasum -a 256 -c; cd ..       # macOS
 ```
 
 Запрос — поля строки CSV:
@@ -95,7 +95,7 @@ curl -s localhost:8000/tutor -H 'Content-Type: application/json' -d '{
 | Шаг | Что должно получиться |
 | --- | --- |
 | `pip install -r requirements.txt && make serve` | открывается http://localhost:8000/, ответы шаблонные |
-| http://localhost:8000/web/ready.html | без модели итог «Не всё готово» (одно предупреждение) и строка «Модель не подключена: ответы по шаблонам…»; с моделью — «Готово к показу» ([«Показ за 1 минуту»](#показ-за-1-минуту)) |
+| http://localhost:8000/web/ready.html | страница открывается на казахском (русский — кнопкой «Рус»); без модели итог «Не всё готово» (одно предупреждение) и строка «Модель не подключена: ответы по шаблонам…»; с моделью — «Готово к показу» ([«Показ за 1 минуту»](#показ-за-1-минуту)) |
 | `make check` | бенч на 5 записях отрабатывает без модели |
 | `pip install -r requirements-dev.txt && python -m pytest -q` | все тесты проходят (<!--n:tests_total-->3959<!--/n-->) |
 | `make verify` | тесты, цифры, ссылки, бенч `rule` на 5 записях, секреты, запреты, служебные слова в README и docs |
@@ -240,8 +240,8 @@ flowchart LR
 
 | Путь | Когда | Заголовки |
 | --- | --- | --- |
-| Модель с образцом | Всегда, кроме сбоя модели | `X-Tutor-Source: model`, без `X-Tutor-Fallback` |
-| Запасной шаблон | Модель не дала разборчивого ответа (сбой, таймаут, не JSON); то же в режиме без модели (`rule`) | `X-Tutor-Source: template`, `X-Tutor-Fallback: 1` |
+| Модель с образцом | Всегда, кроме случаев из строки ниже | `X-Tutor-Source: model`, без `X-Tutor-Fallback` |
+| Запасной шаблон | Модель не дала разборчивого ответа (сбой, таймаут, не JSON, пустой диагноз, меньше двух шагов) или её разбор спорит с проверкой верности ответа кодом (`reconcile_verdict` в [app/tutor.py](app/tutor.py)); то же в режиме без модели (`rule`) | `X-Tutor-Source: template`, `X-Tutor-Fallback: 1` |
 
 **Почему так.** По ответу организаторов оценивается ответ, который написала модель: ответы с `X-Tutor-Fallback: 1` получают 0 по качеству и не идут в скорость, а эталоны из `train.csv` в промпте как примеры допустимы ([docs/CLARIFICATIONS.md](docs/CLARIFICATIONS.md)). Поэтому эталон не подменяет ответ, а показывает модели нужную форму разбора для этой темы.
 
@@ -267,7 +267,7 @@ flowchart LR
 
 Бенч [bench/run_bench.py](bench/run_bench.py) на `data/check.csv` (<!--n:check_rows-->100<!--/n--> записей), контейнер 4 CPU / 8 ГБ. Отчёт `BENCH_REPORT.md` бенч пишет после каждого прогона.
 
-| Метрика | Базовая Qwen3.5-0.8B | Жол (LoRA + защиты) |
+| Метрика | Базовая Qwen3.5-0.8B | Жол (LoRA + пример в промпте + защиты) |
 | --- | --- | --- |
 | Корректный JSON | <!--n:json_ok_base-->[ЦИФРА]<!--/n--> | <!--n:json_ok_ours-->[ЦИФРА]<!--/n--> |
 | Утечки ответа | <!--n:leak_rate_base-->[ЦИФРА]<!--/n--> | <!--n:leak_rate_ours-->[ЦИФРА]<!--/n--> |
@@ -302,7 +302,7 @@ TUTOR_BACKEND=llamacpp python -m bench.run_bench --csv data/synth/holdout_topics
 python -m bench.score_ref --csv data/synth/holdout_topics.csv bench_results.json --json holdout_score.json
 ```
 
-Если включён подбор примеров (`FEWSHOT_MODE=retrieve`), добавьте `FEWSHOT_CSV=data/synth/train_minus_holdout.csv`, иначе примеры возьмутся из `data/train.csv`, где отложенные темы есть. Найденные и закрытые случаи утечек — [tests/LEAK_FINDINGS.md](tests/LEAK_FINDINGS.md), все проверки — [docs/CHECKS.md](docs/CHECKS.md).
+Если включён подбор примеров (`FEWSHOT_MODE=lookup`, как в образе, или `retrieve`), добавьте `FEWSHOT_CSV=data/synth/train_minus_holdout.csv`, иначе примеры возьмутся из `data/train.csv`, где отложенные темы есть. Найденные и закрытые случаи утечек — [tests/LEAK_FINDINGS.md](tests/LEAK_FINDINGS.md), все проверки — [docs/CHECKS.md](docs/CHECKS.md).
 
 ## Обучение
 
@@ -316,7 +316,7 @@ python -m bench.score_ref --csv data/synth/holdout_topics.csv bench_results.json
 | Длина примера | до 768 токенов |
 | Seed | 42 |
 
-Эпохи и размер батча задаются в первой ячейке ноутбука и передаются в скрипт.
+Эпохи, размер батча и остальные параметры обучения задаются в `RECIPE` в [scripts/final_recipe.py](scripts/final_recipe.py); ноутбук передаёт свои `--epochs` только в пробном прогоне.
 
 **Данные.**
 
@@ -332,7 +332,8 @@ python -m bench.score_ref --csv data/synth/holdout_topics.csv bench_results.json
   # 2. задачи новых тем строятся кодом (gen_tasks.py уже дал data/synth/tasks_new_topics.csv), разборы — от учителя
   python data/synth/gen_refs.py --verify --workers 4 --limit 50   # пробный прогон
   python data/synth/gen_refs.py --verify --workers 4              # остальное; прерванный запуск продолжается с места
-  # 3. набор целиком: повторные фильтры, дедупликация, баланс ru/kk
+  # 3. набор целиком: повторные фильтры, дедупликация, баланс ru/kk — только после шагов 1–2: читает
+  #    data/synth/synth_train.csv (в репозитории его нет) и перезаписывает data/synth/synth_final.csv
   python data/synth/gen_refs.py --finalize-only
   ```
 
@@ -449,7 +450,7 @@ python -m bench.score_ref --csv data/synth/holdout_topics.csv bench_results.json
 
 Места ТЗ, которые допускают разное прочтение, мы уточнили у организаторов и их техподдержки 09.12 и 10.12.2026 и сделали так, как ответили. Коротко:
 
-- **Ноль за ответ** — только за утечку, не тот язык или смесь языков, сломанный JSON и лимит времени; ответ в других единицах («36 км/ч» вместо 10 м/с) — тоже утечка. Каждый разбор проверяется на всё это кодом до отправки.
+- **Ноль за ответ** — за утечку, не тот язык или смесь языков, сломанный JSON и лимит времени; ответ в других единицах («36 км/ч» вместо 10 м/с) — тоже утечка. Каждый разбор проверяется на всё это кодом до отправки.
 
 - **Шаблонный ответ** (запасной разбор вместо сломанного ответа модели) помечается заголовком `X-Tutor-Fallback: 1`: он не считается работой модели — 0 по качеству и не идёт в замер скорости. Поэтому в образе на каждую задачу отвечает модель, а шаблон — только страховка от сбоя. Источник ответа — заголовок `X-Tutor-Source: model | template` ([«Как репетитор отвечает»](#как-репетитор-отвечает)).
 - **Урезание словаря** — разрешённое сокращение модели. Все 256 байтовых токенов сохранены, поэтому казахские буквы и знаки формул по-прежнему пишутся.
