@@ -2197,7 +2197,7 @@ body.sheet-open {
 @media print {
   @page {
     size: A4;
-    margin: 15mm;
+    margin: 12mm;
   }
   body.sheet-open > *:not(#sheet) {
     display: none !important;
@@ -2216,12 +2216,43 @@ body.sheet-open {
   .print-sheet .sheet-key {
     border-color: #000 !important;
   }
+  /* листок — одна страница A4 на обоих языках (6 задач; казахские условия длиннее): плотнее строки,
+     две линии для ответа по 26px */
+  .print-sheet h2 {
+    margin: 0 0 4px;
+    font-size: 18px;
+  }
+  .print-sheet .sheet-head {
+    padding: 2px 0 8px;
+  }
+  .print-sheet .sheet-head p {
+    margin: 0 0 3px;
+  }
+  .print-sheet .sheet-topics {
+    font-size: 12px;
+    line-height: 1.35;
+  }
+  .print-sheet .sheet-tasks {
+    margin: 10px 0 0;
+  }
+  .print-sheet .sheet-tasks li {
+    margin: 0 0 10px;
+  }
   .print-sheet .sheet-task {
-    font-size: 14px;
+    margin: 0 0 2px;
+    font-size: 13.5px;
+    line-height: 1.4;
   }
   .print-sheet .sheet-ans,
   .print-sheet .sheet-key {
     font-size: 12px;
+  }
+  .print-sheet .sheet-lines span {
+    height: 26px;
+  }
+  .print-sheet .sheet-key {
+    margin: 10px 0 0;
+    padding-top: 6px;
   }
   .sheet-tasks li {
     break-inside: avoid;

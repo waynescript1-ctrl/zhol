@@ -318,3 +318,56 @@ def test_export_in_browser_without_request(browser, base_url):
         assert calls == [] and not errors, (calls, errors)
     finally:
         ctx.close()
+
+
+# ---------------------------------------------------------------- листок и ключ: одна страница A4
+
+def pdf_pages(data: bytes) -> int:
+    return len(re.findall(rb"/Type\s*/Page(?![s\w])", data))
+
+
+def test_sheet_date_day_first():
+    fn = JS[JS.index("async function renderSheet()"):JS.index("function openSheet()")]
+    assert "fmtDay(Date.now())" in fn and "toLocaleDateString" not in fn
+    assert "margin: 12mm;" in CSS
+
+
+@pytest.mark.parametrize("lang", ["ru", "kk"])
+def test_sheet_and_key_fit_one_a4_page(browser, base_url, lang):
+    ctx, page, errors = open_page(browser, base_url, lang=lang, reduced="reduce")
+    try:
+        load_demo(page)
+        page.click("#sheet-open")
+        page.wait_for_selector("#sheet-print:not([disabled])")
+        meta = page.inner_text(".sheet-meta")
+        assert re.search(r"\b\d{2}\.\d{2}\.\d{4}\b", meta), meta
+        page.emulate_media(media="print")
+        assert pdf_pages(page.pdf(format="A4")) == 1
+        page.emulate_media(media="screen")
+        # ключ: ответы к задачам листка, печать — отдельной страницей
+        page.click("#sheet-key-open")
+        page.wait_for_selector("#sheet-key-box li")
+        n_tasks = page.evaluate("() => document.querySelectorAll('.sheet-tasks > li').length")
+        assert page.evaluate("() => document.querySelectorAll('.key-list > li .key-ans').length") == n_tasks
+        assert not page.query_selector(".key-list .muted.key-ans")  # у каждой задачи листка есть ответ
+        page.evaluate("() => { window.print = () => {}; }")
+        page.click("#sheet-key-print")
+        page.emulate_media(media="print")
+        visible = page.evaluate("""() => ({
+          key: !!document.querySelector('#sheet-key-box').getClientRects().length,
+          sheet: !!document.querySelector('#sheet .sheet-page').getClientRects().length })""")
+        assert visible == {"key": True, "sheet": False}
+        assert pdf_pages(page.pdf(format="A4")) == 1
+        # после печати (afterprint) режим ключа снимается сам
+        assert not page.evaluate("() => document.body.classList.contains('print-key')")
+        page.emulate_media(media="screen")
+        # обычная «Печать» листка ключ не печатает
+        page.click("#sheet-print")
+        page.emulate_media(media="print")
+        visible = page.evaluate("""() => ({
+          key: !!document.querySelector('#sheet-key-box').getClientRects().length,
+          sheet: !!document.querySelector('#sheet .sheet-page').getClientRects().length })""")
+        assert visible == {"key": False, "sheet": True}
+        assert not errors, errors
+    finally:
+        ctx.close()

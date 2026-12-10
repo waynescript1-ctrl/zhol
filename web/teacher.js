@@ -1798,7 +1798,7 @@
     }
     st.textContent = '';
     const topics = [...new Set(res.tasks.map(sheetTopic))];
-    const date = new Date().toLocaleDateString(state.lang === 'kk' ? 'kk-KZ' : 'ru-RU');
+    const date = fmtDay(Date.now()); // дд.мм.гггг на обоих языках (kk-KZ в браузере даёт 2026-12-10)
     const lines = '<div class="sheet-lines" aria-hidden="true"><span></span><span></span></div>';
     body.innerHTML = src +
       (res.near ? '<p class="muted no-print sheet-near">' + esc(t('sheet_near')) + '</p>' : '') +
