@@ -33,6 +33,7 @@
       empty: 'Пока нет данных. Загрузите CSV или откройте пример класса.',
       export: 'Скачать отчёт CSV',
       print: 'Печать',
+      print_report: 'Печать отчёта',
       sum_eyebrow: 'сводка',
       sum_title: 'Сводка по классу',
       total: 'Всего записей',
@@ -56,9 +57,10 @@
       err_of: '{c} из {t} {w}',
       help_eyebrow: 'поддержка',
       help_title: 'Кому помочь первым',
-      help_note: 'Сверху — ученики, у которых меньше всего верных ответов. Это не оценка, а подсказка, кому сейчас уделить время.',
+      help_note: 'Сверху — ученики, у которых меньше всего верных ответов. Это не оценка, а подсказка, кому сейчас уделить время. «Нужна поддержка» — верных меньше, чем 3 из 5.',
       help_of: 'верно {c} из {t}',
       support: 'Нужна поддержка',
+      support_hint: 'Верных ответов меньше, чем 3 из 5',
       ok: 'Справляется',
       students_eyebrow: 'ученики',
       students_title: 'Ученики',
@@ -67,9 +69,9 @@
       col_result: 'Верно',
       col_status: 'Состояние',
       col_weak: 'Слабые предметы',
-      col_open: 'Записи',
-      open: 'Записи',
-      open_aria: 'Открыть записи ученика {name}',
+      col_open: 'Ответы',
+      open: 'Ответы',
+      open_aria: 'Открыть ответы ученика {name}',
       no_weak: 'нет',
       no_name: 'Без имени',
       card_eyebrow: 'ученик',
@@ -92,7 +94,7 @@
       log_error: 'Ошибка: {m}',
       log_export: 'Скачан отчёт CSV',
       log_print: 'Отправлено на печать',
-      log_student: 'Открыты записи: {name}',
+      log_student: 'Открыты ответы ученика: {name}',
       log_lang: 'Язык интерфейса: русский',
       demo_name: 'пример класса',
       footer: '«Жол» — офлайн-репетитор. Ответы класса проверяются на этом компьютере и никуда не отправляются.',
@@ -118,7 +120,7 @@
       lessons_hard: 'Где класс ошибался чаще',
       lessons_hard_lead2: 'Темы, где задачи решены после подсказок, не решены или прерваны после неверного ответа. Число — сколько таких задач; сверху — где их больше.',
       lessons_hard_none2: 'Задач, решённых после подсказок, не решённых или прерванных после неверного ответа, нет.',
-      lessons_hard_item: '{n} · учеников: {s}',
+      lessons_hard_item: '{n} {wn} · {s} {ws}',
       lessons_by_student: 'Ученики',
       lessons_col_sessions: 'Занятий',
       lessons_col_tasks: 'Задач',
@@ -142,9 +144,9 @@
       lessons_demo: 'Показать на примере занятий',
       lessons_files_add: 'Добавить журналы из файлов',
       lessons_files_remove: 'Убрать добавленные',
-      lessons_files_src: 'Этот ПК + {k} {w}',
-      em_from_merged: 'По занятиям: этот ПК + {k} {w}',
-      lessons_title_merged: 'Занятия: этот ПК + {k} {w}',
+      lessons_files_src: 'журнал этого компьютера и {k} {w}',
+      em_from_merged: 'По занятиям с этого компьютера и из {k} {wg}',
+      lessons_title_merged: 'Занятия с этого компьютера и из {k} {wg}',
       lessons_files_loaded: 'Загружено: {n} {wn} с {k} {wk}.',
       lessons_files_dups: 'Повторы не учтены: {n}.',
       lessons_files_note: 'Файлы журналов с компьютеров учеников (кнопка «Сохранить журнал в файл» в «Итоге класса»). Читаются только на этой странице: журнал этого компьютера не меняется.',
@@ -237,6 +239,7 @@
       empty: 'Әзірге дерек жоқ. CSV жүктеңіз немесе сынып үлгісін ашыңыз.',
       export: 'Нәтижені CSV түрінде жүктеп алу',
       print: 'Басып шығару',
+      print_report: 'Нәтижелерді басып шығару',
       sum_eyebrow: 'қорытынды',
       sum_title: 'Сынып бойынша қорытынды',
       total: 'Барлық жазба',
@@ -260,9 +263,10 @@
       err_of: '{t} қатенің {c}-{part}',
       help_eyebrow: 'қолдау',
       help_title: 'Алдымен кімге көмектесу керек',
-      help_note: 'Жоғарыда — дұрыс жауабы ең аз оқушылар. Бұл баға емес: қазір кімге көбірек көңіл бөлу керек екенін көрсетеді.',
+      help_note: 'Жоғарыда — дұрыс жауабы ең аз оқушылар. Бұл баға емес: қазір кімге көбірек көңіл бөлу керек екенін көрсетеді. «Қолдау керек» — дұрыс жауаптары 5 ішінен 3-тен аз.',
       help_of: '{t}-{abl} {c} дұрыс',
       support: 'Қолдау керек',
+      support_hint: 'Дұрыс жауаптары 5 ішінен 3-тен аз',
       ok: 'Үлгеріп жүр',
       students_eyebrow: 'оқушылар',
       students_title: 'Оқушылар',
@@ -271,9 +275,9 @@
       col_result: 'Дұрыс',
       col_status: 'Жағдайы',
       col_weak: 'Әлсіз пәндер',
-      col_open: 'Жазбалар',
-      open: 'Жазбалар',
-      open_aria: '{name} оқушысының жазбаларын ашу',
+      col_open: 'Жауаптар',
+      open: 'Жауаптары',
+      open_aria: '{name} оқушысының жауаптарын ашу',
       no_weak: 'жоқ',
       no_name: 'Аты жоқ',
       card_eyebrow: 'оқушы',
@@ -296,7 +300,7 @@
       log_error: 'Қате: {m}',
       log_export: 'Нәтиже CSV түрінде жүктелді',
       log_print: 'Басып шығаруға жіберілді',
-      log_student: 'Жазбалар ашылды: {name}',
+      log_student: 'Оқушы жауаптары ашылды: {name}',
       log_lang: 'Интерфейс тілі: қазақша',
       demo_name: 'сынып үлгісі',
       footer: '«Жол» — интернетсіз жұмыс істейтін репетитор. Сынып жауаптары осы компьютерде тексеріледі және ешқайда жіберілмейді.',
@@ -346,9 +350,9 @@
       lessons_demo: 'Сабақтар үлгісін көрсету',
       lessons_files_add: 'Журналдарды файлдардан қосу',
       lessons_files_remove: 'Қосылғандарды алып тастау',
-      lessons_files_src: 'Осы компьютер + файлдар: {k}',
-      em_from_merged: 'Сабақтар бойынша: осы компьютер + файлдар: {k}',
-      lessons_title_merged: 'Сабақтар: осы компьютер + файлдар: {k}',
+      lessons_files_src: 'осы компьютердің журналы және {k} файл',
+      em_from_merged: 'Осы компьютердегі және {k} файлдағы сабақтар бойынша',
+      lessons_title_merged: 'Осы компьютердегі және {k} файлдағы сабақтар',
       lessons_files_loaded: 'Жүктелді: {k} компьютерден {n} сабақ.',
       lessons_files_dups: 'Қайталанғандар есептелмеді: {n}.',
       lessons_files_note: 'Оқушылар компьютерлеріндегі журнал файлдары («Сынып қорытындысы» бөліміндегі «Журналды файлға сақтау» батырмасы). Тек осы бетте оқылады: осы компьютердің журналы өзгермейді.',
@@ -731,9 +735,10 @@
     return students.slice().sort((a, b) => a.share - b.share || (b.total - b.correct) - (a.total - a.correct) ||
       personName(a.key).localeCompare(personName(b.key)));
   }
+  // порог «Нужна поддержка» — как HELP_BELOW = 0.6 в app/classroom.py: верных меньше, чем 3 из 5
   function statusChip(st) {
     return st.needs_help
-      ? '<span class="chip state support">' + esc(t('support')) + '</span>'
+      ? '<span class="chip state support" title="' + esc(t('support_hint')) + '">' + esc(t('support')) + '</span>'
       : '<span class="chip state ok">' + esc(t('ok')) + '</span>';
   }
 
@@ -994,7 +999,7 @@
     $('lessons-local').hidden = demo;
     $('lessons-local').textContent = nf ? t('lessons_files_src', { k: nf, w: ruPlural(nf, 'файл', 'файла', 'файлов') }) : t('lessons_local');
     $('lessons-files-add').hidden = demo;
-    $('lessons-title').textContent = nf && !demo ? t('lessons_title_merged', { k: nf, w: ruPlural(nf, 'файл', 'файла', 'файлов') }) : t('lessons_title');
+    $('lessons-title').textContent = nf && !demo ? t('lessons_title_merged', { k: nf, wg: ruPlural(nf, 'файла', 'файлов', 'файлов') }) : t('lessons_title');
     renderFilesBox(demo);
     $('lessons-demo').textContent = t(demo ? 'demo_off' : 'lessons_demo');
     $('lessons-demo').setAttribute('aria-pressed', String(demo));
@@ -1018,7 +1023,8 @@
     html += '<h3>' + esc(t('lessons_hard')) + '</h3><p class="muted small">' + esc(t('lessons_hard_lead2')) + '</p>';
     html += s.hardList.length
       ? '<ol class="hard-list">' + s.hardList.map((h) => '<li><span class="hard-topic">' + esc(h.topic) + '</span><span class="hard-n">' +
-          esc(t('lessons_hard_item', { n: h.n, s: h.who.size })) + '</span><span class="muted hard-by">' +
+          esc(t('lessons_hard_item', { n: h.n, wn: ruPlural(h.n, 'задача', 'задачи', 'задач'), s: h.who.size,
+            ws: ruPlural(h.who.size, 'ученик', 'ученика', 'учеников') })) + '</span><span class="muted hard-by">' +
           esc(ST_HARD.filter((st) => h.by[st]).map((st) => stLabel(st) + ': ' + h.by[st]).join(', ')) + '</span></li>').join('') + '</ol>'
       : '<p class="muted">' + esc(t('lessons_hard_none2')) + '</p>';
     html += '<h3>' + esc(t('lessons_by_student')) + '</h3><div class="table-wrap"><table class="students-table lessons-table"><thead><tr>' +
@@ -1631,7 +1637,7 @@
     }
     const raw = state.demoRaw || mergedLessons().lessons;
     const nf = fileCount();
-    const title = !state.demoRaw && nf ? t('em_from_merged', { k: nf, w: ruPlural(nf, 'файл', 'файла', 'файлов') }) : ui.emFromLessons;
+    const title = !state.demoRaw && nf ? t('em_from_merged', { k: nf, wg: ruPlural(nf, 'файла', 'файлов', 'файлов') }) : ui.emFromLessons;
     kids.push(EM.render(EM.fromLessons(raw), { title, lead: ui.emLeadLessons, note: ui.emNoteLessons, emptyHow: ui.emEmptyLessons }));
     $('errmap-body').append(...kids);
     $('errmap').hidden = false;

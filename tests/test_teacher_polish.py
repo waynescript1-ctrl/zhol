@@ -536,3 +536,55 @@ def test_plan_items_have_heading_once(browser, base_url, lang):
         assert not errors, errors
     finally:
         ctx.close()
+
+
+# ---------------------------------------------------------------- подписи
+
+def i18n(lang: str) -> dict:
+    """Строки словаря I18N кабинета (ru или kk) как есть: ключ → текст."""
+    body = JS[JS.index("const I18N = {"):JS.index("const LANG_KEY")]
+    ru, kk = body.index("\n    ru: {"), body.index("\n    kk: {")
+    part = body[ru:kk] if lang == "ru" else body[kk:]
+    return {k: v.replace("\\'", "'") for k, v in re.findall(r"^      (\w+): '((?:[^'\\]|\\.)*)',?$", part, re.M)}
+
+
+def test_labels_natural_ru_kk():
+    ru, kk = i18n("ru"), i18n("kk")
+    assert ru["lessons_hard_item"] == "{n} {wn} · {s} {ws}" and kk["lessons_hard_item"] == "{n} есеп · {s} оқушы"
+    assert "wn: ruPlural(h.n, 'задача', 'задачи', 'задач')" in JS
+    assert "ws: ruPlural(h.who.size, 'ученик', 'ученика', 'учеников')" in JS
+    for k in ("lessons_files_src", "em_from_merged", "lessons_title_merged"):
+        assert "ПК" not in ru[k] and "+" not in ru[k] and "+" not in kk[k] and "файлдар:" not in kk[k], k
+    assert ru["open"] == ru["col_open"] == "Ответы" and kk["col_open"] == "Жауаптар"
+    assert not any(v in ("Записи", "Жазбалар") for v in list(ru.values()) + list(kk.values()))
+    assert ru["print_report"] == "Печать отчёта" and kk["print_report"] == "Нәтижелерді басып шығару"
+    assert 'id="print" data-i18n="print_report"' in (WEB / "teacher.html").read_text(encoding="utf-8")
+
+
+def test_support_threshold_explained():
+    from app.classroom import HELP_BELOW
+    assert HELP_BELOW == 0.6  # «меньше, чем 3 из 5» в подсказке держится на этом пороге
+    ru, kk = i18n("ru"), i18n("kk")
+    assert ru["support_hint"] == "Верных ответов меньше, чем 3 из 5"
+    assert kk["support_hint"] == "Дұрыс жауаптары 5 ішінен 3-тен аз"
+    assert "меньше, чем 3 из 5" in ru["help_note"] and "5 ішінен 3-тен аз" in kk["help_note"]
+    assert """title="' + esc(t('support_hint'))""" in JS
+
+
+@pytest.mark.parametrize("lang,item", [("ru", r"^\d+ (задача|задачи|задач) · \d+ (ученик|ученика|учеников)$"),
+                                       ("kk", r"^\d+ есеп · \d+ оқушы$")])
+def test_lessons_labels_in_page(browser, base_url, lang, item):
+    ctx, page, errors = open_page(browser, base_url, lang=lang, reduced="reduce")
+    try:
+        load_demo(page)
+        chip = page.get_attribute("#help-first .chip.support", "title")
+        assert chip == i18n(lang)["support_hint"]
+        assert page.inner_text("#print") == i18n(lang)["print_report"]
+        page.click("#local")
+        page.click("#lessons-demo")
+        page.wait_for_selector("#lessons .hard-list li")
+        counts = page.eval_on_selector_all("#lessons .hard-list .hard-n", "els => els.map((e) => e.textContent)")
+        assert counts and all(re.match(item, c) for c in counts), counts
+        assert not errors, errors
+    finally:
+        ctx.close()
