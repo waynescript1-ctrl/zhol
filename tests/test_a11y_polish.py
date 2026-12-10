@@ -347,3 +347,41 @@ def test_errmap_cell_focus_ring_contrast(base_url, browser, theme, viewport):
         assert r >= 3, (lvl, res)                # контур виден на любой клетке карты
     assert res["innerVsRing"] >= 3, res          # двойной контур: внутренняя полоса отделена от внешней
     assert not errors
+
+
+# ---------------------------------------------------------------- кнопка темы: постоянная подпись + aria-pressed
+
+THEME_LABEL = {"ru": "Тёмная тема", "kk": "Қараңғы режим"}
+THEME_STATE = """() => { const b = document.getElementById('themeBtn');
+  return { label: b.getAttribute('aria-label'), title: b.title, pressed: b.getAttribute('aria-pressed'),
+           theme: document.documentElement.dataset.theme }; }"""
+
+
+@pytest.mark.parametrize("page", ["practice.html", "teacher.html", "poll.html", "ready.html"])
+@pytest.mark.parametrize("lang", ["ru", "kk"])
+def test_theme_button_constant_label_with_pressed_state(base_url, browser, page, lang):
+    ctx, pg, errors = _open(browser, base_url + "/web/" + page, lang=lang)
+    light = pg.evaluate(THEME_STATE)
+    pg.click("#themeBtn")
+    dark = pg.evaluate(THEME_STATE)
+    pg.click("#themeBtn")
+    back = pg.evaluate(THEME_STATE)
+    ctx.close()
+    # подпись не меняется — меняется только состояние: «Тёмная тема, нажата» = тёмная тема включена
+    for st in (light, dark, back):
+        assert st["label"] == THEME_LABEL[lang] and st["title"] == THEME_LABEL[lang], st
+    assert light["theme"] == "light" and light["pressed"] == "false"
+    assert dark["theme"] == "dark" and dark["pressed"] == "true"
+    assert back == light
+    assert not errors
+
+
+def test_theme_button_label_follows_page_language(base_url, browser):
+    ctx, pg, errors = _open(browser, base_url + "/web/practice.html", lang="ru")
+    pg.click("#themeBtn")
+    pg.click("button[data-lang='kk']")
+    pg.wait_for_function("document.documentElement.lang === 'kk'")
+    st = pg.evaluate(THEME_STATE)
+    ctx.close()
+    assert st["label"] == THEME_LABEL["kk"] and st["pressed"] == "true", st
+    assert not errors
