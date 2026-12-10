@@ -52,6 +52,11 @@ def test_verbal_noun_leaves_correct(text):
     assert fix_verbal_noun(text) == text
 
 
+def test_bayes_template_word_restored():
+    assert fix_kk_text("Егер ауру мүлні болса, ауру болу ықтималдығы") == \
+        "Егер ауру мүлде болса, ауру болу ықтималдығы"
+
+
 def test_arabic_script_removed_from_cyrillic_word():
     assert fix_scripts("Екілік іздеу 100 санын құيدан келген массивте") == \
         "Екілік іздеу 100 санын құан келген массивте"
