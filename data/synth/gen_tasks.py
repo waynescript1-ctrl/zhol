@@ -11,6 +11,9 @@ data/synth/tasks_new_topics.csv в формате train.csv; поля этало
 Второй круг — только выбранные темы (где модель слабее), новые задачи и id:
   python data/synth/gen_tasks.py --topics c_molar_mass,p_coulomb,i_huffman \\
          --out data/synth/tasks_round2.csv --seed 20261210 --id-start 60001
+Третий круг (генераторы в gen_tasks_r3.py, список id в topics_r3.txt):
+  python data/synth/gen_tasks.py --topics @data/synth/topics_r3.txt --out data/synth/tasks_r3.csv \
+         --seed 20261210 --id-start 80001
 Тема задаётся названием («закон Кулона») или именем функции (p_coulomb), через запятую
 или списком в файле (--topics @файл, по одной на строку). Задачи, совпадающие по тексту
 с tasks_new_topics.csv, пропускаются (--exclude). Без --topics поведение прежнее.
@@ -20,6 +23,8 @@ import csv
 import math
 import random
 import re
+import sys
+import types
 from decimal import Decimal, ROUND_HALF_UP
 from fractions import Fraction
 from pathlib import Path
@@ -1116,6 +1121,17 @@ TOPICS = [
 ]
 
 
+# третий круг: отдельный список, в TOPICS по умолчанию не входит (первый круг остаётся прежним байт-в-байт)
+if str(HERE) not in sys.path:
+    sys.path.insert(0, str(HERE))
+import gen_tasks_r3  # noqa: E402
+
+gen_tasks_r3.bind(types.SimpleNamespace(fmt=fmt, num=num, frac=frac, pick=pick, lin=lin, poly2=poly2,
+                                        molar=molar, SUB=SUB))
+TOPICS_R3 = gen_tasks_r3.TOPICS_R3
+P_CORRECT_R3 = 0.30       # у третьего круга верных ответов ученика не меньше четверти
+
+
 def known_topics():
     seen = set()
     for name in ("train.csv", "check.csv"):
@@ -1135,14 +1151,14 @@ def select_topics(spec):
         names = spec.split(",")
     names = [n.strip() for n in names if n.strip() and not n.strip().startswith("#")]
     index = {}
-    for t in TOPICS:
+    for t in TOPICS + TOPICS_R3:
         index[t[2].lower()] = t
         index[t[3].__name__.lower()] = t
     unknown = [n for n in names if n.lower() not in index]
     if unknown:
         raise SystemExit(f"неизвестные темы: {unknown}; есть: {[t[3].__name__ for t in TOPICS]}")
     chosen = {id(index[n.lower()]) for n in names}
-    return [t for t in TOPICS if id(t) in chosen]
+    return [t for t in TOPICS + TOPICS_R3 if id(t) in chosen]
 
 
 def read_tasks(path):
@@ -1160,8 +1176,12 @@ def build(topics=None, per_topic=PER_TOPIC, seed=SEED, id_start=ID_START, exclud
     old = known_topics()
     clash = [t for _, _, t, _ in topics if t.lower() in old]
     assert not clash, f"темы уже есть в открытых данных: {clash}"
+    r3 = {id(t) for t in TOPICS_R3}
+    bad = {t[2]: gen_tasks_r3.leaks(t[2]) for t in topics if id(t) in r3 and gen_tasks_r3.leaks(t[2])}
+    assert not bad, f"темы пересекаются с проверочными наборами: {bad}"
     rows, nid = [], id_start
-    for subject, level, topic, gen in topics:
+    for topic_t in topics:
+        subject, level, topic, gen = topic_t
         seen, short = set(), 0
         langs = ["ru", "kk"] * (per_topic // 2)
         rng.shuffle(langs)
@@ -1179,7 +1199,7 @@ def build(topics=None, per_topic=PER_TOPIC, seed=SEED, id_start=ID_START, exclud
                 short += 1
                 continue
             seen.add(t[lang])
-            if rng.random() < P_CORRECT:
+            if rng.random() < (P_CORRECT_R3 if id(topic_t) in r3 else P_CORRECT):
                 student, etype = t["ans"], ""
             else:
                 etype = pick(rng, sorted(errs))
@@ -1209,7 +1229,7 @@ def main(argv=None):
     ap.add_argument("--list", action="store_true", help="показать темы и выйти")
     args = ap.parse_args(argv)
     if args.list:
-        for subject, level, topic, gen in TOPICS:
+        for subject, level, topic, gen in TOPICS + TOPICS_R3:
             print(f"{gen.__name__:<26}{subject:<12}{topic}")
         return
     topics = select_topics(args.topics) if args.topics else TOPICS
