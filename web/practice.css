@@ -406,3 +406,92 @@ button,
     justify-content: center;
   }
 }
+
+/* ---------- «Освоено» по теме и цель на сегодня ---------- */
+.task-topic-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.ms-task {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.ms-task[hidden] {
+  display: none;
+}
+.ms-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+.ms-dots {
+  display: inline-flex;
+  gap: 5px;
+}
+.ms-dot {
+  width: 12px;
+  height: 12px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 50%;
+  box-sizing: border-box;
+}
+.ms-dot.on {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+.ms-chip {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent-text);
+}
+.ms-chip.ms-go {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+}
+#progress-list li.ms-next-topic {
+  padding-left: 10px;
+  border-left: 3px solid var(--accent);
+}
+.ms-msg {
+  margin: 0 0 10px;
+  color: var(--strong);
+  font-size: 14px;
+}
+.ms-note {
+  font-size: 14px;
+}
+.goal {
+  margin-top: 12px;
+}
+.goal-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-size: 15px;
+  color: var(--strong);
+  cursor: pointer;
+}
+.goal-toggle input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.goal-line {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+}
+@media (max-width: 720px) {
+  .goal-toggle {
+    width: 100%;
+  }
+}
