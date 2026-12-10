@@ -57,6 +57,11 @@
   }
   .topbar .nav a { min-height: 40px; }
 }
+/* 721–800 px у панели поля 14 px (ниже, «телефон»): строка разделов выходит за них ровно на столько же,
+   иначе она на 2 px шире экрана и страница сдвигается вбок */
+@media (min-width: 721px) and (max-width: 800px) {
+  .topbar .nav { margin: 4px -14px 0; padding: 0 14px; }
+}
 /* кабинет: пока разделы не помещаются, у проектора — только значок */
 @media (max-width: 1500px) {
   .topbar .proj-btn .proj-label { display: none; }

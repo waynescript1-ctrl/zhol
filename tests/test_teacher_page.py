@@ -210,3 +210,12 @@ def test_topbar_sections_wrap_instead_of_scrolling_on_desktop():
     block = shell[shell.index("/* 721–1800 px: разделы"):]
     block = block[: block.index("\n}\n")]
     assert "flex-wrap: wrap" in block and "overflow: visible" in block
+
+
+def test_topbar_sections_margin_matches_bar_padding_721_800():
+    """721–800 px: у панели поля 14 px (web/shell.css) — строка разделов выходит за них на 14 px, не на 16
+    (иначе страница на 2 px шире экрана)."""
+    shell = (WEB / "shell.css").read_text(encoding="utf-8")
+    assert ".top, .topbar { padding: 8px 14px;" in shell
+    block = shell[shell.index("@media (min-width: 721px) and (max-width: 800px) {"):]
+    assert ".topbar .nav { margin: 4px -14px 0; padding: 0 14px; }" in block[: block.index("\n}\n")]
