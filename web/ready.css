@@ -62,3 +62,9 @@
   [data-state="wait"] > .ready-mark { animation: ready-pulse 1.2s ease-in-out infinite; }
 }
 @keyframes ready-pulse { 50% { opacity: .45; } }
+
+/* телефон: кнопки темы и языка — у правого края шапки, как в кабинете и тренажёре
+   (там их прижимает кнопка проектора, здесь её нет) */
+@media (max-width: 720px) {
+  .topbar .nav-fit ~ .theme-btn { margin-left: auto; }
+}
