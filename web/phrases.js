@@ -144,7 +144,7 @@ window.UI = {
     obUpdate: "Сақтау",
     obSkip: "Өткізіп жіберу",
     profileHint: "Профильді өзгерту",
-    profileEmpty: "Профиль",
+    profileEmpty: "Профилім",
     profileFill: "Профильді толтыру",
     textSize: "Мәтін өлшемі",
     textSizeDown: "Мәтінді кішірейту",

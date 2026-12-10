@@ -113,7 +113,7 @@ def test_phone_flow(base_url, browser, w, h, lang):  # noqa: F811
     pg.wait_for_timeout(500)
     assert pg.evaluate("() => document.getElementById('onboarding').open") is False
     chip = pg.evaluate("() => { const c = document.getElementById('profileChip'); return [c.hidden, c.textContent]; }")
-    assert chip == [False, "Профиль"]
+    assert chip == [False, "Профиль" if lang == "ru" else "Профилім"]
 
     fe = pg.evaluate("() => { const o = [...document.querySelectorAll('#sampleSelect option')]"
                      ".find((o) => o.textContent.includes('Fe₂O₃')); return o ? o.value : null; }")
