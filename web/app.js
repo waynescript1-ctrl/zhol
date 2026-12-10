@@ -32,7 +32,7 @@
   const state = {
     ui: store.get("tutor.ui", "kk") === "ru" ? "ru" : "kk",
     profile: store.get("tutor.profile", null),
-    mode: store.get("tutor.mode", "explain"), // по умолчанию — «Объяснить»: сразу ошибка и путь
+    mode: store.get("tutor.mode", "explain"), // по умолчанию — «Объяснить»: сразу ошибка, шаги — по кнопке
     source: "sample",
     samples: [],
     picked: false,       // ученик сам выбрал задачу в списке
@@ -135,7 +135,7 @@
     renderHistory();
   }
   /* Чем кончилась решённая задача. «Сократ» без единой открытой подсказки — «после вопроса,
-     без подсказок»; в «Объяснить» путь показан сразу — «после подсказок». */
+     без подсказок»; в «Объяснить» разбор ошибки виден сразу — «после подсказок». */
   function solvedStatus(x) {
     const all = answersOf(x);
     // задача уже была в этом занятии (прервана, пропущена, решена): ответ видели — не «с первой попытки»
@@ -250,30 +250,32 @@
     const res = x.log.filter((e) => e.k === "res");
     const diags = [];
     res.forEach((r) => { if (!r.correct && r.data && r.data.diagnosis && !diags.includes(r.data.diagnosis)) diags.push(r.data.diagnosis); });
-    // подсказки: «Сократ» — сколько открыто за все разборы задачи; «Объяснить» — показаны сразу
-    const soc = [];
-    let explainTurns = 0, cur = null;
+    // подсказки за все разборы задачи: «Сократ» — сколько открыто (разбор ошибки — первая подсказка);
+    // «Объяснить» — разбор ошибки виден сразу, считаются открытые шаги решения
+    const soc = [], exp = [];
+    let cur = null;
     x.log.forEach((e) => {
       if (e.k === "res") {
         cur = null;
         if (!e.correct && e.data) {
-          if (e.mode === "socrates") { cur = { opened: 0, total: hintTotal(e) }; soc.push(cur); } else explainTurns++;
+          if (e.mode === "socrates") { cur = { opened: 0, total: hintTotal(e) }; soc.push(cur); }
+          else { cur = { opened: 1, total: hintTotal(e) }; exp.push(cur); }
         }
       } else if (e.k === "hint" && cur) cur.opened++;
     });
+    const sum = (list, k) => list.reduce((a, c) => a + c[k], 0);
     const hints = [];
-    if (soc.length) {
-      const sum = (k) => soc.reduce((a, c) => a + c[k], 0);
-      hints.push(t("hintsOpened")(sum("opened"), sum("total"), soc.length));
-    }
-    if (explainTurns) hints.push(t("hintsAll"));
+    if (soc.length) hints.push(t("hintsOpened")(sum(soc, "opened"), sum(soc, "total"), soc.length));
+    if (sum(exp, "total") > exp.length) hints.push(t("hintsSteps")(sum(exp, "opened") - exp.length, sum(exp, "total") - exp.length, exp.length));
     const thoughts = [];
     x.log.forEach((e) => { if ((e.k === "ans" && e.thought) || e.k === "thought") thoughts.push(e.k === "ans" ? e.thought : e.text); });
     const replies = x.log.filter((e) => e.k === "reply").map((e) => e.text);
     const answers = answersOf(x).map((a) => a.text + (a.example ? ` (${t("exampleTag")})` : "")
       + (!a.example && a.conf && t("conf") ? ` (${t("conf")[a.conf]})` : ""));
     const modes = [...new Set(res.map((r) => r.mode))];
-    const hintNums = soc.length ? { opened: soc.reduce((a, c) => a + c.opened, 0), total: soc.reduce((a, c) => a + c.total, 0) } : null;
+    // путь ученика (web/path.js): подсказки обоих режимов вместе, разбор ошибки — одна из них
+    const all = soc.concat(exp);
+    const hintNums = all.length ? { opened: sum(all, "opened"), total: sum(all, "total") } : null;
     return {
       diags, hints: hints.join("; "), hintNums, thoughts, replies, answers, modes, guess: guessPairs(x),
       time: fmtDur((isOpen(x) ? Date.now() : (x.ended || lastActivity(x))) - x.started),
@@ -1405,6 +1407,7 @@
     const x = sheet.x, lang = x.language, L = UI[lang], p = ph(lang);
     sheet.turn = r;
     sheet.revealed = 0;
+    sheet.parts = null;
     sheet.replied = false;
     sheet.replyOpen = false;
     // зелёный штамп с «✓» — только у верного ответа; у разбора ошибки — синий, без галочки
@@ -1459,6 +1462,10 @@
     return rest.trim() ? rest : text;
   };
 
+  /* «Объяснить»: разбор ошибки виден сразу (это подсказка 1), шаги решения открываются по одному
+     кнопкой «Ещё подсказка» (renderHint), проверочный вопрос — после последнего шага.
+     Верный ответ (задача уже решена) — разбор «почему верно» целиком: кнопок подсказок после решения нет.
+     «Читать вслух» у разбора читает только то, что уже на листе: sheet.parts пополняет renderHint. */
   function explainBlock(r, correct, stamp) {
     const lang = sheet.x.language, p = ph(lang);
     const diag = add(correct ? "" : "!", "diag", stamp,
@@ -1466,14 +1473,21 @@
       el("p", { class: "model", lang }, correct ? r.data.diagnosis : softDiag(r.data.diagnosis)));
     const parts = [diag];
     const steps = r.data.hint_steps || [];
-    if (steps.length) {
-      const list = el("ol", { class: "steps", lang });
-      steps.forEach((h) => list.append(el("li", null, h)));
-      parts.push(add("", "path", correct ? null : el("p", { class: "lead", lang }, p.stepsIntro), list));
+    if (correct) {
+      if (steps.length) {
+        const list = el("ol", { class: "steps", lang });
+        steps.forEach((h) => list.append(el("li", null, h)));
+        parts.push(add("", "path", list));
+      }
+      sheet.revealed = hintTotal(r);
+    } else {
+      sheet.revealed = 1;
+      sheet.parts = parts;
     }
-    sheet.revealed = hintTotal(r);
-    const check = checkEntry(r);
-    if (check) parts.push(check);
+    if (sheet.revealed >= hintTotal(r)) {
+      const check = checkEntry(r);
+      if (check) parts.push(check);
+    }
     attachSpeak(diag, lang, () => parts.filter((n) => n.isConnected));
   }
 
@@ -1485,11 +1499,13 @@
       el("p", { class: "model", lang }, r.data.check_question));
   }
 
-  /* «Сократ»: подсказка 1 — разбор ошибки, дальше — шаги; в конце — проверочный вопрос. */
+  /* Подсказка 1 — разбор ошибки, дальше — шаги; в конце — проверочный вопрос. В «Сократе» по кнопке
+     открывается и разбор; в «Объяснить» он уже на листе (explainBlock), по кнопке идут только шаги. */
   function renderHint() {
     const r = sheet.turn;
     if (!r || !r.data) return;
     const lang = sheet.x.language, p = ph(lang);
+    const explain = r.mode !== "socrates";
     const steps = r.data.hint_steps || [];
     const total = hintTotal(r);
     if (sheet.revealed >= total) return;
@@ -1497,8 +1513,15 @@
     const i = sheet.revealed;
     if (!sheet.list) {
       sheet.list = el("ol", { class: "steps reveal", lang });
-      const pathEntry = add("", "path", sheet.list);
-      attachSpeak(pathEntry, lang, () => [pathEntry]);   // читает только уже открытые подсказки
+      // номер на полях продолжается, если список прервала мысль ученика: «03», а не снова «01»
+      sheet.list.style.counterReset = `hint ${explain ? i - 2 : i - 1}`;
+      if (explain) {
+        const pathEntry = add("", "path", i === 2 ? el("p", { class: "lead", lang }, p.stepsIntro) : null, sheet.list);
+        if (sheet.parts) sheet.parts.push(pathEntry);
+      } else {
+        const pathEntry = add("", "path", sheet.list);
+        attachSpeak(pathEntry, lang, () => [pathEntry]);   // читает только уже открытые подсказки
+      }
     }
     sheet.list.querySelectorAll("li.fresh").forEach((li) => li.classList.remove("fresh"));
     const lead = i === 1 ? p.diagIntro : TONE[lang].step(i - 1, steps.length, toneOf());
@@ -1507,7 +1530,11 @@
     if (lead && !(i === 1 && ownLead(text))) li.append(el("span", { class: "step-lead" }, lead), " ");
     li.append(text);
     sheet.list.append(li);
-    if (i === total) { checkEntry(r); sheet.list = null; }
+    if (i === total) {
+      const check = checkEntry(r);
+      if (check && explain && sheet.parts) sheet.parts.push(check);
+      sheet.list = null;
+    }
   }
 
   /* «Что вернул сервис (JSON)»: ответ POST /tutor (или /demo/tutor для задачи из списка) без правок.
@@ -1559,8 +1586,8 @@
     if (!isOpen(x) || !r) return;
     if (!r.data) { retryBox(); return; }
     const total = hintTotal(r);
-    const complete = r.mode !== "socrates" || sheet.revealed >= total;
-    if (!complete) socControls(total);
+    const complete = sheet.revealed >= total;
+    if (!complete) socControls(r, total);
     // одно главное действие — новый ответ; ниже, тише — необязательные поля:
     // мысль между подсказками (не со 2-й ошибки: там «Мой ход мысли» уже в форме ответа)
     // и ответ на проверочный вопрос (за ссылкой)
@@ -1585,10 +1612,13 @@
   let uid = 0;
   const nextId = (p) => `${p}-${++uid}`;
 
-  function socControls(total) {
+  /* Кнопка следующей подсказки и счётчик. «Сократ» считает подсказки (разбор ошибки — первая),
+     «Объяснить» — шаги решения (разбор уже на листе). */
+  function socControls(r, total) {
     const x = sheet.x, lang = x.language, L = UI[lang], p = ph(lang);
+    const off = r.mode === "socrates" ? 0 : 1;
     const nextBtn = el("button", { type: "button", class: "next", lang }, sheet.revealed ? p.next : p.hintBtn);
-    const counter = el("span", { class: "soc-count", "aria-live": "polite" }, `${sheet.revealed} / ${total}`);
+    const counter = el("span", { class: "soc-count", "aria-live": "polite" }, `${sheet.revealed - off} / ${total - off}`);
     tail("", "controls", el("div", { class: "soc-controls" }, nextBtn, counter));
     // «Подумай» (web/think.js): перед 2-й и следующими подсказками — пауза от открытия прошлой;
     // мысль, записанная после подсказки, паузу снимает
