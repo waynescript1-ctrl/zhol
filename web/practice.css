@@ -32,6 +32,13 @@
   /* не меньше 16 px: иначе Safari на iPhone приближает страницу при вводе */
   font-size: 16px;
 }
+/* подсказка в пустом поле: цвет --muted без прозрачности — не ниже 4.5:1 в обеих темах
+   (цвет браузера по умолчанию в тёмной теме даёт 4.25:1) */
+.field input::placeholder,
+.answer-row input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
 .field select:focus,
 .field input:focus,
 .answer-row input:focus {
