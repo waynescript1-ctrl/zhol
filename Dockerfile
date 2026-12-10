@@ -23,13 +23,15 @@ RUN chmod +x /entrypoint.sh
 # Отвечает модель на каждую задачу. Пример в промпте — эталон из data/train.csv той группы (тема, язык,
 # вердикт, тип ошибки), которую определило условие (app/lookup.py).
 # FEWSHOT_PLACE=inline: эталон своей группы идёт в сообщении задачи — модель повторяет его формулировки
-# с числами этой задачи. FEWSHOT_LOOKUP_FALLBACK=none: группы нет (новая тема) — ответ без примера.
+# с числами этой задачи. FEWSHOT_ADAPT=1: числа и формулы условия примера в эталоне заранее заменены
+# на числа и формулы этой задачи. FEWSHOT_LOOKUP_FALLBACK=none: группы нет (новая тема) — ответ без примера.
 ENV TUTOR_BACKEND=llamacpp \
     MODEL_PATH=/srv/tutor/models/model.gguf \
     LLAMA_URL=http://127.0.0.1:8081 \
     FEWSHOT_K=1 \
     FEWSHOT_MODE=lookup \
     FEWSHOT_PLACE=inline \
+    FEWSHOT_ADAPT=1 \
     FEWSHOT_LOOKUP_FALLBACK=none \
     LLAMA_EXTRA="--spec-type ngram-simple --spec-ngram-simple-size-n 4 --spec-ngram-simple-size-m 16"
 # --spec-type ngram-simple: спекулятивное декодирование без второй модели — черновик следующих токенов
