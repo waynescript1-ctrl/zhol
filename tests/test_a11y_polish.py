@@ -231,3 +231,29 @@ def test_hero_status_contrast_on_dark_glow(base_url, browser, viewport):
     ctx.close()
     assert low >= 4.5, low
     assert not errors
+
+
+# ---------------------------------------------------------------- тренажёр: подсказки в пустых полях
+
+PLACEHOLDERS = """() => {""" + LUM + """
+  return ['answer', 'student'].map((id) => {
+    const e = document.getElementById(id);
+    const ph = getComputedStyle(e, '::placeholder');
+    const c = parse(ph.color); c[3] *= +ph.opacity;
+    const bg = bgOf(e);
+    return { id, text: e.placeholder, ratio: ratio(fgOn(c, bg), bg) };
+  });
+}"""
+
+
+@pytest.mark.parametrize("theme", ["light", "dark"])
+@pytest.mark.parametrize("lang", ["ru", "kk"])
+def test_practice_placeholder_contrast(base_url, browser, theme, lang):
+    ctx, pg, errors = _open(browser, base_url + "/web/practice.html", lang=lang, theme=theme)
+    pg.wait_for_selector("#answer:not([disabled])")
+    res = pg.evaluate(PLACEHOLDERS)
+    ctx.close()
+    for r in res:
+        assert r["text"], r                      # подсказка есть
+        assert r["ratio"] >= 4.5, r
+    assert not errors
