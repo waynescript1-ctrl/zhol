@@ -8,10 +8,15 @@
   // для них страница шлёт в POST /tutor пару source="check", id=N, ответ подставляет сервер
   var EXAMPLES = [];
   var current = null;  // выбранный пример; null — своя задача, верный ответ вписывает ведущий
-  // тексты интерфейса; казахские термины — как на главной (web/phrases.js)
+  // тексты интерфейса; казахские термины — как на главной (web/phrases.js).
+  // Страницей управляет ведущий (учитель): он выбирает пример или вписывает запись с верным ответом,
+  // поэтому подписи и подсказки обращаются к нему на «сіз»; заголовок «өзіңді тексер» над вопросом
+  // обращён к ученику и остаётся на «сен», как в тренажёре.
   var T = {
     ru: {
-      title: "Жол — живой разбор", hud: "ЖОЛ // ЖИВОЙ РАЗБОР", offline: "ОФЛАЙН",
+      title: "Жол — живой разбор", hud: "Живой разбор", offline: "офлайн",
+      skip: "К содержанию", navAria: "Разделы", navBack: "← К репетитору", navPractice: "Тренажёр",
+      navTeacher: "Кабинет учителя", langAria: "Язык интерфейса",
       inputAria: "Запись ученика", termAria: "Ответ репетитора", examples: "готовые примеры",
       subject: "предмет", taskLang: "язык задачи", optRu: "ru · русский", task: "задача",
       correct: "верный ответ", student: "ответ ученика", show: "показать", hide: "скрыть", run: "разобрать",
@@ -30,13 +35,15 @@
       bLangOk: "язык ", bLangBad: function (want, seen) { return "язык: ждали " + want + ", вижу " + seen; }
     },
     kk: {
-      title: "Жол — тікелей талдау", hud: "ЖОЛ // ТІКЕЛЕЙ ТАЛДАУ", offline: "ОФЛАЙН",
+      title: "Жол — тікелей талдау", hud: "Тікелей талдау", offline: "офлайн",
+      skip: "Мазмұнға өту", navAria: "Бөлімдер", navBack: "← Репетиторға", navPractice: "Жаттықтырғыш",
+      navTeacher: "Мұғалім кабинеті", langAria: "Интерфейс тілі",
       inputAria: "Оқушының жазбасы", termAria: "Репетитордың жауабы", examples: "дайын мысалдар",
       subject: "пән", taskLang: "есептің тілі", optRu: "ru · орысша", task: "есептің шарты",
       correct: "дұрыс жауап", student: "оқушының жауабы", show: "көрсету", hide: "жасыру", run: "талдау",
       math: "математика", physics: "физика", chemistry: "химия", informatics: "информатика",
       request: "POST /tutor сұрауы",
-      note: "Белгілер: JSON оқылды және өрістер орнында; дұрыс жауап мәтінде жеке мән ретінде кездеспейді (мысалды сервер, өз есебіңді браузер тексереді); тіл қазақ әріптері бойынша анықталады: ә ғ қ ң ө ұ ү һ і.",
+      note: "Белгілер: JSON оқылды және өрістер орнында; дұрыс жауап мәтінде жеке мән ретінде кездеспейді (мысалды сервер, өз есебіңізді браузер тексереді); тіл қазақ әріптері бойынша анықталады: ә ғ қ ң ө ұ ү һ і.",
       hiddenAns: "серверде жасырын",
       idleWide: "Сол жақтан мысал таңдаңыз немесе өз есебіңізді жазып, «Талдау» батырмасын басыңыз.",
       idleNarrow: "Жоғарыдан мысал таңдаңыз немесе өз есебіңізді жазып, «Талдау» батырмасын басыңыз.",
@@ -183,7 +190,7 @@
     document.querySelectorAll("[data-t]").forEach(function (n) { n.textContent = t(n.dataset.t); });
     document.querySelectorAll("[data-t-aria]").forEach(function (n) { n.setAttribute("aria-label", t(n.dataset.tAria)); });
     $("reveal").textContent = $("correct").type === "password" ? t("show") : t("hide");
-    document.querySelectorAll(".lang-switch button").forEach(function (b) {
+    document.querySelectorAll(".lang button").forEach(function (b) {
       b.setAttribute("aria-pressed", String(b.dataset.lang === ui));
     });
     Array.prototype.forEach.call($("examples").children, function (b) {
@@ -197,7 +204,7 @@
     else if (shown && shown.kind === "thinking") thinking();
   }
 
-  document.querySelectorAll(".lang-switch button").forEach(function (b) {
+  document.querySelectorAll(".lang button").forEach(function (b) {
     b.addEventListener("click", function () {
       ui = b.dataset.lang;
       try { localStorage.setItem("tutor.ui", JSON.stringify(ui)); } catch (e) { /* приватный режим */ }

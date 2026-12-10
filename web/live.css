@@ -1,91 +1,104 @@
-/* Живой разбор: янтарный терминал, как в video/cards, но спокойнее и крупнее для проектора.
-   Контраст: #e8d27a и #d8ca98 на #0c0b08 — выше 11:1; приглушённый #b3a36a — около 7:1. */
-:root{--bg:#0c0b08;--panel:#12100b;--amber:#e8d27a;--soft:#d8ca98;--dim:#b3a36a;--line:#5c5230;
-  --glow:rgba(232,210,122,.45);--ok:#e8d27a;--bad:#ff9d7a}
-*{box-sizing:border-box}
-[hidden]{display:none!important}
-html,body{margin:0;height:100%;background:var(--bg)}
-body{color:var(--amber);font-family:"Cascadia Mono","Cascadia Code",Consolas,"DejaVu Sans Mono",monospace;
-  font-size:clamp(17px,1.25vw,26px);line-height:1.45;overflow:hidden}
-#screen{position:relative;height:100vh;padding:3.2em 3.4em 2.6em;display:flex;flex-direction:column}
-.br{position:absolute;width:1.8em;height:1.8em;border:3px solid var(--line)}
-.br.a{left:1.2em;top:1.2em;border-right:0;border-bottom:0}.br.b{right:1.2em;top:1.2em;border-left:0;border-bottom:0}
-.br.c{left:1.2em;bottom:1.2em;border-right:0;border-top:0}.br.d{right:1.2em;bottom:1.2em;border-left:0;border-top:0}
-#scan{position:fixed;inset:0;pointer-events:none;z-index:9;
-  background:repeating-linear-gradient(0deg,rgba(0,0,0,.12) 0 2px,transparent 2px 4px)}
-#vig{position:fixed;inset:0;pointer-events:none;z-index:9;
-  background:radial-gradient(ellipse at center,transparent 60%,rgba(0,0,0,.55) 100%)}
-#hud{display:flex;justify-content:space-between;align-items:center;gap:1em;color:var(--dim);letter-spacing:.12em;
-  font-size:.85em;margin-bottom:1em;text-transform:uppercase}
-#hudL{color:var(--amber);text-shadow:0 0 6px var(--glow)}
-#grid{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,38fr) minmax(0,62fr);gap:1.4em}
-.panel{border:2px solid var(--line);background:var(--panel);padding:1.1em 1.3em;min-height:0;
-  box-shadow:inset 0 0 30px rgba(232,210,122,.05)}
-#input{display:flex;flex-direction:column;gap:.7em;overflow:auto}
-.lab{font-size:.78em;letter-spacing:.14em;color:var(--dim);text-transform:uppercase}
-.ex{display:grid;grid-template-columns:1fr 1fr;gap:.45em}
-.ex button{text-align:left;font-size:.8em;padding:.45em .6em;line-height:1.3}
-.ex button b{display:block;color:var(--amber);font-weight:700}
-.ex button span{color:var(--soft)}
-.ex button[aria-pressed="true"]{background:rgba(232,210,122,.14);border-color:var(--amber)}
-form{display:flex;flex-direction:column;gap:.7em}
-label{display:flex;flex-direction:column;gap:.25em;font-size:.78em;letter-spacing:.12em;color:var(--dim);text-transform:uppercase}
-.two{display:grid;grid-template-columns:1fr 1fr;gap:.8em}
-input,select,textarea,button{font:inherit;color:var(--amber);background:var(--bg);border:2px solid var(--line);border-radius:0}
-input,select,textarea{font-size:1.28em;letter-spacing:0;text-transform:none;padding:.35em .5em;width:100%;color:var(--soft)}
-textarea{resize:none;line-height:1.4}
-select option{background:var(--bg)}
-input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid var(--amber);outline-offset:1px}
-.secret{display:flex;gap:.4em}
+/* Живой разбор: та же оболочка, что у тренажёра и кабинета (web/teacher.css + web/shell.css).
+   Цвета, радиусы и шрифты — из общих переменных (--bg, --card, --line, --accent, --radius…),
+   поэтому тёмная и светлая тема работают как на остальных страницах. Моноширинный — только для чисел.
+   Подключается между teacher.css и shell.css. */
+html,body{height:auto}
+body{min-height:100vh;display:flex;flex-direction:column}
+#screen{flex:1;min-height:0;display:flex;flex-direction:column;gap:16px;
+  width:100%;max-width:1440px;margin:0 auto;padding:20px 24px 24px}
+
+/* строка над сеткой: название страницы и сервер */
+#hud{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:4px 16px}
+#hudL{margin:0;font-size:22px;font-weight:700;letter-spacing:-.02em;color:var(--text)}
+#hudInfo{font-size:14px;color:var(--muted)}
+
+#grid{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,38fr) minmax(0,62fr);gap:16px}
+#grid:focus{outline:none}
+.panel{min-height:0;padding:18px 20px;border:1px solid var(--line);border-radius:var(--radius-lg);background:var(--card)}
+#input{display:flex;flex-direction:column;gap:12px;overflow:auto}
+.lab{font-size:13px;font-weight:500;color:var(--muted)}
+.lab::first-letter,label>span::first-letter{text-transform:uppercase}
+
+/* готовые примеры */
+.ex{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ex button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;
+  padding:8px 12px;line-height:1.3;font-size:14px;border:1px solid var(--line-strong);
+  border-radius:var(--radius);background:var(--field);color:var(--text)}
+.ex button b{font-family:var(--mono);font-size:13px;font-weight:600;color:var(--text)}
+.ex button span{color:var(--muted)}
+.ex button[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent-line)}
+
+/* форма */
+form{display:flex;flex-direction:column;gap:12px}
+label{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:500;color:var(--muted)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+input,select,textarea{width:100%;font:inherit;font-size:16px;color:var(--text);background:var(--field);
+  border:1px solid var(--line-strong);border-radius:var(--radius);padding:8px 12px}
+input[type="password"]{min-height:var(--ctl);border-radius:var(--radius)}
+textarea{resize:vertical;line-height:1.45}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:1px}
+.secret{display:flex;gap:8px}
 .secret input{flex:1;min-width:0}
-button{cursor:pointer;padding:.4em .7em}
-button:hover{border-color:var(--amber)}
-.mini{font-size:max(13px,1em);text-transform:none;letter-spacing:0;color:var(--dim)}
-.go{font-size:1.2em;font-weight:700;padding:.5em;letter-spacing:.06em;text-shadow:0 0 6px var(--glow);
-  border-color:var(--amber);margin-top:.2em}
+button{cursor:pointer}
+.mini{font-size:max(13px,14px);padding:0 12px;color:var(--strong);background:transparent;
+  border:1px solid var(--line-strong)}
+.go{font-size:16px;font-weight:600;padding:0 16px;color:var(--on-cta);background:var(--cta);border:0}
+.go:hover:not(:disabled){background:var(--cta-hover)}
 .go:disabled{opacity:.6;cursor:wait}
-#term{display:flex;flex-direction:column;gap:.6em;overflow:hidden}
-#meter{display:flex;justify-content:space-between;align-items:baseline;border-bottom:2px solid var(--line);padding-bottom:.4em}
-.ms{font-size:1.7em;font-weight:700;font-variant-numeric:tabular-nums;text-shadow:0 0 8px var(--glow)}
-.badges{display:flex;flex-wrap:wrap;gap:.5em}
-.badge{border:2px solid var(--line);padding:.15em .6em;font-size:.95em;color:var(--ok)}
-.badge.bad{color:var(--bad);border-color:var(--bad)}
-.note{font-size:.72em;color:var(--dim);line-height:1.35}
-.out{flex:1;min-height:0;overflow:auto;padding-right:.4em}
-.out p{margin:0 0 .55em;white-space:pre-wrap}
-.out .h{font-size:.8em;letter-spacing:.14em;color:var(--dim);text-transform:uppercase;margin-top:.7em}
-.out .diag{font-size:1.3em;color:var(--amber);text-shadow:0 0 6px rgba(232,210,122,.3)}
-.out .step{font-size:1.15em;color:var(--soft);padding-left:2em;text-indent:-2em}
-.out .q{font-size:1.25em;color:var(--amber);font-weight:700;text-shadow:0 0 8px var(--glow)}
-.out .idle,.out .wait{color:var(--dim);font-size:1.1em}
-.out .err{color:var(--bad);font-size:1.15em}
-.out code{display:block;margin:.4em 0;padding:.4em .7em;border:2px solid var(--line);color:var(--amber);font-size:1.15em}
-.cur{display:inline-block;width:.6em;height:1.05em;vertical-align:-.15em;margin-left:.1em;background:var(--amber);
-  box-shadow:0 0 8px var(--glow)}
+
+/* ответ репетитора */
+#term{display:flex;flex-direction:column;gap:10px;overflow:hidden}
+#meter{display:flex;justify-content:space-between;align-items:baseline;gap:12px;
+  border-bottom:1px solid var(--line);padding-bottom:10px}
+.ms{font-family:var(--mono);font-size:22px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--text)}
+.badges{display:flex;flex-wrap:wrap;gap:8px}
+.badge{padding:4px 10px;border-radius:999px;font-size:14px;color:var(--ok);background:var(--ok-soft);
+  border:1px solid transparent}
+.badge.bad{color:var(--warn-text);background:var(--warn-soft);border-color:var(--warn)}
+.note{font-size:13px;color:var(--muted);line-height:1.4}
+.out{flex:1;min-height:0;overflow:auto;padding-right:4px}
+.out p{margin:0 0 10px;white-space:pre-wrap}
+.out .h{margin-top:14px;font-size:13px;font-weight:600;color:var(--muted);letter-spacing:.02em}
+.out .h:first-child{margin-top:0}
+.out .diag{font-size:20px;font-weight:600;line-height:1.4;color:var(--text)}
+.out .step{font-size:18px;line-height:1.5;color:var(--strong);padding-left:1.4em;text-indent:-1.4em}
+.out .q{font-size:19px;font-weight:600;line-height:1.45;color:var(--accent-text)}
+.out .idle,.out .wait{font-size:17px;color:var(--muted)}
+.out .err{font-size:17px;color:var(--warn-text)}
+.out code{display:block;margin:6px 0;padding:8px 12px;font-family:var(--mono);font-size:15px;
+  border:1px solid var(--line-strong);border-radius:var(--radius-sm);background:var(--field);color:var(--text)}
+.cur{display:inline-block;width:.5em;height:1.05em;vertical-align:-.15em;margin-left:.1em;background:var(--accent)}
 .rest{visibility:hidden}
-/* переключатель языка интерфейса: тот же порядок и подписи, что на главной (ҚАЗ / РУС) */
-#hudR{display:flex;align-items:center;gap:.8em;flex-wrap:wrap;justify-content:flex-end}
-.lang-switch{display:inline-flex}
-.lang-switch button{min-height:44px;min-width:3.4em;font-size:max(13px,.9em);letter-spacing:.08em;color:var(--dim);padding:.2em .6em}
-.lang-switch button+button{border-left:0}
-.lang-switch button[aria-pressed="true"]{color:var(--bg);background:var(--amber);border-color:var(--amber)}
+
+/* без кнопки проектора тема и язык прижаты вправо и на телефоне */
+.topbar #themeBtn{margin-left:auto}
+
 /* палец: всё нажимаемое не ниже 44 px, вспомогательный текст не мельче 13 px */
 button,select,input{min-height:44px}
-.note{font-size:max(13px,.72em)}
-@media (max-width:900px){body{overflow:auto}#screen{height:auto}#grid{grid-template-columns:1fr}
-  #term{min-height:60vh}}
+.note{font-size:max(13px,.8em)}
+
+/* широкий экран: страница в высоту окна, прокручиваются только панели */
+@media (min-width:901px) and (min-height:600px){
+  body{height:100vh;overflow:hidden}
+}
+@media (max-width:900px){
+  #grid{grid-template-columns:1fr}
+  #term{min-height:60vh;overflow:visible}
+  .out{overflow:visible}
+}
 @media (max-width:600px){
-  #screen{padding:1.6em 1em 1.4em}
-  .br{width:1.1em;height:1.1em;border-width:2px}
-  .br.a,.br.b{top:.5em}.br.c,.br.d{bottom:.5em}.br.a,.br.c{left:.5em}.br.b,.br.d{right:.5em}
-  #hud{flex-direction:column;align-items:stretch;gap:.5em;letter-spacing:.08em}
-  #hudR{justify-content:space-between}
-  #hudInfo{font-size:max(13px,.85em)}
+  #screen{padding:14px 12px 20px;gap:12px}
+  #hudL{font-size:20px}
+  #hudInfo{font-size:13px}
+  .panel{padding:14px 12px}
+  /* три ссылки на другие страницы помещаются в строку и на 360 px, и по-казахски */
+  .topbar .nav{gap:12px}
+  .topbar .nav a{font-size:13px}
   .two{grid-template-columns:1fr}
-  .panel{padding:.9em .8em}
-  .ex button{font-size:max(13px,.8em)}
+  .ex button{font-size:max(13px,14px)}
+  .out .diag{font-size:18px}
+  .out .step,.out .q{font-size:17px}
 }
 @media (prefers-reduced-motion:reduce){
   *{transition:none!important;animation:none!important}
-  #scan{display:none}
 }
