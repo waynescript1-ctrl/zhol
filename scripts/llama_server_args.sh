@@ -43,6 +43,12 @@ llama_default_threads() {
 # 256 МиБ хватает: общий префикс (системный промпт) остаётся в слоте.
 LLAMA_CACHE_RAM="${LLAMA_CACHE_RAM:-256}"
 
+# Замер 10.12 (4 потока, data/check.csv, варианты вперемежку на одних задачах): половина времени
+# ответа — обработка промпта (~285 новых токенов, ~4 мс/токен), из них ~180 — опорный разбор.
+# Общий префикс между запросами переиспользуется (64 из 76 токенов системной части).
+# Флаги не ускоряют: -fa on — промпт на ~2 % медленнее; --cache-ram 0 и -cms 0 — без разницы;
+# -b/-ub не меняли: весь промпт и так входит в один ubatch (512).
+
 llama_server_args() {
   echo "--host ${LLAMA_SERVER_HOST} --port ${LLAMA_SERVER_PORT} -t ${LLAMA_THREADS:-$(llama_default_threads)} -c ${LLAMA_CTX:-2048} -np ${LLAMA_PARALLEL:-1} --cache-ram ${LLAMA_CACHE_RAM} --log-disable ${LLAMA_EXTRA:-}"
 }
