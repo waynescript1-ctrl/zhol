@@ -83,7 +83,7 @@ def test_sw_assets_exist_and_pages_cached():
     assert {"/web/teacher.html", "/web/practice.html", "/web/teacher.demo.csv"} <= set(_assets())
 
 
-@pytest.mark.parametrize("page", ["index.html", "teacher.html", "practice.html", "ready.html"])
+@pytest.mark.parametrize("page", ["index.html", "teacher.html", "practice.html", "ready.html", "poll.html"])
 def test_pages_link_manifest_and_register_sw(page):
     html = (WEB / page).read_text(encoding="utf-8")
     assert '<link rel="manifest" href="/web/manifest.webmanifest">' in html
