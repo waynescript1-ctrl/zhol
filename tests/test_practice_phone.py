@@ -46,3 +46,11 @@ def test_ready_backend_rule_label_matches_main_page():
     ready = (WEB / "ready.js").read_text(encoding="utf-8")
     assert "backend_rule: 'Без модели: ответы по шаблонам'" in ready
     assert "backend_rule: 'Модельсіз: жауаптар шаблон бойынша'" in ready
+
+
+def test_skip_hidden_after_correct_answer():
+    """После верного ответа «Пропустить задачу» прячется: задача решена, остаётся «Следующая задача».
+    syncMain вызывается и при новой задаче (отзыв скрыт) — кнопка возвращается."""
+    js = (WEB / "practice.js").read_text(encoding="utf-8")
+    fn = js[js.index("function syncMain()"):js.index("function revealHint()")]
+    assert "$('skip').hidden = !fb.hidden && !wrong;" in fn

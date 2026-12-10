@@ -839,6 +839,8 @@
       : !$('next-hint').hidden ? $('next-hint')
       : !$('retry').hidden ? $('retry') : $('check');
     ['check', 'next-hint', 'retry', 'next-task'].forEach((id) => $(id).classList.toggle('primary', $(id) === main));
+    // задача решена — пропускать нечего: остаётся только «Следующая задача»
+    $('skip').hidden = !fb.hidden && !wrong;
   }
   function revealHint() {
     if (state.shown < state.hints.length) {
