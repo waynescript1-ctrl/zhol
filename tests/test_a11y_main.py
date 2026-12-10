@@ -459,3 +459,27 @@ def test_field_border_and_focus_ring_contrast(base_url, browser, theme, size):  
     assert _contrast(f["border"], f["outside"]) >= 3 and _contrast(f["border"], f["inside"]) >= 3, f
     ctx.close()
     assert not errors, errors
+
+
+# ------------------------------------------------------------ 8. выключенная кнопка A−/A+: серый цвет вместо прозрачности
+
+def test_text_size_disabled_without_opacity_static():
+    rule = re.search(r"\.text-size-ctl button:disabled \{([^}]*)\}", STYLE).group(1)
+    assert "opacity: 1" in rule and "color: var(--muted)" in rule and ".45" not in rule
+
+
+@pytest.mark.parametrize("theme", ["light", "dark"])
+def test_text_size_disabled_reads(base_url, browser, theme):  # noqa: F811
+    ctx, pg, errors = _page(browser, base_url, DESK, "kk", theme=theme, skip=False)
+    pg.wait_for_selector("#onboarding[open]")
+    s = pg.evaluate("""() => { const d = document.getElementById('textSizeDown'), u = document.getElementById('textSizeUp');
+      const cd = getComputedStyle(d), cu = getComputedStyle(u), probe = document.createElement('span');
+      probe.style.color = 'var(--muted)'; d.after(probe); const muted = getComputedStyle(probe).color; probe.remove();
+      return { disabled: d.disabled, opacity: cd.opacity, color: cd.color, bg: cd.backgroundColor, muted,
+               upBg: cu.backgroundColor, upDisabled: u.disabled }; }""")
+    assert s["disabled"] and not s["upDisabled"], s
+    assert s["opacity"] == "1" and s["color"] == s["muted"], s
+    assert _contrast(s["color"], s["bg"]) >= 4.5, s
+    assert s["bg"] != s["upBg"], s   # выключенная отличается от включённой подложкой
+    ctx.close()
+    assert not errors, errors

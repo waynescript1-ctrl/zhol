@@ -1201,7 +1201,8 @@ label.think-setting input[type="checkbox"] { width: 1.375rem; height: 1.375rem; 
   margin-top: .9rem; font-size: .78rem; color: var(--ink-soft); }
 .text-size-ctl { display: flex; align-items: center; gap: .4rem; min-width: 0; }
 .text-size-ctl button { min-width: 2.75rem; min-height: 2.75rem; padding: .3rem .6rem; font-weight: 650; font-size: .92rem; }
-.text-size-ctl button:disabled { opacity: .45; cursor: default; }
+/* крайний шаг: кнопка выключена — серая подпись --muted на тихой подложке (.ghost:disabled), без прозрачности */
+.text-size-ctl button:disabled { opacity: 1; color: var(--muted); background: var(--paper-3); cursor: default; }
 .text-size-ctl output { min-width: 6.5em; text-align: center; font-weight: 600; color: var(--ink); }
 
 .speak-btn { display: inline-flex; align-items: center; gap: .4rem; margin-top: .6rem; max-width: 100%;
