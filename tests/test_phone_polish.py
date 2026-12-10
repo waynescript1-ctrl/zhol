@@ -88,3 +88,44 @@ def test_tone_cards_phone(base_url, browser, w, h, lang):  # noqa: F811
     assert pg.evaluate(BROKEN_WORDS) == []
     ctx.close()
     assert not errors, errors
+
+
+# ------------------------------------------------------------ знакомство: липкий низ с кнопками
+
+# кнопка видна целиком и сверху её ничто не закрывает: внутри окна, внутри экрана, в центре — она сама
+BTN_SEEN = """(id) => {
+  const d = document.getElementById('onboarding').getBoundingClientRect();
+  const b = document.getElementById(id), r = b.getBoundingClientRect();
+  const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+  return r.top >= d.top && r.bottom <= d.bottom + 0.5 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth
+    && !!hit && b.contains(hit) && b.scrollWidth <= b.clientWidth + 1 && r.height >= 44;
+}"""
+
+
+def test_onboarding_sticky_actions_static():
+    body = "".join(m.group(1) for m in re.finditer(r"\n\.ob-actions\s*\{([^}]*)\}", STYLE))
+    assert "position: sticky" in body and "bottom: 0" in body
+    assert "background: var(--paper-solid)" in body and "border-top: 1px solid" in body
+    # окно не выше видимой части экрана и на телефоне с плавающей панелью браузера
+    assert "max-height: calc(100dvh - 1.5rem)" in STYLE
+
+
+@pytest.mark.parametrize("w,h", [(360, 740), (390, 844), (1366, 768)])
+@pytest.mark.parametrize("lang", ["ru", "kk"])
+def test_onboarding_actions_always_visible(base_url, browser, w, h, lang):  # noqa: F811
+    ctx, pg, errors = _page(browser, base_url, w, h, lang)
+    pg.goto(base_url + "/")
+    pg.wait_for_selector("#onboarding[open]")
+    _settle(pg)
+    scrolls = pg.evaluate("() => { const d = document.getElementById('onboarding'); return d.scrollHeight > d.clientHeight + 1; }")
+    if w == 360:
+        assert scrolls  # 360×740: анкета выше окна — тот самый случай, ради которого низ липкий
+    for pos in ("0", "d.scrollHeight / 2", "d.scrollHeight"):
+        pg.evaluate(f"() => {{ const d = document.getElementById('onboarding'); d.scrollTop = {pos}; }}")
+        for bid in ("obSkip", "obSubmit"):
+            assert pg.evaluate(BTN_SEEN, bid), (pos, bid)
+    assert pg.evaluate("() => document.documentElement.scrollWidth - innerWidth") <= 0
+    pg.click("#obSkip")  # нажимается без прокрутки
+    assert pg.evaluate("() => document.getElementById('onboarding').open") is False
+    ctx.close()
+    assert not errors, errors
