@@ -3,7 +3,8 @@
 POST /tutor не меняется. Здесь только то, что нужно странице:
   GET  /demo/info     — какой бэкенд запущен (rule / hf / llamacpp)
   GET  /demo/samples  — примеры задач из data/check.csv без верного ответа
-  POST /demo/tutor    — разбор примера по его id (верный ответ берётся на сервере)
+  POST /demo/tutor    — разбор примера по его id (верный ответ берётся на сервере);
+                        заголовок X-Tutor-Source: model | reference | template
   POST /demo/check    — совпадает ли новый ответ ученика с верным
 
 Верный ответ примера не уходит в браузер: страница получает только id.
@@ -153,6 +154,31 @@ class SiteMiddleware:
         await self.app(scope, receive, send_with_headers)
 
 
+SOURCE_HEADER = "X-Tutor-Source"
+FALLBACK_HEADER = "X-Tutor-Fallback"   # то же имя, что у POST /tutor (app/server.py)
+
+
+def answer_source(tutor, parsed) -> str:
+    """Откуда разбор: «reference» — собран по эталонным разборам train.csv (TUTOR_REF_LOOKUP=1),
+    «template» — шаблон (бэкенд rule, ответ не прошёл проверки или пустой), «model» — написала модель.
+    Правила те же, что в server.answer_with_flag; last_stats читается в потоке вызова tutor.answer."""
+    stats = getattr(tutor, "last_stats", None) or {}
+    if stats.get("ref_lookup"):
+        return "reference"
+    rule = type(getattr(tutor, "backend", None)).__name__ == "RuleBackend"
+    if parsed is None or rule or stats.get("fallback", False):
+        return "template"
+    return "model"
+
+
+def source_headers(source: str) -> dict:
+    """X-Tutor-Source всегда; X-Tutor-Fallback: 1 — как у POST /tutor, для любого ответа не от модели."""
+    headers = {SOURCE_HEADER: source}
+    if source != "model":
+        headers[FALLBACK_HEADER] = "1"
+    return headers
+
+
 def install_demo(app: FastAPI, tutor) -> None:
     """Подключает эндпоинты /demo/* и отдаёт web/ по адресу /."""
     samples = {row["id"]: row for row in SAMPLES}
@@ -177,15 +203,17 @@ def install_demo(app: FastAPI, tutor) -> None:
 
     @router.post("/tutor")
     def sample_tutor(req: SampleTutorRequest):
+        # обычная (не async) функция: FastAPI зовёт её в одном потоке из пула, поэтому
+        # tutor.answer и tutor.last_stats ниже читаются в том же потоке (как в server.answer_with_flag)
         row = samples.get(req.sample_id)
         if row is None:
             raise HTTPException(404, "unknown sample")
         parsed, _ = tutor.answer({
             "subject": row["subject"], "language": row["language"], "task": row["task"],
             "correct_answer": row["correct_answer"], "student_answer": req.student_answer})
-        if parsed is None:
-            return {"diagnosis": "", "hint_steps": [], "check_question": ""}
-        return parsed.to_dict()
+        source = answer_source(tutor, parsed)
+        body = parsed.to_dict() if parsed is not None else {"diagnosis": "", "hint_steps": [], "check_question": ""}
+        return JSONResponse(body, headers=source_headers(source))
 
     @router.post("/check")
     def check(req: CheckRequest):

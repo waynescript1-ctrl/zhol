@@ -31,6 +31,9 @@ body {
     position: sticky; bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 3;
     box-shadow: 0 0 0 10px var(--paper);
   }
+  /* пока она прилипла, Tab не прячет поле или кнопку под ней: прокрутка к фокусу оставляет снизу место
+     под кнопку (10 + 44 + 10 px поля вокруг неё и запас) — заметно при масштабе 200 % (683×384) */
+  html:has(#runBtn.primary.dock) { scroll-padding-bottom: calc(72px + env(safe-area-inset-bottom)); }
 
   /* тренажёр и кабинет: заголовок страницы помещается в карточку и на казахском */
   .page-hero { padding: 28px 20px; }

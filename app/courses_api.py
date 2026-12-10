@@ -8,9 +8,14 @@
                                            CSV для кабинета учителя (POST /class/check);
                                            тело не больше MAX_REPORT_BYTES, иначе 413 с текстом
                                            на ru/kk (?ui_lang=ru|kk, как у POST /class/check)
+  POST /courses/answer-key               — {tasks: [{course, id}]}: ключ ответов к листку для печати
+                                           из кабинета учителя; только с этого компьютера
 
 Верный ответ задачи не уходит в браузер ни в списке задач, ни в разборе, ни в CSV-отчёте:
 разбор проходит через ту же защиту от утечки, что и POST /tutor, плюс ещё одну проверку здесь.
+Исключение одно — ключ ответов для учителя: только названные задачи (не больше KEY_MAX) и только
+запросом с компьютера, где запущен сервер (127.0.0.1, ::1 или адрес localhost). С телефона ученика
+по адресу школьной сети — 403.
 В отчёте вместо верного ответа — колонки course и id; POST /class/check сам берёт верный ответ
 из courses/<course>/tasks.csv (app/classroom.py, course_answer).
 """
@@ -223,6 +228,32 @@ def ui_of(request: Request) -> str:
     return "kk" if ui[:2] in ("kk", "kz") or ui.startswith("қаз") else "ru"
 
 
+# ключ ответов: на листке для печати не больше 6 задач — 12 с запасом
+KEY_MAX = 12
+LOCAL_HOSTS = ("127.0.0.1", "::1", "localhost")
+
+
+class KeyTask(BaseModel):
+    course: str = Field(max_length=64)
+    id: str | int
+
+
+class KeyRequest(BaseModel):
+    tasks: list[KeyTask] = Field(max_length=KEY_MAX)
+
+
+def is_local(request: Request) -> bool:
+    """Запрос с компьютера, где запущен сервер: адрес клиента 127.x/::1 или адрес страницы localhost
+    (так открывает кабинет браузер учителя, в том числе при запуске в Docker с пробросом порта).
+    Телефон ученика открывает сайт по адресу школьной сети — этот запрос не местный."""
+    client = request.client.host if request.client else ""
+    if client == "::1" or client.startswith("127."):
+        return True
+    host = (request.headers.get("host") or "").strip().lower()
+    host = host[1:host.index("]")] if host.startswith("[") and "]" in host else host.rsplit(":", 1)[0]
+    return host in LOCAL_HOSTS
+
+
 def install_courses(app: FastAPI, tutor) -> None:
     """Подключает /courses/* к приложению с тем же репетитором, что и POST /tutor."""
     router = APIRouter(prefix="/courses")
@@ -234,6 +265,26 @@ def install_courses(app: FastAPI, tutor) -> None:
             if r["id"] == tid:
                 return folder, r
         raise HTTPException(404, "unknown task")
+
+    @router.post("/answer-key")
+    def answer_key(req: KeyRequest, request: Request):
+        """Верные ответы только к названным задачам листка — для учителя, с этого компьютера."""
+        if not is_local(request):
+            raise HTTPException(403, "answer key is available on this computer only")
+        out, seen = [], set()
+        for item in req.tasks:
+            course, tid = item.course.strip(), str(item.id).strip()
+            if (course, tid) in seen:
+                continue
+            seen.add((course, tid))
+            try:
+                rows = load_tasks(course_dir(course))
+            except HTTPException:
+                continue
+            row = next((r for r in rows if r["id"] == tid), None)
+            if row is not None and (row.get("correct_answer") or "").strip():
+                out.append({"course": course, "id": tid, "correct_answer": row["correct_answer"].strip()})
+        return out
 
     @router.get("")
     def list_courses():

@@ -52,8 +52,11 @@ def git_grep(word: str, pattern: str | None = None) -> list[str]:
 def test_method_exists_and_has_sections():
     md = text()
     assert md.startswith("# Методика: как Жол разговаривает с учеником")
-    assert "## Ограничения" in md
-    assert "не измерен" in md and "Пилота" in md
+    # ограничения проекта — одним списком в README; METHOD.md ссылается на него
+    assert "## Ограничения" not in md
+    assert "](../README.md#ограничения)" in md
+    limits = README.read_text(encoding="utf-8").split("\n## Ограничения\n", 1)[1].split("\n## ", 1)[0]
+    assert "не измерен" in limits and "Пилота" in limits
 
 
 def test_readme_links_method():

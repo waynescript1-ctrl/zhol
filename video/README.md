@@ -16,8 +16,8 @@
 
 ```bash
 make docker-run                                                        # 1. сервис с моделью на :8000 (отдельный терминал, оставить работать)
-.venv/bin/python docs/demo/record/record_demo.py --require-model --pause-read 2.2 --pause-step 1.2 /private/tmp/claude-501/video/final   # 2. живая запись: mp4 60–70 с и GIF 20–25 с
-.venv/bin/python video/render.py --out /private/tmp/claude-501/video/final/cards                     # 3. титровые кадры с числами из docs/numbers.json
+.venv/bin/python docs/demo/record/record_demo.py --require-model --pause-read 2.2 --pause-step 1.2 video/out/final   # 2. живая запись: mp4 60–70 с и GIF 20–25 с
+.venv/bin/python video/render.py --out video/out/final/cards                   # 3. титровые кадры с числами из docs/numbers.json
 ```
 
 - Перед шагом 2: `curl -s localhost:8000/demo/info` не должен показывать `"backend":"rule"`, и один раз нажать «Разобрать» на `http://localhost:8000/` — первый ответ модели медленнее. С `--require-model` на шаблонах скрипт сразу остановится.
@@ -66,8 +66,8 @@ python video/render.py --out DIR        # клипы в другой катал�
 - Пункты `make verify` в кадре 13 — из `scripts/verify.sh`.
 - «Как ты оцениваешь свой ответ?» в кадре 5 — подписи из `web/phrases.js` (`confAsk`, `conf`), виджет `web/confid.js`.
 - «План на 5 минут», пары взаимопомощи и журналы с нескольких ПК в кадре 10 — `web/teacher.js`, описание в `docs/TEACHER.md`.
-- Кадр 15 печатает `PREFLIGHT PASS`: ставить его в ролик только после того, как `make preflight` и workflow `Tests` действительно прошли (см. оговорки в VIDEO_TECH.md).
-- Казахские строки — черновики, сверить со [STYLE.md](../docs/demo/kk_review/STYLE.md) или у носителя.
+- Кадр 15 печатает `PREFLIGHT PASS`: ставить его в ролик только после того, как `make preflight` и workflow `Tests` действительно прошли (см. «Условия для монтажа» в VIDEO_TECH.md).
+- Казахские строки перед монтажом сверить со [STYLE.md](../docs/demo/kk_review/STYLE.md) или у носителя.
 
 ## Музыка
 

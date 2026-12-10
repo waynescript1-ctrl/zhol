@@ -60,8 +60,8 @@ def test_ru_row_gets_russian(ask, raw, right):
     check_invariants(ask(raw, row), "ru", "90", row["task"])
 
 
-# Открытая ошибка: русское поле без частых русских слов проходит в kk-ответе
-# (language_ok в app/tutor.py мягче проверки поля в force_language). См. README.md.
+# Русское поле без частых русских слов в kk-ответе: распознаётся по основам русских слов
+# (looks_russian в app/tutor.py) и заменяется казахским запасным текстом.
 RU_PLAIN = {"reread-task": "Перечитай условие задачи", "recall-formula": "Вспомни нужную формулу",
             "check-answer": "Сравни ответ с условием задачи"}
 
@@ -70,7 +70,8 @@ RU_PLAIN = {"reread-task": "Перечитай условие задачи", "re
 @pytest.mark.parametrize("text", RU_PLAIN.values(), ids=RU_PLAIN.keys())
 def test_kk_row_plain_russian_field(ask, text, place):
     raw = model_json(text, KK_H, KK_Q) if place == "diagnosis" else model_json(KK_D, [KK_H[0], text], KK_Q)
-    check_invariants(ask(raw, KK_ROW), "kk", "90", KK_ROW["task"])
+    data = check_invariants(ask(raw, KK_ROW), "kk", "90", KK_ROW["task"])
+    assert text not in [data["diagnosis"], *data["hint_steps"]], data
 
 
 @pytest.mark.parametrize("language, task, want", [

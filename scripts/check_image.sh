@@ -123,11 +123,11 @@ SUMMARY=$(docker exec -i "$CLIENT" python3 -c '
 import json,sys
 b=json.load(open("/srv/tutor/bench_results.json"))["metrics"]
 try:
-    s=json.load(sys.stdin)["summary"]; s=s.get("passed") or s.get("all") or {}
+    s=json.load(sys.stdin)["summary"]; s=(s.get("model") if (s.get("model") or {}).get("records") else None) or s.get("passed") or s.get("all") or {}
 except Exception: s={}
 p=lambda x:"%.1f%%"%(100*x)
 print("json_ok=%s leak=%s lang_ok=%s fallback=%s avg=%.2f p95=%.2f n=%d"%(p(b["json_ok"]),p(b["leak"]),p(b["lang_ok"]),p(b["fallback"]),b["latency_avg_s"],b["latency_p95_s"],b["records"]))
-print("tok/s median=%s latency median=%s"%(("%.2f"%s["tok_per_s_median"]) if "tok_per_s_median" in s else "нет", ("%.2f"%s["latency_median_s"]) if "latency_median_s" in s else "нет"))
+print("tok/s median=%s latency median=%s (ответы модели без X-Tutor-Fallback: n=%s)"%(("%.2f"%s["tok_per_s_median"]) if "tok_per_s_median" in s else "нет", ("%.2f"%s["latency_median_s"]) if "latency_median_s" in s else "нет", s.get("records","?")))
 ' < reports/speed.json 2>/dev/null)
 L1=$(echo "$SUMMARY" | sed -n 1p); L2=$(echo "$SUMMARY" | sed -n 2p)
 AVG=$(echo "$L1" | sed -n 's/.*avg=\([0-9.]*\).*/\1/p')
