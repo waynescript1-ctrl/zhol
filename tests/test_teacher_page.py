@@ -243,3 +243,14 @@ def test_btn_link_uses_accent_text_color():
     css = (WEB / "teacher.css").read_text(encoding="utf-8")
     body = css[css.index(".btn-link {\n  font-weight: 600;"):]
     assert "color: var(--accent-text);" in body[: body.index("}")]
+
+
+def test_student_card_records_carry_task_language():
+    """Карточка ученика: текст задачи, «что увидел репетитор», шаги и вопрос — с lang задачи (kk на ru-странице
+    читается диктором по-казахски); заголовки блоков остаются на языке интерфейса."""
+    js = (WEB / "teacher.js").read_text(encoding="utf-8")
+    fn = js[js.index("$('records').innerHTML = rows"):js.index("function render()")]
+    assert "const tl = r.language === 'kk' || r.language === 'ru' ? ' lang=\"' + r.language + '\"' : '';" in fn
+    for part in ("'</h3><p' + tl + '>' + esc(a.diagnosis)", "'</h3><ol' + tl + '>'",
+                 "'</h3><p' + tl + '>' + esc(a.check_question)", "<span' + tl + '>' + esc(r.task)"):
+        assert part in fn, part

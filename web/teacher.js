@@ -767,20 +767,23 @@
         else if (r.correct) verdict = '<span class="chip ok">' + esc(t('v_ok')) + '</span>';
         else verdict = '<span class="chip support">' + esc(t('v_bad')) + '</span>';
         const meta = [subjectName(r.subject), topicKk(r.topic), langName(r.language)].filter(Boolean).map(esc).join(' · ');
+        // текст задачи и разбор — на языке задачи: lang на элементе, чтобы экранный диктор читал их
+        // с нужным произношением (заголовки и подписи — на языке интерфейса)
+        const tl = r.language === 'kk' || r.language === 'ru' ? ' lang="' + r.language + '"' : '';
         let body = '';
         if (r.status === 'checked' && r.answer) {
           const a = r.answer;
           body =
-            '<div class="rec-block"><h3>' + esc(t('diagnosis')) + '</h3><p>' + esc(a.diagnosis) + '</p></div>' +
-            '<div class="rec-block"><h3>' + esc(t('steps')) + '</h3><ol>' +
+            '<div class="rec-block"><h3>' + esc(t('diagnosis')) + '</h3><p' + tl + '>' + esc(a.diagnosis) + '</p></div>' +
+            '<div class="rec-block"><h3>' + esc(t('steps')) + '</h3><ol' + tl + '>' +
             (a.hint_steps || []).map((h) => '<li>' + esc(h) + '</li>').join('') + '</ol></div>' +
-            '<div class="rec-block"><h3>' + esc(t('question')) + '</h3><p>' + esc(a.check_question) + '</p></div>';
+            '<div class="rec-block"><h3>' + esc(t('question')) + '</h3><p' + tl + '>' + esc(a.check_question) + '</p></div>';
         } else if (r.reason_text) {
           body = '<p class="muted">' + esc(r.reason_text) + '</p>';
         }
         // Верный ответ из файла намеренно не выводится: в ответе API его и нет.
         return '<li><div class="rec-head">' + verdict + '<span>№' + esc(r.n) + '</span><span>' + meta + '</span></div>' +
-          '<p class="rec-task"><span class="visually-hidden">' + esc(t('task')) + ': </span>' + esc(r.task) + '</p>' +
+          '<p class="rec-task"><span class="visually-hidden">' + esc(t('task')) + ': </span><span' + tl + '>' + esc(r.task) + '</span></p>' +
           '<p class="rec-answer">' + esc(t('student_answer')) + ': <b>' + esc(r.student_answer) + '</b></p>' + body + '</li>';
       })
       .join('');
