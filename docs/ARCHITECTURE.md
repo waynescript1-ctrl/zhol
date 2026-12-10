@@ -99,7 +99,7 @@ flowchart LR
 | `/` (`index.html`) — репетитор | `app.js`, `phrases.js`, `think.js`, `similar.js`, `confid.js`, `path.js`, `qr.js`, `class.js`, `errmap.js`, `tour.js`, `projector.js`, `glow.js`, `motion.js`, `pwa.js` | `style.css`, `flow.css`, `tour.css`, `class.css`, `errmap.css`, `projector.css`, `glow.css`, `path.css`, `confid.css`, `qr.css`, `think.css`, `motion.css`, `compact.css`, `shell.css`, `phone.css` | [demo/README_PARTS.md](demo/README_PARTS.md) |
 | `/web/practice.html` — тренажёр | `practice.js`, `phrases.js`, `confid.js`, `projector.js`, `theme.js`, `pwa.js` | `teacher.css`, `practice.css`, `confid.css`, `projector.css`, `shell.css`, `phone.css` | [PRACTICE.md](PRACTICE.md) |
 | `/web/teacher.html` — кабинет учителя | `teacher.js`, `phrases.js`, `errmap.js`, `projector.js`, `theme.js`, `glow.js`, `motion.js`, `pwa.js` | `teacher.css`, `errmap.css`, `projector.css`, `glow.css`, `motion.css`, `shell.css`, `phone.css` | [TEACHER.md](TEACHER.md) |
-| `/web/poll.html` — «Вопрос классу» | `poll.js`, `theme.js` | `style.css`, `poll.css`, `shell.css`, `phone.css` | [CLASS_MODE.md](CLASS_MODE.md#после-проверки-листок-было--стало-вопрос-классу) |
+| `/web/poll.html` — «Вопрос классу» | `poll.js`, `theme.js`, `pwa.js` | `style.css`, `poll.css`, `shell.css`, `phone.css` | [CLASS_MODE.md](CLASS_MODE.md#после-проверки-листок-было--стало-вопрос-классу) |
 | `/web/ready.html` — готовность к показу | `ready.js`, `phrases.js`, `theme.js`, `pwa.js` | `teacher.css`, `ready.css`, `shell.css`, `phone.css` | [DEMO_LIVE.md](DEMO_LIVE.md) |
 | `/web/live.html` — живой разбор | `live.js`, `theme.js` | `teacher.css`, `live.css`, `shell.css` | [DEMO_LIVE.md](DEMO_LIVE.md) |
 
