@@ -483,3 +483,38 @@ def test_text_size_disabled_reads(base_url, browser, theme):  # noqa: F811
     assert s["bg"] != s["upBg"], s   # выключенная отличается от включённой подложкой
     ctx.close()
     assert not errors, errors
+
+
+# ------------------------------------------------------------ масштаб 200 %: Tab не прячет элемент под липкой «Разобрать»
+
+COVERED = r"""() => { const a = document.activeElement, r = a.getBoundingClientRect();
+  const hit = document.elementFromPoint(r.x + r.width / 2, r.y + Math.min(r.height / 2, 12));
+  return { id: a.id || a.textContent.trim().slice(0, 20), dock: document.getElementById('runBtn').classList.contains('dock'),
+           under: !!hit && hit !== a && !a.contains(hit) && hit.closest('#runBtn') !== null }; }"""
+
+
+def test_docked_run_button_keeps_focus_visible_static():
+    phone = (WEB / "phone.css").read_text(encoding="utf-8")
+    assert re.search(r"html:has\(#runBtn\.primary\.dock\) \{ scroll-padding-bottom: calc\(72px", phone)
+
+
+@pytest.mark.parametrize("lang", ["ru", "kk"])
+def test_docked_run_button_does_not_cover_focus(base_url, browser, lang):  # noqa: F811
+    ctx, pg, errors = _page(browser, base_url, (683, 384), lang)   # 1366×768 при масштабе 200 %
+    # ученик уже видел выбор режима (прокрутил вниз и вернулся) — «Разобрать» прилипает к низу экрана
+    pg.evaluate("() => { scrollTo(0, document.body.scrollHeight); dispatchEvent(new Event('scroll')); }")
+    pg.wait_for_timeout(100)
+    pg.evaluate("() => { scrollTo(0, 0); dispatchEvent(new Event('scroll')); }")
+    pg.wait_for_timeout(100)
+    pg.focus("#studentAnswer")
+    seen = []
+    for _ in range(12):
+        pg.keyboard.press("Tab")
+        s = pg.evaluate(COVERED)
+        seen.append(s)
+        assert not s["under"], seen
+        if s["id"] == "runBtn":
+            break
+    assert any(s["dock"] for s in seen), seen   # проверка шла при прилипшей кнопке
+    ctx.close()
+    assert not errors, errors
