@@ -94,10 +94,11 @@ def test_explain_block_shows_diagnosis_only():
     assert 'r.mode !== "socrates" ||' not in inputs
 
 
-def test_samples_sorted_by_ui_language():
+def test_samples_only_ui_language():
+    # раньше задачи сортировались (сначала язык интерфейса); теперь в списке только они
     fn = _fn("renderSamples")
-    assert 'const own = (s) => (s.language === state.ui ? 0 : 1);' in fn
-    assert ".sort((a, b) => own(a) - own(b))" in fn
+    assert "const list = sampleList();" in fn
+    assert "s.language === state.ui" in _fn("sampleList")
 
 
 # ------------------------------------------------------------ браузер

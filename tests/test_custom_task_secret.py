@@ -99,7 +99,7 @@ def test_teacher_answer_not_stored(base_url, lang):
         pg = ctx.new_page()
         errors = []
         pg.on("pageerror", lambda e: errors.append(str(e)))
-        pg.goto(base_url + "/")
+        pg.goto(base_url + "/?teacher=1")  # «Задача учителя» — только в режиме учителя
         pg.fill("#obName", "Айгерим")
         pg.click("#obSubmit")
         pg.click("#srcCustom")

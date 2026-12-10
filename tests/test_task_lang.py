@@ -93,17 +93,21 @@ def test_sheet_labels_are_marked_with_task_language(base_url, ui, sample, task_l
         errors = []
         pg.on("pageerror", lambda e: errors.append(str(e)))
         pg.goto(base_url + "/")
-        pg.click(f"#onboarding [data-lang={ui}]")
+        # в списке — только задачи на языке интерфейса: задачу выбираем на её языке,
+        # а интерфейс переключаем посреди разбора (задача в работе остаётся на листе и в списке)
+        pg.click(f"#onboarding [data-lang={task_lang}]")
         pg.fill("#obName", "Айгерим")
         pg.click("#obSubmit")
         if not pg.locator(f'#sampleSelect option[value="{sample}"]').count():
             br.close()
             pytest.skip(f"нет задачи {sample} в списке")
-        assert pg.evaluate("document.getElementById('dialog').closest('[lang]').lang") == ui
         pg.select_option("#sampleSelect", sample)
         pg.fill("#studentAnswer", "99999")
         pg.click("#runBtn")
         pg.locator(".tail.retry-entry input").wait_for(timeout=20000)
+        pg.click(f'.top [data-lang="{ui}"]')
+        pg.locator(".tail.retry-entry input").wait_for(timeout=20000)
+        assert pg.evaluate("document.getElementById('sampleSelect').value") == sample
         got = pg.evaluate(PROBE)
         br.close()
     assert got == {"label": task_lang, "skip": task_lang, "input": task_lang, "ask": task_lang, "html": ui}
