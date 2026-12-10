@@ -1032,6 +1032,46 @@ def remove_leaks(ans: TutorAnswer, row: dict, stats: dict | None = None) -> Tuto
     return TutorAnswer(ans.diagnosis or fb["diagnosis"], hints, ans.check_question or fb["check"])
 
 
+# ---------------------------------------------------------------- тип ошибки по числам (app/mistake.py)
+
+def mistake_hints_on() -> bool:
+    """MISTAKE_HINTS=0 выключает подстановку диагноза по типу ошибки; по умолчанию включена."""
+    return os.getenv("MISTAKE_HINTS", "1").strip().lower() not in ("0", "false", "no", "off")
+
+
+def apply_mistake(ans: TutorAnswer | None, row: dict, trace: dict | None = None) -> TutorAnswer | None:
+    """Если по числам надёжно виден тип ошибки ученика (app.mistake.detect, высокая уверенность),
+    а диагноз модели пуст, шаблонный или не говорит об этом типе ошибки, — диагноз заменяется
+    шаблоном типа. Шаги модели остаются; если своих шагов меньше двух, первым ставится шаг типа.
+    Шаблоны без чисел; на всякий случай всё равно проверяются на утечку ответа."""
+    if ans is None or not mistake_hints_on():
+        return ans
+    from app import mistake  # mistake импортирует tutor: импорт здесь, а не в начале модуля
+    lang = "kk" if row.get("language") == "kk" else "ru"
+    correct, task = str(row.get("correct_answer") or ""), str(row.get("task") or "")
+    try:
+        found = mistake.detect(task, correct, row.get("student_answer", ""), row.get("subject", ""), lang)
+    except Exception:  # noqa: BLE001 — разбор чисел не должен ломать ответ
+        return ans
+    if found is None or not found.high:
+        return ans
+    diag_t, step_t = mistake.texts(found, lang)
+    if leaks_answer(diag_t, correct, task) or leaks_answer(step_t, correct, task):
+        return ans
+    if trace is not None:
+        trace["mistake"] = found.kind
+    diag, hints, changed = ans.diagnosis, list(ans.hint_steps), 0
+    if not diag.strip() or is_fallback(ans) or not mistake.mentions(found, diag):
+        diag, changed = diag_t, changed + 1
+    if _own_steps(ans) < 2 and _norm(step_t) not in {_norm(h) for h in hints}:
+        own = [h for h in hints if _norm(h) not in _FALLBACK_HINTS_NORM]
+        rest = [h for h in hints if _norm(h) in _FALLBACK_HINTS_NORM]
+        hints, changed = ([step_t] + own + rest)[:4], changed + 1
+    if trace is not None:
+        trace["mistake_fields"] = changed
+    return TutorAnswer(diag, hints, ans.check_question) if changed else ans
+
+
 # ---------------------------------------------------------------- служебные счётчики
 
 def _fields(ans: TutorAnswer | None) -> list[str]:
@@ -1090,6 +1130,8 @@ def raw_stats(trace: dict, ans: TutorAnswer | None, out: TutorAnswer | None) -> 
       masked_fields      поля выбранной попытки, которые изменила маскировка ответа
       replaced_fields    поля итогового ответа из запасного шаблона
       lang_fixed_fields  поля, исправленные force_language или fix_kk_answer
+      mistake_type       тип ошибки ученика по числам (app.mistake), если он надёжно распознан
+      mistake_fields     поля, заменённые шаблоном этого типа (диагноз, первый шаг)
     """
     attempts = trace.get("attempts") or [{}]
     first = attempts[0]
@@ -1110,6 +1152,8 @@ def raw_stats(trace: dict, ans: TutorAnswer | None, out: TutorAnswer | None) -> 
         "replaced_fields": int(replaced),
         "lang_fixed_fields": int(trace.get("forced_changed", 0)) + _changed_fields(ans, out),
         "lang_forced": bool(trace.get("forced", False)),
+        "mistake_type": trace.get("mistake"),
+        "mistake_fields": int(trace.get("mistake_fields", 0)),
     }
 
 
@@ -1325,6 +1369,7 @@ class Tutor:
         ans, raw = self._answer(row)
         if ans is not None:
             ans = reconcile_verdict(ans, row)
+            ans = apply_mistake(ans, row, tls.trace if tls is not None else None)
         out = fix_kk_answer(ans, row)
         if tls is not None:
             try:

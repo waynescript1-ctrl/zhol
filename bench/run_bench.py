@@ -86,6 +86,7 @@ RAW_SHARES = {
     "masked": ("маскировка поля", lambda s: s["masked_fields"] > 0),
     "replaced": ("замена поля шаблоном", lambda s: s["replaced_fields"] > 0),
     "lang_fixed": ("исправление языка", lambda s: s["lang_fixed_fields"] > 0),
+    "mistake": ("диагноз по типу ошибки", lambda s: s.get("mistake_fields", 0) > 0),
 }
 
 

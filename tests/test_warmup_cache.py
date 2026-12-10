@@ -28,7 +28,7 @@ def test_args_limit_prompt_cache():
 
 def test_entrypoint_warms_up_before_service():
     sh = (ROOT / "docker" / "entrypoint.sh").read_text(encoding="utf-8")
-    assert sh.index("/health") < sh.index("warmup") < sh.index("exec python3")
+    assert sh.index("/health") < sh.index("warmup") < sh.index("python3 -m uvicorn")
     assert "max_tokens" in sh and "|| echo" in sh
 
 
