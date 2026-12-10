@@ -23,6 +23,7 @@ from pathlib import Path
 
 from app import familiarity
 from app.kk_fix import fix_foreign, fix_kk_answer, fix_scripts
+from app.kk_select import kk_candidate_score
 from app.leak import _UNIT_TAIL, _as_number as _leak_as_number, is_same_answer, leaks_answer, mask_answer
 from app.leak import normalize as _leak_normalize
 
@@ -1674,6 +1675,10 @@ class Tutor:
         self.clock = time.monotonic
         # повтор слабого ответа — с чуть большей температурой (если бэкенд её принимает)
         self.retry_temperature = float(os.getenv("TUTOR_RETRY_TEMPERATURE", "0.4"))
+        # TUTOR_KK_CANDIDATES=N: для language=kk — N ответов, лучший выбирает kk_candidate_score (1 = как раньше);
+        # остальные кандидаты — с температурой TUTOR_KK_TEMPERATURE
+        self.kk_candidates = max(1, int(os.getenv("TUTOR_KK_CANDIDATES", "1").strip() or 1))
+        self.kk_temperature = float(os.getenv("TUTOR_KK_TEMPERATURE", "").strip() or 0.6)
         # служебные счётчики последнего ответа (свои в каждом потоке); в ответ по ТЗ не попадают
         self._tls = threading.local()
         # TUTOR_UNFAMILIAR_FALLBACK=1: задача из незнакомой темы — шаблонный ответ без модели
@@ -1763,6 +1768,8 @@ class Tutor:
             lang = "kk" if row.get("language") == "kk" else "ru"
             ans, raw = fallback_answer(lang, student_is_right(row), row.get("subject", ""), row_topic(row)), ""
         else:
+            if self._kk_candidates_on(row):
+                return self._answer_kk_candidates(row, tls, fam, score)
             ans, raw = self._answer(row)
         if ans is not None:
             ans = reconcile_verdict(ans, row)
@@ -1779,6 +1786,67 @@ class Tutor:
                 tls.stats = None
             if fam is not None and tls.stats is not None:
                 tls.stats.update(familiarity=score, unfamiliar_fallback=unfamiliar)
+            tls.trace = None
+        return final, raw
+
+    def _kk_candidates_on(self, row: dict) -> bool:
+        """Режим нескольких кандидатов: только казахские записи, N > 1 и бэкенд, который даёт разные тексты."""
+        return (getattr(self, "kk_candidates", 1) > 1 and row.get("language") == "kk"
+                and self._retry_useful())
+
+    def _finish(self, row: dict, ans: TutorAnswer | None, tls) -> tuple[TutorAnswer | None, dict | None]:
+        """Те же правки, что в answer(): согласование вердикта, тип ошибки, kk-правки, post_quality.
+        Возвращает итоговый ответ и счётчики (None без tls или при сбое счётчика)."""
+        trace = tls.trace if tls is not None else None
+        if ans is not None:
+            ans = reconcile_verdict(ans, row)
+            ans = apply_mistake(ans, row, trace)
+        out = fix_kk_answer(ans, row)
+        final = post_quality(out, row, trace)
+        stats = None
+        if tls is not None:
+            try:
+                stats = raw_stats(tls.trace, ans, out)
+                stats.update(post_stats(tls.trace))
+            except Exception:  # noqa: BLE001 — счётчик не должен ломать ответ
+                stats = None
+        return final, stats
+
+    def _answer_kk_candidates(self, row: dict, tls, fam, fam_score) -> tuple[TutorAnswer | None, str]:
+        """N казахских кандидатов подряд (сервер обрабатывает запросы по одному): первый как обычно,
+        остальные с температурой kk_temperature. Каждый проходит ту же обработку, что и одиночный ответ;
+        лучший выбирает kk_candidate_score. Следующий кандидат берётся, только если в бюджете
+        TUTOR_TIME_BUDGET остаётся время на ещё одну генерацию такой же длины (по предыдущим)."""
+        started = self.clock()
+        best = None  # (оценка, ответ, сырой текст, счётчики, trace)
+        durations: list[float] = []
+        for i in range(self.kk_candidates):
+            spent = self.clock() - started
+            if i and self.budget - spent < 1.2 * max(durations) + 1:
+                break
+            if tls is not None:
+                tls.trace = {"attempts": [], "retry_reason": None, "chosen": 0, "forced": False,
+                             "forced_changed": 0}
+            t0 = self.clock()
+            if i == 0:
+                ans, raw = self._answer(row)
+            else:
+                ans, raw = self._attempt(row, timeout=self.budget - spent, temperature=self.kk_temperature)
+                if not language_ok(ans, "kk"):
+                    durations.append(self.clock() - t0)
+                    continue
+            durations.append(self.clock() - t0)
+            final, stats = self._finish(row, ans, tls)
+            score = kk_candidate_score(final, row)
+            if best is None or score > best[0]:
+                best = (score, final, raw, stats, i)
+        _, final, raw, stats, chosen = best
+        if tls is not None:
+            if stats is not None:
+                stats.update(kk_candidates=len(durations), kk_chosen=chosen)
+                if fam is not None:
+                    stats.update(familiarity=fam_score, unfamiliar_fallback=False)
+            tls.stats = stats
             tls.trace = None
         return final, raw
 
