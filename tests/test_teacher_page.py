@@ -254,3 +254,10 @@ def test_student_card_records_carry_task_language():
     for part in ("'</h3><p' + tl + '>' + esc(a.diagnosis)", "'</h3><ol' + tl + '>'",
                  "'</h3><p' + tl + '>' + esc(a.check_question)", "<span' + tl + '>' + esc(r.task)"):
         assert part in fn, part
+
+
+def test_hero_title_without_duplicate_eyebrow():
+    """Над заголовком кабинета нет надписи, повторяющей его («кабинет учителя» / «Кабинет учителя»)."""
+    html = (WEB / "teacher.html").read_text(encoding="utf-8")
+    hero = html[html.index('<section class="page-hero"'):html.index('id="hero-title"')]
+    assert "eyebrow" not in hero
