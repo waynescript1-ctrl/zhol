@@ -61,8 +61,6 @@
           <button type="button" class="primary" id="pick" data-i18n="upload">Загрузить CSV</button>
           <button type="button" id="demo" data-i18n="demo">Пример класса</button>
           <button type="button" id="local" data-i18n="local">Занятия на этом компьютере</button>
-          <button type="button" id="plan-open" data-i18n="plan_open" hidden>План на 5 минут</button>
-          <button type="button" id="sheet-open" data-i18n="sheet_open" hidden>Листок для печати</button>
         </div>
       </div>
       <ol class="path-line" aria-hidden="true"><li></li><li></li><li></li></ol>
@@ -72,6 +70,13 @@
       <span class="demo-flag" data-i18n="demo_flag">Пример — не настоящие данные</span>
       <span class="demo-banner-note" data-i18n="demo_flag_note"></span>
       <button type="button" class="no-print" id="demo-off" data-i18n="demo_off">Убрать пример</button>
+    </div>
+
+    <!-- план и листок — под шапкой (на широком экране панель липкая); «Скрыть имена» — для проектора -->
+    <div class="class-actions no-print" id="class-actions" role="group" aria-label="К следующему уроку" data-i18n-aria="next_title" hidden>
+      <button type="button" class="primary" id="plan-open" data-i18n="plan_open">План на 5 минут</button>
+      <button type="button" id="sheet-open" data-i18n="sheet_open">Листок для печати</button>
+      <button type="button" class="names-btn" id="names-btn" aria-pressed="false" data-i18n="names_hide">Скрыть имена</button>
     </div>
 
     <section class="card no-print" id="load" aria-labelledby="load-title" tabindex="-1">
@@ -210,6 +215,15 @@
       <div id="pairs-body"></div>
     </section>
 
+    <!-- те же кнопки в конце отчёта: на телефоне и узком экране панель сверху не липкая -->
+    <section class="card next-lesson no-print" id="next" aria-labelledby="next-title" hidden>
+      <h2 id="next-title" data-i18n="next_title">К следующему уроку</h2>
+      <div class="next-actions">
+        <button type="button" class="primary" id="plan-open-end" data-i18n="plan_open">План на 5 минут</button>
+        <button type="button" id="sheet-open-end" data-i18n="sheet_open">Листок для печати</button>
+      </div>
+    </section>
+
     <div id="journal-wrap">
       <section class="card" id="journal" aria-labelledby="journal-title" tabindex="-1">
         <span class="eyebrow" data-i18n="journal_eyebrow">журнал</span>
@@ -226,6 +240,7 @@
       <div class="plan-bar no-print">
         <button type="button" class="primary" id="plan-print" data-i18n="print">Печать</button>
         <button type="button" id="plan-big" aria-pressed="false" data-i18n="plan_big">Крупно</button>
+        <button type="button" class="names-btn" id="plan-names" aria-pressed="false" data-i18n="names_hide">Скрыть имена</button>
         <button type="button" id="plan-close" data-i18n="close">Закрыть</button>
       </div>
       <span class="eyebrow" data-i18n="plan_eyebrow">на следующий урок</span>

@@ -627,3 +627,144 @@ def test_demo_pairs_shown(browser, base_url, lang):
         assert not errors, errors
     finally:
         ctx.close()
+
+
+# ---------------------------------------------------------------- «Скрыть имена»
+
+DEMO_NAMES = ("Айгерим", "Нурлан", "Дана", "Ерлан", "Мадина")
+NAMES_JS = """() => {
+  const sel = ['#help-first', '#students-body', '#pairs', '#student-card:not([hidden])', '#errmap', '#lessons',
+               '#journal-list', '#plan:not([hidden])'];
+  return sel.map((s) => document.querySelector(s)).filter(Boolean).map((el) => el.textContent).join('\\n');
+}"""
+
+
+def test_names_toggle_markup_and_texts():
+    ru, kk = i18n("ru"), i18n("kk")
+    assert ru["names_hide"] == "Скрыть имена" and kk["names_hide"] == "Аттарды жасыру"
+    assert ru["alias"] == "Ученик {i}" and kk["alias"] == "{i}-оқушы"
+    html = (WEB / "teacher.html").read_text(encoding="utf-8")
+    assert re.search(r'<button[^>]*id="names-btn"[^>]*aria-pressed="false"', html)
+    assert re.search(r'<button[^>]*id="plan-names"[^>]*aria-pressed="false"', html)
+    assert "const NAMES_KEY = 'tutor.teacher.hideNames';" in JS and "sessionStorage.setItem(NAMES_KEY" in JS
+    # отчёт CSV — с настоящими именами (файл учителя), пары и план считаются по ним же
+    fn = JS[JS.index("function exportCsv()"):]
+    assert "personName" not in fn[:fn.index("\n  }\n")]
+    pure = JS[JS.index("/* pure:begin */"):JS.index("/* pure:end */")]
+    assert "personName" not in pure
+
+
+@pytest.mark.parametrize("lang,alias", [("ru", "Ученик "), ("kk", "-оқушы")])
+def test_hide_names_everywhere(browser, base_url, lang, alias):
+    ctx, page, errors = open_page(browser, base_url, lang=lang, reduced="reduce")
+    try:
+        load_demo(page)
+        page.click("#local")
+        page.click("#lessons-demo")
+        page.wait_for_selector("#lessons .hard-list li")
+        page.click("#students-body .open-btn")  # карточка ученика и запись в журнале
+        assert any(n in page.evaluate(NAMES_JS) for n in DEMO_NAMES)
+        page.click("#names-btn")
+        assert page.get_attribute("#names-btn", "aria-pressed") == "true"
+        page.click("#plan-open")
+        page.wait_for_selector("#plan:not([hidden]) .plan-people li")
+        assert page.get_attribute("#plan-names", "aria-pressed") == "true"
+        text = page.evaluate(NAMES_JS)
+        assert not [n for n in DEMO_NAMES if n in text], text
+        assert alias in text
+        assert page.evaluate("() => sessionStorage.getItem('tutor.teacher.hideNames')") == "1"
+        # обратно — из панели плана
+        page.click("#plan-names")
+        assert any(n in page.evaluate(NAMES_JS) for n in DEMO_NAMES)
+        assert page.get_attribute("#names-btn", "aria-pressed") == "false"
+        assert not errors, errors
+    finally:
+        ctx.close()
+
+
+def test_aliases_numbered_by_first_appearance(browser, base_url):
+    ctx, page, errors = open_page(browser, base_url, lang="ru", reduced="reduce")
+    try:
+        page.evaluate("() => sessionStorage.setItem('tutor.teacher.hideNames', '1')")
+        page.reload()
+        load_demo(page)
+        names = page.eval_on_selector_all("#students-body td.name", "els => els.map((e) => e.textContent)")
+        # в файле по порядку: Айгерим, Нурлан, Дана, Ерлан, Мадина; в таблице — по доле верных
+        assert names == ["Ученик 3", "Ученик 4", "Ученик 5", "Ученик 1", "Ученик 2"], names
+        assert not errors, errors
+    finally:
+        ctx.close()
+
+
+def test_projector_hides_names_by_default(browser, base_url):
+    ctx, page, errors = open_page(browser, base_url, lang="kk", reduced="reduce", storage={"tutor.projector": "1"})
+    try:
+        load_demo(page)
+        text = page.evaluate(NAMES_JS)
+        assert not [n for n in DEMO_NAMES if n in text] and "1-оқушы" in text
+        assert page.get_attribute("#names-btn", "aria-pressed") == "true"
+        # учитель показал имена — выбор сильнее режима проектора и живёт до закрытия вкладки
+        page.click("#names-btn")
+        page.reload()
+        load_demo(page)
+        assert any(n in page.evaluate(NAMES_JS) for n in DEMO_NAMES)
+        assert not errors, errors
+    finally:
+        ctx.close()
+
+
+# ---------------------------------------------------------------- план и листок: панель и блок в конце
+
+def test_plan_buttons_in_bar_and_at_bottom():
+    html = (WEB / "teacher.html").read_text(encoding="utf-8")
+    hero = html[html.index('<div class="page-hero-actions'):html.index("</section>", html.index("page-hero-actions"))]
+    assert 'id="plan-open"' not in hero and 'id="sheet-open"' not in hero
+    bar = html[html.index('id="class-actions"'):]
+    bar = bar[:bar.index("</div>")]
+    assert all(f'id="{i}"' in bar for i in ("plan-open", "sheet-open", "names-btn"))
+    assert 'id="plan-open-end"' in html and 'id="sheet-open-end"' in html
+    tail = CSS[CSS.index("/* ---------- План и листок: панель"):]
+    assert "position: sticky;" in tail and "top: calc(var(--hdr-h, 60px) / var(--page-zoom, 1));" in tail
+    assert "--page-zoom: 1.28;" in (WEB / "projector.css").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("viewport,sticky", [({"width": 1366, "height": 768}, True), ({"width": 390, "height": 844}, False)])
+def test_plan_bar_sticky_on_wide_screen(browser, base_url, viewport, sticky):
+    ctx, page, errors = open_page(browser, base_url, viewport=viewport, reduced="reduce")
+    try:
+        load_demo(page)
+        page.evaluate("() => document.getElementById('pairs').scrollIntoView()")
+        page.wait_for_timeout(200)
+        got = page.evaluate("""() => {
+          const bar = document.getElementById('class-actions').getBoundingClientRect();
+          const head = document.querySelector('.topbar').getBoundingClientRect();
+          const end = document.getElementById('next');
+          return { top: bar.top, bottom: bar.bottom, head: head.bottom, visible: bar.bottom > 0,
+                   end: !!end.getClientRects().length,
+                   stick: parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--stick-h')) };
+        }""")
+        if sticky:
+            assert got["visible"] and abs(got["top"] - got["head"]) <= 1, got
+            assert not got["end"] and abs(got["stick"] - got["bottom"]) <= 1, got
+        else:
+            assert not got["visible"] and got["end"], got
+            page.click("#plan-open-end")
+            page.wait_for_selector("#plan:not([hidden])")
+        assert not errors, errors
+    finally:
+        ctx.close()
+
+
+def test_plan_bar_under_header_in_projector(browser, base_url):
+    ctx, page, errors = open_page(browser, base_url, viewport={"width": 1920, "height": 1080}, reduced="reduce",
+                                  storage={"tutor.projector": "1"})
+    try:
+        load_demo(page)
+        page.evaluate("() => document.getElementById('pairs').scrollIntoView()")
+        page.wait_for_timeout(200)
+        top, head = page.evaluate("""() => [document.getElementById('class-actions').getBoundingClientRect().top,
+                                            document.querySelector('.topbar').getBoundingClientRect().bottom]""")
+        assert abs(top - head) <= 1.5, (top, head)
+        assert not errors, errors
+    finally:
+        ctx.close()

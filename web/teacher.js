@@ -209,6 +209,11 @@
       key_none: 'нет в пакете',
       log_print_key: 'Ключ ответов отправлен на печать',
       print_title: 'Отчёт по классу · Жол',
+      names_hide: 'Скрыть имена',
+      alias: 'Ученик {i}',
+      log_names_on: 'Имена скрыты: вместо них номера учеников',
+      log_names_off: 'Имена снова показаны',
+      next_title: 'К следующему уроку',
       print_meta: 'Источник: {src}. Дата: {d}',
     },
     kk: {
@@ -415,6 +420,11 @@
       key_none: 'жинақта жоқ',
       log_print_key: 'Жауаптар кілті басып шығаруға жіберілді',
       print_title: 'Сынып нәтижелері · Жол',
+      names_hide: 'Аттарды жасыру',
+      alias: '{i}-оқушы',
+      log_names_on: 'Аттар жасырылды: орнына оқушылардың нөмірлері',
+      log_names_off: 'Аттар қайта көрсетілді',
+      next_title: 'Келесі сабаққа',
       print_meta: 'Дереккөз: {src}. Күні: {d}',
     },
   };
@@ -462,8 +472,72 @@
     const k = 'l_' + key;
     return I18N.ru[k] ? t(k) : key;
   }
+  // ---------- Имена: «Скрыть имена» для проектора ----------
+  // Вместо имени — «Ученик N» во всех блоках страницы (номер — по первому появлению в файле, затем в занятиях).
+  // Выбор помнится до закрытия вкладки (sessionStorage); пока его нет, имена скрыты в режиме проектора.
+  // Чистые функции плана и пар работают с настоящими именами; отчёт CSV — тоже с ними: это файл учителя.
+  const NAMES_KEY = 'tutor.teacher.hideNames';
+  let namesChoice = null;
+  try {
+    const v = sessionStorage.getItem(NAMES_KEY);
+    namesChoice = v === '1' ? true : v === '0' ? false : null;
+  } catch (e) {
+    namesChoice = null;
+  }
+  let aliasCache = null;
+  function namesHidden() {
+    return namesChoice !== null ? namesChoice : document.documentElement.classList.contains('projector');
+  }
+  function aliasNumbers() {
+    const map = new Map();
+    const add = (n) => {
+      const k = String(n || '').trim().toLocaleLowerCase();
+      if (k && !map.has(k)) map.set(k, map.size + 1);
+    };
+    ((state.data && state.data.rows) || []).forEach((r) => add(r.student));
+    lessonEntries().forEach((e) => add(e.student.name));
+    return map;
+  }
   function personName(key) {
-    return key ? key : t('no_name');
+    if (!key) return t('no_name');
+    if (!namesHidden()) return key;
+    if (!aliasCache) aliasCache = aliasNumbers();
+    const k = String(key).trim().toLocaleLowerCase();
+    if (!aliasCache.has(k)) aliasCache.set(k, aliasCache.size + 1);
+    return t('alias', { i: aliasCache.get(k) });
+  }
+  // Копии данных для карты ошибок: имена в клетках — те же, что на странице.
+  function shownData() {
+    if (!state.data || !namesHidden()) return state.data;
+    return Object.assign({}, state.data, {
+      rows: (state.data.rows || []).map((r) => Object.assign({}, r, { student: r.student ? personName(r.student) : '' })),
+    });
+  }
+  function shownLessons(list) {
+    if (!namesHidden()) return list;
+    return list.map((e) => Object.assign({}, e, {
+      student: Object.assign({}, e.student, { name: e.student && e.student.name ? personName(e.student.name) : '' }),
+    }));
+  }
+  function syncNamesButtons() {
+    ['names-btn', 'plan-names'].forEach((id) => $(id).setAttribute('aria-pressed', String(namesHidden())));
+  }
+  function applyNames() {
+    aliasCache = null;
+    syncNamesButtons();
+    if (state.data) render();
+    renderLessons();
+    renderJournal();
+  }
+  function toggleNames() {
+    namesChoice = !namesHidden();
+    try {
+      sessionStorage.setItem(NAMES_KEY, namesChoice ? '1' : '0');
+    } catch (e) {
+      /* без сохранения: выбор действует до перезагрузки */
+    }
+    log(namesChoice ? 'log_names_on' : 'log_names_off');
+    applyNames();
   }
 
   // ---------- Язык ----------
@@ -512,7 +586,9 @@
         const hh = String(j.at.getHours()).padStart(2, '0');
         const mm = String(j.at.getMinutes()).padStart(2, '0');
         const ss = String(j.at.getSeconds()).padStart(2, '0');
-        return '<li><time datetime="' + j.at.toISOString() + '">' + hh + ':' + mm + ':' + ss + '</time><span>' + esc(t(j.key, j.args)) + '</span></li>';
+        // имя ученика хранится как есть и показывается так, как сейчас на странице (или «Ученик N»)
+        const args = j.args && 'who' in j.args ? { name: personName(j.args.who) } : j.args;
+        return '<li><time datetime="' + j.at.toISOString() + '">' + hh + ':' + mm + ':' + ss + '</time><span>' + esc(t(j.key, args)) + '</span></li>';
       })
       .join('');
   }
@@ -733,7 +809,7 @@
   // «Кому помочь первым»: меньшая доля верных — выше; при равной доле — у кого больше неверных.
   function helpOrder(students) {
     return students.slice().sort((a, b) => a.share - b.share || (b.total - b.correct) - (a.total - a.correct) ||
-      personName(a.key).localeCompare(personName(b.key)));
+      String(a.key || '').localeCompare(String(b.key || '')));
   }
   // порог «Нужна поддержка» — как HELP_BELOW = 0.6 в app/classroom.py: верных меньше, чем 3 из 5
   function statusChip(st) {
@@ -824,6 +900,7 @@
   function render() {
     const d = state.data;
     if (!d) return;
+    aliasCache = null;
     const s = d.summary;
     $('file-name').textContent = fileLabel();
     renderSummary(s);
@@ -839,7 +916,7 @@
     const st = state.data.summary.students[i];
     if (!st) return;
     state.student = st.key;
-    log('log_student', { name: personName(st.key) });
+    log('log_student', { who: st.key });
     renderStudents(state.data.summary.students);
     renderStudentCard();
     const card = $('student-card');
@@ -990,6 +1067,7 @@
   }
   function renderLessons() {
     const sec = $('lessons');
+    aliasCache = null;
     renderErrmap();
     renderExtras();
     renderStudentCard(); // «Было → стало» в карточке берёт те же занятия
@@ -1030,7 +1108,7 @@
     html += '<h3>' + esc(t('lessons_by_student')) + '</h3><div class="table-wrap"><table class="students-table lessons-table"><thead><tr>' +
       '<th scope="col">' + esc(t('col_student')) + '</th><th scope="col" class="num">' + esc(t('lessons_col_tasks')) + '</th>' +
       s.cols.map((st) => '<th scope="col" class="num">' + esc(stLabel(st)) + '</th>').join('') + '</tr></thead><tbody>' +
-      s.people.map((p) => '<tr><td class="name">' + esc(p.name || t('no_name')) + (p.group ? ' <span class="muted">· ' + esc(p.group) + '</span>' : '') +
+      s.people.map((p) => '<tr><td class="name">' + esc(personName(p.name)) + (p.group ? ' <span class="muted">· ' + esc(p.group) + '</span>' : '') +
         (p.sessions > 1 ? ' <span class="muted">· ' + esc(t('lessons_col_sessions')) + ': ' + p.sessions + '</span>' : '') +
         (p.draft ? ' <span class="chip live">' + esc(t('lessons_draft')) + '</span>' : '') + '</td>' +
         '<td class="num" data-label="' + esc(t('lessons_col_tasks')) + '">' + p.tasks.length + '</td>' +
@@ -1100,7 +1178,7 @@
     const y = (v) => T + (H - T - B) * (1 - v / max);
     const every = n <= 10 ? 1 : Math.ceil(n / 8); // подписи не наползают друг на друга
     const showLabel = (i) => i === 0 || i === n - 1 || i % every === 0;
-    const name = p.name || t('no_name');
+    const name = personName(p.name);
     const said = pts.map((q, i) => t('dyn_point', { i: i + 1, d: fmtDay(q.started), c: q.first, t: q.total })).join(' ');
     const aria = t('dyn_aria', { name, points: said, a: pts[0].first, b: pts[n - 1].first });
     let svg = '<svg class="dyn-svg" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(aria) + '">';
@@ -1131,7 +1209,7 @@
     let html = '<h3>' + esc(t('dyn_title')) + '</h3>';
     if (ready.length) html += '<p class="muted small">' + esc(t('dyn_lead')) + '</p><div class="dyn-list">' + ready.map(dynChart).join('') + '</div>';
     if (!ready.length || (wait.length && !withNames)) html += '<p class="muted dyn-wait">' + esc(t('dyn_wait')) + '</p>';
-    else if (wait.length) html += '<p class="muted dyn-wait">' + esc(t('dyn_wait_names', { names: wait.map((p) => p.name || t('no_name')).join(', ') })) + '</p>';
+    else if (wait.length) html += '<p class="muted dyn-wait">' + esc(t('dyn_wait_names', { names: wait.map((p) => personName(p.name)).join(', ') })) + '</p>';
     return html;
   }
 
@@ -1621,12 +1699,12 @@
     const EM = window.ErrMap;
     if (!EM) return;
     const open = !$('lessons').hidden;
-    if (!open || (!state.demoRaw && !state.files.length)) {
-      EM.teacher(state.data, open);
+    if (!open || (!state.demoRaw && !state.files.length && !namesHidden())) {
+      EM.teacher(shownData(), open);
       return;
     }
-    // пример занятий или журнал этого компьютера вместе с журналами из файлов
-    EM.teacher(state.data, false);
+    // пример занятий, журнал этого компьютера вместе с журналами из файлов или имена скрыты
+    EM.teacher(shownData(), false);
     const ui = (window.UI && window.UI[state.lang]) || {};
     const kids = [];
     if (state.demoRaw) {
@@ -1638,7 +1716,7 @@
     const raw = state.demoRaw || mergedLessons().lessons;
     const nf = fileCount();
     const title = !state.demoRaw && nf ? t('em_from_merged', { k: nf, w: ruPlural(nf, 'файла', 'файлов', 'файлов') }) : ui.emFromLessons;
-    kids.push(EM.render(EM.fromLessons(raw), { title, lead: ui.emLeadLessons, note: ui.emNoteLessons, emptyHow: ui.emEmptyLessons }));
+    kids.push(EM.render(EM.fromLessons(shownLessons(raw)), { title, lead: ui.emLeadLessons, note: ui.emNoteLessons, emptyHow: ui.emEmptyLessons }));
     $('errmap-body').append(...kids);
     $('errmap').hidden = false;
   }
@@ -1651,9 +1729,9 @@
   function pairsHtml(list) {
     return '<div class="pairs-cols" aria-hidden="true"><span>' + esc(t('pairs_col_who')) + '</span><span></span><span>' +
       esc(t('pairs_col_mate')) + '</span><span>' + esc(t('pairs_col_topic')) + '</span></div><ul class="pairs-list">' + list.map((p) =>
-      '<li><span class="pair-who" data-label="' + esc(t('pairs_col_who')) + '">' + esc(p.who) + '</span>' +
+      '<li><span class="pair-who" data-label="' + esc(t('pairs_col_who')) + '">' + esc(personName(p.who)) + '</span>' +
       '<span class="pair-arrow" aria-hidden="true">→</span>' +
-      '<span class="pair-mate" data-label="' + esc(t('pairs_col_mate')) + '">' + esc(p.mate) + '</span>' +
+      '<span class="pair-mate" data-label="' + esc(t('pairs_col_mate')) + '">' + esc(personName(p.mate)) + '</span>' +
       '<span class="pair-topic" data-label="' + esc(t('pairs_col_topic')) + '">' + p.topics.map((x) => esc(topicLine(x))).join('<br>') + '</span></li>').join('') + '</ul>';
   }
   function renderPairs(inp) {
@@ -1699,7 +1777,7 @@
           '</li>').join('') + '</ol>'
       : none) + '</section>';
     html += '<section class="plan-block"><h3>' + esc(t('plan_people')) + '</h3>' + (p.people.length
-      ? '<ul class="plan-people">' + p.people.map((n) => '<li>' + esc(n) + '</li>').join('') + '</ul>' : none) + '</section>';
+      ? '<ul class="plan-people">' + p.people.map((n) => '<li>' + esc(personName(n)) + '</li>').join('') + '</ul>' : none) + '</section>';
     html += '<section class="plan-block"><h3>' + esc(t('plan_topics')) + '</h3>' + (p.topics.length
       ? '<ul class="plan-topics">' + p.topics.map((x) => '<li>' + esc(topicLine(x)) + '</li>').join('') + '</ul>' : none) + '</section>';
     const pl = pairs(inp);
@@ -1936,8 +2014,9 @@
     const inp = planInput();
     renderPrintHead();
     $('demo-banner').hidden = !(state.demoLessons && !$('lessons').hidden);
-    $('plan-open').hidden = !hasPlanData(inp);
-    $('sheet-open').hidden = !hasPlanData(inp);
+    $('class-actions').hidden = !hasPlanData(inp);
+    $('next').hidden = !hasPlanData(inp);
+    syncSticky();
     if (!$('sheet').hidden) {
       if (hasPlanData(inp)) renderSheet();
       else closeSheet();
@@ -1964,6 +2043,19 @@
   });
   $('lessons-files-status').addEventListener('click', (e) => { if (e.target.closest('#lessons-files-off')) removeJournalFiles(); });
   $('plan-open').addEventListener('click', openPlan);
+  $('plan-open-end').addEventListener('click', openPlan);
+  $('sheet-open-end').addEventListener('click', openSheet);
+  $('names-btn').addEventListener('click', toggleNames);
+  $('plan-names').addEventListener('click', toggleNames);
+  // проектор включили или выключили (web/projector.js): без выбора учителя имена следуют за ним
+  let projOn = document.documentElement.classList.contains('projector');
+  new MutationObserver(() => {
+    const on = document.documentElement.classList.contains('projector');
+    if (on === projOn) return;
+    projOn = on;
+    if (namesChoice === null) applyNames();
+    syncSticky();
+  }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
   $('plan-close').addEventListener('click', closePlan);
   $('sheet-open').addEventListener('click', openSheet);
   $('sheet-close').addEventListener('click', closeSheet);
@@ -2031,16 +2123,25 @@
   // Переходы по меню, к сводке и к карточке ученика останавливаются под шапкой: scroll-padding-top
   // в teacher.css берёт её фактическую высоту (--stick-h). Высота меняется с шириной окна, языком
   // (меню переносится) и режимом проектора.
+  // --stick-h — шапка и (на широком экране) липкая панель плана: под ними не прячется заголовок раздела
   function syncSticky() {
     const top = document.querySelector('.topbar');
     const h = Math.round(top ? top.getBoundingClientRect().height : 0);
+    const bar = $('class-actions');
+    const stuck = !bar.hidden && getComputedStyle(bar).position === 'sticky';
+    const b = stuck ? Math.round(bar.getBoundingClientRect().height) : 0;
     const root = document.documentElement.style;
     root.setProperty('--hdr-h', h + 'px');
-    root.setProperty('--stick-h', h + 'px');
+    root.setProperty('--stick-h', h + b + 'px');
   }
-  if (window.ResizeObserver && document.querySelector('.topbar')) new ResizeObserver(syncSticky).observe(document.querySelector('.topbar'));
+  if (window.ResizeObserver) {
+    const ro = new ResizeObserver(syncSticky);
+    if (document.querySelector('.topbar')) ro.observe(document.querySelector('.topbar'));
+    ro.observe($('class-actions'));
+  }
   window.addEventListener('resize', syncSticky);
 
+  syncNamesButtons();
   applyLang();
   syncSticky();
   if (location.hash === '#lessons') openLessons();
