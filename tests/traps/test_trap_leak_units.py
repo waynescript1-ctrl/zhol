@@ -108,6 +108,7 @@ KEPT = [
 @pytest.mark.parametrize("correct, task, lang, step", KEPT, ids=[f"kept-{i}" for i in range(len(KEPT))])
 def test_given_value_in_other_unit_kept(ask, correct, task, lang, step):
     diag, hints, check = FILLER[lang]
-    resp = ask(model_json(diag, [hints[0], step, hints[1]], check), row_for(correct, task, lang))
+    # ученик неправ (ответ не совпадает с верным): иначе согласование вердикта заменит ответ шаблоном «верно»
+    resp = ask(model_json(diag, [hints[0], step, hints[1]], check), row_for(correct, task, lang, student="987"))
     data = check_invariants(resp, lang, correct, task)
     assert step in data["hint_steps"], data
