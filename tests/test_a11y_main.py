@@ -85,3 +85,39 @@ def test_lesson_button_label_says_what_it_does(base_url, browser, size, lang):  
     assert "is-back" not in btn.get_attribute("class")
     ctx.close()
     assert not errors, errors
+
+
+# ------------------------------------------------------------ 5. «Рус/Қаз»: lang у подписи, имя на языке интерфейса
+
+def test_language_buttons_lang_static():
+    buttons = re.findall(r'<button type="button" data-lang="(ru|kk)"([^>]*)>', INDEX)
+    assert len(buttons) == 4  # шапка и знакомство
+    for code, rest in buttons:
+        assert f'lang="{code}"' in rest, (code, rest)
+    quick = re.search(r'<button[^>]*id="langQuick"[^>]*>(.*?)</button>', INDEX)
+    assert " lang=" not in quick.group(0).split(">")[0] and re.search(r'<span lang="(ru|kk)">', quick.group(1))
+    ui = APP[APP.index("function applyUi()"):]
+    ui = ui[: ui.index("\n  }\n")]
+    assert '$("langQuick").lang' not in ui and 'el("span", { lang: other }' in ui
+
+
+@pytest.mark.parametrize("lang", ["ru", "kk"])
+def test_language_buttons_lang_live(base_url, browser, lang):  # noqa: F811
+    ctx, pg, errors = _page(browser, base_url, PHONE, lang)
+    other = "kk" if lang == "ru" else "ru"
+    state = """() => { const q = document.getElementById('langQuick'), s = q.querySelector('span');
+      return { btnLang: q.getAttribute('lang'), inherited: q.closest('[lang]').lang, spanLang: s && s.lang,
+               text: q.textContent.trim(), label: q.getAttribute('aria-label'),
+               switch: [...document.querySelectorAll('[data-lang]')].map((b) => [b.dataset.lang, b.lang]) }; }"""
+    s = pg.evaluate(state)
+    assert s["btnLang"] is None and s["inherited"] == lang and s["spanLang"] == other
+    assert s["text"] == {"ru": "Рус", "kk": "Қаз"}[other]
+    assert s["label"] == {"ru": "Переключить на казахский", "kk": "Орысшаға ауыстыру"}[lang]
+    assert all(code == lang_attr for code, lang_attr in s["switch"]), s["switch"]
+    pg.click("#langQuick")
+    pg.wait_for_function(f"() => document.documentElement.lang === '{other}'")
+    s = pg.evaluate(state)
+    assert s["btnLang"] is None and s["inherited"] == other and s["spanLang"] == lang
+    assert s["label"] == {"ru": "Переключить на казахский", "kk": "Орысшаға ауыстыру"}[other]
+    ctx.close()
+    assert not errors, errors

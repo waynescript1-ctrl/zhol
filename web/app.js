@@ -658,9 +658,10 @@
     });
     document.querySelectorAll(".lang-switch button").forEach((b) =>
       b.setAttribute("aria-pressed", String(b.dataset.lang === state.ui)));
+    // «Рус/Қаз» одним нажатием: видимая подпись — на другом языке, и lang — только у неё; имя кнопки
+    // для диктора («Переключить на казахский») — на языке интерфейса, как и lang самой кнопки (от <html>)
     const other = state.ui === "ru" ? "kk" : "ru";
-    $("langQuick").textContent = other === "ru" ? "Рус" : "Қаз";
-    $("langQuick").lang = other;
+    $("langQuick").replaceChildren(el("span", { lang: other }, other === "ru" ? "Рус" : "Қаз"));
     $("langQuick").setAttribute("aria-label", t("langQuick"));
     $("obGoal").placeholder = t("obGoalPh");
     $("studentAnswer").placeholder = answerPh();

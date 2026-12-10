@@ -41,8 +41,9 @@
       <span id="lessonBtnText"></span>
       <span class="count" id="lessonCount" hidden></span>
     </button>
-    <!-- телефон: смена языка одним нажатием (на широком экране — переключатель «Рус/Қаз» в шапке) -->
-    <button type="button" class="lang-quick" id="langQuick" lang="ru" aria-label="Орысшаға ауыстыру">Рус</button>
+    <!-- телефон: смена языка одним нажатием (на широком экране — переключатель «Рус/Қаз» в шапке).
+         Имя для диктора — на языке интерфейса, lang другого языка — только у видимой подписи -->
+    <button type="button" class="lang-quick" id="langQuick" aria-label="Переключить на казахский"><span lang="kk">Қаз</span></button>
     <button type="button" class="menu-btn" id="menuBtn" aria-expanded="false" aria-controls="topMenu" aria-label="Меню" data-i18n-aria="menuBtn">
       <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
       <span class="menu-label" data-i18n="menuBtn">Меню</span>
@@ -60,8 +61,8 @@
         <span class="menu-label theme-label"></span>
       </button>
       <div class="lang-switch" role="group" aria-label="Язык / Тіл">
-        <button type="button" data-lang="ru">Рус</button>
-        <button type="button" data-lang="kk">Қаз</button>
+        <button type="button" data-lang="ru" lang="ru">Рус</button>
+        <button type="button" data-lang="kk" lang="kk">Қаз</button>
       </div>
     </div>
   </div>
@@ -239,8 +240,8 @@
     </div>
     <div class="ob-actions">
       <div class="lang-switch ob-lang" role="group" aria-label="Язык / Тіл">
-        <button type="button" data-lang="ru">Рус</button>
-        <button type="button" data-lang="kk">Қаз</button>
+        <button type="button" data-lang="ru" lang="ru">Рус</button>
+        <button type="button" data-lang="kk" lang="kk">Қаз</button>
       </div>
       <button type="button" class="ghost ob-skip" id="obSkip" data-i18n="obSkip"></button>
       <button type="submit" class="primary" id="obSubmit"></button>
