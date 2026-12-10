@@ -76,7 +76,7 @@
   var KEY = 'zhol.poll.v1';
   var LANG_KEY = 'tutor.ui';
   var MIN = 2, MAX = 4;
-  var LETTERS = { ru: ['А', 'Б', 'В', 'Г'], kk: ['А', 'Ә', 'Б', 'В'] };
+  var LETTERS = { ru: ['А', 'Б', 'В', 'Г'], kk: ['A', 'B', 'C', 'D'] };
   var root = document.documentElement;
 
   var lang = (function () {
