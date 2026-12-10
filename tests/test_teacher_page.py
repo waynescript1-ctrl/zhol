@@ -122,7 +122,9 @@ def test_demo_class_check(client):
 def test_linked_with_tutor_site():
     """Кабинет и репетитор — один продукт: переходы в обе стороны."""
     html = (WEB / "teacher.html").read_text(encoding="utf-8")
-    assert 'class="brand" href="/"' in html and 'class="back-link" href="/"' in html
+    assert 'class="brand" href="/"' in html
+    # вторая ссылка открывает репетитора в режиме учителя: там видны «Задача учителя» и история
+    assert 'class="back-link" href="/?teacher=1"' in html
     assert 'href="/web/teacher.html"' in (WEB / "index.html").read_text(encoding="utf-8")
     assert "/web/teacher.html#lessons" in (WEB / "class.js").read_text(encoding="utf-8")
 
