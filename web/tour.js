@@ -117,7 +117,7 @@
       kk: ["Бастау үшін ", ["Әрі қарай"], " батырмасын басыңыз"],
       ru: ["Нажмите ", ["Дальше"], ", чтобы начать"],
     },
-    service: { kk: "Жүйе", ru: "Сервис" },
+    service: "Сервис", // одно слово в обоих языках, как «Сервис жауабы»
     done: { kk: "Көрсетілім аяқталды", ru: "Показ окончен" },
     avg: { kk: "Орташа жауап уақыты", ru: "Среднее время ответа" },
     begin: { kk: "Сабақты бастау", ru: "Начать заниматься" },
@@ -547,7 +547,7 @@
     const be = state.backend;
     if (be && be !== "rule") {
       slide.append(el("p", { class: "zt-cover-foot" },
-        el("span", { class: "zt-chip zt-backend" }, `${BOTH.service.kk} · ${BOTH.service.ru}: `,
+        el("span", { class: "zt-chip zt-backend" }, `${BOTH.service}: `,
           el("b", null, be), ` · ${T.ru.backendModel}`)));
     }
     return slide;
