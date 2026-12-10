@@ -2227,3 +2227,70 @@ body.sheet-open {
     break-inside: avoid;
   }
 }
+
+/* ---------- Ключ ответов к листку: только учителю, печатается отдельной страницей ---------- */
+.sheet-key-box {
+  margin: 32px 0 0;
+  padding: 16px 0 0;
+  border-top: 2px dashed var(--line-strong);
+  scroll-margin-top: 80px; /* под липкой строкой кнопок листка */
+}
+.sheet-key-box:focus {
+  outline: none;
+}
+.key-meta {
+  margin: 0 0 10px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.key-list {
+  margin: 0;
+  padding-left: 1.6em;
+}
+.key-list li {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+.key-task {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.key-ans {
+  display: inline-block;
+  margin-left: 12px;
+  font-family: var(--mono);
+  font-size: 17px;
+  white-space: nowrap;
+  color: var(--text);
+}
+.sheet-key-actions {
+  margin: 16px 0 0;
+}
+@media (max-width: 600px) {
+  .sheet-key-actions button {
+    width: 100%;
+    min-height: 44px;
+  }
+}
+@media print {
+  /* «Печать» листка — без ключа; «Печать ключа» (body.print-key) — только ключ, своей страницей */
+  #sheet .sheet-key-box {
+    display: none !important;
+  }
+  body.print-key #sheet .sheet-page {
+    display: none !important;
+  }
+  body.print-key #sheet .sheet-key-box:not([hidden]) {
+    display: block !important;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .key-list li {
+    break-inside: avoid;
+    border-color: #000 !important;
+  }
+  .key-task {
+    color: #000 !important;
+  }
+}

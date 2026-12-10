@@ -199,6 +199,14 @@
       pairs_col_topic: 'Тема',
       template: 'Скачать шаблон CSV',
       log_template: 'Скачан шаблон CSV',
+      key_open: 'Ключ ответов (только учителю)',
+      key_title: 'Ключ ответов — только для учителя',
+      key_print: 'Печать ключа',
+      key_loading: 'Получаю ответы…',
+      key_err: 'Не удалось получить ответы с сервера. Проверьте, что «Жол» запущен.',
+      key_local: 'Ключ ответов открывается только на компьютере, где запущен «Жол» (адрес localhost): на другие устройства ответы не выдаются.',
+      key_none: 'нет в пакете',
+      log_print_key: 'Ключ ответов отправлен на печать',
     },
     kk: {
       skip: 'Мазмұнға өту',
@@ -394,6 +402,14 @@
       pairs_col_topic: 'Тақырып',
       template: 'CSV шаблонын жүктеп алу',
       log_template: 'CSV шаблоны жүктелді',
+      key_open: 'Жауаптар кілті (тек мұғалімге)',
+      key_title: 'Жауаптар кілті — тек мұғалімге арналған',
+      key_print: 'Кілтті басып шығару',
+      key_loading: 'Жауаптар алынып жатыр…',
+      key_err: 'Серверден жауаптар алынбады. «Жол» іске қосылғанын тексеріңіз.',
+      key_local: 'Жауаптар кілті тек «Жол» іске қосылған компьютерде ашылады (localhost мекенжайы): басқа құрылғыларға жауаптар берілмейді.',
+      key_none: 'жинақта жоқ',
+      log_print_key: 'Жауаптар кілті басып шығаруға жіберілді',
     },
   };
 
@@ -1706,8 +1722,9 @@
         const x = g[i];
         if (!x) continue;
         any = true;
-        if (seen.has(x.id) || out.length >= max) continue;
-        seen.add(x.id);
+        const k = (x.course || '') + '|' + x.id;
+        if (seen.has(k) || out.length >= max) continue;
+        seen.add(k);
         out.push(x);
       }
       if (!any) break;
@@ -1723,10 +1740,12 @@
   async function collectSheet(weak, lang) {
     const courses = await getJson('/courses');
     const q = (name, topic) => '/courses/' + encodeURIComponent(name) + '/tasks?lang=' + lang + (topic ? '&topic=' + encodeURIComponent(topic) : '');
+    // у задачи — имя пакета: по нему и id ключ ответов находит её на сервере
+    const fromCourse = async (name, topic) => (await getJson(q(name, topic))).map((x) => Object.assign({ course: name }, x));
     const groups = [];
     for (const w of weak) {
       const c = courses.find((x) => (x.topics || []).includes(w.topic));
-      if (c) groups.push(await getJson(q(c.name, w.topic)));
+      if (c) groups.push(await fromCourse(c.name, w.topic));
     }
     let tasks = roundRobin(groups, SHEET_MAX);
     let near = false;
@@ -1735,7 +1754,7 @@
       const subjects = [...new Set(weak.map((w) => w.subject).filter(Boolean))];
       const alt = [];
       for (const s of subjects) {
-        for (const c of courses.filter((x) => x.subject === s)) alt.push(byTopic(await getJson(q(c.name, ''))));
+        for (const c of courses.filter((x) => x.subject === s)) alt.push(byTopic(await fromCourse(c.name, '')));
       }
       tasks = roundRobin(alt, SHEET_MAX);
       near = tasks.length > 0;
@@ -1752,6 +1771,7 @@
     const body = $('sheet-body');
     const st = $('sheet-status');
     $('sheet-print').disabled = true;
+    resetSheetKey();
     body.innerHTML = '';
     const weak = weakTopics(planInput());
     if (!weak.length) {
@@ -1792,6 +1812,8 @@
         '<p class="sheet-ans">' + esc(t('sheet_answer')) + '</p>' + lines + '</li>').join('') + '</ol>' +
       '<p class="sheet-key">' + esc(t('sheet_key')) + '</p>';
     $('sheet-print').disabled = false;
+    sheetTasks = res.tasks;
+    $('sheet-key-open').disabled = false;
   }
   function openSheet() {
     sheetFrom = document.activeElement;
@@ -1804,10 +1826,86 @@
   }
   function closeSheet() {
     sheetRun++;
+    resetSheetKey();
     $('sheet').hidden = true;
     document.body.classList.remove('sheet-open');
     if (sheetFrom && sheetFrom.focus) sheetFrom.focus();
   }
+
+  // ---------- Ключ ответов к листку (только учителю) ----------
+  // Верные ответы — только к задачам этого листка и только по кнопке: POST /courses/answer-key отвечает
+  // на компьютере, где запущен «Жол» (с телефона ученика по адресу школьной сети — 403, app/courses_api.py).
+  // Ключ печатается отдельной страницей («Печать ключа»); «Печать» листка ключ не печатает (teacher.css).
+  let sheetTasks = [];
+  let keyRun = 0;
+  function resetSheetKey() {
+    keyRun++;
+    sheetTasks = [];
+    $('sheet-key-box').hidden = true;
+    $('sheet-key-body').innerHTML = '';
+    $('sheet-key-status').textContent = '';
+    $('sheet-key-open').disabled = true;
+    $('sheet-key-open').setAttribute('aria-expanded', 'false');
+    $('sheet-key-print').disabled = true;
+    document.body.classList.remove('print-key');
+  }
+  // начало условия — чтобы сверить строку ключа с задачей листка
+  function shortTask(text) {
+    const one = String(text || '').replace(/\s+/g, ' ').trim();
+    return one.length > 90 ? one.slice(0, 89).trimEnd() + '…' : one;
+  }
+  async function toggleSheetKey() {
+    const box = $('sheet-key-box');
+    const btn = $('sheet-key-open');
+    if (!box.hidden) {
+      box.hidden = true;
+      btn.setAttribute('aria-expanded', 'false');
+      return;
+    }
+    box.hidden = false;
+    btn.setAttribute('aria-expanded', 'true');
+    box.scrollIntoView({ block: 'start' });
+    if ($('sheet-key-body').childElementCount) return;
+    const run = ++keyRun;
+    const tasks = sheetTasks.slice();
+    const st = $('sheet-key-status');
+    st.textContent = t('key_loading');
+    let list = null;
+    let local = true;
+    try {
+      const r = await fetch('/courses/answer-key', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tasks: tasks.map((x) => ({ course: x.course, id: x.id })) }),
+      });
+      if (r.status === 403) local = false;
+      else if (r.ok) list = await r.json();
+    } catch (e) {
+      list = null;
+    }
+    if (run !== keyRun) return;
+    if (!Array.isArray(list)) {
+      st.textContent = t(local ? 'key_err' : 'key_local');
+      return;
+    }
+    const by = new Map(list.map((k) => [k.course + '|' + k.id, k.correct_answer]));
+    st.textContent = '';
+    $('sheet-key-body').innerHTML =
+      '<p class="key-meta">' + esc(t('sheet_title')) + ' · ' + esc(t('sheet_date', { d: fmtDay(Date.now()) })) + '</p>' +
+      '<ol class="key-list">' + tasks.map((x) => {
+        const ans = by.get(x.course + '|' + x.id);
+        return '<li><span class="key-task">' + esc(shortTask(x.task)) + '</span>' +
+          (ans ? '<b class="key-ans">' + esc(ans) + '</b>' : '<span class="muted key-ans">' + esc(t('key_none')) + '</span>') + '</li>';
+      }).join('') + '</ol>';
+    $('sheet-key-print').disabled = false;
+  }
+  function printSheetKey() {
+    document.body.classList.add('print-key');
+    log('log_print_key');
+    window.print();
+  }
+  // после печати ключа обычная печать (Ctrl+P) снова печатает листок, а не ключ
+  window.addEventListener('afterprint', () => document.body.classList.remove('print-key'));
 
   // Всё, что строится из файла и занятий вместе: плашка примера, кнопка плана, пары.
   function renderExtras() {
@@ -1844,7 +1942,9 @@
   $('plan-close').addEventListener('click', closePlan);
   $('sheet-open').addEventListener('click', openSheet);
   $('sheet-close').addEventListener('click', closeSheet);
-  $('sheet-print').addEventListener('click', () => { log('log_print'); window.print(); });
+  $('sheet-print').addEventListener('click', () => { document.body.classList.remove('print-key'); log('log_print'); window.print(); });
+  $('sheet-key-open').addEventListener('click', toggleSheetKey);
+  $('sheet-key-print').addEventListener('click', printSheetKey);
   $('plan-print').addEventListener('click', () => { log('log_print'); window.print(); });
   $('plan-big').addEventListener('click', () => {
     const on = !$('plan').classList.contains('plan-big');

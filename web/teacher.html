@@ -234,11 +234,22 @@
     <div class="plan-inner">
       <div class="plan-bar no-print">
         <button type="button" class="primary" id="sheet-print" data-i18n="print" disabled>Печать</button>
+        <button type="button" id="sheet-key-open" data-i18n="key_open" aria-expanded="false" aria-controls="sheet-key-box" disabled>Ключ ответов (только учителю)</button>
         <button type="button" id="sheet-close" data-i18n="close">Закрыть</button>
       </div>
-      <h2 id="sheet-title" data-i18n="sheet_title">Задачи на повторение</h2>
-      <p class="muted no-print" id="sheet-status" role="status" aria-live="polite"></p>
-      <div id="sheet-body"></div>
+      <div class="sheet-page">
+        <h2 id="sheet-title" data-i18n="sheet_title">Задачи на повторение</h2>
+        <p class="muted no-print" id="sheet-status" role="status" aria-live="polite"></p>
+        <div id="sheet-body"></div>
+      </div>
+      <section class="sheet-key-box" id="sheet-key-box" aria-labelledby="sheet-key-title" tabindex="-1" hidden>
+        <h2 id="sheet-key-title" data-i18n="key_title">Ключ ответов — только для учителя</h2>
+        <p class="muted no-print" id="sheet-key-status" role="status" aria-live="polite"></p>
+        <div id="sheet-key-body"></div>
+        <div class="sheet-key-actions no-print">
+          <button type="button" class="primary" id="sheet-key-print" data-i18n="key_print" disabled>Печать ключа</button>
+        </div>
+      </section>
     </div>
   </section>
 
