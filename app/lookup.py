@@ -604,17 +604,24 @@ def task_substitutions(example_task: str, task: str) -> dict[str, str]:
         return {}
     pairs: dict[str, set[str]] = defaultdict(set)
     for op, i1, i2, j1, j2 in sm.get_opcodes():
+        if op == "equal":
+            for x in a[i1:i2]:
+                for u in _NUMBER.findall(x):
+                    pairs[u].add(u)  # число, которое в обоих условиях стоит на месте, менять нельзя
+            continue
         if op != "replace" or i2 - i1 != j2 - j1:
             continue
         for x, y in zip(a[i1:i2], b[j1:j2]):
             nx, ny = _NUMBER.findall(x), _NUMBER.findall(y)
+            cx, cy = _token_core(x), _token_core(y)
             if nx and len(nx) == len(ny):
                 for u, v in zip(nx, ny):
                     pairs[u].add(v)
             elif not nx and not ny:
-                cx, cy = _token_core(x), _token_core(y)
                 if cx and cy and any(c.isupper() for c in cx) and any(c.isupper() for c in cy):
                     pairs[cx].add(cy)  # формулы и обозначения: KMnO₄ → H₃PO₄
+            elif cx and cy and any(c.isupper() for c in cx + cy):
+                pairs[cx].add(cy)  # запись целиком: 3A0B₁₆ → FFDB₁₆
     return {k: next(iter(v)) for k, v in pairs.items() if len(v) == 1 and k != next(iter(v))}
 
 
@@ -659,11 +666,13 @@ def adapt_reference(example: dict, row: dict) -> dict:
     nums = {k: v for k, v in subs.items() if _NUMBER.fullmatch(k)}
     words = {k: v for k, v in subs.items() if k not in nums}
 
+    word_re = (re.compile(r"(?<![\w])(?:" + "|".join(re.escape(k) for k in sorted(words, key=len, reverse=True))
+                          + r")(?![\w])") if words else None)
+
     def sub(text: str) -> str:
-        text = _NUMBER.sub(lambda m: nums.get(m.group(0), m.group(0)), text or "")
-        for k, v in sorted(words.items(), key=lambda kv: -len(kv[0])):
-            text = re.sub(r"(?<![\w])" + re.escape(k) + r"(?![\w])", v, text)
-        return text
+        # один проход: замена не задевает уже подставленное (H₂ → N₂ и O₂ → H₂ в одном тексте)
+        text = word_re.sub(lambda m: words[m.group(0)], text or "") if word_re else (text or "")
+        return _NUMBER.sub(lambda m: nums.get(m.group(0), m.group(0)), text)
 
     out = dict(example)
     for f in ("ref_diagnosis", "ref_hints", "ref_check"):
