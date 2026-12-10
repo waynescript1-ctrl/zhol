@@ -408,3 +408,54 @@ def test_theme_button_constant_label_with_pressed_state(base_url, browser, size,
     assert back["label"] == THEME_LABEL[other] and back["pressed"] == "false" and back["theme"] == "light", back
     ctx.close()
     assert not errors, errors
+
+
+# ------------------------------------------------------------ 7. поля ввода: рамка ≥3:1 до фокуса, заметное кольцо фокуса
+
+def _rgb(css: str) -> tuple[float, float, float]:
+    nums = [float(x) for x in re.findall(r"[\d.]+", css)[:3]]
+    return nums[0], nums[1], nums[2]
+
+
+def _contrast(a: str, b: str) -> float:
+    def lum(c):
+        ch = [v / 255 for v in _rgb(c)]
+        ch = [v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in ch]
+        return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2]
+    hi, lo = sorted([lum(a), lum(b)], reverse=True)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+FIELD = """(sel) => { const n = document.querySelector(sel), cs = getComputedStyle(n);
+  let bg = n.parentElement; while (bg && ['transparent', 'rgba(0, 0, 0, 0)'].includes(getComputedStyle(bg).backgroundColor)) bg = bg.parentElement;
+  return { border: cs.borderTopColor, width: cs.borderTopWidth, shadow: cs.boxShadow, outside: getComputedStyle(bg).backgroundColor,
+           inside: cs.backgroundColor }; }"""
+
+
+def test_field_border_and_ring_static():
+    assert "border-color: var(--line-strong); }" not in STYLE[STYLE.index("input[type=text], select { min-height: var(--ctl)"):][:200]
+    assert "box-shadow: 0 0 0 3px var(--pen-tint)" not in STYLE
+    assert re.search(r"\.task-panel input\[type=text\]:focus, \.task-panel select:focus, \.task-panel textarea:focus \{\s*"
+                     r"background-color: var\(--paper\); box-shadow: var\(--ring\);", STYLE)
+    assert "--ring: 0 0 0 2px var(--pen-line);" in STYLE
+
+
+@pytest.mark.parametrize("theme", ["light", "dark"])
+@pytest.mark.parametrize("size", [PHONE, DESK])
+def test_field_border_and_focus_ring_contrast(base_url, browser, theme, size):  # noqa: F811
+    ctx, pg, errors = _page(browser, base_url, size, "ru", theme=theme)
+    for sel in ("#sampleSelect", "#studentAnswer"):
+        f = pg.evaluate(FIELD, sel)
+        # до фокуса: рамка видна и к фону панели, и к фону самого поля
+        assert _contrast(f["border"], f["outside"]) >= 3 and _contrast(f["border"], f["inside"]) >= 3, (sel, f)
+        pg.focus(sel)
+        f = pg.evaluate(FIELD, sel)
+        ring = re.match(r"(rgba?\([^)]*\)) 0px 0px 0px 2px", f["shadow"])
+        assert ring, (sel, f)
+        assert _contrast(ring.group(1), f["outside"]) >= 3 and _contrast(f["border"], f["outside"]) >= 3, (sel, f)
+        pg.evaluate("() => document.activeElement.blur()")
+    _run(pg)   # поле «Новый ответ» на листе разбора — та же рамка
+    f = pg.evaluate(FIELD, "#dialog form.retry input")
+    assert _contrast(f["border"], f["outside"]) >= 3 and _contrast(f["border"], f["inside"]) >= 3, f
+    ctx.close()
+    assert not errors, errors

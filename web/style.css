@@ -920,7 +920,8 @@ dialog::backdrop { background: rgba(10, 10, 11, .45); }
 #runBtn { min-height: var(--ctl); width: 100%; font-size: .9rem; }
 #runBtn.primary::before { content: none; }
 #runBtn.primary::after { content: "→"; content: "→" / ""; font-weight: 500; }
-input[type=text], select { min-height: var(--ctl); border-radius: var(--radius-ctl); border-color: var(--line-strong); }
+/* рамка поля — --field (3,4:1 к фону, тёмная тема — 4,8:1): поле видно как поле; --line-strong (1,5:1) — только для линий */
+input[type=text], select { min-height: var(--ctl); border-radius: var(--radius-ctl); border-color: var(--field); }
 input[type=text]:focus, select:focus, textarea:focus { border-color: var(--pen); }
 
 /* ---------- левая панель: подписи серым, сегменты без рамки-контейнера, ссылка-пример тихая */
@@ -1123,9 +1124,13 @@ input[type=text]:focus, select:focus, textarea:focus { border-color: var(--pen);
 :root[data-textsize="1"] .mode-switch, :root[data-textsize="2"] .mode-switch { grid-template-columns: 1fr; }
 .task-panel select { background-color: var(--paper-2); }
 .task-panel input[type=text], .task-panel textarea { background-color: var(--paper-2); }
+/* фокус — синяя рамка и кольцо 2px --pen-line (5,2:1 к фону, тёмная тема — 4,3:1), а не бледная заливка */
 .task-panel input[type=text]:focus, .task-panel select:focus, .task-panel textarea:focus {
-  background-color: var(--paper); box-shadow: 0 0 0 3px var(--pen-tint);
+  background-color: var(--paper); box-shadow: var(--ring);
 }
+/* поля на листе разбора («Новый ответ», мысль, ответ на вопрос): та же рамка --field до фокуса;
+   фокус и ошибка — как в web/flow.css */
+#page .retry input:not(:focus):not([aria-invalid="true"]), #page .thought input:not(:focus) { border-color: var(--field); }
 #runBtn { height: calc(var(--ctl) + 4px); font-size: .95rem; letter-spacing: .005em; }
 
 /* подвал внутри итога занятия — под листом, на ширину листа */
