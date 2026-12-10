@@ -15,6 +15,11 @@
 .answer-field > label { font-weight: 500; }
 .example-btn { align-self: flex-start; padding: .1rem 0; font-size: .84rem; }
 .example-btn:disabled { opacity: .5; cursor: not-allowed; }
+/* список задач не пришёл: короткое сообщение и «Повторить» на месте списка (web/app.js, samplesRetry) */
+.samples-error { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin: .5rem 0 0; }
+.samples-error[hidden] { display: none; }
+.samples-error p { margin: 0; flex: 1 1 12rem; color: var(--margin); font-size: .84rem; font-weight: 550; }
+.samples-error button { min-height: 44px; padding: 0 1rem; }
 .custom-hint { margin-bottom: .1rem; }
 .field > label { font-weight: 500; }
 /* верный ответ учителя: маска при вводе и кнопка «показать» */
