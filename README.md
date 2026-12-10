@@ -14,7 +14,7 @@
 
 | Цифры проекта | |
 | --- | --- |
-| Тесты (`pytest`) | <!--n:tests_total-->3943<!--/n--> |
+| Тесты (`pytest`) | <!--n:tests_total-->3959<!--/n--> |
 | Ловушки на утечку, формат, язык и вход ([tests/traps/](tests/traps/README.md)) | <!--n:traps_total-->832<!--/n--> |
 | Учебные пакеты / задачи в них ([courses/](docs/COURSES.md)) | <!--n:courses-->3<!--/n--> / <!--n:course_tasks_total-->440<!--/n--> |
 | Записи отложенных тем, которых модель не видела при обучении | <!--n:holdout_rows-->354<!--/n--> |
@@ -94,7 +94,7 @@ curl -s localhost:8000/tutor -H 'Content-Type: application/json' -d '{
 | `pip install -r requirements.txt && make serve` | открывается http://localhost:8000/, ответы шаблонные |
 | http://localhost:8000/web/ready.html | итог «Готово к показу», строка бэкенда — «Без модели: ответы по шаблонам» ([«Показ за 1 минуту»](#показ-за-1-минуту)) |
 | `make check` | бенч на 5 записях отрабатывает без модели |
-| `pip install -r requirements-dev.txt && python -m pytest -q` | все тесты проходят (<!--n:tests_total-->3943<!--/n-->) |
+| `pip install -r requirements-dev.txt && python -m pytest -q` | все тесты проходят (<!--n:tests_total-->3959<!--/n-->) |
 | `make verify` | тесты, цифры, ссылки, бенч `rule` на 5 записях, секреты, запреты |
 
 Все команды — в [Makefile](Makefile), переменные окружения — [ниже](#переменные-окружения).
