@@ -202,3 +202,23 @@ def test_lesson_button_fits(base_url, browser, w, h, lang):  # noqa: F811
     assert pg.get_by_role("button", name=back).count() == 1
     ctx.close()
     assert not errors, errors
+
+
+# ------------------------------------------------------------ тур на 1366: подсказки клавиш не мельче 12 px
+
+def test_tour_kbd_static():
+    tour = (WEB / "tour.css").read_text(encoding="utf-8")
+    rule = re.search(r"\.zt-root kbd\s*\{([^}]*)\}", tour).group(1)
+    assert "font-size: max(12px, .82em)" in rule
+
+
+@pytest.mark.parametrize("lang", ["ru", "kk"])
+def test_tour_kbd_size(base_url, browser, lang):  # noqa: F811
+    ctx, pg, errors = _page(browser, base_url, 1366, 768, lang)
+    pg.goto(base_url + "/?tour=1")
+    pg.wait_for_selector(".zt-root kbd")
+    sizes = pg.evaluate("() => [...document.querySelectorAll('.zt-root kbd')].filter((k) => k.getClientRects().length)"
+                        ".map((k) => parseFloat(getComputedStyle(k).fontSize))")
+    assert len(sizes) >= 5 and min(sizes) >= 12, sizes  # →, пробел, ←, Esc в нижней строке
+    ctx.close()
+    assert not errors, errors
