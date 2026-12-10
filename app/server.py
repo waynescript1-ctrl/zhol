@@ -11,19 +11,88 @@ POST /tutor всегда отвечает 200 и JSON формата ТЗ: те�
 
 from __future__ import annotations
 
+import functools
 import json
-import re
 import logging
+import os
+import re
+import time
 
 from fastapi import FastAPI, Request
 from fastapi.concurrency import run_in_threadpool
 
-from app.tutor import Tutor, clip_row, fallback_answer, normalize_language, row_topic, student_is_right
+from app.tutor import LlamaCppBackend, Tutor, clip_row, fallback_answer, normalize_language, row_topic, student_is_right
 
 log = logging.getLogger("tutor")
 
 app = FastAPI(title="AI Tutor")
 tutor = Tutor()
+
+
+# Если llama-server упал, docker/entrypoint.sh перезапускает его (несколько секунд на загрузку).
+# Запрос, попавший на падение, не сразу уходит в запасной текст: ждём /health и повторяем один раз.
+# Бюджет: вся генерация с ожиданием и повтором укладывается в таймаут первой попытки
+# (LLAMA_TIMEOUT=25 с), то есть ответ приходит раньше 30 с из ТЗ; повтор — только если до этого
+# предела осталось не меньше LLAMA_RECOVER_MIN_LEFT секунд на саму генерацию.
+LLAMA_RECOVER_WAIT = float(os.getenv("LLAMA_RECOVER_WAIT", "20"))
+LLAMA_RECOVER_MIN_LEFT = float(os.getenv("LLAMA_RECOVER_MIN_LEFT", "5"))
+
+
+def wait_llama_ready(health_url: str, until: float, get, clock=time.monotonic,
+                     sleep=time.sleep, step: float = 0.25) -> bool:
+    """Опрашивает /health llama-server до момента until (по clock); True — сервер готов."""
+    while True:
+        try:
+            if get(health_url, timeout=1).status_code == 200:
+                return True
+        except Exception:  # noqa: BLE001 — сервер ещё не слушает порт
+            pass
+        if clock() + step >= until:
+            return False
+        sleep(step)
+
+
+def with_llama_recovery(backend, wait: float = LLAMA_RECOVER_WAIT,
+                        min_left: float = LLAMA_RECOVER_MIN_LEFT, clock=time.monotonic,
+                        sleep=time.sleep):
+    """Оборачивает backend.generate: при обрыве соединения с llama-server или 503 (модель ещё
+    грузится после перезапуска) — ожидание готовности
+    (не дольше wait) и один повтор в остатке таймаута. Сигнатура generate сохраняется
+    (Tutor передаёт timeout и temperature по её параметрам)."""
+    import requests
+
+    generate = backend.generate
+    health_url = backend.url.rsplit("/v1/", 1)[0] + "/health"
+
+    @functools.wraps(generate)
+    def recovering(row, fewshot, timeout=None, temperature=None):
+        limit = timeout or backend.timeout
+        started = clock()
+        try:
+            return generate(row, fewshot, timeout=limit, temperature=temperature)
+        except requests.exceptions.RequestException as exc:
+            # обрыв или отказ соединения — процесс умер; 503 — перезапущенный ещё грузит модель
+            status = getattr(getattr(exc, "response", None), "status_code", None)
+            if not (isinstance(exc, requests.exceptions.ConnectionError) or status == 503):
+                raise
+            deadline = started + limit
+            log.warning("llama-server недоступен (%s), жду готовности и повторяю",
+                        status or exc.__class__.__name__)
+            until = min(clock() + wait, deadline - min_left)
+            if not wait_llama_ready(health_url, until, requests.get, clock, sleep):
+                log.warning("llama-server не готов за %.1f с, запасной ответ", clock() - started)
+                raise
+            left = deadline - clock()
+            log.warning("llama-server снова готов через %.1f с, повтор (таймаут %.1f с)",
+                        clock() - started, left)
+            return generate(row, fewshot, timeout=left, temperature=temperature)
+
+    backend.generate = recovering
+    return backend
+
+
+if isinstance(tutor.backend, LlamaCppBackend):
+    with_llama_recovery(tutor.backend)
 
 # topic и error_type из записи (ТЗ) нужны запасному тексту: «Проверь шаг, связанный с темой …»;
 # в промпт модели они не идут (user_message их не читает)
