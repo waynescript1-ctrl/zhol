@@ -207,6 +207,9 @@ def main() -> None:
     ap.add_argument("--threads", type=int, default=4)
     ap.add_argument("--imatrix-ctx", type=int, default=512)
     ap.add_argument("--keep-f16", action="store_true")
+    ap.add_argument("--q4-extra", default="",
+                    help="доп. флаги llama-quantize только для Q4_0 (смешанная точность), например "
+                         "'--token-embedding-type q8_0 --output-tensor-type q8_0 --tensor-type ssm=q8_0'")
     ap.add_argument("--format", default="auto",
                     help="формат цели в калибровке imatrix: json, compact или auto (MERGED_DIR/model.format)")
     ap.add_argument("--trim-vocab", action="store_true",
@@ -255,9 +258,12 @@ def main() -> None:
         cmd = [quantize_bin]
         if t in IMATRIX_TYPES:
             cmd += ["--imatrix", imat]
-        run(cmd + [f16, dst, t, args.threads])
+        extra = args.q4_extra.split() if t.upper() == "Q4_0" and args.q4_extra.strip() else []
+        run(cmd + extra + [f16, dst, t, args.threads])
         files[dst.name] = {"type": t, "imatrix": t in IMATRIX_TYPES, "bytes": dst.stat().st_size,
                            "sha256": sha256(dst)}
+        if extra:
+            files[dst.name]["quantize_extra"] = " ".join(extra)
 
     if not args.keep_f16:
         f16.unlink()

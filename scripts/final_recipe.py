@@ -41,6 +41,7 @@ RECIPE = {
     "seed": 42,
     "targets": "q_proj,k_proj,v_proj,o_proj,gate_proj,up_proj,down_proj",
     "quant_types": "q4_0,q8_0",
+    "q4_extra": "",  # смешанная точность Q4_0: доп. флаги llama-quantize (docs/QUANT.md)
     "calib_n": 300,
     "eval_csv": "data/check.csv",
     "format": "json",
@@ -144,6 +145,8 @@ def step_gguf(a, r: dict, st: dict) -> None:
     cmd = [sys.executable, "scripts/build_gguf.py", str(a.work / "merged"), "--out", str(a.work / "gguf"),
            "--llama-cpp", str(a.llama_cpp), "--bin", str(a.bin), "--types", r["quant_types"],
            "--calib-n", str(r["calib_n"]), "--seed", str(r["seed"]), "--threads", str(a.threads)]
+    if r.get("q4_extra"):
+        cmd += [f"--q4-extra={r['q4_extra']}"]
     if r["trim_vocab"]:  # срез словаря Q4_0 -> model.gguf (gguf-py из --llama-cpp)
         cmd += ["--trim-vocab"]
     run(cmd, a.dry_run)
