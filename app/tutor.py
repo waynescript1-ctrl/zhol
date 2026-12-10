@@ -1311,10 +1311,10 @@ def kk_question_form(text: str) -> bool:
 # По слепой оценке 147 kk-ответов при верном ответе ученика: после «Дұрыс:» знак действия, «=» или
 # цифры (62 ответа) — диагноз в среднем 41 из 100, у 55 % ноль; словами без формулы (31) — 84.
 # Только названия веществ без формулы («CH₄ жетіспейді», 21) — 69, их не трогаем. Формулы, которые
-# дословно есть в эталонах верных ответов (train.csv, synth_final.csv), тоже не трогаются.
+# дословно есть в эталонах верных ответов (train.csv, synth_final*.csv), тоже не трогаются.
 _CONFIRM_LEAD = re.compile(r"^\s*дұрыс\b\s*[!:.,—–-]?\s*", re.I)
 _FORMULA_SIGN = re.compile(r"[=≈^√×<>+]|[0-9]")
-_CONFIRM_SOURCES = (ROOT / "data" / "train.csv", ROOT / "data" / "synth" / "synth_final.csv")
+_CONFIRM_SOURCES = (ROOT / "data" / "train.csv", *sorted((ROOT / "data" / "synth").glob("synth_final*.csv")))
 _confirm_known: frozenset[str] | None = None
 _confirm_lock = threading.Lock()
 
