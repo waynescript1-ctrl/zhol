@@ -82,7 +82,7 @@
 38. **Любое обозначение языка** (`KK`, `kz`, `қаз`, `Russian`, пусто) — язык определяется и по буквам задачи. [`normalize_language`](../app/tutor.py)
 39. **Русские основы для проверки kk-ответа** без казахских букв. [app/ru_stems.txt](../app/ru_stems.txt)
 40. **Скорость меряется как в ТЗ** — токенизатором Qwen3.5, медиана, отдельно по прошедшим проверки; режимы `--parallel N` и `--cold`. [bench/speed.py](../bench/speed.py), [bench/SPEED.md](../bench/SPEED.md)
-41. **Замеры флагов llama-server и грамматики** (`-fa`, `-b/-ub`, схема вкл/выкл, спекуляция по n-граммам; в образе включена `--spec-type ngram-simple` с длиной n-граммы по умолчанию). [bench/SPEED.md](../bench/SPEED.md), [scripts/speed_levers.py](../scripts/speed_levers.py), [VOCAB.md](VOCAB.md)
+41. **Замеры флагов llama-server и грамматики** (`-fa`, `-b/-ub`, схема вкл/выкл, спекуляция по n-граммам; в образе включена `--spec-type ngram-simple` с `--spec-ngram-simple-size-n 4 --spec-ngram-simple-size-m 16`, Dockerfile). [bench/SPEED.md](../bench/SPEED.md), [scripts/speed_levers.py](../scripts/speed_levers.py), [VOCAB.md](VOCAB.md)
 42. **Обрезка огромного ввода**: условие до 4000 символов, ответы до 200. [`clip_row`](../app/tutor.py)
 43. **Одни флаги llama-server** в образе, Kaggle-ноутбуке и запуске без Docker. [scripts/llama_server_args.sh](../scripts/llama_server_args.sh)
 44. **chrF по полям ответа** с разбивкой по языку, предмету и верности ответа ученика; разбор худших записей. [bench/score_ref.py](../bench/score_ref.py), [bench/analyze.py](../bench/analyze.py)

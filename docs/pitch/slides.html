@@ -470,7 +470,7 @@ html.phone #pager { display: none; }
 </section>
 
 <!-- 5. Что мы добавили сами. Каждая карточка проверяется по репозиторию: kaggle/train.ipynb,
-     Dockerfile, scripts/llama_server_args.sh, app/, web/. Квант — Q4_0 с imatrix, слои ssm_out — Q8_0 (релиз v1.1, docs/MODEL_HISTORY.md) (docs/MODEL_HISTORY.md, «Текущая модель: F2»). Фразы, которые зависят от финальной
+     Dockerfile, scripts/llama_server_args.sh, app/, web/. Квант — Q4_0 с imatrix, слои ssm — Q8_0 (релиз v1.1, docs/MODEL_HISTORY.md) (docs/MODEL_HISTORY.md, «Текущая модель: F2»). Фразы, которые зависят от финальной
      модели, обёрнуты в <span data-needs>: пока внутри есть «[ПРОВЕРИТЬ», скрипт внизу их убирает
      (как слайд 4). Заполнить: вписать значение и удалить <mark class="chk">. -->
 <section class="slide extra" data-title="Что мы добавили">
@@ -480,7 +480,7 @@ html.phone #pager { display: none; }
   <h1>Модель дообучена, <span class="hl">ответ защищён</span></h1>
   <div class="grid5">
     <div class="card"><b>Дообучение LoRA</b><span>LoRA на train.csv и синтетике (<code>kaggle/train.ipynb</code>). Разбор пишет модель на каждую задачу, эталон из train.csv — только пример в промпте.</span></div>
-    <div class="card"><b>Смешанная точность</b><span>Слои памяти (<code>ssm_out</code>) — Q8_0, остальное — Q4_0 с imatrix: 354 МБ, скорость как у Q4, казахский заметно лучше.</span></div>
+    <div class="card"><b>Смешанная точность</b><span>Слои памяти (<code>ssm</code>) — Q8_0, остальное — Q4_0 с imatrix: 354 МБ, скорость как у Q4, казахский заметно лучше.</span></div>
     <div class="card"><b>Ответ не в браузере</b><span>Задачи из списка и примеры живого разбора идут по номеру: верный ответ остаётся на сервере.</span></div>
     <div class="card"><b>Защита от утечки</b><span>Код маскирует верный ответ и убирает шаги, которые его выдают; формат держит JSON-схема.</span></div>
     <div class="card"><b>Ученик думает сам</b><span>Шаги по одному, пауза «Подумай»; «Тетрадь ошибок» вернёт задачу через 1 и 3 дня; итог — путь ученика, а не оценка.</span></div>
