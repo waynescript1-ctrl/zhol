@@ -23,7 +23,6 @@
 .poll-body .theme-btn { color: var(--ink-soft); cursor: pointer; }
 .poll-body .lang button { cursor: pointer; font-size: 14px; }
 /* подписи на двух языках: виден только язык страницы (poll.js ставит <html lang>) */
-html[lang="kk"] .topbar span[lang="ru"], html:not([lang="kk"]) .topbar span[lang="kk"] { display: none; }
 @media (min-width: 721px) and (max-width: 1500px) { .poll-body .nav { gap: 14px; } .poll-body .nav a { font-size: 14px; } }
 @media (max-width: 800px) { .poll-body .topbar { gap: 8px; } }
 /* телефон: разделы — второй строкой под панелью, как в кабинете */
