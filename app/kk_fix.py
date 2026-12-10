@@ -350,6 +350,7 @@ KK_FORMS: dict[str, str] = {
     "санны": "санды",                  # 0, 33
     "секундтен": "секундтан",          # 0, 1
     "мүлні": "мүлде",                  # 0, 15 («Егер ауру мүлде кездеспесе …», шаблон Байеса)
+    "көлдене": "көлденең",             # 0, 15 (F2: 1434, 737, 1510 «көлдене перпендикуляр»)
 }
 # «Дұрыс: ты …» — русское «ты» сразу после «Дұрыс:» (в эталонах всегда «Дұрыс: сен …»)
 _DURYS_TY = re.compile(r"^(\s*Дұрыс:\s+)ты(?=\s)")
@@ -402,10 +403,122 @@ def fix_verbal_noun(text: str) -> str:
     return _VN_ACC.sub(_vn_acc, text)
 
 
+# ---------------------------------------------------------------- окончания после единиц измерения
+# «41 см-ты», «58 см-ға», «1 А-ны», «5 г-тан», «2 В-ден» (ответы модели) -> по чтению полного
+# названия единицы, как в kk-эталонах: «Ом-нан», «Ом-ды», «см-ді», «г-ды», «с-ты», «мкФ-ты»,
+# «К-ге», «кДж-ге». Только сокращение сразу после числа и только окончание другого варианта
+# того же падежа (как fix_number_suffixes). Единица -> (звук на конце чтения, гармония).
+_UNIT_READING: dict[str, tuple[str, str]] = {}
+for _units, _read in (
+        (("Ом", "кОм", "МОм"), ("nasal", "back")),            # ом: «Ом-нан», «Ом-ды» в эталонах
+        (("м", "см", "мм", "км"), ("voiced", "front")),       # метр: «см-ді» в эталонах
+        (("г", "кг", "мг"), ("nasal", "back")),               # грамм: «г-ды» в эталонах
+        (("с", "мс", "мкс"), ("voiceless", "back")),          # секунд: «с-ты» в эталонах
+        (("Ф", "мкФ", "нФ", "пФ"), ("voiceless", "back")),    # фарад: «мкФ-ты» в эталонах
+        (("Дж", "кДж", "мДж", "МДж"), ("voiced", "front")),   # джоуль: «кДж-ге» в эталонах
+        (("К",), ("nasal", "front")),                          # кельвин: «К-ге» в эталонах
+        (("А", "мА", "кА"), ("voiced", "front")),             # ампер
+        (("В", "мВ", "кВ"), ("voiceless", "back")),           # вольт
+        (("Вт", "кВт", "МВт"), ("voiceless", "back")),        # ватт
+        (("л", "мл"), ("voiced", "front")),                   # литр
+):
+    for _u in _units:
+        _UNIT_READING[_u] = _read
+_UNIT_NAMES = "|".join(sorted(map(re.escape, _UNIT_READING), key=len, reverse=True))
+_UNIT_SUFFIX = re.compile(
+    rf"(?<![\w.,^/_·])(\d+(?:[.,]\d+)?\s?)({_UNIT_NAMES})([-‑–])({_LETTER}+)(?!{_LETTER}|\d)")
+
+
+def fix_unit_suffixes(text: str) -> str:
+    def repl(m: re.Match) -> str:
+        sound, harm = _UNIT_READING[m.group(2)]
+        low = m.group(4).lower()
+        for forms, rule in CASES:
+            if low in forms:
+                right = rule(sound, harm)
+                if right != low:
+                    return m.group(1) + m.group(2) + m.group(3) + right
+                break
+        return m.group(0)
+
+    return _UNIT_SUFFIX.sub(repl, text)
+
+
+# ---------------------------------------------------------------- устойчивые ошибки модели
+# Каждая — в нескольких ответах замера (night/ans_main), верная форма — в kk-эталонах, неверная —
+# ни разу ни в одном kk-поле train/check/synth (tests/test_kk_recurring.py).
+# «екі еселен бұрыштың» (F2: 1434, 737, 1510) -> «еселенген», эталоны: «екі еселенген бұрыш» 15
+_ESELEN = re.compile(r"(?<![\w-])([Ее]селен)(?=\s+бұрыш)")
+# «Сен … шатады» (F2: 1175, 177, 814, 981) -> «шатастырдың», как в шаблоне эталона (24 раза):
+# подлежащее «Сен» в том же предложении, значит нужна форма 2-го лица прошедшего времени
+_SEN_SHATADY = re.compile(r"(\bСен\b[^.?!]*?)(?<![\w-])шатады(?![\w-])")
+# «көбейтуді керек еді», «бөлуды керек» (F2: 70048, 72066, 72132, 72065): перед «керек» имя
+# действия без винительного падежа («бөлу керек», 214 раз в эталонах); «керек ету» не трогаем
+_VN_KEREK = re.compile(rf"(?<![\w-])({_W}+у)(?:ды|ді)(\s+керек)(?![\w-])(?!\s+ет)", re.I)
+# «адресдер», «Адресларды», «адресқа» (F2: 1278, 568, 1222; F2b: 1278): основа «адрес» на глухую
+# переднего ряда -> «адрестер», «адрестерді», «адреске», как в эталонах (адрестер 16, адресі 46)
+_ADDRESS_PL = re.compile(r"(?<![\w-])([Аа]дрес)(?:дер|лер|лар|дар|тар)([а-яәғқңөұүһі]*)(?![\w-])")
+_ADDRESS_SG = re.compile(r"(?<![\w-])([Аа]дрес)(қа|ға|ка|ды|ты|ны|дың|тың|ның|дан|тан|нан|да|та)"
+                         r"(?![\w-])")
+
+
+def _case_word(sound: str, harm: str, suffix: str) -> str | None:
+    if not suffix:
+        return ""
+    for forms, rule in CASES:
+        if suffix.lower() in forms:
+            return rule(sound, harm)
+    return None
+
+
+def _address_pl(m: re.Match) -> str:
+    rest = _case_word("voiced", "front", m.group(2))  # после «-тер»
+    return m.group(0) if rest is None else m.group(1) + "тер" + rest
+
+
+def _address_sg(m: re.Match) -> str:
+    return m.group(1) + _case_word("voiceless", "front", m.group(2))
+
+
+# Кириллица в химической формуле (F2: 72049 «О₂», 1791 «n(Зn)», «m(О)»; F1: 72049 «О₂»;
+# F2b: 72121 «ЗnSO₄»): заглавная-двойник перед подстрочной цифрой, одиночная заглавная в скобках
+# после латинской буквы величины и «З»/двойник перед строчной латинской буквой символа элемента
+_CYR_LAT = {"А": "A", "В": "B", "Е": "E", "К": "K", "М": "M", "Н": "H", "О": "O", "Р": "P",
+            "С": "C", "Т": "T", "Х": "X"}
+_ELEMENTS = set("Al Ag Au Ar As Ba Be Bi Br Ca Cd Ce Cl Co Cr Cs Cu He Hf Hg Ho Kr Mg Mn Mo "
+                "Os Pa Pb Pd Pt Pu Ta Tc Te Th Ti Tl Zn Zr".split())
+# формула с подстрочной цифрой из латиницы и кириллических заглавных-двойников («О₂», «Н₂О»)
+_CYR_SUB = re.compile(r"(?<![^\W\d_])[A-Za-zАВЕКМНОРСТХ₀-₉()]*[₀-₉][A-Za-zАВЕКМНОРСТХ₀-₉()]*"
+                      r"(?![^\W\d_])")
+_CYR_PAREN = re.compile(r"(?<=[A-Za-z]\()([АВЕКМНОРСТХ])(?=\))")
+_CYR_ELEMENT = re.compile(r"(?<![^\W\d_])([АВЕКМНОРСТХЗ])([a-z])(?![a-z])")
+
+
+def _cyr_element(m: re.Match) -> str:
+    lat = "Z" if m.group(1) == "З" else _CYR_LAT[m.group(1)]
+    return lat + m.group(2) if lat + m.group(2) in _ELEMENTS else m.group(0)
+
+
+def fix_formula_letters(text: str) -> str:
+    text = _CYR_SUB.sub(lambda m: "".join(_CYR_LAT.get(ch, ch) for ch in m.group(0)), text)
+    text = _CYR_PAREN.sub(lambda m: _CYR_LAT[m.group(1)], text)
+    return _CYR_ELEMENT.sub(_cyr_element, text)
+
+
+def fix_recurring(text: str) -> str:
+    text = _ESELEN.sub(r"\1ген", text)
+    text = _SEN_SHATADY.sub(r"\1шатастырдың", text)
+    text = _VN_KEREK.sub(r"\1\2", text)
+    text = _ADDRESS_PL.sub(_address_pl, text)
+    return _ADDRESS_SG.sub(_address_sg, text)
+
+
 def fix_kk_text(text: str) -> str:
     if not text:
         return text
-    text = _RU_LI.sub(_li, fix_calques(_RU_CMP.sub(_cmp, fix_number_suffixes(text))))
+    text = fix_unit_suffixes(fix_number_suffixes(text))
+    text = _RU_LI.sub(_li, fix_calques(_RU_CMP.sub(_cmp, text)))
+    text = fix_recurring(fix_formula_letters(text))
     return fix_stutter(fix_verbal_noun(fix_particles(fix_forms(text))))
 
 
