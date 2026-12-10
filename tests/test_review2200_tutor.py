@@ -169,7 +169,11 @@ def test_correct_fallback_explains_why(lang, subject):
     ans = fallback_answer(lang, True, subject)
     assert language_ok(ans, lang) and is_fallback(ans)
     assert not any(ch.isdigit() for ch in ans.text())
-    assert ("значит" in ans.diagnosis) if lang == "ru" else ("яғни" in ans.diagnosis)
+    if lang == "ru":
+        assert "значит" in ans.diagnosis
+    else:   # «почему» идёт после тире или двоеточия: «Дұрыс! Жауабың сәйкес келді: ереже …»
+        head, sep, why = ans.diagnosis.partition("Дұрыс! Жауабың сәйкес келді")
+        assert head == "" and sep and why[:2] in (" —", ": ") and len(why.split()) >= 4, ans.diagnosis
     if subject:
         assert ans.diagnosis == CORRECT_WHY[subject][lang]
     else:
