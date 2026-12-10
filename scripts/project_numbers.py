@@ -36,12 +36,12 @@ MARK = re.compile(r"<!--n:([a-z0-9_]+)-->(.*?)<!--/n-->", re.S)
 KEYS = ["json_ok_base", "json_ok_ours", "leak_rate_base", "leak_rate_ours",
         "lang_ok_base", "lang_ok_ours", "latency_mean_base", "latency_mean_ours",
         "tps_base", "tps_ours", "quality_ru_base", "quality_ru_ours",
-        "quality_kk_base", "quality_kk_ours", "release_url", "synthetic_data",
+        "quality_kk_base", "quality_kk_ours", "release_url",
         "quality_holdout_base", "quality_holdout_ours", "repo_url", "kaggle_url", "release_quant"]
-# сырые метрики модели из bench_results.json (metrics.raw.<язык>.<поле>, run_bench без --url)
+# сырые метрики модели из bench_results.json (metrics.raw.<язык>.<поле>, run_bench без --url):
+# пишутся в numbers.json, только если есть в прогоне; меток в тексте у них нет, поэтому их нет и в KEYS
 RAW_FIELDS = {"raw_json_ok": "raw_json_ok", "raw_leak": "raw_leak", "raw_lang_fail": "raw_lang_fail",
               "retried": "retried", "replaced": "replaced", "lang_fixed": "lang_fixed"}
-KEYS += [f"{k}_{lang}_{side}" for k in RAW_FIELDS for lang in ("ru", "kk") for side in ("base", "ours")]
 
 # модельные ключи: заполняются только после финального бенча (до него null — ожидаемо)
 MODEL_KEYS = frozenset(KEYS)
@@ -211,9 +211,6 @@ def collect(args, root: Path) -> None:
     for key in ("release_url", "repo_url", "kaggle_url", "release_quant"):
         if v := getattr(args, key):
             put(key, v, v, {"file": None, "date": datetime.date.today().isoformat()})
-    if args.synthetic_file:
-        t = Path(args.synthetic_file).read_text(encoding="utf-8").strip()
-        put("synthetic_data", t, t, _src(args.synthetic_file))
     if not getattr(args, "no_counts", False):
         n = collect_counts(root, data)
         print(f"счётных ключей собрано: {n}")
@@ -280,7 +277,6 @@ def main() -> None:
     c.add_argument("--kaggle-url", help="адрес Kaggle-ноутбука")
     c.add_argument("--release-quant", help="квант model.gguf в релизе, например Q4_0")
     c.add_argument("--no-counts", action="store_true", help="не собирать счётные числа (тесты, ловушки, пакеты, CSV)")
-    c.add_argument("--synthetic-file", help="текст раздела про синтетические данные")
     sub.add_parser("apply")
     args = ap.parse_args()
     root = Path(args.root)
