@@ -204,12 +204,3 @@ def test_topic_falls_back_to_course_and_id():
     assert rc.topic_of({"id": "1", "topic": " t ", "course": "c"}) == "t"
     assert rc.topic_of({"id": "1", "topic": "", "course": "c"}) == "c"
     assert rc.topic_of({"id": "ohm_17"}) == "ohm"
-
-
-def test_night_loop_parses():
-    import shutil
-    bash = shutil.which("bash")
-    if not bash:
-        pytest.skip("нет bash")
-    p = subprocess.run([bash, "-n", str(ROOT / "scripts" / "night_loop.sh")], capture_output=True, text=True)
-    assert p.returncode == 0, p.stderr

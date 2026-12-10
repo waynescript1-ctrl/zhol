@@ -89,7 +89,7 @@
         <p class="task-text" id="task-text"></p>
         <form class="answer-row" id="answer-form" autocomplete="off">
           <label class="visually-hidden" for="answer" data-i18n="f_answer">Твой ответ</label>
-          <input id="answer" type="text" maxlength="200" inputmode="text" data-i18n-ph="ph_answer" aria-describedby="answer-err">
+          <input id="answer" type="text" maxlength="200" inputmode="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-i18n-ph="ph_answer" aria-describedby="answer-err">
           <button type="submit" class="primary" id="check" data-i18n="check">Проверить</button>
         </form>
         <p class="field-error" id="answer-err" role="alert"></p>
