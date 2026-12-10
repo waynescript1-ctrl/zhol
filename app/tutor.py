@@ -21,6 +21,7 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from app import familiarity
 from app.kk_fix import fix_foreign, fix_kk_answer, fix_scripts
 from app.leak import _UNIT_TAIL, _as_number as _leak_as_number, is_same_answer, leaks_answer, mask_answer
 from app.leak import normalize as _leak_normalize
@@ -1300,6 +1301,9 @@ class Tutor:
         self.retry_temperature = float(os.getenv("TUTOR_RETRY_TEMPERATURE", "0.4"))
         # служебные счётчики последнего ответа (свои в каждом потоке); в ответ по ТЗ не попадают
         self._tls = threading.local()
+        # TUTOR_UNFAMILIAR_FALLBACK=1: задача из незнакомой темы — шаблонный ответ без модели
+        # (app/familiarity.py); по умолчанию выключено, индекс не строится
+        self.familiarity = familiarity.build_index() if familiarity.enabled() else None
 
     @property
     def last_stats(self) -> dict | None:
@@ -1366,7 +1370,18 @@ class Tutor:
             tls.trace = {"attempts": [], "retry_reason": None, "chosen": 0, "forced": False,
                          "forced_changed": 0}
             tls.stats = None
-        ans, raw = self._answer(row)
+        fam, score = getattr(self, "familiarity", None), None
+        if fam is not None:
+            try:
+                score = fam.score(row.get("task", ""), row.get("subject", ""), row.get("language", ""))
+            except Exception:  # noqa: BLE001 — сбой оценки = обычный путь через модель
+                score = None
+        unfamiliar = score is not None and score < familiarity.threshold()
+        if unfamiliar:
+            lang = "kk" if row.get("language") == "kk" else "ru"
+            ans, raw = fallback_answer(lang, student_is_right(row), row.get("subject", ""), row_topic(row)), ""
+        else:
+            ans, raw = self._answer(row)
         if ans is not None:
             ans = reconcile_verdict(ans, row)
             ans = apply_mistake(ans, row, tls.trace if tls is not None else None)
@@ -1376,6 +1391,8 @@ class Tutor:
                 tls.stats = raw_stats(tls.trace, ans, out)
             except Exception:  # noqa: BLE001 — счётчик не должен ломать ответ
                 tls.stats = None
+            if fam is not None and tls.stats is not None:
+                tls.stats.update(familiarity=score, unfamiliar_fallback=unfamiliar)
             tls.trace = None
         return out, raw
 
