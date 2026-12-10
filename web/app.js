@@ -643,8 +643,6 @@
     if (topConf) topConf.setLang(state.ui);
     syncRandomNote();
     $("obSubmit").textContent = state.profile ? t("obUpdate") : t("obSave");
-    $("profileChip").title = t("profileHint");
-    $("profileChip").setAttribute("aria-label", t("profileHint"));
     syncTheme();
     applyTextSize();
     for (const opt of $("cSubject").options) opt.textContent = opt.value ? t("subjects")[opt.value] : t("pickSubject");
@@ -664,10 +662,24 @@
 
   /* ------------------------------------------------------------ профиль */
 
+  /* «Пропустить» в знакомстве: анкета больше не открывается сама; заполнить её можно позже —
+     кнопка «Профиль» в шапке. Без профиля занятие идёт без имени (named) и без строк ученика в итоге. */
+  const OB_SKIP_KEY = "tutor.obSkipped";
+  const obSkipped = () => !!store.get(OB_SKIP_KEY, false);
+  const needOnboarding = () => !state.profile && !obSkipped();
+
   function renderProfile() {
     const chip = $("profileChip");
     chip.replaceChildren();
-    if (!state.profile) { chip.hidden = true; return; }
+    const hint = state.profile ? t("profileHint") : t("profileFill");
+    chip.title = hint;
+    chip.setAttribute("aria-label", hint);
+    $("obSkip").hidden = !!state.profile;
+    if (!state.profile) {
+      chip.hidden = !obSkipped();
+      chip.append(el("span", { class: "chip-name" }, t("profileEmpty")));
+      return;
+    }
     chip.hidden = false;
     chip.append(el("span", { class: "chip-avatar", "aria-hidden": "true" }, state.profile.name.charAt(0).toUpperCase()));
     chip.append(el("span", { class: "chip-name" }, state.profile.name));
@@ -715,7 +727,13 @@
     }
   });
   $("obName").addEventListener("input", () => { if ($("obName").value.trim()) setNameError(false); });
-  $("onboarding").addEventListener("cancel", (e) => { if (!state.profile) e.preventDefault(); });
+  $("onboarding").addEventListener("cancel", (e) => { if (needOnboarding()) e.preventDefault(); });
+  $("obSkip").addEventListener("click", () => {
+    store.set(OB_SKIP_KEY, true);
+    const dlg = $("onboarding");
+    if (dlg.open && typeof dlg.close === "function") dlg.close(); else dlg.removeAttribute("open");
+    renderProfile();
+  });
   $("profileChip").addEventListener("click", openOnboarding);
 
   document.querySelectorAll(".lang-switch button").forEach((b) =>
@@ -1906,7 +1924,7 @@
   $("runBtn").addEventListener("click", async () => {
     $("formError").textContent = "";
     if (state.busy) return;
-    if (!state.profile) { openOnboarding(); return; }
+    if (needOnboarding()) { openOnboarding(); return; }
     if (sheet && isOpen(sheet.x)) {
       if (!(await ask(t("interruptAsk"), t("askInterrupt")))) return;
       if (!sheet || !isOpen(sheet.x)) return;
@@ -2033,7 +2051,7 @@
     applyUi();
     // показ (/?tour=1) идёт поверх страницы: знакомство не открываем ни под ним, ни после Esc —
     // оно откроется при первом действии (кнопка «Разобрать») или при обычном заходе
-    if (!state.profile && new URLSearchParams(location.search).get("tour") !== "1") openOnboarding();
+    if (needOnboarding() && new URLSearchParams(location.search).get("tour") !== "1") openOnboarding();
     try {
       await loadSamples();
       setSource("sample");
