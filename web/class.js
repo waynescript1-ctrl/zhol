@@ -557,11 +557,13 @@
       $("classTitle").setAttribute("tabindex", "-1");
       $("classTitle").focus({ preventScroll: true });
     } else {
-      // профиль ещё не заполнен (учитель открыл итог из первого окна) — вернуть знакомство
+      // профиль ещё не заполнен и знакомство не пропущено (учитель открыл итог из первого окна) — вернуть знакомство
       const ob = $("onboarding");
       let profile = null;
       try { profile = JSON.parse(localStorage.getItem("tutor.profile") || "null"); } catch (e) { profile = null; }
-      if (!profile && ob && !ob.open && typeof ob.showModal === "function") ob.showModal();
+      let skipped = false; // «Пропустить» в знакомстве (web/app.js, tutor.obSkipped)
+      try { skipped = JSON.parse(localStorage.getItem("tutor.obSkipped") || "false") === true; } catch (e) { skipped = false; }
+      if (!profile && !skipped && ob && !ob.open && typeof ob.showModal === "function") ob.showModal();
     }
   }
   function open() {

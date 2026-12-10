@@ -8,11 +8,9 @@ html.zt-on, html.zt-on body { overflow: hidden !important; }
 html dialog.zt-root {
   --zt-desk: var(--desk, #EDF1F5);
   --zt-paper: var(--paper-solid, #FFFFFF);
-  --zt-grid: var(--line, #E7EDF4);
   --zt-ink: var(--ink, #14203A);
   --zt-soft: var(--ink-soft, #3F4B63);
   --zt-pen: var(--pen-text, #2847B0);
-  --zt-pen-dark: var(--pen-dark, #1B3489);
   --zt-pen-tint: var(--pen-tint, #EEF2FF);
   --zt-margin: var(--margin, #C4343A);
   --zt-ok: var(--ok, #146B43);

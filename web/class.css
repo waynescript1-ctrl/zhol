@@ -14,7 +14,6 @@ body.class-open #workView, body.class-open #lessonView, body.class-open #lessonB
 .class-empty { margin-top: 1.25rem; max-width: 42rem; color: var(--muted); line-height: 1.55; }
 .class-empty p { margin: .5rem 0 0; }
 .class-sub { margin: 0 0 .5rem; font-size: .8rem; color: var(--muted); }
-.class-ob-link { align-self: flex-start; margin-top: -.2rem; }
 
 /* таблица по ученикам */
 .class-table-wrap { overflow-x: auto; }
@@ -93,7 +92,7 @@ body.class-open #workView, body.class-open #lessonView, body.class-open #lessonB
 /* печать: всё раскрыто, без кнопок */
 @media print {
   body.class-open .lesson.class-view { display: block !important; }
-  .class-view .lesson-actions, .class-view .toggle-col, .class-ob-link { display: none !important; }
+  .class-view .lesson-actions, .class-view .toggle-col { display: none !important; }
   .class-table-wrap { overflow: visible; }
   .class-table { font-size: 10pt; }
   .class-table thead th { background: #fff !important; }
