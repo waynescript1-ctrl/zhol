@@ -34,10 +34,13 @@ def test_nbformat_valid():
 def test_param_cell_first_and_defaults():
     assert NB["cells"][kp.PARAM_CELL]["cell_type"] == "code"
     assert kp.get_param(NB, "REPO_URL") == "https://github.com/waynescript1-ctrl/zhol"
-    assert kp.get_param(NB, "COMMIT") == ""          # в репозитории — плейсхолдер, подставляет kaggle_prepare.py
+    # плейсхолдер или полный sha, который подставил kaggle_prepare.py перед прогоном
+    commit = kp.get_param(NB, "COMMIT")
+    assert commit == "" or kp.HEX40.fullmatch(commit), commit
     assert kp.get_param(NB, "SYNTH_SOURCE") in ("repo", "dataset")
     assert kp.get_param(NB, "SYNTH_SHARE") == 0.3
-    assert kp.get_param(NB, "EXPECTED_METRICS") == {}
+    metrics = kp.get_param(NB, "EXPECTED_METRICS")
+    assert metrics == {} or set(metrics) <= set(kp.METRIC_KEYS), metrics
 
 
 def _commit_check(commit: str):
@@ -119,12 +122,13 @@ def _copies(tmp_path):
 def test_prepare_fails_without_synth_in_commit(tmp_path, monkeypatch):
     pytest.importorskip("nbformat")
     nb, meta = _copies(tmp_path)
+    before = nb.read_bytes()
     monkeypatch.setattr(kp, "resolve_commit", lambda ref: SHA)
     monkeypatch.setattr(kp, "git", lambda *a, **k: "")
     monkeypatch.setattr(kp, "blob_in_commit", lambda sha, path: None)
     with pytest.raises(SystemExit, match="synth_final.csv нет в коммите"):
         kp.main(["--notebook", str(nb), "--metadata", str(meta), "--synth-source", "repo"])
-    assert kp.get_param(kp.load_nb(nb), "COMMIT") == ""   # ноутбук не тронут
+    assert nb.read_bytes() == before   # ноутбук не тронут
 
 
 def test_prepare_writes_params(tmp_path, monkeypatch, capsys):
