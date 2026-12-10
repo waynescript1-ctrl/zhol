@@ -219,3 +219,12 @@ def test_topbar_sections_margin_matches_bar_padding_721_800():
     assert ".top, .topbar { padding: 8px 14px;" in shell
     block = shell[shell.index("@media (min-width: 721px) and (max-width: 800px) {"):]
     assert ".topbar .nav { margin: 4px -14px 0; padding: 0 14px; }" in block[: block.index("\n}\n")]
+
+
+def test_lang_buttons_44px_on_phone():
+    """Кабинет, тренажёр, «Готов к уроку» на телефоне: кнопки «Рус/Қаз» — 44 px, рамка группы — вокруг них."""
+    shell = (WEB / "shell.css").read_text(encoding="utf-8")
+    block = shell[shell.index("/* кабинет, тренажёр, «Готов к уроку»: сами кнопки «Рус/Қаз»"):]
+    block = block[: block.index("\n}\n")]
+    assert ".topbar .lang { height: 46px; }" in block
+    assert ".topbar .lang button { height: 44px; min-height: 44px !important; }" in block

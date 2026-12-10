@@ -85,6 +85,11 @@
   .top .lang-switch button, .lang-switch button, .topbar .lang button { min-width: 46px !important; height: 42px; min-height: 42px !important; position: relative; }
   .lang-switch button::after, .topbar .lang button::after { content: ""; position: absolute; inset: -1px 0; }
 }
+/* кабинет, тренажёр, «Готов к уроку»: сами кнопки «Рус/Қаз» — 44 px, рамка (1 px) — вокруг них */
+@media (max-width: 800px) {
+  .topbar .lang { height: 46px; }
+  .topbar .lang button { height: 44px; min-height: 44px !important; }
+}
 @media (max-width: 720px) {
   /* в кабинете и тренажёре разделы всегда в одну строку под панелью */
   .topbar .theme-btn { margin-left: 0; }
