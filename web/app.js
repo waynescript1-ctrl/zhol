@@ -533,9 +533,12 @@
   function showView(v) {
     if (v === state.view) { renderViewChrome(); if (v === "lesson") renderLesson(); return; }
     if (v === "lesson") state.scroll = { y: window.scrollY, page: $("page").scrollTop, side: document.querySelector(".side").scrollTop };
+    const inLesson = $("lessonView").contains(document.activeElement);
     state.view = v;
     renderViewChrome();
     if (v === "lesson") { renderLesson(); window.scrollTo(0, 0); $("lessonView").scrollTop = 0; return; }
+    // итог закрыт кнопкой «назад» браузера, а фокус был в нём — не терять его на <body>
+    if (inLesson) { const b = shown($("lessonBtn")) ? $("lessonBtn") : taskStart(); if (b) b.focus({ preventScroll: true }); }
     const sc = state.scroll;
     if (sc) requestAnimationFrame(() => {
       $("page").scrollTop = sc.page;
@@ -547,7 +550,9 @@
     const v = state.view;
     $("workView").hidden = v !== "work";
     $("lessonView").hidden = v !== "lesson";
-    $("lessonBtn").setAttribute("aria-pressed", String(v === "lesson"));
+    // подпись кнопки — действие («Итог занятия» / «← К задаче»), а не состояние: без aria-pressed;
+    // класс is-back — только для вида (web/style.css, web/shell.css)
+    $("lessonBtn").classList.toggle("is-back", v === "lesson");
     // на узком телефоне — короткая подпись (web/shell.css); полная остаётся в title и для экранного диктора
     const full = v === "lesson" ? t("backToTask") : t("lessonBtn");
     const short = v === "lesson" ? t("backToTaskShort") : t("lessonBtnShort");
@@ -566,6 +571,9 @@
     if (state.view === "lesson") return;
     history.pushState({ view: "lesson" }, "", "#summary");
     showView("lesson");
+    // фокус — на заголовок итога (как в итоге класса, web/class.js): диктор называет новый экран,
+    // а Tab идёт дальше по листу, а не по скрытой теперь форме задачи
+    $("lessonTitle").focus({ preventScroll: true });
   }
   function closeLesson() {
     if (history.state && history.state.view === "lesson") history.back();
@@ -578,12 +586,14 @@
   /* ------------------------------------------------------------ язык интерфейса */
 
   /* Тема: выбор кнопкой хранится в localStorage; без выбора — как в системе (prefers-color-scheme).
-     Атрибут data-theme ставит ещё скрипт в <head>, до отрисовки. */
+     Атрибут data-theme ставит ещё скрипт в <head>, до отрисовки. Кнопка — переключатель, как на других
+     страницах (web/theme.js): подпись постоянная («Тёмная тема»), состояние — в aria-pressed
+     (нажата = тёмная тема включена); подпись не меняется вместе с состоянием. */
   const darkQuery = window.matchMedia("(prefers-color-scheme: dark)");
   const isDark = () => (document.documentElement.dataset.theme || (darkQuery.matches ? "dark" : "light")) === "dark";
   function syncTheme() {
     const b = $("themeBtn");
-    const label = isDark() ? t("themeLight") : t("themeDark");
+    const label = t("themeDark");
     b.setAttribute("aria-label", label);
     b.title = label;
     b.setAttribute("aria-pressed", String(isDark()));
@@ -637,6 +647,14 @@
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && menuOpen()) setMenu(false, true); });
   document.addEventListener("click", (e) => { if (menuOpen() && !e.target.closest("#topMenu, #menuBtn")) setMenu(false); });
   $("topMenu").addEventListener("click", (e) => { if (e.target.closest("a, #profileChip")) setMenu(false); });
+  // Tab из меню (или Shift+Tab с «☰») увёл фокус наружу — меню закрывается, а не висит поверх элемента
+  // в фокусе. Без relatedTarget (окно браузера потеряло фокус) меню не трогаем.
+  const leaveMenu = (e) => {
+    const to = e.relatedTarget;
+    if (menuOpen() && to instanceof Element && !to.closest("#topMenu, #menuBtn")) setMenu(false);
+  };
+  $("topMenu").addEventListener("focusout", leaveMenu);
+  $("menuBtn").addEventListener("focusout", leaveMenu);
 
   /* «Насколько ты уверен?» под верхним полем ответа (web/confid.js): необязательно,
      сбрасывается на новой задаче; на сервер не отправляется — только в журнал занятия. */
@@ -656,9 +674,10 @@
     });
     document.querySelectorAll(".lang-switch button").forEach((b) =>
       b.setAttribute("aria-pressed", String(b.dataset.lang === state.ui)));
+    // «Рус/Қаз» одним нажатием: видимая подпись — на другом языке, и lang — только у неё; имя кнопки
+    // для диктора («Переключить на казахский») — на языке интерфейса, как и lang самой кнопки (от <html>)
     const other = state.ui === "ru" ? "kk" : "ru";
-    $("langQuick").textContent = other === "ru" ? "Рус" : "Қаз";
-    $("langQuick").lang = other;
+    $("langQuick").replaceChildren(el("span", { lang: other }, other === "ru" ? "Рус" : "Қаз"));
     $("langQuick").setAttribute("aria-label", t("langQuick"));
     $("obGoal").placeholder = t("obGoalPh");
     $("studentAnswer").placeholder = answerPh();
@@ -725,9 +744,29 @@
     document.querySelectorAll('input[name="tone"]').forEach((r) => { r.checked = r.value === tone; });
     $("obSubmit").textContent = state.profile ? t("obUpdate") : t("obSave");
     const dlg = $("onboarding");
+    if (!dlg.open) obOpener = document.activeElement;
     if (typeof dlg.showModal === "function") { if (!dlg.open) dlg.showModal(); } else dlg.setAttribute("open", "");
     $("obName").focus();
   }
+
+  /* Окно знакомства закрыто («Пропустить», «Начать», Esc при заполненном профиле). Браузер возвращает
+     фокус туда, где он был до окна; но при входе окно открывается само (фокуса ещё нигде нет), а «Профиль»
+     в меню «☰» на телефоне к закрытию уже скрыт — тогда фокус оставался на <body> и первый Tab уходил
+     мимо формы. В этих случаях — на кнопку меню (окно открыли из него) или на первое поле задачи. */
+  let obOpener = null;
+  const shown = (n) => !!n && n.isConnected && !n.disabled && n.getClientRects().length > 0;
+  function taskStart() {
+    const ids = (state.source === "custom" ? ["cSubject", "cTask"] : ["sampleSelect"]).concat(["taskFold", "studentAnswer", "runBtn"]);
+    return ids.map($).find(shown) || null;
+  }
+  $("onboarding").addEventListener("close", () => {
+    const a = document.activeElement;
+    const from = obOpener;
+    obOpener = null;
+    if (a && a !== document.body && !$("onboarding").contains(a) && shown(a)) return;
+    const back = from && from.closest && from.closest("#topMenu") && shown($("menuBtn")) ? $("menuBtn") : taskStart();
+    if (back) back.focus();
+  });
 
   $("obForm").addEventListener("submit", (e) => {
     const name = $("obName").value.trim();
@@ -1439,9 +1478,50 @@
     renderHistory();
     clearTail();
     sheet.added = null;
+    const before = new Set(dialog.querySelectorAll(".entry"));
     renderEvent(ev);
     renderTail();
+    tellNew(ev, before);
     showSpan(sheet.added || dialog.lastElementChild, dialog.lastElementChild);
+  }
+
+  /* ------------------------------------------------------------ экранный диктор */
+
+  /* Лист разбора — не «живая» область: поля ввода внизу пересобираются на каждое событие, и диктор
+     перечитывал бы форму целиком. Новое он слышит из одной скрытой строки role=status (#srStatus):
+     «Думаю…», вердикт, разбор ошибки или вопрос, подсказку, «Записано». Пауза перед следующей
+     подсказкой озвучивается своей строкой рядом с кнопкой (web/think.js). */
+  function announce(text, lang) {
+    const box = $("srStatus");
+    const s = oneLine(text);
+    if (!box || !s) return;
+    if (lang) box.lang = lang; else box.removeAttribute("lang");
+    // та же фраза ещё раз подряд — текст всё равно меняется, иначе диктор её не повторит
+    box.textContent = box.textContent === s ? s + "\u00A0" : s;
+  }
+  /* Что сказать о записи листа: реплика репетитора — целиком, без штампа времени и «Читать вслух»;
+     у записи ученика (его ответ он только что набрал сам) — только «Записано в итог.», если есть. */
+  function spoken(entry) {
+    const body = entry.querySelector(":scope > .body");
+    if (!body) return "";
+    if (entry.classList.contains("student")) {
+      const saved = body.querySelector(".saved-note");
+      return saved ? saved.textContent : "";
+    }
+    const copy = body.cloneNode(true);
+    copy.querySelectorAll(".stamp, .speak-btn").forEach((n) => n.remove());
+    copy.querySelectorAll("p, li, div").forEach((n) => n.append(" "));   // абзацы не слипаются
+    return copy.textContent;
+  }
+  function tellNew(ev, before) {
+    let fresh = [...dialog.querySelectorAll(".entry:not(.tail)")].filter((n) => !before.has(n));
+    // верный ответ — вердикт; разбор «почему верно» остаётся на листе, целиком его не зачитываем
+    if (ev.k === "res" && ev.correct) fresh = fresh.filter((n) => n.classList.contains("success"));
+    const parts = fresh.map(spoken);
+    // новая подсказка дописана в уже открытый список — её пункт отдельно
+    const li = ev.k === "hint" ? dialog.querySelector(".steps li.fresh:last-child") : null;
+    if (li && !fresh.some((n) => n.contains(li))) parts.unshift(li.textContent);
+    announce(parts.join(" "), sheet.x.language);
   }
 
   function renderEvent(ev) {
@@ -1705,7 +1785,8 @@
     const x = sheet.x, lang = x.language, L = UI[lang], p = ph(lang);
     const off = r.mode === "socrates" ? 0 : 1;
     const nextBtn = el("button", { type: "button", class: "next", lang }, sheet.revealed ? p.next : p.hintBtn);
-    const counter = el("span", { class: "soc-count", "aria-live": "polite" }, `${sheet.revealed - off} / ${total - off}`);
+    // счётчик создаётся заново на каждый шаг: не «живой» — новую подсказку диктор слышит из #srStatus
+    const counter = el("span", { class: "soc-count" }, `${sheet.revealed - off} / ${total - off}`);
     tail("", "controls", el("div", { class: "soc-controls" }, nextBtn, counter));
     // «Подумай» (web/think.js): перед 2-й и следующими подсказками — пауза от открытия прошлой;
     // мысль, записанная после подсказки, паузу снимает
@@ -1920,12 +2001,20 @@
     const lang = sheet.x.language, L = UI[lang];
     const t0 = performance.now();
     const sec = el("span", { class: "think-sec" }, fmtTick(0, lang));
-    dialog.append(el("div", { class: "entry waiting tail", id: "waiting", role: "status" },
+    // счётчик идёт каждые 0,1 с — это не «живая» область; диктору — одна фраза через announce
+    dialog.append(el("div", { class: "entry waiting tail", id: "waiting" },
       el("span", { class: "mark", "aria-hidden": "true" }),
       el("div", { class: "body" },
         el("span", { class: "dots", "aria-hidden": "true" }, el("i"), el("i"), el("i")),
         el("span", { class: "think", lang }, L.thinking, " ", sec))));
     waitTimer = setInterval(() => { sec.textContent = fmtTick(performance.now() - t0, lang); }, 100);
+    // то, что видно на экране: «Репетитор думает…» (подпись web/motion.js), без неё — «Думаю…»
+    setTimeout(() => {
+      const w = $("waiting");
+      if (!w || !state.busy) return;
+      const shownText = w.querySelector(".mo-think-text");
+      announce(shownText ? shownText.textContent : L.thinking, lang);
+    }, 0);
   }
 
   function submitAnswer(ev) {
@@ -1974,6 +2063,7 @@
       if (sheet !== s) return;
       s.error = true;
       renderTail();
+      announce(UI[x.language].errNet, x.language);
       showSpan(dialog.lastElementChild, dialog.lastElementChild);
     }
   }
