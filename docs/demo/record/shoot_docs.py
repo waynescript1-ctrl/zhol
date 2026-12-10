@@ -220,8 +220,13 @@ def teacher(pw, base):
     p.locator('[data-lang="ru"]:visible').first.click()
     p.click("#demo")
     p.wait_for_selector("#report:not([hidden])")
-    p.wait_for_timeout(1200)
-    p.evaluate("window.scrollTo(0, 0)")
+    p.wait_for_timeout(1500)
+    # кадр — сводка по примеру класса (куда кабинет сам прокручивает после проверки), а не пустая загрузка
+    p.evaluate("""() => { const r = document.querySelector('#report');
+      const top = r.getBoundingClientRect().top + window.scrollY;
+      const head = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sticky-top')) || 120;
+      window.scrollTo(0, Math.max(0, top - head - 12)); }""")
+    p.wait_for_timeout(400)
     save(p, "teacher.png")
     b.close()
 
