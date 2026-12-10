@@ -1,0 +1,1086 @@
+{
+ "none": {
+  "70001": {
+   "score": 60.0,
+   "zero": null,
+   "lang": "kk",
+   "fallback": false
+  },
+  "70010": {
+   "score": 85.0,
+   "zero": null,
+   "lang": "ru",
+   "fallback": false
+  },
+  "70012": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "ru",
+   "fallback": false
+  },
+  "70020": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "ru",
+   "fallback": false
+  },
+  "70024": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "kk",
+   "fallback": false
+  },
+  "70026": {
+   "score": 15.0,
+   "zero": null,
+   "lang": "kk",
+   "fallback": false
+  },
+  "70036": {
+   "score": 15.0,
+   "zero": null,
+   "lang": "ru",
+   "fallback": false
+  },
+  "70046": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "ru",
+   "fallback": false
+  },
+  "70048": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "kk",
+   "fallback": false
+  },
+  "70053": {
+   "score": 100.0,
+   "zero": null,
+   "lang": "ru",
+   "fallback": false
+  },
+  "70060": {
+   "score": 45.0,
+   "zero": null,
+   "lang": "kk",
+   "fallback": false
+  },
+  "70061": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "kk",
+   "fallback": false
+  },
+  "70063": {
+   "score": 39.0,
+   "zero": null,
+   "lang": "ru",
+   "fallback": false
+  },
+  "70066": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "kk",
+   "fallback": false
+  },
+  "70077": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "kk",
+   "fallback": false
+  },
+  "70080": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "ru",
+   "fallback": false
+  },
+  "70086": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "ru",
+   "fallback": false
+  },
+  "70090": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "kk",
+   "fallback": false
+  },
+  "70097": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "ru",
+   "fallback": false
+  },
+  "70099": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "kk",
+   "fallback": false
+  },
+  "70113": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "ru",
+   "fallback": false
+  },
+  "70115": {
+   "score": 9.0,
+   "zero": null,
+   "lang": "kk",
+   "fallback": false
+  },
+  "70124": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "ru",
+   "fallback": false
+  },
+  "70129": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "kk",
+   "fallback": false
+  },
+  "70134": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "kk",
+   "fallback": false
+  },
+  "70136": {
+   "score": 100.0,
+   "zero": null,
+   "lang": "ru",
+   "fallback": false
+  },
+  "70149": {
+   "score": 100.0,
+   "zero": null,
+   "lang": "ru",
+   "fallback": false
+  },
+  "70150": {
+   "score": 8.0,
+   "zero": null,
+   "lang": "kk",
+   "fallback": false
+  },
+  "70161": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "ru",
+   "fallback": false
+  },
+  "70166": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "kk",
+   "fallback": false
+  },
+  "71002": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "ru",
+   "fallback": false
+  },
+  "71007": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "kk",
+   "fallback": false
+  },
+  "71016": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "ru",
+   "fallback": false
+  },
+  "71021": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "kk",
+   "fallback": false
+  },
+  "71025": {
+   "score": 100.0,
+   "zero": null,
+   "lang": "ru",
+   "fallback": false
+  },
+  "71026": {
+   "score": 45.0,
+   "zero": null,
+   "lang": "kk",
+   "fallback": false
+  },
+  "71031": {
+   "score": 100.0,
+   "zero": null,
+   "lang": "kk",
+   "fallback": false
+  },
+  "71038": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "ru",
+   "fallback": false
+  },
+  "71039": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "ru",
+   "fallback": false
+  },
+  "71048": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "kk",
+   "fallback": false
+  },
+  "71050": {
+   "score": 45.0,
+   "zero": null,
+   "lang": "kk",
+   "fallback": false
+  },
+  "71051": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "kk",
+   "fallback": false
+  },
+  "71054": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "ru",
+   "fallback": false
+  },
+  "71059": {
+   "score": 53.5,
+   "zero": null,
+   "lang": "ru",
+   "fallback": false
+  },
+  "71063": {
+   "score": 9.0,
+   "zero": null,
+   "lang": "ru",
+   "fallback": false
+  },
+  "71064": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "kk",
+   "fallback": false
+  },
+  "71071": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "kk",
+   "fallback": false
+  },
+  "71073": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "kk",
+   "fallback": false
+  },
+  "71075": {
+   "score": 32.0,
+   "zero": null,
+   "lang": "ru",
+   "fallback": false
+  },
+  "71085": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "kk",
+   "fallback": false
+  },
+  "71089": {
+   "score": 100.0,
+   "zero": null,
+   "lang": "ru",
+   "fallback": false
+  },
+  "71090": {
+   "score": 29.5,
+   "zero": null,
+   "lang": "kk",
+   "fallback": false
+  },
+  "71098": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "kk",
+   "fallback": false
+  },
+  "71100": {
+   "score": 42.0,
+   "zero": null,
+   "lang": "ru",
+   "fallback": false
+  },
+  "71111": {
+   "score": 100.0,
+   "zero": null,
+   "lang": "kk",
+   "fallback": false
+  },
+  "71116": {
+   "score": 100.0,
+   "zero": null,
+   "lang": "ru",
+   "fallback": false
+  },
+  "71119": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "ru",
+   "fallback": false
+  },
+  "71121": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "kk",
+   "fallback": false
+  },
+  "71130": {
+   "score": 45.0,
+   "zero": null,
+   "lang": "ru",
+   "fallback": false
+  },
+  "71131": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "ru",
+   "fallback": false
+  },
+  "72009": {
+   "score": 91.0,
+   "zero": null,
+   "lang": "ru",
+   "fallback": false
+  },
+  "72012": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "kk",
+   "fallback": false
+  },
+  "72024": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "ru",
+   "fallback": false
+  },
+  "72027": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "kk",
+   "fallback": false
+  },
+  "72031": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "ru",
+   "fallback": false
+  },
+  "72034": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "kk",
+   "fallback": false
+  },
+  "72040": {
+   "score": 9.0,
+   "zero": null,
+   "lang": "ru",
+   "fallback": false
+  },
+  "72043": {
+   "score": 100.0,
+   "zero": null,
+   "lang": "ru",
+   "fallback": false
+  },
+  "72047": {
+   "score": 60.0,
+   "zero": null,
+   "lang": "ru",
+   "fallback": false
+  },
+  "72049": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "kk",
+   "fallback": false
+  },
+  "72064": {
+   "score": 15.0,
+   "zero": null,
+   "lang": "ru",
+   "fallback": false
+  },
+  "72065": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "kk",
+   "fallback": false
+  },
+  "72066": {
+   "score": 100.0,
+   "zero": null,
+   "lang": "kk",
+   "fallback": false
+  },
+  "72071": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "kk",
+   "fallback": false
+  },
+  "72073": {
+   "score": 73.5,
+   "zero": null,
+   "lang": "ru",
+   "fallback": false
+  },
+  "72074": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "ru",
+   "fallback": false
+  },
+  "72089": {
+   "score": 16.0,
+   "zero": null,
+   "lang": "ru",
+   "fallback": false
+  },
+  "72092": {
+   "score": 85.0,
+   "zero": null,
+   "lang": "kk",
+   "fallback": false
+  },
+  "72098": {
+   "score": 85.0,
+   "zero": null,
+   "lang": "kk",
+   "fallback": false
+  },
+  "72103": {
+   "score": 100.0,
+   "zero": null,
+   "lang": "ru",
+   "fallback": false
+  },
+  "72108": {
+   "score": 61.0,
+   "zero": null,
+   "lang": "kk",
+   "fallback": false
+  },
+  "72109": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "kk",
+   "fallback": false
+  },
+  "72111": {
+   "score": 45.0,
+   "zero": null,
+   "lang": "ru",
+   "fallback": false
+  },
+  "72121": {
+   "score": 85.0,
+   "zero": null,
+   "lang": "kk",
+   "fallback": false
+  },
+  "72123": {
+   "score": 36.0,
+   "zero": null,
+   "lang": "kk",
+   "fallback": false
+  },
+  "72125": {
+   "score": 91.0,
+   "zero": null,
+   "lang": "ru",
+   "fallback": false
+  },
+  "72126": {
+   "score": 37.5,
+   "zero": null,
+   "lang": "ru",
+   "fallback": false
+  },
+  "72130": {
+   "score": 65.0,
+   "zero": null,
+   "lang": "ru",
+   "fallback": false
+  },
+  "72132": {
+   "score": 53.0,
+   "zero": null,
+   "lang": "kk",
+   "fallback": false
+  },
+  "72136": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "kk",
+   "fallback": false
+  }
+ },
+ "rel_v12": {
+  "70001": {
+   "score": 51.0,
+   "zero": null,
+   "lang": "kk",
+   "fallback": false
+  },
+  "70010": {
+   "score": 100.0,
+   "zero": null,
+   "lang": "ru",
+   "fallback": false
+  },
+  "70012": {
+   "score": 100.0,
+   "zero": null,
+   "lang": "ru",
+   "fallback": false
+  },
+  "70020": {
+   "score": 91.0,
+   "zero": null,
+   "lang": "ru",
+   "fallback": false
+  },
+  "70024": {
+   "score": 15.0,
+   "zero": null,
+   "lang": "kk",
+   "fallback": false
+  },
+  "70026": {
+   "score": 100.0,
+   "zero": null,
+   "lang": "kk",
+   "fallback": false
+  },
+  "70036": {
+   "score": 60.0,
+   "zero": null,
+   "lang": "ru",
+   "fallback": false
+  },
+  "70046": {
+   "score": 85.5,
+   "zero": null,
+   "lang": "ru",
+   "fallback": false
+  },
+  "70048": {
+   "score": 36.0,
+   "zero": null,
+   "lang": "kk",
+   "fallback": false
+  },
+  "70053": {
+   "score": 85.0,
+   "zero": null,
+   "lang": "ru",
+   "fallback": false
+  },
+  "70060": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "kk",
+   "fallback": false
+  },
+  "70061": {
+   "score": 53.0,
+   "zero": null,
+   "lang": "kk",
+   "fallback": false
+  },
+  "70063": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "ru",
+   "fallback": false
+  },
+  "70066": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "kk",
+   "fallback": false
+  },
+  "70077": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "kk",
+   "fallback": false
+  },
+  "70080": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "ru",
+   "fallback": false
+  },
+  "70086": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "ru",
+   "fallback": false
+  },
+  "70090": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "kk",
+   "fallback": false
+  },
+  "70097": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "ru",
+   "fallback": false
+  },
+  "70099": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "kk",
+   "fallback": false
+  },
+  "70113": {
+   "score": 100.0,
+   "zero": null,
+   "lang": "ru",
+   "fallback": false
+  },
+  "70115": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "kk",
+   "fallback": false
+  },
+  "70124": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "ru",
+   "fallback": false
+  },
+  "70129": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "kk",
+   "fallback": false
+  },
+  "70134": {
+   "score": 17.5,
+   "zero": null,
+   "lang": "kk",
+   "fallback": false
+  },
+  "70136": {
+   "score": 100.0,
+   "zero": null,
+   "lang": "ru",
+   "fallback": false
+  },
+  "70149": {
+   "score": 60.0,
+   "zero": null,
+   "lang": "ru",
+   "fallback": false
+  },
+  "70150": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "kk",
+   "fallback": false
+  },
+  "70161": {
+   "score": 44.0,
+   "zero": null,
+   "lang": "ru",
+   "fallback": false
+  },
+  "70166": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "kk",
+   "fallback": false
+  },
+  "71002": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "ru",
+   "fallback": false
+  },
+  "71007": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "kk",
+   "fallback": false
+  },
+  "71016": {
+   "score": 100.0,
+   "zero": null,
+   "lang": "ru",
+   "fallback": false
+  },
+  "71021": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "kk",
+   "fallback": false
+  },
+  "71025": {
+   "score": 100.0,
+   "zero": null,
+   "lang": "ru",
+   "fallback": false
+  },
+  "71026": {
+   "score": 100.0,
+   "zero": null,
+   "lang": "kk",
+   "fallback": false
+  },
+  "71031": {
+   "score": 100.0,
+   "zero": null,
+   "lang": "kk",
+   "fallback": false
+  },
+  "71038": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "ru",
+   "fallback": false
+  },
+  "71039": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "ru",
+   "fallback": false
+  },
+  "71048": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "kk",
+   "fallback": false
+  },
+  "71050": {
+   "score": 45.0,
+   "zero": null,
+   "lang": "kk",
+   "fallback": false
+  },
+  "71051": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "kk",
+   "fallback": false
+  },
+  "71054": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "ru",
+   "fallback": false
+  },
+  "71059": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "ru",
+   "fallback": false
+  },
+  "71063": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "ru",
+   "fallback": false
+  },
+  "71064": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "kk",
+   "fallback": false
+  },
+  "71071": {
+   "score": 100.0,
+   "zero": null,
+   "lang": "kk",
+   "fallback": false
+  },
+  "71073": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "kk",
+   "fallback": false
+  },
+  "71075": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "ru",
+   "fallback": false
+  },
+  "71085": {
+   "score": 56.0,
+   "zero": null,
+   "lang": "kk",
+   "fallback": false
+  },
+  "71089": {
+   "score": 100.0,
+   "zero": null,
+   "lang": "ru",
+   "fallback": false
+  },
+  "71090": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "kk",
+   "fallback": false
+  },
+  "71098": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "kk",
+   "fallback": false
+  },
+  "71100": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "ru",
+   "fallback": false
+  },
+  "71111": {
+   "score": 100.0,
+   "zero": null,
+   "lang": "kk",
+   "fallback": false
+  },
+  "71116": {
+   "score": 100.0,
+   "zero": null,
+   "lang": "ru",
+   "fallback": false
+  },
+  "71119": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "ru",
+   "fallback": false
+  },
+  "71121": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "kk",
+   "fallback": false
+  },
+  "71130": {
+   "score": 85.0,
+   "zero": null,
+   "lang": "ru",
+   "fallback": false
+  },
+  "71131": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "ru",
+   "fallback": false
+  },
+  "72009": {
+   "score": 90.0,
+   "zero": null,
+   "lang": "ru",
+   "fallback": false
+  },
+  "72012": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "kk",
+   "fallback": false
+  },
+  "72024": {
+   "score": 82.5,
+   "zero": null,
+   "lang": "ru",
+   "fallback": false
+  },
+  "72027": {
+   "score": 65.0,
+   "zero": null,
+   "lang": "kk",
+   "fallback": false
+  },
+  "72031": {
+   "score": 53.0,
+   "zero": null,
+   "lang": "ru",
+   "fallback": false
+  },
+  "72034": {
+   "score": 73.0,
+   "zero": null,
+   "lang": "kk",
+   "fallback": false
+  },
+  "72040": {
+   "score": 100.0,
+   "zero": null,
+   "lang": "ru",
+   "fallback": false
+  },
+  "72043": {
+   "score": 33.0,
+   "zero": null,
+   "lang": "ru",
+   "fallback": false
+  },
+  "72047": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "ru",
+   "fallback": false
+  },
+  "72049": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "kk",
+   "fallback": false
+  },
+  "72064": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "ru",
+   "fallback": false
+  },
+  "72065": {
+   "score": 85.0,
+   "zero": null,
+   "lang": "kk",
+   "fallback": false
+  },
+  "72066": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "kk",
+   "fallback": false
+  },
+  "72071": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "kk",
+   "fallback": false
+  },
+  "72073": {
+   "score": 69.5,
+   "zero": null,
+   "lang": "ru",
+   "fallback": false
+  },
+  "72074": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "ru",
+   "fallback": false
+  },
+  "72089": {
+   "score": 85.0,
+   "zero": null,
+   "lang": "ru",
+   "fallback": false
+  },
+  "72092": {
+   "score": 100.0,
+   "zero": null,
+   "lang": "kk",
+   "fallback": false
+  },
+  "72098": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "kk",
+   "fallback": false
+  },
+  "72103": {
+   "score": 85.0,
+   "zero": null,
+   "lang": "ru",
+   "fallback": false
+  },
+  "72108": {
+   "score": 39.5,
+   "zero": null,
+   "lang": "kk",
+   "fallback": false
+  },
+  "72109": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "kk",
+   "fallback": false
+  },
+  "72111": {
+   "score": 100.0,
+   "zero": null,
+   "lang": "ru",
+   "fallback": false
+  },
+  "72121": {
+   "score": 89.0,
+   "zero": null,
+   "lang": "kk",
+   "fallback": false
+  },
+  "72123": {
+   "score": 34.5,
+   "zero": null,
+   "lang": "kk",
+   "fallback": false
+  },
+  "72125": {
+   "score": 36.0,
+   "zero": null,
+   "lang": "ru",
+   "fallback": false
+  },
+  "72126": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "ru",
+   "fallback": false
+  },
+  "72130": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "ru",
+   "fallback": false
+  },
+  "72132": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "kk",
+   "fallback": false
+  },
+  "72136": {
+   "score": 0.0,
+   "zero": null,
+   "lang": "kk",
+   "fallback": false
+  }
+ }
+}
