@@ -34,10 +34,13 @@ def test_nbformat_valid():
 def test_param_cell_first_and_defaults():
     assert NB["cells"][kp.PARAM_CELL]["cell_type"] == "code"
     assert kp.get_param(NB, "REPO_URL") == "https://github.com/waynescript1-ctrl/zhol"
-    assert kp.get_param(NB, "COMMIT") == ""          # в репозитории — плейсхолдер, подставляет kaggle_prepare.py
+    # пусто (подставляет kaggle_prepare.py) или закреплённый полный sha коммита
+    assert re.fullmatch(r"|[0-9a-f]{40}", kp.get_param(NB, "COMMIT"))
     assert kp.get_param(NB, "SYNTH_SOURCE") in ("repo", "dataset")
     assert kp.get_param(NB, "SYNTH_SHARE") == 0.3
-    assert kp.get_param(NB, "EXPECTED_METRICS") == {}
+    # пусто или закреплённые метрики бенча (числа)
+    em = kp.get_param(NB, "EXPECTED_METRICS")
+    assert isinstance(em, dict) and all(isinstance(v, (int, float)) for v in em.values())
 
 
 def _commit_check(commit: str):
