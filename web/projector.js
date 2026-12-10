@@ -61,6 +61,4 @@
   new MutationObserver(sync).observe(root, { attributes: true, attributeFilter: ["lang"] });
   window.addEventListener("storage", (e) => { if (e.key === KEY) { on = e.newValue === "1"; root.classList.toggle("projector", on); sync(); } });
   sync();
-
-  window.JolProjector = { set, get: () => on };
 })();
