@@ -23,7 +23,6 @@ SITE_SECTIONS = ["Проверить за 5 минут", "Для ученика"
 NOT_LABELS = {
     "Ограничения": "ссылка на раздел README",
     "Показ за 1 минуту": "ссылка на раздел README",
-    "Сократе": "падеж от «Сократ»",
     "Вопроса классу": "падеж от «Вопрос классу»",
     "Неверно": "README говорит, что этого слова вместо разбора нет",
 }
@@ -109,7 +108,7 @@ def test_page_addresses_exist():
     assert {"teacher.html", "poll.html", "ready.html"} <= pages
     for p in pages:
         assert (ROOT / "web" / p).is_file(), p
-    for param in re.findall(r"\?((?:tour|projector)=\d)", README):
+    for param in re.findall(r"\?((?:tour|projector|teacher)=\d)", README):
         name = param.split("=")[0]
         assert re.search(rf"[\"'?&]{name}[\"'=]", WEB), param
 
