@@ -486,3 +486,19 @@ def test_poll_scroll_padding_follows_header():
     assert "@media (max-width: 800px) { html { scroll-padding-top: calc(var(--poll-head, 130px) + 8px); } }" in css
     assert "root.style.setProperty('--poll-head'" in POLL_JS and "new ResizeObserver(syncHead)" in POLL_JS
 
+
+@pytest.mark.parametrize("lang", ["ru", "kk"])
+def test_poll_typical_checkboxes_have_unique_names(base, browser, lang):
+    ctx, pg, errors = _poll(browser, base, lang)
+    try:
+        pg.click("#addOpt")
+        names = pg.eval_on_selector_all("#optList .poll-typical input", "cs => cs.map(c => c.getAttribute('aria-label'))")
+        want = (["Вариант А: типичная ошибка", "Вариант Б: типичная ошибка", "Вариант В: типичная ошибка"] if lang == "ru"
+                else ["A нұсқасы: жиі кездесетін қате", "B нұсқасы: жиі кездесетін қате", "C нұсқасы: жиі кездесетін қате"])
+        assert names == want
+        # видимая подпись входит в имя (голосовое управление находит галочку по ней)
+        visible = pg.inner_text("#optList .poll-typical span")
+        assert all(visible in n for n in names)
+        assert not errors, errors
+    finally:
+        ctx.close()

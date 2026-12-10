@@ -23,6 +23,7 @@
       opt_ph: 'Вариант {l}',
       opt_aria: 'Текст варианта {l}',
       typical: 'типичная ошибка',
+      typical_aria: 'Вариант {l}: типичная ошибка',
       typical_hint: 'Классу пометка не видна, пока вы не нажмёте «Показать типичную ошибку» на экране класса.',
       remove_opt: 'Убрать',
       remove_aria: 'Убрать вариант {l}',
@@ -66,6 +67,7 @@
       opt_ph: '{l} нұсқасы',
       opt_aria: '{l} нұсқасының мәтіні',
       typical: 'жиі кездесетін қате',
+      typical_aria: '{l} нұсқасы: жиі кездесетін қате',
       typical_hint: 'Сынып экранында «Жиі кездесетін қатені көрсету» батырмасын баспайынша, белгі сыныпқа көрінбейді.',
       remove_opt: 'Алып тастау',
       remove_aria: '{l} нұсқасын алып тастау',
@@ -180,6 +182,8 @@
       var cb = document.createElement('input');
       cb.type = 'checkbox';
       cb.checked = o.typical;
+      // у каждой галочки своё имя для чтения с экрана: с буквой варианта, видимая подпись — внутри имени
+      cb.setAttribute('aria-label', t('typical_aria', { l: letter(i) }));
       cb.addEventListener('change', function () {
         state.opts.forEach(function (x, j) { x.typical = j === i ? cb.checked : false; });
         save();
