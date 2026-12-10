@@ -134,6 +134,17 @@ def _closed(pg):
     pg.evaluate("() => new Promise((r) => setTimeout(r, 50))")
 
 
+def _focus_after_close(pg, want, timeout=3000):
+    """Фокус после закрытия окна. Обработчик close — отдельная задача; под нагрузкой (модель
+    на тех же ядрах) она может прийти позже 50 мс, поэтому ждём нужный фокус до 3 с.
+    Если фокус так и не вернулся — тест падает, как раньше."""
+    try:
+        pg.wait_for_function("(w) => (" + ACTIVE + ")() === w", arg=want, timeout=timeout)
+    except Exception:  # noqa: BLE001 — итог проверяет assert ниже
+        pass
+    return pg.evaluate(ACTIVE)
+
+
 def test_onboarding_close_focus_static():
     i = APP.index('$("onboarding").addEventListener("close"')
     block = APP[i: APP.index("\n  });\n", i)]
@@ -154,7 +165,7 @@ def test_onboarding_close_moves_focus_to_task(base_url, browser, size, how):  # 
         pg.focus("#obSubmit")
     pg.keyboard.press("Enter")
     _closed(pg)
-    assert pg.evaluate(ACTIVE) == "sampleSelect"
+    assert _focus_after_close(pg, "sampleSelect") == "sampleSelect"
     pg.keyboard.press("Tab")  # первый Tab — дальше по форме задачи, а не с начала страницы
     assert pg.evaluate("() => !!document.activeElement.closest('.task-panel')")
     ctx.close()
@@ -168,7 +179,7 @@ def test_onboarding_from_phone_menu_returns_to_menu_button(base_url, browser):  
     pg.wait_for_selector("#onboarding[open]")
     pg.keyboard.press("Escape")  # знакомство пропущено — Esc закрывает окно
     _closed(pg)
-    assert pg.evaluate(ACTIVE) == "menuBtn"
+    assert _focus_after_close(pg, "menuBtn") == "menuBtn"
     ctx.close()
     assert not errors, errors
 

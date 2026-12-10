@@ -4,11 +4,13 @@
 Шаги (каждый можно запустить отдельно, результаты — в --work):
   record  — кабинет учителя и тренажёр заново, светлая тема (функции из montage.py, модель отвечает по-настоящему);
   cards   — текстовые карточки и подложки окна: HTML → Playwright, покадрово (анимации на паузе, currentTime = t);
-  audio   — музыка офлайн через ffmpeg (aevalsrc: pad, бас, арпеджио; реверб свёрткой с затухающим шумом; whoosh на переходах);
-  build   — сборка: окна продукта (скругление, тень, наезд 1.00→1.04), переходы только через чёрный, звук, ровно 120 с.
+  audio   — музыка офлайн: MIDI (до мажор, 108 BPM, C–G–Am–F; фортепиано, струнные, челеста, тихие ударные,
+            арфа на стыках) → video/render_music.swift (встроенные инструменты macOS, gs_instruments.dls) → loudnorm −16 LUFS;
+  build   — сборка: окна продукта целиком (скругление, тень, медленный дрейф 1.00→1.03 без наездов),
+            переходы через чёрный, звук, ровно 120 с.
 
-  python video/keynote.py all --rec /private/tmp/claude-501/vid/rec --url http://127.0.0.1:8000 \
-      --out /private/tmp/claude-501/vid/zhol-keynote.mp4
+  Нужны macOS (swift и встроенный банк инструментов), ffmpeg, Playwright и запущенный сервис с моделью.
+  python video/keynote.py all --url http://127.0.0.1:8000      # результат — в video/out/ (в git не попадает)
 
 Текст на экране — только из списка фактов (см. CARDS/CAPTIONS ниже). Ответы в окнах — настоящие ответы модели.
 """
@@ -234,7 +236,7 @@ def card_html(spec) -> str:
 
 
 # Планы продукта: заголовок и пояснение — только то, что видно в кадре и есть в списке фактов.
-# zoom: (cx, cy, масштаб, начало наезда, длительность) — в координатах записи 1280×720.
+# zoom — прежние цели наезда (v2); в v3 не используется: окно всегда целиком, только дрейф 1.00 → 1.03.
 SECTIONS = {
     "s_live": [
         dict(src="live", span=(10.3, 17.8), title="Ошибку находит модель.", sub="Ответ ученика — 18. Разбор пишет модель.",
@@ -331,206 +333,139 @@ def cmd_cards(args) -> None:
 
 
 # ================================================================== audio
-# Светлая музыка в духе «inspiring corporate», офлайн, только ffmpeg (numpy нет): до мажор, 120 BPM,
-# I–V–vi–IV (C–G–Am–F) по половине такта. Ведёт «фортепиано» аддитивным синтезом: 5 гармоник с лёгкой
-# неравномерностью частот, у каждой своё затухание (верхние гаснут быстрее), щелчок «молоточка» — шум 5–10 мс.
-# Аккорды, арпеджио восьмыми, мелодия из 5 нот во второй половине; мягкий pad; тихая бочка на 1 и 3 и хлопок
-# на 2 и 4 только в середине; финал — тоника с длинным затуханием. Переходы — тихий щипок «калимбы» в тон аккорда
-# ровно на стыке, на 11 дБ тише музыки. Сведение: lowpass 9 кГц, лёгкий реверб свёрткой, −16 LUFS, пик ≤ −1,5 dBFS.
-SR = 32000
-BEAT = 0.5                     # 120 BPM
-SLOT = 1.0                     # аккорд — половина такта
-FINAL = 114.0                  # с этой точки — тоника до конца
-LH = [130.81, 98.00, 110.00, 87.31]                                    # левая рука: C3 G2 A2 F2
-RH = [[261.63, 329.63, 392.00], [246.94, 293.66, 392.00], [261.63, 329.63, 440.00], [261.63, 349.23, 440.00]]
-ARPN = [[523.25, 659.25, 783.99], [493.88, 587.33, 783.99], [523.25, 659.25, 880.00], [523.25, 698.46, 880.00]]
-PADV = [[130.81, 196.00], [98.00, 146.83], [110.00, 164.81], [87.31, 130.81]]
-MEL = [(0.0, 659.25), (1.0, 587.33), (2.0, 659.25), (2.5, 783.99), (3.0, 523.25)]   # E5 D5 E5 G5 C5 на цикл 4 с
-ROOT5 = [523.25, 392.00, 440.00, 349.23]                                  # щипок перехода: тон текущего аккорда
-AMP = [1.0, 0.42, 0.2, 0.1, 0.05]
-DEC = [1.3, 2.2, 3.4, 4.8, 6.5]
-INH = 0.0004
+# Музыка на встроенных инструментах macOS: Python сочиняет MIDI (SMF type 1, вручную), video/render_music.swift
+# рендерит его офлайн через AVAudioEngine + AVAudioUnitSampler из gs_instruments.dls (General MIDI) с реверберацией
+# Large Hall; ffmpeg доводит громкость до −16 LUFS. До мажор, 108 BPM, I–V–vi–IV по такту.
+# Фортепиано (GM 0) — аккорды и арпеджио восьмыми; струнные (GM 48) — тянущиеся аккорды; челеста (GM 8) — мелодия
+# во второй половине; ударные (канал 10) — только в продуктовой части, тихо; на каждом стыке — глиссандо арфы (GM 46)
+# по нотам текущего аккорда. Финал — аккорд C с педалью и долгим затуханием.
+import random
+
+BPM = 108
+SPB = 60 / BPM
+BAR = 4 * SPB
+PPQ = 480
+PIANO = {"C": [60, 64, 67], "G": [59, 62, 67], "Am": [60, 64, 69], "F": [60, 65, 69]}
+LHN = {"C": 48, "G": 43, "Am": 45, "F": 41}
+ARPN = {"C": [72, 76, 79, 76], "G": [71, 74, 79, 74], "Am": [72, 76, 81, 76], "F": [72, 77, 81, 77]}
+STR = {"C": [48, 55, 64], "G": [43, 50, 59], "Am": [45, 52, 60], "F": [41, 48, 57]}
+HARP = {"C": [60, 64, 67, 72, 76], "G": [59, 62, 67, 71, 74], "Am": [60, 64, 69, 72, 76], "F": [60, 65, 69, 72, 77]}
+CEL = {"C": [(0, 76), (2, 79)], "G": [(0, 74)], "Am": [(0, 72), (2, 76)], "F": [(0, 72)]}
+PROG = ["C", "G", "Am", "F"]
 
 
-def sel(k: str, vals) -> str:
-    e = f"{vals[-1]}"
-    for i in range(len(vals) - 2, -1, -1):
-        e = f"if(eq({k},{i}),{vals[i]},{e})"
-    return e
+def vlq(n: int) -> bytes:
+    out = [n & 0x7F]
+    n >>= 7
+    while n:
+        out.append(0x80 | (n & 0x7F))
+        n >>= 7
+    return bytes(reversed(out))
 
 
-def piano(f: str, q: str, dmul: float = 1.0, parts: int = 5) -> str:
-    """Нота «фортепиано»: f и q — выражения (частота, время от удара)."""
-    terms = "+".join(f"{AMP[n]}*exp(-{q}*{DEC[n] * dmul:.3f})*sin(2*PI*{f}*{(n + 1) * (1 + INH * (n + 1) ** 2):.5f}*{q})"
-                     for n in range(parts))
-    return f"(1-exp(-{q}*700))*({terms})"
+def smf_track(events) -> bytes:
+    """events: (секунды, порядок, байты) → MTrk (порядок: 0 — note off / педаль вверх, 1 — остальное)."""
+    data, last = b"", 0
+    for sec, _, ev in sorted(events, key=lambda e: (round(max(e[0], 0) / SPB * PPQ), e[1])):
+        tk = round(max(sec, 0) / SPB * PPQ)
+        data += vlq(tk - last) + ev
+        last = tk
+    data += b"\x00\xff\x2f\x00"
+    return b"MTrk" + len(data).to_bytes(4, "big") + data
 
 
-def hammer(q: str) -> str:
-    return f"0.09*exp(-{q}*600)*(2*random(9)-1)"
+def compose_midi(plan: dict, path: Path) -> None:
+    rnd = random.Random(7)
+    ie, prod_end = plan["intro_end"], plan["starts"]["c_f1"]
+    cel0, total = plan["starts"]["s_teacher"], plan["total"]
+    final_bar = int((total - 9.0) // BAR) + 1          # последний такт — тоника до конца
+    t_final = final_bar * BAR
+    piano, strings, cel, harp, drums = [], [], [], [], []
 
+    def note(lst, ch, t, n, v, d):
+        v = max(1, min(127, int(v)))
+        lst.append((t, 1, bytes([0x90 | ch, n, v])))
+        lst.append((t + d, 0, bytes([0x80 | ch, n, 0])))
 
-def chords_expr() -> str:
-    # ffmpeg eval: переменных всего 10 (0–9); 9 — зерно шума «молоточка».
-    # два голоса по очереди: A — I/vi на чётных половинах такта, B — V/IV на нечётных; у каждого — 2 с до следующего удара
-    out = []
-    for v, (off, ch) in enumerate(((0.0, (0, 2)), (1.0, (1, 3)))):
-        qi, ki = 2 * v, 2 * v + 1
-        q = f"ld({qi})"
-        k = f"if(mod(floor((t-{off})/2),2),{ch[1]},{ch[0]})"
-        setk = f"st({qi},mod(t-{off}+2,2));st({ki},{k})"
-        notes = [sel(f"ld({ki})", LH)] + [sel(f"ld({ki})", [c[j] for c in RH]) for j in range(3)]
-        body = "+".join(f"{0.8 if j == 0 else 0.55}*{piano(n, q, 1.0 if j else 0.8, 4 if j else 3)}" for j, n in enumerate(notes))
-        rel = f"clip((2-{q})/0.08,0,1)"
-        out.append(f"{setk};st(4,ld(4)+if(lt(t,{FINAL + off})*gte(t,{off}),{rel}*({body}+{hammer(q)}),0))")
-    fin_notes = [LH[0]] + RH[0] + [523.25]
-    fq = f"(t-{FINAL})"
-    fin = "+".join(f"0.6*{piano(n, fq, 0.45, 4)}" for n in fin_notes)
-    return "st(4,0);" + ";".join(out) + f";0.05*(ld(4)+if(gte(t,{FINAL}),{fin}+{hammer(fq)},0))"
-
-
-def arp_expr(ie: float, outro: float) -> str:
-    out = []
-    pat = [0, 1, 2, 1]
-    for v in range(2):
-        off = v * BEAT / 2   # восьмые: два голоса через одну
-        q = f"ld({v})"
-        setq = (f"st({v},mod(t-{off}+0.5,0.5));st(4,floor((t-{off})/0.25));"
-                f"st({2 + v},{sel('mod(ld(4),4)', pat)});st(5,mod(floor((t-{off})/{SLOT}),4))")
-        f = sel("ld(5)", [sel(f"ld({2 + v})", c) for c in ARPN])
-        out.append(f"{setq};st(6,{f});st(7,ld(7)+clip((0.5-{q})/0.05,0,1)*({piano('ld(6)', q, 1.6, 3)}+{hammer(q)}))")
-    g = f"clip((t-{ie})/2,0,1)*clip(({outro + 3}-t)/3,0,1)"
-    return "st(7,0);" + ";".join(out) + f";0.022*{g}*ld(7)"
-
-
-def melody_expr(start: float, outro: float) -> str:
-    on = [m[0] for m in MEL] + [4.0]
-    p = "mod(t,4)"
-    idx = "+".join(f"gte({p},{o})" for o in on[1:-1])
-    setp = f"st(1,{p});st(2,{idx});st(3,{sel('ld(2)', on[:-1])});st(4,{sel('ld(2)', on[1:])});st(5,{sel('ld(2)', [m[1] for m in MEL])})"
-    q = "(ld(1)-ld(3))"
-    g = f"clip((t-{start})/3,0,1)*clip(({outro + 2}-t)/3,0,1)"
-    return f"{setp};0.06*{g}*clip((ld(4)-ld(1))/0.06,0,1)*({piano('ld(5)', q, 0.9, 5)}+{hammer(q)})"
-
-
-def pad_expr3() -> str:
-    terms = []
-    for c, notes in enumerate(PADV):
-        p = f"mod(t+4-{c},4)"
-        a, b = f"clip({p}/0.35,0,1)", f"clip((1.3-{p})/0.35,0,1)"
-        env = f"({a}*{a}*(3-2*{a}))*({b}*{b}*(3-2*{b}))"
-        v = "+".join(f"sin(2*PI*{f * 0.998:.4f}*t)+sin(2*PI*{f * 1.002:.4f}*t)" for f in notes)
-        terms.append(f"st(6,{env});st(7,ld(7)+if(gt(ld(6),0),ld(6)*({v}),0))")
-    cfin = "+".join(f"sin(2*PI*{f * 0.998:.4f}*t)+sin(2*PI*{f * 1.002:.4f}*t)" for f in PADV[0])
-    return "st(7,0);" + ";".join(terms) + f";0.014*if(gte(t,{FINAL + 0.35}),{cfin},ld(7))"
-
-
-def kick_only(ie: float, outro: float) -> str:
-    g = f"clip((t-{ie + 4})/2,0,1)*clip(({outro}-t)/2,0,1)"
-    return (f"st(0,mod(t,1.0));0.16*{g}*(1-exp(-ld(0)*500))*exp(-ld(0)*12)"
-            f"*sin(2*PI*(44*ld(0)+3.2*(1-exp(-ld(0)*30))))")
-
-
-def clap_only(ie: float, outro: float) -> str:
-    g = f"clip((t-{ie + 8})/2,0,1)*clip(({outro - 4}-t)/2,0,1)"
-    return (f"st(1,mod(t-0.5+1,1.0));0.025*{g}*(exp(-ld(1)*70)+0.6*exp(-abs(ld(1)-0.011)*350)"
-            f"+0.5*exp(-abs(ld(1)-0.023)*350))*(2*random(3)-1)")
-
-
-def pluck_expr(f: float) -> str:
-    # «калимба»: основной тон + 3-я и 4-я гармоники, мягкая атака 5 мс, затухание ~0,6 с
-    return (f"(1-exp(-t*200))*(exp(-t*6)*sin(2*PI*{f}*t)+0.22*exp(-t*14)*sin(2*PI*{3 * f}*t)"
-            f"+0.12*exp(-t*20)*sin(2*PI*{4.02 * f:.3f}*t))")
-
-
-def chord_at(t: float) -> int:
-    return 0 if t >= FINAL else int(t // SLOT) % 4
-
-
-def loud(path: Path, extra: str = "") -> dict:
-    err = subprocess.run([FF, "-hide_banner", "-i", str(path), "-af", (extra + "," if extra else "") + "ebur128=peak=true",
-                          "-f", "null", "-"], capture_output=True, text=True).stderr
-    tail = err[err.rindex("Summary:"):]
-    i = float(tail.split("I:")[1].split("LUFS")[0])
-    pk = float(tail.split("Peak:")[1].split("dBFS")[0])
-    ms = []
-    for x in err.split(" M:")[1:]:
-        try:
-            ms.append(float(x.split("S:")[0]))
-        except ValueError:
-            pass
-    return {"I": i, "peak": pk, "Mmax": max(ms) if ms else -70.0}
+    for b in range(final_bar):
+        t0 = b * BAR
+        c = PROG[b % 4]
+        hum = lambda: rnd.uniform(-0.008, 0.008)  # noqa: E731
+        piano.append((t0 + 0.01, 1, bytes([0xB0, 64, 127])))           # педаль на такт
+        piano.append((t0 + BAR - 0.03, 0, bytes([0xB0, 64, 0])))
+        note(piano, 0, t0 + hum(), LHN[c], rnd.randint(54, 62), BAR - 0.05)
+        for n in PIANO[c]:
+            note(piano, 0, t0 + hum(), n, rnd.randint(56, 66), 1.6)
+        if t0 < ie:      # вступление: только фортепиано и струнные, второй мягкий аккорд на третью долю
+            for n in PIANO[c]:
+                note(piano, 0, t0 + 2 * SPB + hum(), n, rnd.randint(48, 56), 1.0)
+        else:            # арпеджио восьмыми
+            for k in range(8):
+                note(piano, 0, t0 + k * SPB / 2 + hum(), ARPN[c][k % 4], rnd.randint(50, 62) + (6 if k % 2 == 0 else 0), SPB * 0.9)
+        for n in STR[c]:
+            note(strings, 1, t0 + 0.02, n, rnd.randint(36, 44) if t0 >= ie else 34, BAR - 0.02)
+        if cel0 <= t0 < t_final - BAR:
+            for beat, n in CEL[c]:
+                note(cel, 2, t0 + beat * SPB, n, rnd.randint(50, 58), SPB * 1.6)
+        if ie - 0.01 <= t0 < prod_end - 0.5:   # ударные — только в продуктовой части
+            for k in range(8):
+                tt = t0 + k * SPB / 2
+                note(drums, 9, tt, 42, rnd.randint(20, 28), 0.08)
+                if k in (0, 4):
+                    note(drums, 9, tt, 36, rnd.randint(40, 48), 0.15)
+                if k in (2, 6):
+                    note(drums, 9, tt, 37, rnd.randint(30, 38), 0.1)
+    # финал: аккорд C с педалью, долгое затухание; челеста — тоника сверху
+    piano.append((t_final, 1, bytes([0xB0, 64, 127])))
+    for n in [36, 48] + PIANO["C"] + [72]:
+        note(piano, 0, t_final, n, 62 if n > 40 else 56, total + 4 - t_final)
+    for n in STR["C"]:
+        note(strings, 1, t_final + 0.02, n, 38, total - t_final - 1.0)
+    note(cel, 2, t_final + 2 * SPB, 84, 48, 3.0)
+    # стыки: глиссандо арфы по нотам текущего аккорда, ровно со стыка
+    for tc, _ in plan["cuts"]:
+        c = "C" if tc >= t_final else PROG[int(tc // BAR) % 4]
+        for i, n in enumerate(HARP[c]):
+            note(harp, 3, tc + i * 0.065, n, rnd.randint(36, 44), 1.4)
+    tempo = (b"\x00\xff\x51\x03" + round(60e6 / BPM).to_bytes(3, "big") + b"\x00\xff\x58\x04\x04\x02\x18\x08")
+    tr0 = b"MTrk" + (len(tempo) + 4).to_bytes(4, "big") + tempo + b"\x00\xff\x2f\x00"
+    progs = [(0, 0), (1, 48), (2, 8), (3, 46), (9, 0)]
+    tracks = [tr0]
+    for (ch, pg), evs in zip(progs, (piano, strings, cel, harp, drums)):
+        tracks.append(smf_track([(0.0, 0, bytes([0xC0 | ch, pg]))] + evs))
+    path.write_bytes(b"MThd" + (6).to_bytes(4, "big") + (1).to_bytes(2, "big") + len(tracks).to_bytes(2, "big")
+                     + PPQ.to_bytes(2, "big") + b"".join(tracks))
 
 
 def cmd_audio(args) -> None:
     work = Path(args.work)
     plan = json.loads((work / "plan.json").read_text())
     total = plan["total"]
-    cuts = [c[0] for c in plan["cuts"]]
-    ie, outro = plan.get("intro_end", 16.5), plan.get("outro", 106.0)
-    mel0 = plan.get("bell_start", 58.0)
-    a = work / "audio3"
+    a = work / "audio4"
     a.mkdir(exist_ok=True)
+    mid, caf = a / "music.mid", a / "music.caf"
+    compose_midi(plan, mid)
     t0 = time.monotonic()
-    stems = {"chords": (chords_expr(), "lowpass=f=7000"),
-             "arp": (arp_expr(ie, outro), "lowpass=f=7000"),
-             "melody": (melody_expr(mel0, outro), "lowpass=f=7500"),
-             "pad": (pad_expr3(), "lowpass=f=1500"),
-             "kick": (kick_only(ie, outro), "lowpass=f=700"),
-             "clap": (clap_only(ie, outro), "bandpass=f=1500:width_type=o:w=1.6,lowpass=f=6000")}
-    for name, (expr, post) in stems.items():
-        out = a / f"{name}.wav"
-        if out.exists() and not args.fresh_audio:
-            continue
-        run([FF, "-y", "-v", "error", "-f", "lavfi", "-i", f"aevalsrc=exprs='{expr}':s={SR}:d={total}:c=mono",
-             "-af", post, "-c:a", "pcm_f32le", str(out)])
-        print(f"  дорожка {name}: {time.monotonic() - t0:.0f} с", flush=True)
-    run([FF, "-y", "-v", "error", "-f", "lavfi", "-i",
-         f"aevalsrc=exprs='(2*random(0)-1)*exp(-t*2.6)|(2*random(1)-1)*exp(-t*2.6)':s={SR}:d=2.6",
-         "-af", "lowpass=f=5500,highpass=f=180", "-c:a", "pcm_f32le", str(a / "ir.wav")])
-    # музыка: фортепиано и pad — в стерео через лёгкий реверб; бочка и хлопок — почти сухие, по центру
-    ins = []
-    for n in ("chords", "arp", "melody", "pad", "kick", "clap"):
-        ins += ["-i", str(a / f"{n}.wav")]
-    ins += ["-i", str(a / "ir.wav")]
-    filt = ["[1]pan=stereo|c0=0.8*c0|c1=1.0*c0[arp]", "[2]pan=stereo|c0=1.0*c0|c1=0.85*c0[mel]",
-            "[0]aformat=channel_layouts=stereo[ch]", "[3]aformat=channel_layouts=stereo[pd]",
-            "[ch][arp][mel][pd]amix=inputs=4:weights='1 1 1 1':normalize=0,asplit=2[d][r]",
-            "[r][6]afir=dry=0:wet=1[w]", "[d][w]amix=inputs=2:weights='1 0.38':normalize=0[ton]",
-            "[4]aformat=channel_layouts=stereo[k]", "[5]aformat=channel_layouts=stereo[c]",
-            "[ton][k][c]amix=inputs=3:weights='1 1 1':normalize=0,lowpass=f=9000,"
-            "acompressor=threshold=0.1:ratio=2.5:attack=15:release=250:makeup=1,alimiter=limit=0.6:attack=4:release=60:level=0,"
-            f"afade=t=in:st=0:d=1.2,afade=t=out:st={total - 4:.2f}:d=4[m]"]
-    run([FF, "-y", "-v", "error", *ins, "-filter_complex", ";".join(filt), "-map", "[m]", "-c:a", "pcm_f32le",
-         str(a / "music_raw.wav")])
-    # щипок на каждом стыке: нота текущего аккорда, на 11 дБ тише музыки (по максимуму моментальной громкости)
-    run([FF, "-y", "-v", "error", "-f", "lavfi", "-i", f"aevalsrc=exprs='{pluck_expr(523.25)}':s={SR}:d=1.6:c=mono",
-         "-af", "lowpass=f=7000,aformat=channel_layouts=stereo", "-c:a", "pcm_f32le", str(a / "pluck_ref.wav")])
-    mus, pl = loud(a / "music_raw.wav"), loud(a / "pluck_ref.wav")
-    vol = 10 ** ((mus["I"] - 11 - pl["Mmax"]) / 20)
-    inputs, filt, mix = ["-i", str(a / "music_raw.wav")], [], ["[0]"]
-    for i, tc in enumerate(cuts):
-        f = ROOT5[chord_at(tc + 0.01)]
-        inputs += ["-f", "lavfi", "-i", f"aevalsrc=exprs='{pluck_expr(f)}':s={SR}:d=1.6:c=mono"]
-        ms = max(0, int(round(tc * 1000)))
-        filt.append(f"[{1 + i}]lowpass=f=7000,volume={vol:.5f},aformat=channel_layouts=stereo,adelay={ms}|{ms},apad[p{i}]")
-        mix.append(f"[p{i}]")
-    filt.append("".join(mix) + f"amix=inputs={len(mix)}:normalize=0:duration=first,atrim=0:{total}[m]")
-    run([FF, "-y", "-v", "error", *inputs, "-filter_complex", ";".join(filt), "-map", "[m]", "-ar", "48000",
-         "-c:a", "pcm_f32le", str(a / "mix.wav")])
-    err = subprocess.run([FF, "-v", "info", "-i", str(a / "mix.wav"), "-af",
-                          "loudnorm=I=-16:TP=-1.7:LRA=11:print_format=json", "-f", "null", "-"],
-                         capture_output=True, text=True).stderr
+    r = subprocess.run(["/usr/bin/swift", str(Path(__file__).resolve().parent / "render_music.swift"), str(mid), str(caf),
+                        f"{total + 5}"], capture_output=True, text=True)
+    if r.returncode:
+        sys.exit("swift: " + (r.stderr or r.stdout)[-2000:])
+    print(r.stdout.strip(), f"({time.monotonic() - t0:.0f} с)", flush=True)
+    pre = f"atrim=0:{total},lowpass=f=12000,afade=t=in:st=0:d=1.0,afade=t=out:st={total - 3.5:.2f}:d=3.5"
+    err = subprocess.run([FF, "-v", "info", "-i", str(caf), "-af", pre + ",loudnorm=I=-16:TP=-1.6:LRA=11:print_format=json",
+                          "-f", "null", "-"], capture_output=True, text=True).stderr
     js = json.loads(err[err.rindex("{"):err.rindex("}") + 1])
-    ln = (f"loudnorm=I=-16:TP=-1.7:LRA=11:measured_I={js['input_i']}:measured_TP={js['input_tp']}:"
+    ln = (f"loudnorm=I=-16:TP=-1.6:LRA=11:measured_I={js['input_i']}:measured_TP={js['input_tp']}:"
           f"measured_LRA={js['input_lra']}:measured_thresh={js['input_thresh']}:offset={js['target_offset']}:linear=true")
-    run([FF, "-y", "-v", "error", "-i", str(a / "mix.wav"), "-af", ln + ",aresample=48000",
-         "-c:a", "pcm_s16le", str(a / "music.wav")])
-    t_a = plan.get("test_from", 60.0)
-    run([FF, "-y", "-v", "error", "-ss", f"{t_a}", "-t", "20", "-i", str(a / "music.wav"), "-af",
-         "afade=t=in:d=0.4,afade=t=out:st=19:d=1", "-c:a", "aac", "-b:a", "192k", str(work / "audio_test.m4a")])
-    fin = loud(a / "music.wav")
-    print(f"музыка: {a / 'music.wav'} · {fin['I']} LUFS · пик {fin['peak']} dBFS · щипок ×{vol:.4f}", flush=True)
+    run([FF, "-y", "-v", "error", "-i", str(caf), "-af", pre + "," + ln + ",aresample=48000", "-c:a", "pcm_s16le",
+         str(a / "music.wav")])
+    # тест 25 с: начало (фортепиано и струнные) + кусок с ударными
+    mid_t = plan["starts"]["s_live"] + 8
+    run([FF, "-y", "-v", "error", "-i", str(a / "music.wav"), "-filter_complex",
+         f"[0]atrim=0:12.5,asetpts=N/SR/TB[a];[0]atrim={mid_t}:{mid_t + 12.5},asetpts=N/SR/TB[b];"
+         "[a][b]acrossfade=d=0.6,afade=t=out:st=23.4:d=1[o]", "-map", "[o]", "-c:a", "aac", "-b:a", "192k",
+         str(work / "music_test.m4a")])
+    print("музыка:", a / "music.wav", flush=True)
 
 
 # ================================================================== план и сборка
@@ -622,17 +557,25 @@ def punch(z: tuple, n: int) -> dict:
                 x2=f"{X}-{hw}/{sc}", y2=f"{Y}+{hh}/{sc}", x3=f"{X}+{hw}/{sc}", y3=f"{Y}+{hh}/{sc}")
 
 
+def drift(n: int, cx: float, cy: float, s1: float = 1.03) -> dict:
+    """Очень медленный дрейф масштаба всего кадра 1.00 → 1.03 за план (центр — середина окна); окно видно целиком."""
+    sc = f"(1+{s1 - 1:.4f}*in/{max(n - 1, 1)})"
+    return dict(x0=f"{cx}-{cx}/{sc}", y0=f"{cy}-{cy}/{sc}", x1=f"{cx}+{W - cx}/{sc}", y1=f"{cy}-{cy}/{sc}",
+                x2=f"{cx}-{cx}/{sc}", y2=f"{cy}+{H - cy}/{sc}", x3=f"{cx}+{W - cx}/{sc}", y3=f"{cy}+{H - cy}/{sc}")
+
+
 def render_shot(work: Path, sec: str, i: int, sh: dict, out: Path) -> None:
+    """План: окно целиком (без кадрирования внутрь), дрейф 1.00 → 1.03; заголовок над окном неподвижен."""
     n = sh["frames"]
     x, y, w, h = WIN["x"], WIN["y"], WIN["w"], WIN["h"]
     a, b = sh["span"]
-    pe = punch(sh["zoom"], n)
-    filt = [f"[1:v]setpts=PTS-STARTPTS,fps={FPS},scale={SRC_W}:{SRC_H},format=yuv444p,tpad=stop_mode=clone:stop_duration=3,"
-            f"trim=end_frame={n},perspective=" + ":".join(f"{k}='{v}'" for k, v in pe.items()) +
-            f":interpolation=cubic:eval=frame,scale={w}:{h}:flags=lanczos,format=rgba[v]",
+    pe = drift(n, W / 2, y + h / 2)
+    filt = [f"[1:v]setpts=PTS-STARTPTS,fps={FPS},scale={SRC_W}:{SRC_H},tpad=stop_mode=clone:stop_duration=3,"
+            f"trim=end_frame={n},scale={w}:{h}:flags=lanczos,format=rgba[v]",
             f"[2:v]format=gray,trim=end_frame={n}[m]", "[v][m]alphamerge[vm]",
-            f"[0:v]format=rgba,trim=end_frame={n}[bg]", f"[bg][vm]overlay={x}:{y}[c]",
-            f"[3:v]format=rgba,trim=end_frame={n}[tt]", "[c][tt]overlay=0:0,format=yuv420p[out]"]
+            f"[0:v]format=rgba,trim=end_frame={n}[bg]", f"[bg][vm]overlay={x}:{y},format=yuv444p,"
+            "perspective=" + ":".join(f"{k}='{v}'" for k, v in pe.items()) + ":interpolation=cubic:eval=frame[c]",
+            f"[3:v]format=rgba,trim=end_frame={n}[tt]", "[c][tt]overlay=0:0:format=yuv444,format=yuv420p[out]"]
     run([FF, "-y", "-v", "error", "-loop", "1", "-framerate", str(FPS), "-i", str(work / "bgwin.png"),
          "-ss", f"{a:.3f}", "-t", f"{b - a + 0.5:.3f}", "-i", sh["src"],
          "-loop", "1", "-framerate", str(FPS), "-i", str(work / "mask.png"),
@@ -700,7 +643,7 @@ def cmd_build(args) -> None:
         print(f"клип {sg['name']}: {duration(out):.2f} с ({time.monotonic() - t0:.0f} с)", flush=True)
     lst = work / "concat.txt"
     lst.write_text("".join(f"file '{clips / (sg['name'] + '.mp4')}'\n" for sg in plan["segs"]))
-    music = Path(args.work) / "audio3" / "music.wav"
+    music = Path(args.work) / "audio4" / "music.wav"
     run([FF, "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", str(lst), "-i", str(music),
          "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-t", f"{TOTAL}",
          "-movflags", "+faststart", str(args.out)])
@@ -719,11 +662,11 @@ def main(argv=None) -> int:
     ap.add_argument("step", choices=["record", "plan", "cards", "audio", "build", "all"])
     ap.add_argument("--fresh-audio", action="store_true", help="audio: синтезировать дорожки заново")
     ap.add_argument("--only", default="", help="build: пересобрать только эти клипы (через запятую)")
-    ap.add_argument("--rec", default="/private/tmp/claude-501/vid/rec", help="каталог живой записи record_demo.py")
+    ap.add_argument("--rec", default="video/out/rec", help="каталог живой записи record_demo.py")
     ap.add_argument("--url", default="http://127.0.0.1:8000")
-    ap.add_argument("--work", default="/private/tmp/claude-501/vid/kn")
-    ap.add_argument("--out", default="/private/tmp/claude-501/vid/zhol-keynote-v2.mp4")
-    ap.add_argument("--phone", default="/private/tmp/claude-501/vid/zhol-keynote-v2-phone.mp4")
+    ap.add_argument("--work", default="video/out/keynote")
+    ap.add_argument("--out", default="video/out/zhol-keynote.mp4")
+    ap.add_argument("--phone", default="video/out/zhol-keynote-phone.mp4")
     args = ap.parse_args(argv)
     Path(args.work).mkdir(parents=True, exist_ok=True)
     steps = ["record", "plan", "cards", "audio", "build"] if args.step == "all" else [args.step]
