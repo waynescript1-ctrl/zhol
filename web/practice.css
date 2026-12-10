@@ -88,12 +88,7 @@
   border-radius: 12px;
   background: var(--cover);
 }
-.feedback.is-ok {
-  border-color: rgba(52, 211, 153, 0.35);
-}
-.feedback.is-wrong {
-  border-color: rgba(251, 191, 36, 0.3);
-}
+/* итог ответа: обычная рамка; верно или нет — показывает метка с точкой (.chip в teacher.css) */
 .verdict {
   margin: 0 0 8px;
 }

@@ -159,3 +159,7 @@ textarea.poll-input { resize: vertical; margin-bottom: 18px; }
 @media (max-width: 400px) {
   .poll-step .poll-btn { min-width: 52px; }
 }
+/* заставка «Вопрос классу»: мягкое синее пятно за заголовком (--spot — в style.css) */
+@media screen {
+  #editView { background-image: var(--spot); background-repeat: no-repeat; }
+}
