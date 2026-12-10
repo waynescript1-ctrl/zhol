@@ -113,14 +113,25 @@ def test_page_addresses_exist():
         assert re.search(rf"[\"'?&]{name}[\"'=]", WEB), param
 
 
+def anchor(heading: str) -> str:
+    return re.sub(r"[^\w\- ]", "", heading.strip().lower()).replace(" ", "-")
+
+
 def test_toc_points_to_headings():
     toc = section("Содержание")
     anchors = re.findall(r"\]\(#([^)]+)\)", toc)
-    heads = {re.sub(r"[^\w\- ]", "", h.strip().lower()).replace(" ", "-")
-             for h in re.findall(r"^#{2,3} (.+)$", README, re.M)}
+    heads = {anchor(h) for h in re.findall(r"^#{2,3} (.+)$", without_code(README), re.M)}
     missing = [a for a in anchors if a not in heads]
     assert not missing, missing
     assert len(anchors) >= 10
+
+
+def test_toc_lists_every_section():
+    # каждый раздел второго уровня есть в оглавлении (кроме самого оглавления)
+    anchors = set(re.findall(r"\]\(#([^)]+)\)", section("Содержание")))
+    heads = [h for h in re.findall(r"^## (.+)$", without_code(README), re.M) if h.strip() != "Содержание"]
+    missing = [h for h in heads if anchor(h) not in anchors]
+    assert not missing, f"разделов нет в оглавлении README: {missing}"
 
 
 def test_no_empty_headings():
