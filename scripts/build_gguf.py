@@ -15,7 +15,11 @@
      поровну ru и kk, выбор по --seed;
   4. llama-imatrix -> OUT/imatrix.dat;
   5. llama-quantize -> OUT/model-<тип>.gguf для каждого --types (imatrix для 4-битных типов);
-  6. OUT/build_gguf.json: размеры и sha256 файлов, параметры сборки.
+  6. с --trim-vocab: срез словаря Q4_0 тем же scripts/trim_vocab.py, что `make trim-vocab`
+     (параметры по умолчанию, gguf-py из --llama-cpp/gguf-py, токенизатор Qwen/Qwen3.5-0.8B из кэша HF)
+     -> OUT/model.gguf; полный Q4_0 остаётся рядом как OUT/model-q4_0.gguf, отчёт среза —
+     OUT/trim_vocab.json (docs/VOCAB.md);
+  7. OUT/build_gguf.json: размеры и sha256 файлов, параметры сборки.
 
 Скрипт ничего не скачивает: llama.cpp (конвертер) и бинарники llama.cpp должны быть на месте.
 """
@@ -157,6 +161,36 @@ def sha256(path: Path) -> str:
     return h.hexdigest()
 
 
+TRIM_SRC = "model-q4_0.gguf"   # из этого файла режется словарь (полный Q4_0)
+TRIM_OUT = "model.gguf"        # урезанная Q4_0: файл, который идёт в образ и в релиз
+TRIM_HF_NAME = "Qwen/Qwen3.5-0.8B"
+
+
+def trim_cmd(src: Path, dst: Path, gguf_py: Path, report: Path, hf_name: str = TRIM_HF_NAME,
+             python: str = sys.executable) -> list:
+    """Команда среза: та же, что `make trim-vocab MODEL=src OUT=dst GGUF_PY=gguf_py`
+    (scripts/trim_vocab.py с параметрами по умолчанию), плюс отчёт в JSON."""
+    cmd = [python, ROOT / "scripts" / "trim_vocab.py", "--model", src, "--out", dst,
+           "--gguf-py", gguf_py, "--report", report]
+    if hf_name != TRIM_HF_NAME:
+        cmd += ["--hf-name", hf_name]
+    return cmd
+
+
+def trim_step(out: Path, gguf_py: Path, hf_name: str = TRIM_HF_NAME) -> dict:
+    """OUT/model-q4_0.gguf -> OUT/model.gguf со срезанным словарём; запись для build_gguf.json."""
+    src, dst, report = out / TRIM_SRC, out / TRIM_OUT, out / "trim_vocab.json"
+    if not src.exists():
+        fail(f"для --trim-vocab нужен {src}: добавьте q4_0 в --types")
+    if not (gguf_py / "gguf").is_dir():
+        fail(f"нет gguf-py в {gguf_py} (нужен llama.cpp той же версии, что бинарники)")
+    run(trim_cmd(src, dst, gguf_py, report, hf_name))
+    rep = json.loads(report.read_text(encoding="utf-8"))
+    return {"type": "Q4_0", "imatrix": True, "trimmed_from": TRIM_SRC,
+            "tokens": rep["tokens_after"], "tokens_before": rep["tokens_before"],
+            "bytes": dst.stat().st_size, "sha256": sha256(dst)}
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("merged", type=Path, help="папка слитой HF-модели")
@@ -175,6 +209,13 @@ def main() -> None:
     ap.add_argument("--keep-f16", action="store_true")
     ap.add_argument("--format", default="auto",
                     help="формат цели в калибровке imatrix: json, compact или auto (MERGED_DIR/model.format)")
+    ap.add_argument("--trim-vocab", action="store_true",
+                    help="после квантования срезать словарь Q4_0 (scripts/trim_vocab.py) -> OUT/model.gguf; "
+                         "полный Q4_0 остаётся OUT/model-q4_0.gguf (docs/VOCAB.md)")
+    ap.add_argument("--gguf-py", type=Path, default=None,
+                    help="gguf-py для среза (по умолчанию --llama-cpp/gguf-py)")
+    ap.add_argument("--trim-hf-name", default=TRIM_HF_NAME,
+                    help="токенизатор HF для среза (из локального кэша)")
     args = ap.parse_args()
 
     merged = args.merged.resolve()
@@ -185,6 +226,12 @@ def main() -> None:
     imatrix_bin = find_tool(args.bin, "llama-imatrix")
     quantize_bin = find_tool(args.bin, "llama-quantize")
     types = [t.strip().upper() for t in args.types.split(",") if t.strip()]
+    gguf_py = (args.gguf_py or args.llama_cpp / "gguf-py").resolve()
+    if args.trim_vocab:  # проверить до долгой сборки
+        if "Q4_0" not in types:
+            fail("--trim-vocab режет Q4_0: добавьте q4_0 в --types")
+        if not (gguf_py / "gguf").is_dir():
+            fail(f"нет gguf-py в {gguf_py} (--gguf-py или --llama-cpp)")
     out = args.out.resolve()
     out.mkdir(parents=True, exist_ok=True)
     t0 = time.time()
@@ -214,13 +261,17 @@ def main() -> None:
 
     if not args.keep_f16:
         f16.unlink()
+    if args.trim_vocab:
+        files[TRIM_OUT] = trim_step(out, gguf_py, args.trim_hf_name)
     manifest = {"merged": str(merged), "weights_sha256": sha256(merged / "model.safetensors"),
                 "calibration": calib_info, "imatrix_ctx": args.imatrix_ctx, "files": files,
+                "trim_vocab": args.trim_vocab,
                 "seconds": round(time.time() - t0)}
     (out / "build_gguf.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
     print("\nготово:")
     for name, f in files.items():
-        print(f"  {name:24s} {f['bytes'] / 2**20:8.1f} MiB  imatrix={f['imatrix']}")
+        extra = f"  словарь {f['tokens']} из {f['tokens_before']}" if "trimmed_from" in f else ""
+        print(f"  {name:24s} {f['bytes'] / 2**20:8.1f} MiB  imatrix={f['imatrix']}{extra}")
 
 
 if __name__ == "__main__":
