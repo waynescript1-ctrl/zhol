@@ -66,8 +66,8 @@ python video/render.py --out DIR        # клипы в другой катал�
 - Пункты `make verify` в кадре 13 — из `scripts/verify.sh`.
 - «Как ты оцениваешь свой ответ?» в кадре 5 — подписи из `web/phrases.js` (`confAsk`, `conf`), виджет `web/confid.js`.
 - «План на 5 минут», пары взаимопомощи и журналы с нескольких ПК в кадре 10 — `web/teacher.js`, описание в `docs/TEACHER.md`.
-- Кадр 15 печатает `PREFLIGHT PASS`: ставить его в ролик только после того, как `make preflight` и workflow `Tests` действительно прошли (см. оговорки в VIDEO_TECH.md).
-- Казахские строки — черновики, сверить со [STYLE.md](../docs/demo/kk_review/STYLE.md) или у носителя.
+- Кадр 15 печатает `PREFLIGHT PASS`: ставить его в ролик только после того, как `make preflight` и workflow `Tests` действительно прошли (см. «Условия для монтажа» в VIDEO_TECH.md).
+- Казахские строки перед монтажом сверить со [STYLE.md](../docs/demo/kk_review/STYLE.md) или у носителя.
 
 ## Музыка
 
