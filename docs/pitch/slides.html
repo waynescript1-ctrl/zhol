@@ -406,7 +406,7 @@ html.phone #pager { display: none; }
       <tr><td>Близость к эталонным разборам, kk / ru</td>
         <td><!--n:quality_kk_base--><mark class="tbd">[ЦИФРА: kk]</mark><!--/n--> / <!--n:quality_ru_base--><mark class="tbd">[ЦИФРА: ru]</mark><!--/n--></td>
         <td><!--n:quality_kk_ours--><mark class="tbd">[ЦИФРА: kk]</mark><!--/n--> / <!--n:quality_ru_ours--><mark class="tbd">[ЦИФРА: ru]</mark><!--/n--></td>
-        <td class="how">дообучение на разборах train.csv и синтетике</td></tr>
+        <td class="how">дообучение на разборах train.csv и синтетике; эталон похожей задачи — пример в промпте</td></tr>
       <tr><td>Время ответа, с: среднее / p95</td>
         <td><!--n:latency_mean_base--><mark class="tbd">[ЦИФРА: среднее]</mark><!--/n--> / <mark class="tbd">[ЦИФРА: p95]</mark></td>
         <td><!--n:latency_mean_ours--><mark class="tbd">[ЦИФРА: среднее]</mark><!--/n--> / <mark class="tbd">[ЦИФРА: p95]</mark></td>
@@ -465,7 +465,7 @@ html.phone #pager { display: none; }
   <h1>Модель дообучена, ответ защищён</h1>
   <div class="grid5">
     <div class="card"><b>Дообучение LoRA</b><span>Ноутбук <code>kaggle/train.ipynb</code>: LoRA на train.csv и синтетике, затем перевод в формат llama.cpp той же его версией, что в образе.</span></div>
-    <div class="card"><b>Замер как в образе</b><span>Бенч ноутбука запускает модель с флагами образа: <code>llama_server_args.sh</code>, 4 потока.</span></div>
+    <div class="card"><b>Флаги как в образе</b><span>Бенч ноутбука запускает llama-server с флагами образа: <code>llama_server_args.sh</code>, 4 потока.</span></div>
     <div class="card"><b>Ответ не в браузере</b><span>Задачи из списка и примеры живого разбора идут по номеру: верный ответ остаётся на сервере.</span></div>
     <div class="card"><b>Защита от утечки</b><span>Код маскирует верный ответ и убирает шаги, которые его выдают; формат держит JSON-схема.</span></div>
     <div class="card"><b>Ученик думает сам</b><span>Шаги по одному, пауза «Подумай»; «Тетрадь ошибок» вернёт задачу через 1 и 3 дня; итог — путь ученика, а не оценка.</span></div>
