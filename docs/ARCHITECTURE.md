@@ -37,7 +37,7 @@ flowchart TD
 
 ### 2. Промпт
 
-`app/tutor.py:build_messages` собирает сообщения: системная инструкция `prompts/system.txt`, затем, если включены примеры, пары «задача → эталонный JSON» (`user_message`, `reference_json`) и сообщение с текущей задачей. Примеры — либо фиксированные из `data/train.csv` (`load_fewshot`, `FEWSHOT_K`), либо ближайшие по символьным 3-граммам того же языка и предмета (`Retriever.top`, при `FEWSHOT_MODE=retrieve`); источник можно заменить через `FEWSHOT_CSV`. В образе `FEWSHOT_K=0`: модель обучена отвечать без примеров, и промпт при обучении (`train/train_lora.py`) строится теми же функциями.
+`app/tutor.py:build_messages` собирает сообщения: системная инструкция `prompts/system.txt`, затем, если включены примеры, пары «задача → эталонный JSON» (`user_message`, `reference_json`) и сообщение с текущей задачей. Примеры — либо фиксированные из `data/train.csv` (`load_fewshot`, `FEWSHOT_K`), либо ближайшие по символьным 3-граммам того же языка и предмета (`Retriever.top`, при `FEWSHOT_MODE=retrieve`); источник можно заменить через `FEWSHOT_CSV`. В образе `FEWSHOT_K=1`, `FEWSHOT_MODE=lookup`: примером идёт эталон группы, которую определило условие (`app/lookup.py`); `TUTOR_REF_FIELDS=check,hints` — шаги и проверочный вопрос берутся из эталона темы, диагноз пишет модель. Промпт при обучении (`train/train_lora.py`) строится теми же функциями; модель обучена и без примеров, поэтому `FEWSHOT_K=0` тоже работает. Перед промптом, на шаге 1, при `TUTOR_REF_LOOKUP=1` проверяется знакомый тип задачи: если тема и тип ошибки однозначно найдены в `data/train.csv`, отвечает эталон группы без модели (`X-Tutor-Fallback: 1`, `X-Tutor-Source: reference`); общая схема — [README, «Как репетитор отвечает»](../README.md#как-репетитор-отвечает).
 
 ### 3. Генерация в llama-server
 
@@ -65,7 +65,7 @@ flowchart TD
 
 ### 8. Ответ
 
-`app/server.py:answer` ещё раз проверяет, что диагноз не пуст и шагов не меньше двух (иначе `fallback_answer`), и возвращает `TutorAnswer.to_dict()` со статусом 200.
+`app/server.py:answer` ещё раз проверяет, что диагноз не пуст и шагов не меньше двух (иначе `fallback_answer`), и возвращает `TutorAnswer.to_dict()` со статусом 200. Заголовок `X-Tutor-Source` показывает источник: `model`, `reference` (эталон группы) или `template` (запасной разбор); `X-Tutor-Fallback: 1` ставится для `reference` и `template`.
 
 ## Данные и обучение
 
