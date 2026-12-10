@@ -205,3 +205,14 @@ def test_reduced_motion_one_still_frame(base_url, browser):
     assert 1 <= drawn <= 2, drawn
     assert later == 0, later
     assert not errors
+
+
+def test_worker_does_not_keep_network_busy(base_url, browser):
+    """Код потока передаётся адресом data:, не Blob: страница доходит до «сеть свободна» и во второй вкладке."""
+    for _ in range(2):
+        ctx = browser.new_context(viewport=DESKTOP, service_workers="block")
+        pg = ctx.new_page()
+        pg.goto(base_url + "/", wait_until="networkidle", timeout=15000)
+        thread = pg.evaluate("document.querySelector('.glow-canvas').dataset.thread || ''")
+        ctx.close()
+        assert thread == "worker"

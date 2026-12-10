@@ -194,7 +194,7 @@
      (видеокарты нет или браузер её не использует) отвечает на них секундами, и всё это время страница
      не откликается. Поэтому холст передаётся в Worker (OffscreenCanvas): контекст создаётся и кадры
      рисуются там, а главный поток только считает положение облака и отправляет его. Код потока —
-     те же makeGL/make2D, собранные в Blob (отдельного файла и сети не нужно). Нет OffscreenCanvas
+     те же makeGL/make2D, переданные адресом data: (отдельного файла и сети не нужно). Нет OffscreenCanvas
      или поток не запустился — рисуем на странице, как раньше. */
   function workerMain() {
     var cv = null, rnd = null;
@@ -225,14 +225,13 @@
   }
   var workerURL = "";
   function remote(canvas, inst) {
-    if (!window.Worker || !window.Blob || !window.URL || !canvas.transferControlToOffscreen) return null;
+    if (!window.Worker || !canvas.transferControlToOffscreen) return null;
     var w = null;
     try {
-      if (!workerURL) {
-        var src = '"use strict";var VS=' + JSON.stringify(VS) + ",FS=" + JSON.stringify(FS) + ";\n" +
-          lerp + "\n" + makeGL + "\n" + make2D + "\n(" + workerMain + ")();";
-        workerURL = URL.createObjectURL(new Blob([src], { type: "text/javascript" }));
-      }
+      /* адрес Blob в Playwright так и остаётся «загружается» — страница не доходит до networkidle */
+      if (!workerURL) workerURL = "data:text/javascript;charset=utf-8," + encodeURIComponent('"use strict";var VS=' +
+        JSON.stringify(VS) + ",FS=" + JSON.stringify(FS) + ";\n" + lerp + "\n" + makeGL + "\n" + make2D +
+        "\n(" + workerMain + ")();");
       w = new Worker(workerURL);
       var off = canvas.transferControlToOffscreen();
       w.postMessage({ canvas: off }, [off]);
