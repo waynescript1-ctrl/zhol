@@ -589,8 +589,13 @@
     $('report').hidden = false;
     $('student-card').hidden = true;
     render();
-    $('summary').focus({ preventScroll: true });
-    $('summary').scrollIntoView({ block: 'start' });
+    // Прокрутка — в следующем кадре: скелет ожидания (web/motion.js, высотой в экран) убирается
+    // наблюдателем aria-busy уже после этого кода. Прокрутка до его удаления (плавная — особенно)
+    // доезжает до старого места сводки и оказывается на высоту скелета ниже неё.
+    requestAnimationFrame(() => {
+      $('summary').focus({ preventScroll: true });
+      $('summary').scrollIntoView({ block: 'start' });
+    });
   }
 
   function takeFile(file) {
@@ -1787,6 +1792,21 @@
     window.print();
   });
 
+  // ---------- Высота липкой шапки → отступ прокрутки ----------
+  // Переходы по меню, к сводке и к карточке ученика останавливаются под шапкой: scroll-padding-top
+  // в teacher.css берёт её фактическую высоту (--stick-h). Высота меняется с шириной окна, языком
+  // (меню переносится) и режимом проектора.
+  function syncSticky() {
+    const top = document.querySelector('.topbar');
+    const h = Math.round(top ? top.getBoundingClientRect().height : 0);
+    const root = document.documentElement.style;
+    root.setProperty('--hdr-h', h + 'px');
+    root.setProperty('--stick-h', h + 'px');
+  }
+  if (window.ResizeObserver && document.querySelector('.topbar')) new ResizeObserver(syncSticky).observe(document.querySelector('.topbar'));
+  window.addEventListener('resize', syncSticky);
+
   applyLang();
+  syncSticky();
   if (location.hash === '#lessons') openLessons();
 })();

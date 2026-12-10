@@ -140,7 +140,9 @@ html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
   scroll-behavior: smooth;
-  scroll-padding-top: 72px;
+  /* переходы к разделам и карточке ученика — под липкой шапкой: её фактическую высоту (--stick-h)
+     выставляет web/teacher.js (syncSticky); 60px — пока скрипт не отработал */
+  scroll-padding-top: calc(var(--stick-h, 60px) + 12px);
 }
 html,
 body {
@@ -1252,9 +1254,6 @@ td .meter {
   }
   .back-link {
     padding: 6px 4px;
-  }
-  html {
-    scroll-padding-top: 120px;
   }
   .page-hero-actions button {
     flex: 1 1 100%;
