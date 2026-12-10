@@ -37,8 +37,8 @@ html dialog.zt-root:focus, html dialog.zt-root:focus-visible { outline: none; }
 .zt-root p, .zt-root ol, .zt-root li, .zt-root h1 { margin: 0; padding: 0; }
 .zt-root h1 { font-size: inherit; }
 .zt-root :focus-visible { outline: 3px solid var(--zt-pen); outline-offset: 2px; }
-.zt-root kbd {
-  font-family: var(--zt-sans); font-size: .82em; font-weight: 600; line-height: 1;
+.zt-root kbd {   /* не мельче 12 px: в мелкой подписи (.zt-skip, .zt-keys) .82em давало 10,8 px */
+  font-family: var(--zt-sans); font-size: max(12px, .82em); font-weight: 600; line-height: 1;
   display: inline-block; padding: .18em .4em; border: 1px solid currentColor; border-bottom-width: 2px;
   border-radius: 4px; opacity: .85;
 }

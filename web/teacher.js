@@ -48,7 +48,6 @@
       by_language: 'По языку записи',
       by_topic: 'Темы, где труднее всего',
       of: '{c} из {t}',
-      of_right: '{c} из {t} верно',
       err_eyebrow: 'ошибки',
       errors_title: 'Три частые ошибки',
       errors_note_type: 'Считаются по типу ошибки из файла. Рядом — тема, где она встретилась.',
@@ -104,7 +103,8 @@
       l_ru: 'русский',
       l_kk: 'казахский',
       brand_aria: 'Жол — к репетитору',
-      back: '← К репетитору',
+      back: 'Репетитор — режим учителя',
+      back_aria: 'Открыть репетитора в режиме учителя',
       nav_lessons: 'Занятия',
       local: 'Занятия на этом компьютере',
       lessons_eyebrow: 'занятия',
@@ -241,7 +241,6 @@
       by_language: 'Жазба тілі бойынша',
       by_topic: 'Ең қиын тақырыптар',
       of: '{t} ішінен {c}',
-      of_right: '{t} ішінен {c} дұрыс',
       err_eyebrow: 'қателер',
       errors_title: 'Ең жиі кездесетін үш қате',
       errors_note_type: 'Файлдағы қате түрі бойынша саналады. Жанында — қате кездескен тақырып.',
@@ -297,7 +296,8 @@
       l_ru: 'орыс тілі',
       l_kk: 'қазақ тілі',
       brand_aria: 'Жол — репетиторға оралу',
-      back: '← Репетиторға',
+      back: 'Репетитор — мұғалім режимі',
+      back_aria: 'Репетиторды мұғалім режимінде ашу',
       nav_lessons: 'Сабақтар',
       local: 'Осы компьютердегі сабақтар',
       lessons_eyebrow: 'сабақтар',
@@ -731,7 +731,8 @@
           : '<span class="muted">' + esc(t('no_weak')) + '</span>';
         const active = state.student === st.key ? ' class="active"' : '';
         return '<tr' + active + '><td class="name">' + esc(personName(st.key)) + '</td>' +
-          '<td class="num" data-label="' + esc(t('col_result')) + '">' + esc(t('of_right', { c: st.correct, t: st.total })) + '</td>' +
+          // столбец уже называется «Верно» / «Дұрыс» (и подпись data-label на телефоне): в ячейке — только счёт
+          '<td class="num" data-label="' + esc(t('col_result')) + '">' + esc(t('of', { c: st.correct, t: st.total })) + '</td>' +
           '<td>' + statusChip(st) + '</td>' +
           '<td data-label="' + esc(t('col_weak')) + '">' + weak + '</td>' +
           '<td class="no-print"><button type="button" class="open-btn" data-i="' + i + '" aria-label="' +

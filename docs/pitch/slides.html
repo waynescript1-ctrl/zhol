@@ -375,7 +375,7 @@ html.phone #pager { display: none; }
   <div class="tasks">
     <div class="task"><i>1</i><b>Математика</b><span>по-русски</span><small>в показе</small></div>
     <div class="task"><i>2</i><b>Физика</b><span>қазақша</span><small>в показе</small></div>
-    <div class="task live-one"><i>3</i><b>Химия</b><span>по-русски · «Сократ» → новый ответ → «Мой вывод»</span><small>после <kbd>Esc</kbd> — живьём на главной, до итога для учителя</small></div>
+    <div class="task live-one"><i>3</i><b>Химия</b><span>по-русски · «С вопросами» → новый ответ → «Мой вывод»</span><small>после <kbd>Esc</kbd> — живьём на главной, до итога для учителя</small></div>
   </div>
   <p class="keys">Ответы считает модель на этом ноутбуке, без интернета. Верный ответ в браузер не приходит.</p>
 </section>
@@ -406,7 +406,7 @@ html.phone #pager { display: none; }
       <tr><td>Близость к эталонным разборам, kk / ru</td>
         <td><!--n:quality_kk_base--><mark class="tbd">[ЦИФРА: kk]</mark><!--/n--> / <!--n:quality_ru_base--><mark class="tbd">[ЦИФРА: ru]</mark><!--/n--></td>
         <td><!--n:quality_kk_ours--><mark class="tbd">[ЦИФРА: kk]</mark><!--/n--> / <!--n:quality_ru_ours--><mark class="tbd">[ЦИФРА: ru]</mark><!--/n--></td>
-        <td class="how">дообучение на разборах train.csv</td></tr>
+        <td class="how">дообучение на разборах train.csv и синтетике</td></tr>
       <tr><td>Время ответа, с: среднее / p95</td>
         <td><!--n:latency_mean_base--><mark class="tbd">[ЦИФРА: среднее]</mark><!--/n--> / <mark class="tbd">[ЦИФРА: p95]</mark></td>
         <td><!--n:latency_mean_ours--><mark class="tbd">[ЦИФРА: среднее]</mark><!--/n--> / <mark class="tbd">[ЦИФРА: p95]</mark></td>
@@ -418,9 +418,12 @@ html.phone #pager { display: none; }
     </tbody>
   </table>
   <!-- Числа: reports/model_history/base.json и ho1.json, score_ref.language (kk 23.84 → 29.33, ru 29.34 → 31.44);
-       то же в README.md (первый экран) и docs/MODEL_HISTORY.md, таблица «Версии». -->
-  <p class="ho">Невиданные темы, <!--n:holdout_rows-->354<!--/n--> записи, близость к эталону:
+       то же в README.md (первый экран) и docs/MODEL_HISTORY.md, таблица «Версии». Это версия ho1 (рецепт релиза
+       без синтетики, обучена без отложенных тем), а не модель в образе F2 — docs/pitch/QA.md, вопрос 30. -->
+  <p class="ho">Версия ho1 на невиданных темах, <!--n:holdout_rows-->354<!--/n--> записи, близость:
     <b>kk 23,8 → 29,3 <em>+5,5</em></b> · <b>ru 29,3 → 31,4 <em>+2,1</em></b></p>
+  <!-- reports/speed_models/README.md: 63,1 ток/с и 334 МБ против 48,4 ток/с и 447 МБ у следующей из 7 моделей -->
+  <p class="ho">Самая быстрая и лёгкая из 7 моделей на одном стенде — reports/speed_models</p>
   <p class="foot">Источник: BENCH_REPORT.md, полный прогон data/check.csv, 100 задач; близость — bench/score_ref.py · <mark class="tbd">[ЦИФРА: коммит и дата прогона]</mark></p>
 </section>
 
@@ -439,19 +442,20 @@ html.phone #pager { display: none; }
       <tr><td>Код маскирует верный ответ</td><td class="where">«Утечки ответа»</td></tr>
       <tr><td>Не тот язык — повтор с указанием языка</td><td class="where">«Язык записи соблюдён»</td></tr>
       <tr><td>Пустой диагноз — один повтор</td><td class="where">«Запасные ответы (шаблон)»</td></tr>
-      <tr><td>Дообучение LoRA на разборах train.csv</td><td class="where">Близость к эталону</td></tr>
+      <tr><td>Дообучение LoRA на разборах train.csv и синтетике</td><td class="where">Близость к эталону</td></tr>
       <tr><td>Без «размышлений», лимит длины ответа</td><td class="where">«Время ответа»</td></tr>
     </tbody>
   </table>
   <!-- Числа: reports/model_history/base.json и ho1.json, score_ref.language (kk 23.84 → 29.33, ru 29.34 → 31.44);
-       то же в README.md (первый экран) и docs/MODEL_HISTORY.md, таблица «Версии». -->
-  <p class="ho">Темы, которых модель не видела, <!--n:holdout_rows-->354<!--/n--> записи — близость к эталону выросла сильнее на казахском:
+       то же в README.md (первый экран) и docs/MODEL_HISTORY.md, таблица «Версии». Это версия ho1 (рецепт релиза
+       без синтетики, обучена без отложенных тем), а не модель в образе F2 — docs/pitch/QA.md, вопрос 30. -->
+  <p class="ho">Темы, которых версия ho1 не видела, <!--n:holdout_rows-->354<!--/n--> записи — близость к эталону выросла сильнее на казахском:
     <b>kk 23,8 → 29,3 <em>+5,5</em></b> · <b>ru 29,3 → 31,4 <em>+2,1</em></b></p>
   <p class="foot">Замеры — <b>BENCH_REPORT.md в репозитории</b>: полный прогон data/check.csv; близость к эталону — bench/score_ref.py; невиданные темы — reports/model_history/.</p>
 </section>
 
 <!-- 5. Что мы добавили сами. Каждая карточка проверяется по репозиторию: kaggle/train.ipynb,
-     Dockerfile, scripts/llama_server_args.sh, app/, web/. Квант — из reports/image_f1/README.md (F1 Q4_0 + imatrix). Фразы, которые зависят от финальной
+     Dockerfile, scripts/llama_server_args.sh, app/, web/. Квант — Q4_0 с imatrix у модели релиза F2 (docs/MODEL_HISTORY.md, «Текущая модель: F2»). Фразы, которые зависят от финальной
      модели, обёрнуты в <span data-needs>: пока внутри есть «[ПРОВЕРИТЬ», скрипт внизу их убирает
      (как слайд 4). Заполнить: вписать значение и удалить <mark class="chk">. -->
 <section class="slide extra" data-title="Что мы добавили">
@@ -460,7 +464,7 @@ html.phone #pager { display: none; }
   <p class="kicker">Что мы добавили сами</p>
   <h1>Модель дообучена, ответ защищён</h1>
   <div class="grid5">
-    <div class="card"><b>Дообучение LoRA</b><span>Ноутбук <code>kaggle/train.ipynb</code>: LoRA на train.csv, затем перевод в формат llama.cpp той же его версией, что в образе.</span></div>
+    <div class="card"><b>Дообучение LoRA</b><span>Ноутбук <code>kaggle/train.ipynb</code>: LoRA на train.csv и синтетике, затем перевод в формат llama.cpp той же его версией, что в образе.</span></div>
     <div class="card"><b>Замер как в образе</b><span>Бенч ноутбука запускает модель с флагами образа: <code>llama_server_args.sh</code>, 4 потока.</span></div>
     <div class="card"><b>Ответ не в браузере</b><span>Задачи из списка и примеры живого разбора идут по номеру: верный ответ остаётся на сервере.</span></div>
     <div class="card"><b>Защита от утечки</b><span>Код маскирует верный ответ и убирает шаги, которые его выдают; формат держит JSON-схема.</span></div>

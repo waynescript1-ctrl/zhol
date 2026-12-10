@@ -23,7 +23,6 @@ SITE_SECTIONS = ["Проверить за 5 минут", "Для ученика"
 NOT_LABELS = {
     "Ограничения": "ссылка на раздел README",
     "Показ за 1 минуту": "ссылка на раздел README",
-    "Сократе": "падеж от «Сократ»",
     "Вопроса классу": "падеж от «Вопрос классу»",
     "Неверно": "README говорит, что этого слова вместо разбора нет",
 }
@@ -109,19 +108,30 @@ def test_page_addresses_exist():
     assert {"teacher.html", "poll.html", "ready.html"} <= pages
     for p in pages:
         assert (ROOT / "web" / p).is_file(), p
-    for param in re.findall(r"\?((?:tour|projector)=\d)", README):
+    for param in re.findall(r"\?((?:tour|projector|teacher)=\d)", README):
         name = param.split("=")[0]
         assert re.search(rf"[\"'?&]{name}[\"'=]", WEB), param
+
+
+def anchor(heading: str) -> str:
+    return re.sub(r"[^\w\- ]", "", heading.strip().lower()).replace(" ", "-")
 
 
 def test_toc_points_to_headings():
     toc = section("Содержание")
     anchors = re.findall(r"\]\(#([^)]+)\)", toc)
-    heads = {re.sub(r"[^\w\- ]", "", h.strip().lower()).replace(" ", "-")
-             for h in re.findall(r"^#{2,3} (.+)$", README, re.M)}
+    heads = {anchor(h) for h in re.findall(r"^#{2,3} (.+)$", without_code(README), re.M)}
     missing = [a for a in anchors if a not in heads]
     assert not missing, missing
     assert len(anchors) >= 10
+
+
+def test_toc_lists_every_section():
+    # каждый раздел второго уровня есть в оглавлении (кроме самого оглавления)
+    anchors = set(re.findall(r"\]\(#([^)]+)\)", section("Содержание")))
+    heads = [h for h in re.findall(r"^## (.+)$", without_code(README), re.M) if h.strip() != "Содержание"]
+    missing = [h for h in heads if anchor(h) not in anchors]
+    assert not missing, f"разделов нет в оглавлении README: {missing}"
 
 
 def test_no_empty_headings():

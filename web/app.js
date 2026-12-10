@@ -28,6 +28,20 @@
   const store = makeStore(() => localStorage);
   const sstore = makeStore(() => sessionStorage);
   const DEBUG = new URLSearchParams(location.search).get("debug") === "1";
+  /* Режим учителя: /?teacher=1 (ссылка из кабинета учителя). Только в нём на главной видны
+     «Задача учителя» (вкладка с полем верного ответа) и «История занятия» с «Итогом для учителя».
+     Запоминается в sessionStorage этой вкладки — до её закрытия; /?teacher=0 — выключить сразу.
+     Без него ученик видит только задачи из списка. Скрытие — в style.css (.teacher-only). */
+  const TEACHER = (() => {
+    const q = new URLSearchParams(location.search).get("teacher");
+    try {
+      if (q === "1") sessionStorage.setItem("tutor.teacher", "1");
+      else if (q === "0") sessionStorage.removeItem("tutor.teacher");
+      return sessionStorage.getItem("tutor.teacher") === "1";
+    } catch (e) { return q === "1"; }
+  })();
+  document.documentElement.classList.toggle("teacher", TEACHER);
+  document.documentElement.classList.toggle("debug", DEBUG);
 
   const state = {
     ui: store.get("tutor.ui", "kk") === "ru" ? "ru" : "kk",
@@ -46,6 +60,8 @@
     exampleFilled: null, // значение, подставленное кнопкой «пример ошибки»
     random: null,        // «Случайная задача»: {id, own} — own: поле оставлено пустым для своего ответа
     similar: null,       // {sampleId, of}: выбрана «похожая задача» к задаче №of
+    listLang: null,      // язык, на котором построен список задач
+    keepId: null,        // задача на другом языке, выбранная кодом (sampleList)
   };
 
   const t = (key) => UI[state.ui][key];
@@ -532,7 +548,13 @@
     $("workView").hidden = v !== "work";
     $("lessonView").hidden = v !== "lesson";
     $("lessonBtn").setAttribute("aria-pressed", String(v === "lesson"));
-    $("lessonBtnText").textContent = v === "lesson" ? "← " + t("backToTask") : t("lessonBtn");
+    // на узком телефоне — короткая подпись (web/shell.css); полная остаётся в title и для экранного диктора
+    const full = v === "lesson" ? t("backToTask") : t("lessonBtn");
+    const short = v === "lesson" ? t("backToTaskShort") : t("lessonBtnShort");
+    const arrow = v === "lesson" ? "← " : "";
+    $("lessonBtnText").replaceChildren(el("span", { class: "lb-full" }, arrow + full),
+      el("span", { class: "lb-short", "aria-hidden": "true" }, arrow + short));
+    $("lessonBtn").title = full;
     // подвал — внутри прокручиваемого итога, под листом: на большом экране он не ложится поверх листа
     const foot = document.querySelector(".site-foot");
     if (foot) {
@@ -826,26 +848,66 @@
     }
   });
 
+  /* Подписи задач в списке. Условие целиком, если оно короче LABEL_MAX; иначе без хвоста
+     «Ответ округлите…» / «Жауабын…» (в нём нет чисел задачи) и, если всё ещё длинно, — по целому
+     слову с «…». Середину с числами не режем: числа, которыми похожие задачи отличаются, обычно
+     в начале. Если две подписи всё же совпали — у обеих полный текст. Полное условие всё равно
+     видно под списком, когда подпись короче (syncTaskText). Чистая функция: проверяется в тестах. */
+  const LABEL_MAX = 100;
+  function sampleLabels(list) {
+    const cut = (task) => {
+      const parts = oneLine(task).split(/(?<=[.?!])\s+/);
+      let k = parts.length;
+      while (k > 1 && /^(ответ|жауаб)/i.test(parts[k - 1])) k--;
+      let out = parts.slice(0, k).join(" "), more = k < parts.length;
+      if (out.length > LABEL_MAX) {
+        const sp = out.lastIndexOf(" ", LABEL_MAX - 1);
+        out = out.slice(0, sp > LABEL_MAX / 2 ? sp : LABEL_MAX - 1);
+        more = true;
+      }
+      if (!more) return out;
+      out = out.replace(/[\s,;:–—-]+$/, "");
+      return out + (/[.?!]$/.test(out) ? " …" : "…");
+    };
+    const labels = new Map(list.map((s) => [s.id, cut(s.task)]));
+    const seen = {};
+    labels.forEach((v) => { seen[v] = (seen[v] || 0) + 1; });
+    list.forEach((s) => { if (seen[labels.get(s.id)] > 1) labels.set(s.id, oneLine(s.task)); });
+    return labels;
+  }
+
+  /* В списке — только задачи на языке интерфейса (и задача, которая сейчас в работе на листе,
+     если она на другом языке: её нельзя потерять посреди разбора). state.keepId — задача, выбранная
+     кодом на другом языке (например, «похожая задача» той же темы); сбрасывается при смене языка. */
+  function sampleList() {
+    const keep = [state.keepId, sheet && isOpen(sheet.x) ? sheet.x.sampleId : null];
+    const list = state.samples.filter((s) => s.language === state.ui || keep.includes(s.id));
+    return list.length ? list : state.samples;
+  }
+  /* Выбрать задачу по id: если её нет в списке (другой язык), список перестраивается с ней. */
+  function selectSample(id) {
+    const sel = $("sampleSelect");
+    if (![...sel.options].some((o) => o.value === id)) { state.keepId = id; renderSamples(); }
+    sel.value = id;
+  }
+
   function renderSamples() {
     const sel = $("sampleSelect");
     let keep = sel.value;
+    if (state.listLang !== state.ui) { state.listLang = state.ui; state.keepId = null; }
+    const list = sampleList();
+    const labels = sampleLabels(list);
     sel.replaceChildren();
-    // в каждом предмете сначала задачи на языке интерфейса, потом остальные (порядок внутри — как пришёл)
-    const own = (s) => (s.language === state.ui ? 0 : 1);
     for (const subj of ["math", "physics", "chemistry", "informatics"]) {
-      const items = state.samples.filter((s) => s.subject === subj).sort((a, b) => own(a) - own(b));
+      const items = list.filter((s) => s.subject === subj);
       if (!items.length) continue;
       const group = el("optgroup", { label: t("subjects")[subj] });
-      for (const s of items) {
-        group.append(el("option", { value: s.id }, `${shorten(s.task, 56)} (${t("langs")[s.language]})`));
-      }
+      for (const s of items) group.append(el("option", { value: s.id, lang: s.language }, labels.get(s.id)));
       sel.append(group);
     }
-    // пока ученик сам ничего не выбрал, первой показываем задачу на языке интерфейса
-    if (!state.picked && !sheet && state.samples.length) {
-      const first = [...sel.options].find((o) => (state.samples.find((s) => s.id === o.value) || {}).language === state.ui);
-      keep = (first || sel.options[0]).value;
-    }
+    // пока ученик сам ничего не выбрал или выбранной задачи нет в списке (сменился язык) — первая задача
+    const has = (id) => [...sel.options].some((o) => o.value === id);
+    if ((!state.picked && !sheet) || !has(keep)) keep = sel.options.length ? sel.options[0].value : "";
     if (keep) sel.value = keep;
     showSample();
   }
@@ -883,12 +945,14 @@
   }
   function syncTaskText() {
     const s = currentSample(), sel = $("sampleSelect");
-    $("sampleTask").hidden = !s || (shorten(s.task, 56) === s.task && !selectCut(sel));
+    const o = sel.selectedOptions[0];
+    $("sampleTask").hidden = !s || (!!o && o.text === oneLine(s.task) && !selectCut(sel));
   }
   window.addEventListener("resize", syncTaskText);
 
   $("sampleSelect").addEventListener("change", () => {
     state.picked = true;
+    if (state.keepId && state.keepId !== $("sampleSelect").value) { state.keepId = null; renderSamples(); }
     if (sheet && !isOpen(sheet.x)) clearSheet(); // прошлый разбор относится к другой задаче
     $("studentAnswer").value = "";
     state.exampleFilled = null;
@@ -947,14 +1011,13 @@
   $("randomBtn").addEventListener("click", async () => {
     if (state.busy || state.source !== "sample" || (sheet && isOpen(sheet.x)) || !state.samples.length) return;
     const cur = $("sampleSelect").value;
-    let pool = state.samples.filter((s) => s.language === state.ui && s.id !== cur);
-    if (!pool.length) pool = state.samples.filter((s) => s.id !== cur);
+    const pool = state.samples.filter((s) => s.language === state.ui && s.id !== cur);
     if (!pool.length) return;
     const s = pool[Math.floor(Math.random() * pool.length)];
     const wrong = await knownWrong(s);
     if (state.busy || (sheet && isOpen(sheet.x))) return;
     if (sheet) clearSheet(); // прошлый разбор относится к другой задаче
-    $("sampleSelect").value = s.id;
+    selectSample(s.id);
     state.picked = true;
     const own = !wrong || Math.random() < 1 / 3;
     state.random = { id: s.id, own };
@@ -995,6 +1058,7 @@
   $("cSubject").addEventListener("change", () => { $("cSubject").removeAttribute("aria-invalid"); $("formError").textContent = ""; });
 
   function setSource(src) {
+    if (!TEACHER) src = "sample"; // у ученика вкладки «Задача учителя» нет
     if (sheet && isOpen(sheet.x)) return;
     if (src !== state.source && sheet) clearSheet();
     state.source = src;
@@ -1099,7 +1163,9 @@
       .forEach((id) => { $(id).disabled = active || state.busy; });
     // вкладки во время разбора открыты: нажатие спросит, закончить ли текущую задачу (switchSource)
     ["srcSample", "srcCustom"].forEach((id) => { $(id).disabled = state.busy; });
-    if (topConf) topConf.disable(active || state.busy);
+    // во время разбора свой выбор уверенности — у поля нового ответа на листе; верхний блок скрыт,
+    // чтобы на экране не было двух одинаковых вопросов. Задача закончена — он снова на месте
+    if (topConf) { topConf.disable(active || state.busy); topConf.node.hidden = active; }
     // «пример ошибки» — только во вкладке «Из списка» (у задачи учителя нет «типичной ошибки» из набора),
     // только если ответ из набора действительно неверный и только пока задача не в работе
     const s = currentSample();
@@ -1134,7 +1200,7 @@
   $("taskFold").addEventListener("click", () => {
     state.unfolded = true;
     syncFold();
-    const tab = $(state.source === "sample" ? "srcSample" : "srcCustom");
+    const tab = TEACHER ? $(state.source === "sample" ? "srcSample" : "srcCustom") : $("sampleSelect");
     tab.focus({ preventScroll: true });
     tab.scrollIntoView({ block: "nearest" });
   });
@@ -1809,7 +1875,7 @@
     clearSheet();
     state.similar = similar ? { sampleId: similar.id, of } : null;
     if (similar) {
-      $("sampleSelect").value = similar.id;
+      selectSample(similar.id);
       state.picked = true;
       showSample();
     } else if (state.source === "sample" && state.samples.length) {
@@ -1821,7 +1887,7 @@
         if (s.language === lang) next = s;
       }
       next = next || list[(i + 1) % list.length];
-      $("sampleSelect").value = next.id;
+      selectSample(next.id);
       state.picked = true;
       showSample();
     } else {
@@ -1997,7 +2063,7 @@
     if (x.sampleId) {
       if (!state.samples.some((s) => s.id === x.sampleId)) { if (isOpen(x)) x.status = "interrupted"; lesson.shown = null; saveLesson(); return; }
       setSource("sample");
-      $("sampleSelect").value = x.sampleId;
+      selectSample(x.sampleId);
       state.picked = true;
       showSample();
     } else {
@@ -2045,6 +2111,8 @@
     setMode(state.mode === "socrates" ? "socrates" : "explain");
     $("srcSample").tabIndex = 0;
     $("srcCustom").tabIndex = -1;
+    // ученик: вкладок нет — список задач не панель вкладки, а обычный блок формы
+    if (!TEACHER) ["role", "aria-labelledby"].forEach((a) => $("sampleBox").removeAttribute(a));
     if ("scrollRestoration" in history) history.scrollRestoration = "manual"; // место на листе возвращаем сами
     if (location.hash === "#summary") history.replaceState({ view: "work" }, "", location.pathname + location.search);
     else history.replaceState({ view: "work" }, "", location.href);
