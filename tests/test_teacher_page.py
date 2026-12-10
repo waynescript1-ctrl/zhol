@@ -76,7 +76,7 @@ def test_demo_rows_come_from_check_csv():
 
     src = {r["id"]: r for r in csv.DictReader(open(ROOT / "data" / "check.csv", encoding="utf-8"))}
     demo = list(csv.DictReader(io.StringIO((WEB / "teacher.demo.csv").read_text(encoding="utf-8"))))
-    assert 12 <= len(demo) <= 15
+    assert 15 <= len(demo) <= 20
     assert {r["language"] for r in demo} == {"ru", "kk"}
     for r in demo:
         s = src[r["id"]]

@@ -73,7 +73,9 @@ def make_caller(url: str | None):
     def call(row):
         parsed, raw = tutor.answer(row)
         # служебные счётчики ответа (Tutor.last_stats): в ответ по ТЗ не входят
-        return parsed, raw, tutor.last_stats
+        stats = tutor.last_stats
+        # ответ целиком по эталону шаблона (TUTOR_REF_LOOKUP) — шаблонный, как и с заголовком сервиса
+        return parsed, raw, stats, True if (stats or {}).get("ref_lookup") else None
     return call
 
 

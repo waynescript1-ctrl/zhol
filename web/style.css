@@ -209,7 +209,7 @@ q { quotes: "«" "»" "„" "“"; }
   padding: .25rem .85rem; border: 1px solid var(--line); border-radius: var(--radius-ctl);
   background: var(--paper); cursor: pointer; font-size: .82rem; font-weight: 500; white-space: nowrap; color: var(--ink-soft);
 }
-.lesson-btn[aria-pressed="true"] { background: var(--paper-3); color: var(--ink); }
+.lesson-btn.is-back { background: var(--paper-3); color: var(--ink); }   /* открыт итог: кнопка «← К задаче» */
 .profile-chip {
   display: inline-flex; align-items: center; gap: .45rem; min-height: 2.25rem;
   padding: .25rem .6rem; border: 0; border-radius: var(--radius-ctl);
@@ -721,6 +721,12 @@ dialog::backdrop { background: rgba(10, 10, 11, .45); }
   .page { min-height: 0; }
   .lesson { flex: 1; min-height: 0; overflow-y: auto; }
 }
+/* <main> держит рабочий экран и оба итога: на одноэкранном столе он сам — колонка под шапкой */
+@media screen and (min-width: 801px) and (min-height: 600px) {
+  #main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+}
+/* заголовок итога получает фокус при открытии (web/app.js, openLesson) — это не элемент управления */
+#lessonTitle:focus { outline: none; }
 
 /* проектор 1280×720 и ниже по высоте: плотнее по вертикали, шрифт остаётся крупным */
 @media (min-width: 801px) and (min-height: 600px) and (max-height: 780px) {
@@ -914,7 +920,8 @@ dialog::backdrop { background: rgba(10, 10, 11, .45); }
 #runBtn { min-height: var(--ctl); width: 100%; font-size: .9rem; }
 #runBtn.primary::before { content: none; }
 #runBtn.primary::after { content: "→"; content: "→" / ""; font-weight: 500; }
-input[type=text], select { min-height: var(--ctl); border-radius: var(--radius-ctl); border-color: var(--line-strong); }
+/* рамка поля — --field (3,4:1 к фону, тёмная тема — 4,8:1): поле видно как поле; --line-strong (1,5:1) — только для линий */
+input[type=text], select { min-height: var(--ctl); border-radius: var(--radius-ctl); border-color: var(--field); }
 input[type=text]:focus, select:focus, textarea:focus { border-color: var(--pen); }
 
 /* ---------- левая панель: подписи серым, сегменты без рамки-контейнера, ссылка-пример тихая */
@@ -1117,9 +1124,13 @@ input[type=text]:focus, select:focus, textarea:focus { border-color: var(--pen);
 :root[data-textsize="1"] .mode-switch, :root[data-textsize="2"] .mode-switch { grid-template-columns: 1fr; }
 .task-panel select { background-color: var(--paper-2); }
 .task-panel input[type=text], .task-panel textarea { background-color: var(--paper-2); }
+/* фокус — синяя рамка и кольцо 2px --pen-line (5,2:1 к фону, тёмная тема — 4,3:1), а не бледная заливка */
 .task-panel input[type=text]:focus, .task-panel select:focus, .task-panel textarea:focus {
-  background-color: var(--paper); box-shadow: 0 0 0 3px var(--pen-tint);
+  background-color: var(--paper); box-shadow: var(--ring);
 }
+/* поля на листе разбора («Новый ответ», мысль, ответ на вопрос): та же рамка --field до фокуса;
+   фокус и ошибка — как в web/flow.css */
+#page .retry input:not(:focus):not([aria-invalid="true"]), #page .thought input:not(:focus) { border-color: var(--field); }
 #runBtn { height: calc(var(--ctl) + 4px); font-size: .95rem; letter-spacing: .005em; }
 
 /* подвал внутри итога занятия — под листом, на ширину листа */
@@ -1190,7 +1201,8 @@ label.think-setting input[type="checkbox"] { width: 1.375rem; height: 1.375rem; 
   margin-top: .9rem; font-size: .78rem; color: var(--ink-soft); }
 .text-size-ctl { display: flex; align-items: center; gap: .4rem; min-width: 0; }
 .text-size-ctl button { min-width: 2.75rem; min-height: 2.75rem; padding: .3rem .6rem; font-weight: 650; font-size: .92rem; }
-.text-size-ctl button:disabled { opacity: .45; cursor: default; }
+/* крайний шаг: кнопка выключена — серая подпись --muted на тихой подложке (.ghost:disabled), без прозрачности */
+.text-size-ctl button:disabled { opacity: 1; color: var(--muted); background: var(--paper-3); cursor: default; }
 .text-size-ctl output { min-width: 6.5em; text-align: center; font-weight: 600; color: var(--ink); }
 
 .speak-btn { display: inline-flex; align-items: center; gap: .4rem; margin-top: .6rem; max-width: 100%;

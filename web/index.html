@@ -36,12 +36,14 @@
     </div>
   </div>
   <div class="top-actions">
-    <button type="button" class="lesson-btn" id="lessonBtn" aria-pressed="false">
+    <!-- подпись — действие («Итог занятия» / «← К задаче»), поэтому без aria-pressed -->
+    <button type="button" class="lesson-btn" id="lessonBtn">
       <span id="lessonBtnText"></span>
       <span class="count" id="lessonCount" hidden></span>
     </button>
-    <!-- телефон: смена языка одним нажатием (на широком экране — переключатель «Рус/Қаз» в шапке) -->
-    <button type="button" class="lang-quick" id="langQuick" lang="ru" aria-label="Орысшаға ауыстыру">Рус</button>
+    <!-- телефон: смена языка одним нажатием (на широком экране — переключатель «Рус/Қаз» в шапке).
+         Имя для диктора — на языке интерфейса, lang другого языка — только у видимой подписи -->
+    <button type="button" class="lang-quick" id="langQuick" aria-label="Переключить на казахский"><span lang="kk">Қаз</span></button>
     <button type="button" class="menu-btn" id="menuBtn" aria-expanded="false" aria-controls="topMenu" aria-label="Меню" data-i18n-aria="menuBtn">
       <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
       <span class="menu-label" data-i18n="menuBtn">Меню</span>
@@ -59,14 +61,17 @@
         <span class="menu-label theme-label"></span>
       </button>
       <div class="lang-switch" role="group" aria-label="Язык / Тіл">
-        <button type="button" data-lang="ru">Рус</button>
-        <button type="button" data-lang="kk">Қаз</button>
+        <button type="button" data-lang="ru" lang="ru">Рус</button>
+        <button type="button" data-lang="kk" lang="kk">Қаз</button>
       </div>
     </div>
   </div>
 </header>
 
-<main class="layout" id="workView">
+<!-- main: рабочий экран, итог занятия и итог класса (web/class.js ставит его сразу после #lessonView) -->
+<main id="main">
+<h1 class="visually-hidden" data-i18n="appHeading">Жол — репетитор</h1>
+<div class="layout" id="workView">
   <div class="side">
     <section class="panel task-panel" aria-labelledby="taskTitle">
       <h2 id="taskTitle" class="visually-hidden" data-i18n="taskTitle"></h2>
@@ -175,16 +180,19 @@
     </aside>
   </div>
 
-  <section class="page" id="page" aria-live="polite" aria-labelledby="pageTitle">
+  <!-- лист разбора — не «живая» область (поля внизу пересобираются на каждый шаг); диктору новое
+       говорит одна скрытая строка #srStatus: реплика, подсказка или вердикт (web/app.js, announce) -->
+  <section class="page" id="page" aria-labelledby="pageTitle">
     <h2 id="pageTitle" class="visually-hidden" data-i18n="dialogTitle"></h2>
     <div class="page-inner" id="dialog"></div>
   </section>
-</main>
+  <p class="visually-hidden" id="srStatus" role="status"></p>
+</div>
 
 <section class="lesson" id="lessonView" hidden aria-labelledby="lessonTitle">
   <div class="lesson-sheet">
     <div class="lesson-head">
-      <h2 id="lessonTitle" data-i18n="summaryTitle"></h2>
+      <h2 id="lessonTitle" tabindex="-1" data-i18n="summaryTitle"></h2>
       <div class="lesson-actions">
         <button type="button" class="primary small" id="copyBtn" data-i18n="copy"></button>
         <button type="button" class="ghost" id="printBtn" data-i18n="print"></button>
@@ -196,6 +204,7 @@
     <div id="lessonBody"></div>
   </div>
 </section>
+</main>
 
 <footer class="site-foot"><p data-i18n="footNote"></p></footer>
 
@@ -238,8 +247,8 @@
     </div>
     <div class="ob-actions">
       <div class="lang-switch ob-lang" role="group" aria-label="Язык / Тіл">
-        <button type="button" data-lang="ru">Рус</button>
-        <button type="button" data-lang="kk">Қаз</button>
+        <button type="button" data-lang="ru" lang="ru">Рус</button>
+        <button type="button" data-lang="kk" lang="kk">Қаз</button>
       </div>
       <button type="button" class="ghost ob-skip" id="obSkip" data-i18n="obSkip"></button>
       <button type="submit" class="primary" id="obSubmit"></button>
