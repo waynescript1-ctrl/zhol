@@ -32,7 +32,7 @@ import subprocess
 import sys
 import time
 import urllib.request
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 
 ROOT = Path(__file__).resolve().parent.parent
 THREADS = 4
@@ -114,7 +114,9 @@ def parse_other(items: list[str]) -> list[tuple[str, str]]:
         if not sep or not target:
             target, name = it, ""
         if not name:
-            name = Path(target).stem if looks_like_file(target) else target.rsplit("/", 1)[-1]
+            # путь Windows разбираем как Windows и на Linux/macOS
+            stem = (PureWindowsPath(target) if "\\" in target else Path(target)).stem
+            name = stem if looks_like_file(target) else target.rsplit("/", 1)[-1]
         k = seen.get(name, 0)
         seen[name] = k + 1
         out.append((name if k == 0 else f"{name}#{k + 1}", target))
