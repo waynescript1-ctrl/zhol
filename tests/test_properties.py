@@ -138,14 +138,6 @@ def client():
         yield c
 
 
-# Открытая ошибка (tests/traps/README.md): kk-ответ пропускает целиком русское поле без частых
-# русских слов («Перечитай условие задачи», «Вспомни нужную формулу»): language_ok в app/tutor.py
-# мягче, чем проверка поля в force_language. Эти случаи падают только на ней.
-KNOWN_KK_RUSSIAN_FIELD = {77, 98, 139, 140, 169, 175, 194, 200, 203, 206, 207, 217, 240, 247, 248, 273,
-                          321, 329}
-_XFAIL = pytest.mark.xfail(strict=False, reason="kk-ответ с русским полем: language_ok пропускает")
-
-
 @pytest.mark.parametrize("i", [pytest.param(i, id=f"case-{i}",
                                             marks=[])
                                for i in range(CASES)])
