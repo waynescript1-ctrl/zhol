@@ -502,11 +502,14 @@ def test_docked_run_button_keeps_focus_visible_static():
 def test_docked_run_button_does_not_cover_focus(base_url, browser, lang):  # noqa: F811
     ctx, pg, errors = _page(browser, base_url, (683, 384), lang)   # 1366×768 при масштабе 200 %
     # ученик уже видел выбор режима (прокрутил вниз и вернулся) — «Разобрать» прилипает к низу экрана
-    pg.evaluate("() => { scrollTo(0, document.body.scrollHeight); dispatchEvent(new Event('scroll')); }")
-    pg.wait_for_timeout(100)
-    pg.evaluate("() => { scrollTo(0, 0); dispatchEvent(new Event('scroll')); }")
-    pg.wait_for_timeout(100)
-    pg.focus("#studentAnswer")
+    # (ждём «Подставить пример ошибки»: она приходит после /demo/check и сдвигает панель)
+    pg.wait_for_selector("#exampleBtn:not([hidden])")
+    pg.evaluate("""async () => { const tick = () => new Promise((r) => requestAnimationFrame(() => r()));
+      for (let i = 0; i < 5 && !document.getElementById('runBtn').classList.contains('dock'); i++) {
+        scrollTo(0, document.body.scrollHeight); dispatchEvent(new Event('scroll')); await tick();
+        scrollTo(0, 0); dispatchEvent(new Event('scroll')); await tick(); } }""")
+    assert pg.evaluate("() => document.getElementById('runBtn').classList.contains('dock')")
+    pg.focus("#studentAnswer")   # проверка идёт при прилипшей кнопке
     seen = []
     for _ in range(12):
         pg.keyboard.press("Tab")
@@ -515,6 +518,5 @@ def test_docked_run_button_does_not_cover_focus(base_url, browser, lang):  # noq
         assert not s["under"], seen
         if s["id"] == "runBtn":
             break
-    assert any(s["dock"] for s in seen), seen   # проверка шла при прилипшей кнопке
     ctx.close()
     assert not errors, errors
