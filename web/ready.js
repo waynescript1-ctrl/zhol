@@ -2,7 +2,9 @@
    Только запросы к этому же серверу (GET /health, GET /demo/info, GET /demo/samples,
    POST /demo/tutor) и локальные API браузера (service worker, Cache Storage, Resource Timing).
    Наружу ничего не уходит. Верного ответа браузер не знает: «без верного ответа» здесь —
-   в ответе /demo/tutor нет поля correct_answer. Обращение к ведущему — «вы» / «сіз». */
+   в ответе /demo/tutor нет поля correct_answer. Обращение к ведущему — «вы» / «сіз».
+   Подписи — обычными словами; адреса, поля и имена кэша — мелкой строкой под пунктом (.ready-tech):
+   это имена из кода, они не переводятся. */
 (function () {
   'use strict';
 
@@ -16,13 +18,13 @@
       lang_aria: 'Язык интерфейса',
       eyebrow: 'ведущему',
       title: 'Готовность к показу',
-      sub: 'Откройте эту страницу перед показом: она проверяет сервер, разбор, офлайн-кэш и тексты. Страница обращается только к этому же серверу и ничего не отправляет наружу.',
+      sub: 'Откройте эту страницу перед показом: она проверяет сервер, модель, разбор, работу без интернета и тексты. Страница обращается только к этому же серверу и ничего не отправляет наружу.',
       again: 'Проверить ещё раз',
       list_title: 'пункты проверки',
-      foot: 'Маршруты: /health, /demo/info, /demo/samples, /demo/tutor. Верный ответ в браузер не приходит.',
+      foot: 'Для технической проверки: страница обращается к /health, /demo/info, /demo/samples и /demo/tutor. Верный ответ в браузер не приходит.',
       sum_wait: 'Проверяем…',
       sum_ok: 'Готово к показу',
-      sum_ok_warn: 'Готово к показу · предупреждений: {n}',
+      sum_warn: 'Не всё готово · предупреждений: {n}',
       sum_bad: 'Есть проблемы: {n}',
       what_to_do: 'Что сделать:',
       st_ok: 'готово', st_bad: 'проблема', st_wait: 'проверяется', st_warn: 'предупреждение',
@@ -31,51 +33,54 @@
       fix_no_server: 'Сначала запустите сервер (первый пункт).',
 
       server: 'Сервер отвечает',
-      server_ok: 'GET /health — ответ за {ms} мс',
-      server_bad: 'Сервер не отвечает на /health.',
+      server_ok: 'Ответ за {ms} мс',
+      server_bad: 'Сервер не отвечает.',
       server_fix: 'Запустите сервер из папки проекта (make serve) и нажмите «Проверить ещё раз».',
 
-      backend: 'Бэкенд разбора',
-      backend_rule: 'Без модели: ответы по шаблонам',
-      backend_llamacpp: 'модель через llama-server (llamacpp)',
-      backend_hf: 'модель через transformers (hf)',
-      backend_other: 'бэкенд: {name}',
-      backend_bad: 'Сервер не назвал бэкенд (/demo/info).',
-      backend_fix: 'Проверьте, что запущен сервер этого проекта. Бэкенд задаёт переменная TUTOR_BACKEND.',
+      backend: 'Модель для разбора',
+      backend_rule: 'Модель не подключена: ответы по шаблонам. Для показа запустите модель.',
+      backend_rule_fix: 'Запустите сервер с моделью: make docker-run (через Docker) или make run-native (без Docker), затем нажмите «Проверить ещё раз».',
+      backend_model: 'Модель подключена',
+      backend_other: 'Способ разбора: {name}',
+      backend_bad: 'Сервер не сообщил, чем он разбирает ответы.',
+      backend_fix: 'Проверьте, что запущен сервер этого проекта.',
 
       samples: 'Пример задачи приходит',
-      samples_ok: 'GET /demo/samples — примеров: {n}',
+      samples_ok: 'Примеров задач: {n}',
       samples_bad: 'Примеры задач не пришли.',
-      samples_fix: 'Перезапустите сервер: маршрут /demo/samples отдаёт встроенные примеры.',
+      samples_fix: 'Перезапустите сервер: примеры задач встроены в него.',
 
       tutor: 'Разбор приходит, верного ответа в нём нет',
-      tutor_ok: 'Пример #{id}: диагноз, подсказок — {h}, вопрос для самопроверки; поля correct_answer нет',
-      tutor_missing: 'В разборе нет полей: {f}.',
-      tutor_leak: 'В ответе есть поле correct_answer.',
+      tutor_ok: 'Пример №{id}: объяснение ошибки, подсказки ({h}) и вопрос для самопроверки; верного ответа нет',
+      tutor_missing: 'В разборе не хватает: {f}.',
+      part_diagnosis: 'объяснения ошибки',
+      part_hints: 'подсказок',
+      part_check: 'вопроса для самопроверки',
+      tutor_leak: 'Вместе с разбором сервер прислал верный ответ.',
       tutor_bad: 'Разбор не пришёл.',
-      tutor_fix: 'Посмотрите журнал сервера. Для модели проверьте TUTOR_BACKEND и что llama-server запущен.',
+      tutor_fix: 'Посмотрите журнал сервера. Если работаете с моделью, проверьте, что она запущена.',
 
       time: 'Время разбора',
       time_ok: '{ms} мс',
-      time_warn: '{ms} мс — дольше 10 000 мс',
+      time_warn: '{ms} мс — дольше 10 секунд',
       time_warn_fix: 'Сделайте один-два разбора заранее, чтобы модель прогрелась, и закройте тяжёлые программы.',
       time_bad: 'Нет замера: разбор не пришёл.',
 
-      cache: 'Офлайн-кэш страниц',
-      cache_ok: 'Service worker работает, кэш {name}',
-      cache_wait: 'Service worker устанавливается…',
-      cache_no_sw: 'Service worker не зарегистрирован.',
-      cache_no_cache: 'Кэша страниц нет.',
-      cache_fix: 'Откройте страницу по адресу localhost (по IP без https браузер не включает офлайн-режим) и обновите её один раз при работающем сервере.',
+      cache: 'Страницы открываются без интернета',
+      cache_ok: 'Страницы сохранены в браузере этого компьютера',
+      cache_wait: 'Страницы сохраняются…',
+      cache_no_sw: 'Браузер не сохраняет страницы для работы без интернета.',
+      cache_no_cache: 'Страницы ещё не сохранены.',
+      cache_fix: 'Откройте страницу по адресу localhost (по IP-адресу без https браузер страницы не сохраняет) и обновите её один раз при работающем сервере.',
 
       dict: 'Тексты на казахском и русском',
-      dict_ok: 'Словари загружены: kk — {kk}, ru — {ru}',
-      dict_bad: 'Словари интерфейса не загрузились.',
+      dict_ok: 'Тексты интерфейса загружены: на казахском — {kk}, на русском — {ru}',
+      dict_bad: 'Тексты интерфейса не загрузились.',
       dict_fix: 'Обновите страницу; если не помогло — проверьте, что файл web/phrases.js на месте.',
 
-      ext: 'Внешних запросов нет',
-      ext_ok: 'Все запросы страницы ({n}) — к этому же серверу',
-      ext_bad: 'Запросы на другие адреса: {list}',
+      ext: 'Страница не обращается в интернет',
+      ext_ok: 'Все обращения страницы ({n}) — к этому же серверу',
+      ext_bad: 'Обращения на другие адреса: {list}',
       ext_fix: 'Уберите эти адреса из страницы: «Жол» работает без интернета.'
     },
     kk: {
@@ -87,13 +92,13 @@
       lang_aria: 'Интерфейс тілі',
       eyebrow: 'жүргізушіге',
       title: 'Көрсетуге дайындық',
-      sub: 'Көрсету алдында осы бетті ашыңыз: ол серверді, талдауды, офлайн кэшті және мәтіндерді тексереді. Бет тек осы серверге жүгінеді, сыртқа ештеңе жібермейді.',
+      sub: 'Көрсету алдында осы бетті ашыңыз: ол серверді, модельді, талдауды, интернетсіз жұмысты және мәтіндерді тексереді. Бет тек осы серверге жүгінеді, сыртқа ештеңе жібермейді.',
       again: 'Қайта тексеру',
       list_title: 'тексеру тармақтары',
-      foot: 'Маршруттар: /health, /demo/info, /demo/samples, /demo/tutor. Дұрыс жауап браузерге келмейді.',
+      foot: 'Техникалық тексеру үшін: бет /health, /demo/info, /demo/samples және /demo/tutor мекенжайларына жүгінеді. Дұрыс жауап браузерге келмейді.',
       sum_wait: 'Тексеріп жатырмыз…',
       sum_ok: 'Көрсетуге дайын',
-      sum_ok_warn: 'Көрсетуге дайын · ескерту: {n}',
+      sum_warn: 'Толық дайын емес · ескерту: {n}',
       sum_bad: 'Мәселе бар: {n}',
       what_to_do: 'Не істеу керек:',
       st_ok: 'дайын', st_bad: 'мәселе', st_wait: 'тексерілуде', st_warn: 'ескерту',
@@ -102,49 +107,52 @@
       fix_no_server: 'Алдымен серверді іске қосыңыз (бірінші тармақ).',
 
       server: 'Сервер жауап береді',
-      server_ok: 'GET /health — жауап {ms} мс ішінде',
-      server_bad: 'Сервер /health сұрауына жауап бермейді.',
+      server_ok: 'Жауап {ms} мс ішінде келді',
+      server_bad: 'Сервер жауап бермейді.',
       server_fix: 'Жоба қалтасында серверді іске қосыңыз (make serve) және «Қайта тексеру» батырмасын басыңыз.',
 
-      backend: 'Талдау бэкенді',
-      backend_rule: 'Модельсіз: жауаптар шаблон бойынша',
-      backend_llamacpp: 'llama-server арқылы модель (llamacpp)',
-      backend_hf: 'transformers арқылы модель (hf)',
-      backend_other: 'бэкенд: {name}',
-      backend_bad: 'Сервер бэкендті атамады (/demo/info).',
-      backend_fix: 'Осы жобаның сервері іске қосылғанын тексеріңіз. Бэкендті TUTOR_BACKEND айнымалысы береді.',
+      backend: 'Талдау моделі',
+      backend_rule: 'Модель қосылмаған: жауаптар шаблон бойынша. Көрсету үшін модельді іске қосыңыз.',
+      backend_rule_fix: 'Серверді модельмен іске қосыңыз: make docker-run (Docker арқылы) немесе make run-native (Docker-сіз), содан кейін «Қайта тексеру» батырмасын басыңыз.',
+      backend_model: 'Модель қосылған',
+      backend_other: 'Талдау тәсілі: {name}',
+      backend_bad: 'Сервер жауаптарды немен талдайтынын хабарламады.',
+      backend_fix: 'Осы жобаның сервері іске қосылғанын тексеріңіз.',
 
       samples: 'Есеп мысалы келеді',
-      samples_ok: 'GET /demo/samples — мысал саны: {n}',
+      samples_ok: 'Есеп мысалдары: {n}',
       samples_bad: 'Есеп мысалдары келмеді.',
-      samples_fix: 'Серверді қайта іске қосыңыз: /demo/samples маршруты кіріктірілген мысалдарды береді.',
+      samples_fix: 'Серверді қайта іске қосыңыз: есеп мысалдары оның ішінде бар.',
 
       tutor: 'Талдау келеді, онда дұрыс жауап жоқ',
-      tutor_ok: '#{id} мысал: диагноз, кеңес саны — {h}, өзін-өзі тексеру сұрағы; correct_answer өрісі жоқ',
-      tutor_missing: 'Талдауда мына өрістер жоқ: {f}.',
-      tutor_leak: 'Жауапта correct_answer өрісі бар.',
+      tutor_ok: '№{id} мысал: қатенің түсіндірмесі, кеңестер ({h}) және өзін-өзі тексеру сұрағы бар; дұрыс жауап жоқ',
+      tutor_missing: 'Талдауда мыналар жоқ: {f}.',
+      part_diagnosis: 'қатенің түсіндірмесі',
+      part_hints: 'кеңестер',
+      part_check: 'өзін-өзі тексеру сұрағы',
+      tutor_leak: 'Сервер талдаумен бірге дұрыс жауапты да жіберді.',
       tutor_bad: 'Талдау келмеді.',
-      tutor_fix: 'Сервер журналын қараңыз. Модель үшін TUTOR_BACKEND мәнін және llama-server іске қосылғанын тексеріңіз.',
+      tutor_fix: 'Сервер журналын қараңыз. Модельмен жұмыс істесеңіз, оның іске қосылғанын тексеріңіз.',
 
       time: 'Талдау уақыты',
       time_ok: '{ms} мс',
-      time_warn: '{ms} мс — 10 000 мс шегінен асты',
+      time_warn: '{ms} мс — 10 секундтан ұзақ',
       time_warn_fix: 'Модель толық жүктелуі үшін алдын ала бір-екі талдау жасаңыз және ауыр бағдарламаларды жабыңыз.',
       time_bad: 'Өлшем жоқ: талдау келмеді.',
 
-      cache: 'Беттердің офлайн кэші',
-      cache_ok: 'Service worker жұмыс істейді, кэш {name}',
-      cache_wait: 'Service worker орнатылып жатыр…',
-      cache_no_sw: 'Service worker тіркелмеген.',
-      cache_no_cache: 'Беттер кэші жоқ.',
-      cache_fix: 'Бетті localhost мекенжайы арқылы ашыңыз (https-сіз IP арқылы браузер офлайн режимді қоспайды) және сервер жұмыс істеп тұрғанда бір рет жаңартыңыз.',
+      cache: 'Беттер интернетсіз ашылады',
+      cache_ok: 'Беттер осы компьютердің браузерінде сақталған',
+      cache_wait: 'Беттер сақталып жатыр…',
+      cache_no_sw: 'Браузер интернетсіз жұмыс үшін беттерді сақтамайды.',
+      cache_no_cache: 'Беттер әлі сақталмаған.',
+      cache_fix: 'Бетті localhost мекенжайы арқылы ашыңыз (https-сіз IP мекенжайы арқылы браузер беттерді сақтамайды) және сервер жұмыс істеп тұрғанда бір рет жаңартыңыз.',
 
       dict: 'Қазақша және орысша мәтіндер',
-      dict_ok: 'Сөздіктер жүктелді: kk — {kk}, ru — {ru}',
-      dict_bad: 'Интерфейс сөздіктері жүктелмеді.',
+      dict_ok: 'Интерфейс мәтіндері жүктелді: қазақша — {kk}, орысша — {ru}',
+      dict_bad: 'Интерфейс мәтіндері жүктелмеді.',
       dict_fix: 'Бетті жаңартыңыз; көмектеспесе, web/phrases.js файлы орнында екенін тексеріңіз.',
 
-      ext: 'Сыртқы сұраулар жоқ',
+      ext: 'Бет интернетке жүгінбейді',
       ext_ok: 'Беттің барлық сұраулары ({n}) — осы серверге',
       ext_bad: 'Басқа мекенжайларға сұраулар: {list}',
       ext_fix: 'Бұл мекенжайларды беттен алып тастаңыз: «Жол» интернетсіз жұмыс істейді.'
@@ -187,14 +195,15 @@
     li.dataset.check = id;
     li.innerHTML = '<span class="ready-mark" aria-hidden="true"></span>' +
       '<div class="ready-body"><span class="ready-label"></span><span class="sr-status"></span>' +
-      '<span class="ready-detail"></span><p class="ready-fix" hidden></p></div>';
+      '<span class="ready-detail"></span><span class="ready-tech" hidden></span><p class="ready-fix" hidden></p></div>';
     list.appendChild(li);
     rows[id] = li;
     state[id] = { s: 'wait' };
   });
 
-  function set(id, s, key, vars, fix) {
-    state[id] = { s: s, key: key, vars: vars, fix: fix };
+  // tech — техническая подробность (адрес, поле, имя кэша) для мелкой строки под пунктом
+  function set(id, s, key, vars, fix, tech) {
+    state[id] = { s: s, key: key, vars: vars, fix: fix, tech: tech || '' };
     paint(id);
     summary();
   }
@@ -204,8 +213,14 @@
     li.dataset.state = st.s;
     li.querySelector('.ready-label').textContent = t(id);
     li.querySelector('.sr-status').textContent = ' — ' + t('st_' + st.s) + '. ';
-    var detail = st.key ? t(st.key, st.vars) : t('checking');
+    var vars = st.vars;
+    // названия частей разбора — на текущем языке (язык можно переключить после проверки)
+    if (vars && vars.parts) vars = { f: vars.parts.map(function (k) { return t(k); }).join(', ') };
+    var detail = st.key ? t(st.key, vars) : t('checking');
     li.querySelector('.ready-detail').textContent = detail;
+    var tech = li.querySelector('.ready-tech');
+    tech.hidden = !st.tech;
+    tech.textContent = st.tech || '';
     var fix = li.querySelector('.ready-fix');
     if (st.fix && (st.s === 'bad' || st.s === 'warn')) {
       fix.hidden = false;
@@ -213,7 +228,17 @@
       var b = document.createElement('b');
       b.textContent = t('what_to_do') + ' ';
       fix.appendChild(b);
-      fix.appendChild(document.createTextNode(t(st.fix)));
+      // команды («make serve») — целиком, без переноса посреди слова
+      var txt = t(st.fix), re = /make [\w-]+/g, last = 0, m;
+      while ((m = re.exec(txt))) {
+        fix.appendChild(document.createTextNode(txt.slice(last, m.index)));
+        var code = document.createElement('code');
+        code.className = 'ready-cmd';
+        code.textContent = m[0];
+        fix.appendChild(code);
+        last = re.lastIndex;
+      }
+      fix.appendChild(document.createTextNode(txt.slice(last)));
     } else {
       fix.hidden = true;
     }
@@ -228,7 +253,7 @@
     var box = document.getElementById('summary'), text;
     if (bad) { box.dataset.state = 'bad'; text = t('sum_bad', { n: bad }); }
     else if (wait) { box.dataset.state = 'wait'; text = t('sum_wait'); }
-    else if (warn) { box.dataset.state = 'warn'; text = t('sum_ok_warn', { n: warn }); }
+    else if (warn) { box.dataset.state = 'warn'; text = t('sum_warn', { n: warn }); }
     else { box.dataset.state = 'ok'; text = t('sum_ok'); }
     document.getElementById('summaryText').textContent = text;
   }
@@ -272,10 +297,10 @@
     return request('/health', null, 5000).then(function (r) {
       if (my !== run) return false;
       var ok = r.data && r.data.status === 'ok';
-      set('server', ok ? 'ok' : 'bad', ok ? 'server_ok' : 'server_bad', { ms: msText(r.ms) }, ok ? null : 'server_fix');
+      set('server', ok ? 'ok' : 'bad', ok ? 'server_ok' : 'server_bad', { ms: msText(r.ms) }, ok ? null : 'server_fix', 'GET /health');
       return ok;
     }).catch(function () {
-      if (my === run) set('server', 'bad', 'server_bad', null, 'server_fix');
+      if (my === run) set('server', 'bad', 'server_bad', null, 'server_fix', 'GET /health');
       return false;
     });
   }
@@ -284,11 +309,15 @@
     return request('/demo/info', null, 5000).then(function (r) {
       if (my !== run) return;
       var name = r.data && typeof r.data.backend === 'string' ? r.data.backend : '';
-      if (!name) { set('backend', 'bad', 'backend_bad', null, 'backend_fix'); return; }
-      var key = { rule: 'backend_rule', llamacpp: 'backend_llamacpp', hf: 'backend_hf' }[name] || 'backend_other';
-      set('backend', 'ok', key, { name: name });
+      if (!name) { set('backend', 'bad', 'backend_bad', null, 'backend_fix', 'GET /demo/info · TUTOR_BACKEND'); return; }
+      var tech = 'GET /demo/info · TUTOR_BACKEND=' + name;
+      // без модели разбор идёт по шаблонам: показывать так нельзя — предупреждение, итог не «Готово»
+      if (name === 'rule') { set('backend', 'warn', 'backend_rule', null, 'backend_rule_fix', tech); return; }
+      // llamacpp — llama-server, hf — transformers; имя способа — в мелкой строке
+      var key = name === 'llamacpp' || name === 'hf' ? 'backend_model' : 'backend_other';
+      set('backend', 'ok', key, { name: name }, null, tech);
     }).catch(function () {
-      if (my === run) set('backend', 'bad', 'backend_bad', null, 'backend_fix');
+      if (my === run) set('backend', 'bad', 'backend_bad', null, 'backend_fix', 'GET /demo/info · TUTOR_BACKEND');
     });
   }
 
@@ -297,29 +326,34 @@
       if (my !== run) return;
       var arr = Array.isArray(r.data) ? r.data.filter(function (x) { return x && x.id && x.task; }) : [];
       if (!arr.length) { throw new Error('no samples'); }
-      set('samples', 'ok', 'samples_ok', { n: arr.length });
+      set('samples', 'ok', 'samples_ok', { n: arr.length }, null, 'GET /demo/samples');
       // пример с ответом ученика: разбор ошибки; запасной — первый пример
       var ex = arr.filter(function (x) { return x.student_answer; })[0] || arr[0];
       return request('/demo/tutor', { body: { sample_id: String(ex.id), student_answer: String(ex.student_answer || '0') } }, 60000)
         .then(function (tr) {
           if (my !== run) return;
           var d = tr.data || {}, missing = [];
-          if (typeof d.diagnosis !== 'string' || !d.diagnosis.trim()) missing.push('diagnosis');
-          if (!Array.isArray(d.hint_steps) || !d.hint_steps.length) missing.push('hint_steps');
-          if (typeof d.check_question !== 'string' || !d.check_question.trim()) missing.push('check_question');
-          if (Object.prototype.hasOwnProperty.call(d, 'correct_answer')) set('tutor', 'bad', 'tutor_leak', null, 'tutor_fix');
-          else if (missing.length) set('tutor', 'bad', 'tutor_missing', { f: missing.join(', ') }, 'tutor_fix');
-          else set('tutor', 'ok', 'tutor_ok', { id: ex.id, h: d.hint_steps.length });
+          // поле ответа -> его название для учителя (ключ словаря)
+          if (typeof d.diagnosis !== 'string' || !d.diagnosis.trim()) missing.push(['diagnosis', 'part_diagnosis']);
+          if (!Array.isArray(d.hint_steps) || !d.hint_steps.length) missing.push(['hint_steps', 'part_hints']);
+          if (typeof d.check_question !== 'string' || !d.check_question.trim()) missing.push(['check_question', 'part_check']);
+          var tech = 'POST /demo/tutor · sample_id=' + ex.id;
+          if (Object.prototype.hasOwnProperty.call(d, 'correct_answer')) set('tutor', 'bad', 'tutor_leak', null, 'tutor_fix', tech + ' · correct_answer');
+          else if (missing.length) {
+            set('tutor', 'bad', 'tutor_missing', { parts: missing.map(function (m) { return m[1]; }) }, 'tutor_fix',
+              tech + ' · ' + missing.map(function (m) { return m[0]; }).join(', '));
+          }
+          else set('tutor', 'ok', 'tutor_ok', { id: ex.id, h: d.hint_steps.length }, null, tech);
           var slow = tr.ms > SLOW_MS;
           set('time', slow ? 'warn' : 'ok', slow ? 'time_warn' : 'time_ok', { ms: msText(tr.ms) }, slow ? 'time_warn_fix' : null);
         }, function () {
           if (my !== run) return;
-          set('tutor', 'bad', 'tutor_bad', null, 'tutor_fix');
+          set('tutor', 'bad', 'tutor_bad', null, 'tutor_fix', 'POST /demo/tutor');
           set('time', 'bad', 'time_bad', null, 'tutor_fix');
         });
     }).catch(function () {
       if (my !== run) return;
-      set('samples', 'bad', 'samples_bad', null, 'samples_fix');
+      set('samples', 'bad', 'samples_bad', null, 'samples_fix', 'GET /demo/samples');
       set('tutor', 'bad', 'tutor_bad', null, 'samples_fix');
       set('time', 'bad', 'time_bad', null, 'samples_fix');
     });
@@ -334,8 +368,9 @@
     }).catch(function () { return ''; });
   }
   function checkCache(my) {
+    var tech = 'Service Worker · Cache Storage';
     if (!('serviceWorker' in navigator) || !window.isSecureContext) {
-      set('cache', 'bad', 'cache_no_sw', null, 'cache_fix');
+      set('cache', 'bad', 'cache_no_sw', null, 'cache_fix', tech);
       return Promise.resolve();
     }
     var tries = 0;
@@ -345,19 +380,19 @@
         var active = reg && reg.active;
         if (!active) {
           if (tries++ < 20) {
-            set('cache', 'wait', reg ? 'cache_wait' : null);
+            set('cache', 'wait', reg ? 'cache_wait' : null, null, null, tech);
             return wait(500).then(step);
           }
-          set('cache', 'bad', 'cache_no_sw', null, 'cache_fix');
+          set('cache', 'bad', 'cache_no_sw', null, 'cache_fix', tech);
           return;
         }
         return findCache().then(function (name) {
           if (my !== run) return;
-          if (name) set('cache', 'ok', 'cache_ok', { name: name });
-          else set('cache', 'bad', 'cache_no_cache', null, 'cache_fix');
+          if (name) set('cache', 'ok', 'cache_ok', null, null, 'Service Worker · ' + name);
+          else set('cache', 'bad', 'cache_no_cache', null, 'cache_fix', tech + ' · ' + CACHE_PREFIX + '*');
         });
       }).catch(function () {
-        if (my === run) set('cache', 'bad', 'cache_no_sw', null, 'cache_fix');
+        if (my === run) set('cache', 'bad', 'cache_no_sw', null, 'cache_fix', tech);
       });
     }
     return step();
@@ -368,8 +403,8 @@
     var ui = window.UI;
     var kk = ui && ui.kk ? Object.keys(ui.kk).length : 0;
     var ru = ui && ui.ru ? Object.keys(ui.ru).length : 0;
-    if (kk && ru) set('dict', 'ok', 'dict_ok', { kk: kk, ru: ru });
-    else set('dict', 'bad', 'dict_bad', null, 'dict_fix');
+    if (kk && ru) set('dict', 'ok', 'dict_ok', { kk: kk, ru: ru }, null, 'web/phrases.js');
+    else set('dict', 'bad', 'dict_bad', null, 'dict_fix', 'web/phrases.js');
   }
 
   // ---------- внешние запросы: Resource Timing ----------

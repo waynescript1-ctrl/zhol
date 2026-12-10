@@ -43,9 +43,14 @@ def test_phone_first_screen_compact():
 
 
 def test_ready_backend_rule_label_matches_main_page():
+    """Без модели готовность говорит то же, что главная («ответы по шаблонам»), и прямо — что модель
+    не подключена (это предупреждение, а не «готово»: tests/test_poll_ready_polish.py)."""
     ready = (WEB / "ready.js").read_text(encoding="utf-8")
-    assert "backend_rule: 'Без модели: ответы по шаблонам'" in ready
-    assert "backend_rule: 'Модельсіз: жауаптар шаблон бойынша'" in ready
+    main = (WEB / "phrases.js").read_text(encoding="utf-8")
+    assert 'backendNote: "Без модели: ответы по шаблонам"' in main
+    assert 'backendNote: "Модельсіз: жауаптар шаблон бойынша"' in main
+    assert "backend_rule: 'Модель не подключена: ответы по шаблонам. Для показа запустите модель.'" in ready
+    assert "backend_rule: 'Модель қосылмаған: жауаптар шаблон бойынша. Көрсету үшін модельді іске қосыңыз.'" in ready
 
 
 def test_skip_hidden_after_correct_answer():
