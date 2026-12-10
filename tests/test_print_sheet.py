@@ -39,7 +39,7 @@ def test_strings_ru_kk():
         assert re.search(r"\b" + k + r": '", ru), f"ru: нет {k}"
         assert re.search(r"\b" + k + r": '", kk), f"kk: нет {k}"
     assert "sheet_open: 'Листок для печати'" in ru
-    assert "sheet_open: 'Басып шығаруға парақ'" in kk
+    assert "sheet_open: 'Басып шығаруға арналған парақ'" in kk
     assert "sheet_key: 'Ключ ответов у учителя.'" in ru
     assert "sheet_key: 'Жауаптар кілті мұғалімде.'" in kk
 
