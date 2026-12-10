@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Все замеры финальной модели одним запуском: каждый шаг вызывает уже существующий инструмент,
 # пишет строку в reports/bench_all/<дата>/log.txt и кладёт туда компактные артефакты.
-# Ошибка шага не останавливает остальные; в конце таблица OK/FAIL/SKIP и compare.md.
+# Ошибка шага не останавливает остальные; в конце таблица OK/FAIL/SKIP в summary.md.
 #
 #   scripts/bench_all.sh MODEL=models/model.gguf              # полный прогон
 #   scripts/bench_all.sh MODEL=... --quick                    # короткие выборки (проверка цепочки)
@@ -23,7 +23,6 @@
 #   numbers   scripts/project_numbers.py collect + apply (в --quick только --check: неполные
 #             прогоны в docs не пишутся).
 #   release   scripts/release_check.py (--offline, если не заданы REPO/TAG/KAGGLE).
-#   compare   scripts/bench_compare.py: мы против цифр из data/competitors_public.json.
 #
 # Переменные окружения: MODEL, PREV, PREV_NAME (prev), LLAMA_SERVER (llama-server), PY,
 #   JUDGE_URL (http://127.0.0.1:8090/v1/chat/completions), GEN_PORT (8082), SWEEP_PORT (8111),
@@ -48,7 +47,7 @@ while [ $# -gt 0 ]; do
     --skip-image) SKIP_IMAGE=1; shift ;;
     --skip-judge) SKIP_JUDGE=1; shift ;;
     --dry-run) DRY=1; shift ;;
-    -h|--help) sed -n '2,32p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,30p' "$0"; exit 0 ;;
     *) echo "неизвестный параметр: $1" >&2; exit 2 ;;
   esac
 done
@@ -68,7 +67,6 @@ SWEEP_ARGS="${SWEEP_ARGS:---fewshot 0 --max-tokens 320 --ctx 2048 --batch 0 --fa
 CHECK_CSV=data/check.csv
 HOLDOUT_CSV=data/synth/holdout_topics.csv
 UNSEEN_CSV=data/eval/unseen_courses.csv
-COMPETITORS="${COMPETITORS:-data/competitors_public.json}"
 
 # --quick: короткие выборки только для проверки цепочки, цифры из них никуда не пишутся
 if [ "${QUICK}" = 1 ]; then
@@ -78,9 +76,8 @@ else
 fi
 
 TOOLS=(scripts/check_image.sh bench/run_bench.py bench/score_ref.py bench/speed_sweep.py bench/lang_audit.py
-       scripts/rubric_compare.py scripts/kk_parity.py scripts/project_numbers.py scripts/release_check.py
-       scripts/bench_compare.py)
-STEPS=(image heldout speed rubric parity numbers release compare)
+       scripts/rubric_compare.py scripts/kk_parity.py scripts/project_numbers.py scripts/release_check.py)
+STEPS=(image heldout speed rubric parity numbers release)
 
 csv_rows() { "${PY}" -c "import csv,sys;print(len(list(csv.DictReader(open(sys.argv[1],encoding='utf-8')))))" "$1" 2>/dev/null || echo "?"; }
 
@@ -103,7 +100,6 @@ if [ "${DRY}" = 1 ]; then
   if [ "${QUICK}" = 1 ]; then echo "6. numbers ${PY} scripts/project_numbers.py --check (quick: в docs ничего не пишется)"
   else echo "6. numbers ${PY} scripts/project_numbers.py collect --ours-bench/--ours-speed/--ours-score/--ours-holdout-score (что есть) && apply"; fi
   echo "7. release ${PY} scripts/release_check.py $([ -n "${REPO:-}${TAG:-}${KAGGLE:-}" ] && echo "${REPO:+--repo ${REPO}} ${TAG:+--tag ${TAG}} ${KAGGLE:+--kaggle ${KAGGLE}}" || echo "--offline")"
-  echo "8. compare ${PY} scripts/bench_compare.py --run-dir ${OUT} --competitors ${COMPETITORS}"
   echo
   echo "Наличие:"
   missing=0
@@ -118,7 +114,6 @@ if [ "${DRY}" = 1 ]; then
     [ -f models/model.gguf ] && mark "models/model.gguf (из него собирается образ)" 1 || mark "models/model.gguf (из него собирается образ)" 0
   fi
   if [ -n "${PREV}" ] && [ "${SKIP_JUDGE}" != 1 ]; then [ -f "${PREV}" ] && mark "PREV ${PREV}" 1 || mark "PREV ${PREV}" 0; fi
-  [ -f "${COMPETITORS}" ] && mark "${COMPETITORS}" 1 || mark "${COMPETITORS} (без него в compare.md только наши цифры)" 0
   echo
   echo "Порядок времени (оценка, не замер): image — сборка образа без кэша + ${IMAGE_LIMIT:-${n_check}} записей при среднем ≤ 10 с;"
   echo "heldout — ${HELD_N:-$((n_hold + n_unseen))} записей на GPU; speed — ${SWEEP_N} + ${SLOW_N} записей на CPU;"
@@ -349,13 +344,6 @@ write_summary() {
   } > "${OUT}/summary.json"
 }
 
-step_compare() {
-  write_summary
-  local extra=()
-  [ -f "${COMPETITORS}" ] && extra+=(--competitors "${COMPETITORS}")
-  "${PY}" scripts/bench_compare.py --run-dir "${OUT}" ${extra[@]+"${extra[@]}"}
-}
-
 log "bench_all ${DATE} MODEL=${MODEL} quick=${QUICK} skip_image=${SKIP_IMAGE} skip_judge=${SKIP_JUDGE} PREV=${PREV:-нет}"
 run_step image step_image
 run_step heldout step_heldout
@@ -364,7 +352,6 @@ run_step rubric step_rubric
 run_step parity step_parity
 run_step numbers step_numbers
 run_step release step_release
-run_step compare step_compare
 write_summary
 
 echo
@@ -374,6 +361,6 @@ for id in "${STEPS[@]}"; do
   printf '%-8s %-4s %6ss  %s\n' "${id}" "$(kv STATUS "${id}")" "$(kv SECS "${id}")" "$(kv NOTES "${id}")" | tee -a "${LOG}"
   [ "$(kv STATUS "${id}")" = FAIL ] && FAILS=$((FAILS + 1))
 done
-echo "отчёты: ${OUT}/summary.md, ${OUT}/compare.md, ${OUT}/log.txt" | tee -a "${LOG}"
+echo "отчёты: ${OUT}/summary.md, ${OUT}/log.txt" | tee -a "${LOG}"
 [ "${FAILS}" = 0 ] || { echo "FAIL: ${FAILS}" | tee -a "${LOG}"; exit 1; }
 exit 0

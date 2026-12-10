@@ -42,7 +42,7 @@ curl -s localhost:8000/tutor -H 'Content-Type: application/json' -d '{
 | `pip install -r requirements.txt && make serve` | открывается http://localhost:8000/; без модели ответы шаблонные (бэкенд `rule`) — [«Запуск»](#запуск) |
 | http://localhost:8000/web/ready.html | итог «Готово к показу», строка бэкенда — «Без модели: ответы по шаблонам» — [«Показ за 1 минуту»](#показ-за-1-минуту) |
 | `make check` | бенч на 5 записях отрабатывает без модели — [«Без модели»](#без-модели-за-минуту) |
-| `pip install -r requirements-dev.txt && python -m pytest -q` | все тесты проходят (<!--n:tests_total-->3154<!--/n-->) — [«Разработчику»](#разработчику) |
+| `pip install -r requirements-dev.txt && python -m pytest -q` | все тесты проходят (<!--n:tests_total-->3542<!--/n-->) — [«Разработчику»](#разработчику) |
 | `make verify` | тесты, цифры, ссылки, бенч `rule` на 5 записях, секреты, запреты |
 
 - **Кому:** школьникам и студентам первого курса (математика, физика, химия, информатика) и их учителям — в классе, где нет интернета и видеокарты.
@@ -55,7 +55,7 @@ curl -s localhost:8000/tutor -H 'Content-Type: application/json' -d '{
 
 | Цифры проекта | |
 | --- | --- |
-| Тесты (`pytest`) | <!--n:tests_total-->3154<!--/n--> |
+| Тесты (`pytest`) | <!--n:tests_total-->3542<!--/n--> |
 | Ловушки на утечку, формат, язык и вход ([tests/traps/](tests/traps/README.md)) | <!--n:traps_total-->683<!--/n--> |
 | Учебные пакеты / задачи в них ([courses/](docs/COURSES.md)) | <!--n:courses-->3<!--/n--> / <!--n:course_tasks_total-->440<!--/n--> |
 | Записи отложенных тем, которых модель не видела при обучении | <!--n:holdout_rows-->354<!--/n--> |

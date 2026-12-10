@@ -6,7 +6,7 @@
 
 ## Модель
 
-**В Docker: в логе «Нет /srv/tutor/models/model.gguf — запускаю базовую модель без дообучения».**
+**В Docker: в логе рамка «ВНИМАНИЕ: models/model.gguf нет — запущена базовая модель без дообучения».**
 Причина: в `models/` нет `model.gguf`. Сборка при этом не падает (`COPY models/ models/` копирует
 папку с `.gitkeep`), а `entrypoint.sh` берёт базовую модель из базового образа (`BASE_MODEL_PATH=/opt/models/base.gguf`).
 Сервис работает, но без дообучения.
