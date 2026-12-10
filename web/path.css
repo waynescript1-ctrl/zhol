@@ -48,7 +48,6 @@
 }
 .jp-node:first-child:hover .jp-tip, .jp-node:first-child:focus .jp-tip { left: 0; transform: none; }
 .jp-node:last-child:not(:first-child):hover .jp-tip, .jp-node:last-child:not(:first-child):focus .jp-tip { left: auto; right: 0; transform: none; }
-.jpath.is-dense .jp-topic { display: none; }
 
 /* телефон: путь сверху вниз, линия слева */
 @media (max-width: 600px) {
@@ -64,7 +63,6 @@
   .jp-node.jp-open:not(:last-child)::after, .jp-node:has(+ .jp-open)::after { border-left: 1.5px dashed var(--muted); }
   .jp-text { margin-top: .1rem; }
   .jp-topic { -webkit-line-clamp: 3; }
-  .jpath.is-dense .jp-topic { display: -webkit-box; }
   .jpath-legend { justify-content: flex-start; gap: .3rem .9rem; }
   .jp-node:hover .jp-tip, .jp-node:focus .jp-tip,
   .jp-node:first-child:hover .jp-tip, .jp-node:first-child:focus .jp-tip,
