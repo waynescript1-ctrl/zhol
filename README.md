@@ -13,7 +13,7 @@
 **Как запустить** — нужен Docker, команды выполняются в корне клона:
 
 ```bash
-curl -L -o models/model.gguf https://github.com/waynescript1-ctrl/zhol/releases/download/v1.0/model.gguf
+curl -L -o models/model.gguf https://github.com/waynescript1-ctrl/zhol/releases/download/v1.1/model.gguf
 docker build -t team-image .
 docker run --rm -p 8000:8000 --cpuset-cpus=0-3 --cpus=4 --memory=8g --memory-swap=8g --read-only --tmpfs /tmp:size=512m team-image
 ```
@@ -46,20 +46,20 @@ docker run --rm -p 8000:8000 --cpuset-cpus=0-3 --cpus=4 --memory=8g --memory-swa
 
 ## Запуск за 3 команды
 
-Нужен Docker; команды выполняются в корне клона [github.com/waynescript1-ctrl/zhol](https://github.com/waynescript1-ctrl/zhol). Файл модели `model.gguf` (334 089 824 байт) лежит в релизе [v1.0](https://github.com/waynescript1-ctrl/zhol/releases/tag/v1.0): <!--n:release_url-->[ССЫЛКА]<!--/n--> (все релизы — [github.com/waynescript1-ctrl/zhol/releases](https://github.com/waynescript1-ctrl/zhol/releases)), кладётся в `models/`; собран он [Kaggle-ноутбуком](https://www.kaggle.com/code/yako64/ai-tutor-qwen3-5-lora) (копия — [kaggle/train.ipynb](kaggle/train.ipynb)).
+Нужен Docker; команды выполняются в корне клона [github.com/waynescript1-ctrl/zhol](https://github.com/waynescript1-ctrl/zhol). Файл модели `model.gguf` (353 545 152 байт) лежит в релизе [v1.1](https://github.com/waynescript1-ctrl/zhol/releases/tag/v1.1): <!--n:release_url-->[ССЫЛКА]<!--/n--> (все релизы — [github.com/waynescript1-ctrl/zhol/releases](https://github.com/waynescript1-ctrl/zhol/releases)), кладётся в `models/`; собран он [Kaggle-ноутбуком](https://www.kaggle.com/code/yako64/ai-tutor-qwen3-5-lora) (копия — [kaggle/train.ipynb](kaggle/train.ipynb)).
 
 ```bash
-curl -L -o models/model.gguf https://github.com/waynescript1-ctrl/zhol/releases/download/v1.0/model.gguf
+curl -L -o models/model.gguf https://github.com/waynescript1-ctrl/zhol/releases/download/v1.1/model.gguf
 docker build -t team-image .
 docker run --rm -p 8000:8000 --cpuset-cpus=0-3 --cpus=4 --memory=8g --memory-swap=8g --read-only --tmpfs /tmp:size=512m team-image
 ```
 
 Третья команда — официальный запуск из [ТЗ](docs/TZ.md#L137) с портом 8000 вместо внутренней сети `evalnet`. То же через `make`: `make docker-build`, `make docker-run`. Модель загружена, когда `curl localhost:8000/health` отвечает; страница репетитора — http://localhost:8000/. Если `models/model.gguf` нет, контейнер запускает базовую модель из образа и пишет об этом предупреждение.
 
-Проверка файла: SHA-256 `model.gguf` из `SHA256SUMS` релиза — `9fb48bc3fd99f5e08d519dd9960a5030d95a2c5b9d92854fda063166fea40166`.
+Проверка файла: SHA-256 `model.gguf` из `SHA256SUMS` релиза — `bdbd22b50eeb698c986f6ec0f0fef74702f9dbfed0f38c162cecc0ed44369f1c`.
 
 ```bash
-curl -L -o models/SHA256SUMS https://github.com/waynescript1-ctrl/zhol/releases/download/v1.0/SHA256SUMS
+curl -L -o models/SHA256SUMS https://github.com/waynescript1-ctrl/zhol/releases/download/v1.1/SHA256SUMS
 cd models && grep ' \*model.gguf$' SHA256SUMS | sha256sum -c; cd ..           # Linux, Windows (Git Bash)
 cd models && grep ' \*model.gguf$' SHA256SUMS | shasum -a 256 -c; cd ..       # macOS
 ```
@@ -278,7 +278,7 @@ flowchart LR
 | Близость к эталону (chrF), kk | <!--n:quality_kk_base-->[ЦИФРА]<!--/n--> | <!--n:quality_kk_ours-->[ЦИФРА]<!--/n--> |
 | Близость к эталону (chrF), отложенные темы | <!--n:quality_holdout_base-->[ЦИФРА]<!--/n--> | <!--n:quality_holdout_ours-->[ЦИФРА]<!--/n--> |
 
-**Среди опубликованных моделей той же задачи.** Модель Жола — самая быстрая и самая лёгкая из 7 опубликованных моделей на одном стенде: 63 ток/с и 334 МБ против 48 ток/с и 447 МБ у следующей ([reports/speed_models](reports/speed_models/README.md)).
+**Среди опубликованных моделей той же задачи.** Модель Жола (замер на v1.0, чистый Q4_0) — самая быстрая и самая лёгкая из 7 опубликованных моделей на одном стенде: 63 ток/с и 334 МБ против 48 ток/с и 447 МБ у следующей ([reports/speed_models](reports/speed_models/README.md)).
 
 Числа в метках подставляет [scripts/project_numbers.py](scripts/project_numbers.py) из [docs/numbers.json](docs/numbers.json); у каждого записан файл-источник и его SHA-256; сверка — `make numbers`. Числа промежуточных замеров (версии модели, кванты) лежат в [reports/](reports/README.md), ссылка у каждого — в [docs/MODEL_HISTORY.md](docs/MODEL_HISTORY.md) и [bench/QUANT.md](bench/QUANT.md).
 
@@ -352,7 +352,9 @@ python -m bench.score_ref --csv data/synth/holdout_topics.csv bench_results.json
 
 [scripts/build_gguf.py](scripts/build_gguf.py) (`make gguf`): слитая модель → f16 → imatrix на текстах в том виде, в каком их видит модель в сервисе (системный промпт, сообщение, эталонный JSON; ru и kk поровну) → кванты Q4_0, IQ4_NL, Q4_K_M, Q8_0. Размеры и SHA-256 пишутся в `build_gguf.json`.
 
-По замерам рекомендован **Q4_0 с imatrix**: самый маленький файл, самый быстрый вместе с IQ4_NL и самый распространённый формат с оптимизированными ядрами под AVX2. Качество и скорость всех квантов — [bench/QUANT.md](bench/QUANT.md), флаги `llama-server` и грамматика JSON — [bench/SPEED.md](bench/SPEED.md). Квант `model.gguf` в релизе: <!--n:release_quant-->[КВАНТ]<!--/n-->.
+По замерам рекомендован **Q4_0 с imatrix**: самый маленький файл, самый быстрый вместе с IQ4_NL и самый распространённый формат с оптимизированными ядрами под AVX2. **Смешанная точность.** Q4_0 сильнее всего портит казахский. Мы проверили 16 вариантов, где отдельные группы тензоров остаются в Q8_0, по трём замерам: chrF к эталону, слепая рубрика и скорость в чередующихся прогонах. Больше всего казахский теряет в выходных проекциях слоёв линейного внимания Qwen3.5 (`ssm_out`). Только они в Q8_0 (`--tensor-type ssm=q8_0`, +20 МБ) поднимают chrF казахских ответов с 62,3 до 70,4 (Q8_0 целиком — 79,3), а скорость не меняется. Варианты с бо́льшим приростом теряют 8–21 % скорости. Этот рецепт — в `scripts/final_recipe.py` и в релизе v1.1, таблица — в [bench/QUANT.md](bench/QUANT.md#смешанная-точность-слои-памяти-в-q8_0-10122026).
+
+Качество и скорость всех квантов — [bench/QUANT.md](bench/QUANT.md), флаги `llama-server` и грамматика JSON — [bench/SPEED.md](bench/SPEED.md). Квант `model.gguf` в релизе: <!--n:release_quant-->[КВАНТ]<!--/n-->.
 
 ## Структура репозитория
 

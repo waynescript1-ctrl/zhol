@@ -60,7 +60,7 @@ merge `data/train.csv` с синтетикой (`merge_train.py --synth-share 0.
 ## Автопроверка перед отправкой
 
 ```
-make release-check REPO=owner/name TAG=v1.0 KAGGLE=user/slug
+make release-check REPO=owner/name TAG=v1.1 KAGGLE=user/slug
 make release-check OFFLINE=1        # только локальные пункты, без сети
 ```
 

@@ -63,7 +63,7 @@ REPO ?=
 TAG ?=
 KAGGLE ?=
 
-release-check:     ## перед отправкой: локальные и публичные пункты, итог ✓/✗/⚠ (REPO=owner/name TAG=v1.0 KAGGLE=user/slug; без них только локальные, OFFLINE=1 — без сети)
+release-check:     ## перед отправкой: локальные и публичные пункты, итог ✓/✗/⚠ (REPO=owner/name TAG=v1.1 KAGGLE=user/slug; без них только локальные, OFFLINE=1 — без сети)
 	$(PY) scripts/release_check.py $(if $(REPO),--repo $(REPO)) $(if $(TAG),--tag $(TAG)) $(if $(KAGGLE),--kaggle $(KAGGLE)) $(if $(OFFLINE),--offline)
 
 MERGED ?= merged
