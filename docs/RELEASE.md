@@ -63,3 +63,38 @@ make release-check OFFLINE=1        # только локальные пункт
 Локально: лицензия MIT; `BENCH_REPORT.md` закоммичен и снят не на rule-бэкенде; SHA-256 модели из отчёта совпадает с записанным в README или `docs/numbers.json`; в `numbers.json` нет null, `make numbers` чисто; в README и docs не осталось пустых меток; рабочее дерево чистое, HEAD есть в удалённой ветке; нет служебных слов (тот же шаг, что в `make verify`).
 
 Удалённо (анонимно, без токена, таймаут 15 с на запрос): репозиторий открывается без входа; в релизе `TAG` есть `model.gguf` и `model-q8_0.gguf`, каждый больше 300 МБ, а SHA-256 из ответа GitHub совпадает с отчётом (если GitHub не отдал digest, скрипт печатает ⚠ с командой для ручной сверки); README в публичном репозитории ссылается на релиз и на Kaggle; ноутбук открывается без входа, статус последнего запуска берётся из `kaggle kernels status` (без CLI — ⚠). Без сети удалённые пункты дают ⚠, а не падение.
+
+## Состав релиза GitHub
+
+Теги вида `vX.Y`. Файлы релиза (все собираются одним рецептом `scripts/final_recipe.py`, версия llama.cpp зафиксирована в `LLAMA_TAG`):
+
+| файл | что это | откуда |
+|---|---|---|
+| `model.gguf` | Q4_0 с imatrix, основной файл для `make docker-run` | `model.gguf` из Output Kaggle-ноутбука (= `build/gguf/model-q4_0.gguf` локально) |
+| `model-trim.gguf` | тот же Q4_0 с урезанным словарём, быстрее на CPU | `make trim-vocab MODEL=model.gguf OUT=model-trim.gguf` ([docs/VOCAB.md](VOCAB.md)) |
+| `model-q8_0.gguf` | Q8_0, запасной вариант для сравнения качества | Output ноутбука |
+| `SHA256SUMS` | суммы всех файлов выше | `sha256sum model*.gguf > SHA256SUMS` |
+| `build_gguf.json`, `final_recipe.json`, `BENCH_REPORT.md` | размеры, sha256, калибровка, коммит и версии, бенч | Output ноутбука |
+
+Числа (размеры, метрики, скорость) в релиз и в описание берутся только из [reports/](../reports/README.md),
+`BENCH_REPORT.md` и `docs/numbers.json`; вручную их не переписывать.
+
+Порядок:
+
+1. Прогон `kaggle/train.ipynb` (Run All, [kaggle/README.md](../kaggle/README.md)); `python scripts/kaggle_prepare.py --check` перед запуском.
+2. Скачать Output: `kaggle kernels output yako64/ai-tutor-qwen3-5-lora -p out/`.
+3. `make trim-vocab MODEL=out/model.gguf OUT=out/model-trim.gguf`, затем `cd out && sha256sum model*.gguf > SHA256SUMS`.
+4. Положить `out/model.gguf` в `models/`, прогнать `make check-image`, закоммитить `BENCH_REPORT.md`; sha256 в отчёте, `docs/numbers.json` и `SHA256SUMS` совпадают (`make numbers`).
+5. Создать релиз и прикрепить файлы: `gh release create vX.Y out/model*.gguf out/SHA256SUMS out/build_gguf.json out/final_recipe.json --title vX.Y`.
+6. `make release-check REPO=owner/name TAG=vX.Y KAGGLE=yako64/ai-tutor-qwen3-5-lora`.
+
+Проверка скачанного файла и запуск (как в README):
+
+```
+curl -L -o models/model.gguf "$MODEL_URL"
+curl -L -o SHA256SUMS "$SUMS_URL"
+sha256sum -c --ignore-missing SHA256SUMS      # Windows: Get-FileHash models/model.gguf -Algorithm SHA256
+make docker-run
+```
+
+Для варианта `model-trim.gguf` — положить его в `models/model.gguf` под этим именем (путь `MODEL_PATH` в образе один) и проверить по `SHA256SUMS` до переименования.
