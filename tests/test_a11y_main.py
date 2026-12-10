@@ -235,7 +235,7 @@ THINKING = {"ru": "Репетитор думает…", "kk": "Репетито�
 
 
 def _status(log):
-    return [t.replace(" ", "").strip() for who, t in log if who == "srStatus"]
+    return [t.replace("\u00a0", "").strip() for who, t in log if who == "srStatus"]
 
 
 def test_dialog_is_not_live_static():
