@@ -436,6 +436,15 @@ input[type=text]:disabled, select:disabled, textarea:disabled { background-color
   background: var(--pen-line); transform-origin: left center;
 }
 .hero-steps li { position: relative; display: flex; flex-direction: column; align-items: center; gap: .2rem; padding: 1.15rem .5rem 0; min-width: 0; }
+/* заголовки и подписи трёх шагов — в общих строках сетки: если один заголовок переносится, подписи всё равно на одном уровне */
+@supports (grid-template-rows: subgrid) {
+  .hero-steps { grid-template-rows: auto auto; }
+  .hero-steps li { display: grid; grid-row: span 2; grid-template-rows: subgrid; align-items: start; justify-items: center; row-gap: .2rem; }
+}
+/* проектор на телефоне: крупный шрифт, «Кеңестер» не помещается рядом с номером — номер у всех трёх шагов на своей строке */
+@media (max-width: 640px) {
+  :root.projector .hero-steps .hero-step-n { display: block; }
+}
 .hero-steps li::before {   /* узел-кольцо */
   content: ""; position: absolute; top: 0; left: 50%; width: .62rem; height: .62rem; margin-left: -.31rem;
   border-radius: 50%; border: 1.5px solid var(--hero-muted); background: var(--hero); box-sizing: border-box;

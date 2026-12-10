@@ -1171,7 +1171,7 @@
       el("p", { class: "hero-status" }, t("heroStatus")));
     const steps = el("ol", { class: "hero-steps" });
     (t("welcomeSteps") || []).forEach(([title, sub], i) => steps.append(el("li", null,
-      el("span", null, `0${i + 1} ${title}`), el("small", null, sub))));
+      el("span", null, el("span", { class: "hero-step-n" }, `0${i + 1}`), ` ${title}`), el("small", null, sub))));
     hero.append(steps);
     text.classList.add("welcome-lead");
     dialog.removeAttribute("lang"); // приветствие — на языке интерфейса (lang у <html>)

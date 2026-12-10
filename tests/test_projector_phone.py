@@ -3,6 +3,8 @@
 Главная: на телефоне кнопка — в меню «☰» (web/shell.css), как разделы, ученик и тема; при закрытом меню
 её не видно, после открытия — строка 44 px с подписью «Проектор». Тренажёр и кабинет учителя:
 кнопка-значок 44 px в верхней панели. Режим включается и адресом ?projector=1.
+Приветствие главной в режиме проектора: подписи трёх шагов «01/02/03» на одном уровне, даже если
+заголовок шага переносится (kk на 390).
 Поведение — в браузере (Playwright, если установлен; иначе пропуск)."""
 from __future__ import annotations
 
@@ -149,3 +151,29 @@ def test_projector_by_address_on_phone(base_url, browser, page):
     assert box["on"] and box["pressed"] == "true"
     assert box["overflow"] <= 0
     assert not errors
+
+
+STEPS = """() => [...document.querySelectorAll('.hero-steps li')].map((li) => {
+  const s = li.querySelector(':scope > span').getBoundingClientRect();
+  const m = li.querySelector('small').getBoundingClientRect();
+  return [Math.round(s.top), Math.round(s.height), Math.round(m.top)];
+})"""
+
+
+@pytest.mark.parametrize("projector", ["0", "1"])
+@pytest.mark.parametrize("viewport", [{"width": 360, "height": 780}, PHONE, DESKTOP], ids=["360", "390", "1366"])
+@pytest.mark.parametrize("lang", ["ru", "kk"])
+def test_welcome_steps_aligned(base_url, browser, lang, viewport, projector):
+    pg, errors = _open(browser, base_url + "/?projector=" + projector, viewport, lang)
+    pg.locator(".hero-steps li").nth(2).wait_for()
+    steps = pg.evaluate(STEPS)
+    overflow = pg.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
+    pg.close()
+    assert len(steps) == 3
+    assert len({top for top, _, _ in steps}) == 1, steps        # номера и заголовки — с одной высоты
+    assert len({cap for _, _, cap in steps}) == 1, steps        # подписи — на одном уровне
+    if projector == "1" and viewport["width"] < 640:
+        assert len({h for _, h, _ in steps}) == 1, steps        # номер у всех трёх — на своей строке
+    assert overflow <= 0
+    assert not errors
+
