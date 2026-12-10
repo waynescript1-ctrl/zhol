@@ -33,7 +33,14 @@ def test_demo_lessons_come_from_check_csv():
     # разные исходы: с 1-й попытки, после подсказок, не решена, прервана
     assert {"solvedFirst", "solvedAfter", "unsolved", "interrupted"} <= {x["status"] for x in tasks}
     for e in entries:
-        assert 0 <= e["start_min"] < e["end_min"]
+        assert e["start_min"] < e["end_min"] <= e["start_min"] + 60
+    # занятия одного ученика не пересекаются по времени
+    by = {}
+    for e in entries:
+        by.setdefault(e["student"]["name"], []).append((e["start_min"], e["end_min"]))
+    for spans in by.values():
+        spans.sort()
+        assert all(a[1] <= b[0] for a, b in zip(spans, spans[1:]))
     for x in tasks:
         src = CHECK[x["check_id"]]
         for k in ("subject", "topic", "language", "task"):
@@ -216,7 +223,29 @@ def test_plan_priorities_and_shared_question():
 def test_plan_from_demo_lessons():
     p = run_pure({"entries": DEMO["entries"]})["plan"]
     assert len(p["errors"]) == 3 and all(e["question"] == "" for e in p["errors"])
-    assert p["errors"][0]["topic"] == "pH слабой кислоты"
+    # за неделю примера чаще всего ошибались в таблицах истинности (Айгерим, Нурлан, Дана)
+    assert p["errors"][0]["topic"] == "таблица истинности с импликацией"
     names = {e["student"]["name"] for e in DEMO["entries"]}
     assert set(p["people"]) <= names and p["people"]
     assert 1 <= len(p["topics"]) <= 3 and 1 <= len(p["people"]) <= 3
+
+
+def test_demo_lessons_show_dynamics():
+    """«Было → стало» видно на примере: у 2–3 учеников есть прошлые занятия (раньше по дате), всего не меньше
+    трёх, и итог меняется от занятия к занятию; у остальных — одно занятие."""
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("нет node")
+    block = JS[JS.index("/* dynamics:begin */"):JS.index("/* dynamics:end */")]
+    entries = [{"student": e["student"], "started": e["start_min"] * 60000, "tasks": e["tasks"]} for e in DEMO["entries"]]
+    script = block + "\nconst d = JSON.parse(require('fs').readFileSync(0, 'utf8'));\n" \
+                     "process.stdout.write(JSON.stringify(lessonDynamics(d)));\n"
+    out = run_node(node, script, stdin=json.dumps(entries))
+    assert out.returncode == 0, out.stderr
+    people = json.loads(out.stdout)
+    ready = [p for p in people if p["ready"]]
+    assert 2 <= len(ready) <= 3
+    for p in ready:
+        assert 3 <= len(p["points"]) <= 4
+        assert len({(x["first"], x["total"]) for x in p["points"]}) > 1, p["name"]
+    assert all(len(p["points"]) == 1 for p in people if not p["ready"])

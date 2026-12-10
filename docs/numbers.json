@@ -35,8 +35,8 @@
   },
   "release_quant": null,
   "tests_total": {
-    "raw": 3810,
-    "text": "3810",
+    "raw": 3943,
+    "text": "3943",
     "source": {
       "command": "pytest --collect-only -q",
       "date": "2026-12-10"
@@ -203,12 +203,12 @@
     }
   },
   "beyond_items": {
-    "raw": 57,
-    "text": "57",
+    "raw": 59,
+    "text": "59",
     "source": {
       "file": "docs/BEYOND.md",
       "rule": "строки «N. » в начале",
-      "sha256": "2b63103e526427d3a16f18674a136897d02bb9619534b25e00bbf7f559d28b33",
+      "sha256": "2e74fea1fc608ebe86515b40ecfa8de3151b8d8b719b5d661a73f0887b00cc7d",
       "date": "2026-12-10"
     }
   },
