@@ -1194,8 +1194,10 @@ td .meter {
   margin: 0 0 12px;
   max-width: 62ch;
 }
+/* «Открыть репетитора →»: цвет текста-акцента — в тёмной теме --accent на фоне давал 4.3 */
 .btn-link {
   font-weight: 600;
+  color: var(--accent-text);
 }
 .tie {
   font-size: 13px;

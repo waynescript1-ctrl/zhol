@@ -236,3 +236,10 @@ def test_lessons_zero_cells_without_opacity():
     body = css[css.index(".lessons-table td.zero {"):]
     body = body[: body.index("}")]
     assert "color: var(--muted);" in body and "opacity" not in body
+
+
+def test_btn_link_uses_accent_text_color():
+    """«Открыть репетитора →» — цвет --accent-text (тёмная тема: #93adff), а не --accent (4.3 на тёмном фоне)."""
+    css = (WEB / "teacher.css").read_text(encoding="utf-8")
+    body = css[css.index(".btn-link {\n  font-weight: 600;"):]
+    assert "color: var(--accent-text);" in body[: body.index("}")]
