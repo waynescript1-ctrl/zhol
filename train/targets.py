@@ -19,13 +19,14 @@ import argparse
 import csv
 import json
 import math
+import random
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from app.tutor import (OUTPUT_MODES, SYSTEM_PROMPT, SYSTEM_PROMPT_COMPACT, ref_answer,  # noqa: E402
-                       reference_compact, reference_json, user_message)
+from app.tutor import (OUTPUT_MODES, SYSTEM_PROMPT, SYSTEM_PROMPT_COMPACT, build_messages,  # noqa: E402
+                       ref_answer, reference_compact, reference_json, user_message)
 
 
 def check_format(fmt: str) -> str:
@@ -39,11 +40,66 @@ def target_text(row: dict, fmt: str = "json") -> str:
     return reference_compact(row) if check_format(fmt) == "compact" else reference_json(row)
 
 
-def prompt_messages(row: dict, fmt: str = "json") -> list[dict]:
-    """Системный промпт и сообщение пользователя — те же, что сервис строит в этом режиме."""
+def prompt_messages(row: dict, fmt: str = "json", ref: dict | None = None) -> list[dict]:
+    """Системный промпт и сообщение пользователя — те же, что сервис строит в этом режиме.
+    ref — эталон той же группы: сообщение собирается как в образе с FEWSHOT_PLACE=inline
+    (app/tutor.py build_messages), то есть эталон дописан к сообщению задачи."""
     compact = check_format(fmt) == "compact"
+    if ref is not None:
+        return build_messages(row, [{**ref, "_group": "1"}], fmt, place="inline")
     return [{"role": "system", "content": SYSTEM_PROMPT_COMPACT if compact else SYSTEM_PROMPT},
             {"role": "user", "content": user_message(row, fmt)}]
+
+
+# Доля строк data/train.csv, у которых при обучении в сообщении задачи стоит эталон другой записи
+# той же группы (тема, язык, вердикт, тип ошибки), как в образе (FEWSHOT_MODE=lookup, FEWSHOT_K=1,
+# FEWSHOT_PLACE=inline). Остальные строки, строки без второй записи в группе и синтетика — без эталона.
+REF_SHARE = 0.7
+
+
+def _row_key(r: dict) -> tuple:
+    return str(r.get("id", "")), str(r.get("task", ""))
+
+
+def reference_plan(rows: list[dict], ref_rows: list[dict], share: float = REF_SHARE,
+                   seed: int = 42) -> list[dict | None]:
+    """Для каждой строки rows — эталонная запись для сообщения задачи либо None.
+
+    Кандидаты — строки, которые есть в ref_rows (тот же id и то же условие; синтетика туда не входит)
+    и у которых в группе есть другая запись. Из них доля share (выбор по seed, отдельный генератор:
+    порядок обучения от этого не меняется) получает ближайшую по условию другую запись своей группы
+    (app/lookup.py RefIndex.same_group_rows)."""
+    if not 0 <= share <= 1:
+        raise ValueError(f"доля эталонов {share}: нужна от 0 до 1")
+    if share == 0:
+        return [None] * len(rows)
+    from app.lookup import RefIndex
+
+    index = RefIndex(ref_rows)
+    known = {_row_key(r) for r in index.rows}
+    found: dict[int, dict] = {}
+    for i, r in enumerate(rows):
+        if _row_key(r) not in known:
+            continue
+        got = index.same_group_rows(r, 1)
+        if got:
+            found[i] = got[0]
+    eligible = sorted(found)
+    chosen = set(random.Random(seed).sample(eligible, round(share * len(eligible))))
+    return [found[i] if i in chosen else None for i in range(len(rows))]
+
+
+def lookup_refs(rows: list[dict], ref_rows: list[dict]) -> list[dict | None]:
+    """Эталон для строк, которых нет в ref_rows (проверочный набор), — тем же путём, что в образе:
+    группа по условию (app/lookup.py LookupRetriever, k=1, без запасного примера)."""
+    from app.lookup import LookupRetriever, RefIndex
+
+    retr = LookupRetriever(None, RefIndex(ref_rows))
+    out = []
+    for r in rows:
+        got = retr.top(r, 1)
+        out.append(got[0] if got and got[0].get("_group") else None)
+    return out
 
 
 def answer_json(row: dict) -> str:
