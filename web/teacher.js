@@ -33,7 +33,6 @@
       empty: 'Пока нет данных. Загрузите CSV или откройте пример класса.',
       export: 'Скачать отчёт CSV',
       print: 'Печать',
-      exporting: 'Готовлю отчёт…',
       sum_eyebrow: 'сводка',
       sum_title: 'Сводка по классу',
       total: 'Всего записей',
@@ -229,7 +228,6 @@
       empty: 'Әзірге дерек жоқ. CSV жүктеңіз немесе сынып үлгісін ашыңыз.',
       export: 'Нәтижені CSV түрінде жүктеп алу',
       print: 'Басып шығару',
-      exporting: 'Нәтиже дайындалып жатыр…',
       sum_eyebrow: 'қорытынды',
       sum_title: 'Сынып бойынша қорытынды',
       total: 'Барлық жазба',
@@ -407,7 +405,7 @@
   const state = {
     lang: 'kk',
     data: null, // ответ /class/check
-    input: null, // { body: Blob, name: string } — для отчёта CSV
+    input: null, // { body: Blob, name: string } — имя источника; тело — для сообщения об ошибке на новом языке
     student: null, // открытый ученик
     demoRaw: null, // пример занятий (web/teacher.demo.lessons.json) — только в памяти, в localStorage не пишется
     demoLessons: null, // он же в разобранном виде, как readLessons()
@@ -1110,7 +1108,7 @@
     return html;
   }
 
-  // ---------- Файлы из браузера: шаблон CSV и отчёт ----------
+  // ---------- Отчёт CSV и печать: файлы (шаблон и отчёт) собираются в браузере ----------
   function saveFile(text, name) {
     const url = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }));
     const a = document.createElement('a');
@@ -1135,35 +1133,117 @@
     log('log_template');
   }
 
-  // ---------- Отчёт CSV и печать ----------
-  async function exportCsv() {
-    if (!state.input) return;
-    const btn = $('export');
-    btn.disabled = true;
-    setStatus('exporting');
-    try {
-      const res = await fetch('/class/check?format=csv&sep=semicolon&ui_lang=' + state.lang, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/csv' },
-        body: state.input.body,
+  // Отчёт CSV — из уже полученных данных, без повторной проверки.
+  // Те же колонки, подписи и порядок, что у report_csv в app/classroom.py (подписи — LABELS там же), плюс
+  // доля верных числом в процентах: по ней таблицу можно отсортировать. Тексты разбора — те, что на экране.
+  // «;», CRLF и BOM: Excel с русской локалью открывает файл двойным щелчком. Тест запускает блок в node.
+  /* csv:begin */
+  const CSV_LABELS = {
+    ru: {
+      n: '№', id: 'id', student: 'Ученик', subject: 'Предмет', topic: 'Тема', language: 'Язык', task: 'Задача',
+      student_answer: 'Ответ ученика', correct: 'Верно', yes: 'да', no: 'нет', diagnosis: 'Диагноз',
+      hints: 'Подсказки', check_question: 'Проверочный вопрос', skipped: 'не проверено', summary: 'Итого',
+      checked: 'Проверено', correct_count: 'Верных', share: 'Доля верных', share_pct: 'Доля верных, %',
+      total: 'Всего', by_subject: 'По предметам', by_topic: 'По темам', by_language: 'По языкам',
+      top_errors: 'Частые ошибки', error_type: 'Тип ошибки', count: 'Сколько раз', students: 'Ученики',
+      needs_help: 'Нужна помощь', lang_ru: 'русский', lang_kk: 'казахский', math: 'математика',
+      physics: 'физика', chemistry: 'химия', informatics: 'информатика',
+      reason_empty: 'пустое условие или верный ответ', reason_not_object: 'запись не является объектом',
+      reason_not_text: 'ученик, тема или тип ошибки — не текст',
+    },
+    kk: {
+      n: '№', id: 'id', student: 'Оқушы', subject: 'Пән', topic: 'Тақырып', language: 'Тіл', task: 'Есеп',
+      student_answer: 'Оқушының жауабы', correct: 'Дұрыс', yes: 'иә', no: 'жоқ', diagnosis: 'Диагноз',
+      hints: 'Кеңестер', check_question: 'Тексеру сұрағы', skipped: 'тексерілмеді', summary: 'Қорытынды',
+      checked: 'Тексерілді', correct_count: 'Дұрыс жауаптар', share: 'Дұрыс жауап үлесі',
+      share_pct: 'Дұрыс жауап үлесі, %', total: 'Барлығы', by_subject: 'Пәндер бойынша',
+      by_topic: 'Тақырыптар бойынша', by_language: 'Тілдер бойынша', top_errors: 'Жиі кездесетін қателер',
+      error_type: 'Қате түрі', count: 'Саны', students: 'Оқушылар', needs_help: 'Көмек керек',
+      lang_ru: 'орыс тілі', lang_kk: 'қазақ тілі', math: 'математика', physics: 'физика', chemistry: 'химия',
+      informatics: 'информатика', reason_empty: 'есеп немесе дұрыс жауап бос', reason_not_object: 'жазба объект емес',
+      reason_not_text: 'оқушы, тақырып немесе қате түрі — мәтін емес',
+    },
+  };
+  // ячейка не становится формулой в Excel (как safe_cell на сервере); кавычки — только где нужно
+  function csvCell(v) {
+    let s = String(v === null || v === undefined ? '' : v);
+    if (/^[=@\t\r]/.test(s) || (/^[+-]/.test(s) && !/^[+-]\d+(?:[.,]\d+)?$/.test(s))) s = "'" + s;
+    return /[;"\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  }
+  // data — ответ /class/check; ui — 'ru' | 'kk'; names.topic(тема) и names.error(код) — подписи, как на экране;
+  // pct: false — без колонки процентов (ровно как серверный отчёт)
+  function reportCsv(data, ui, names, pct) {
+    const L = CSV_LABELS[ui === 'kk' ? 'kk' : 'ru'];
+    const withPct = pct !== false;
+    const label = (k) => (Object.prototype.hasOwnProperty.call(L, k) ? L[k] : k);
+    const topic = (x) => (names && names.topic ? names.topic(String(x || '')) : String(x || ''));
+    const errName = (k) => (names && names.error ? names.error(k) : k);
+    const ofTotal = (c, n) => (ui === 'kk' ? n + ' ішінен ' + c : c + ' из ' + n);
+    const ofErrors = (c, w) => (ui === 'kk' ? w + ' қатенің ішінен ' + c
+      : c + ' из ' + w + ' ' + (w % 10 === 1 && w % 100 !== 11 ? 'ошибки' : 'ошибок'));
+    const percent = (c, n) => (n ? Math.round((100 * c) / n) : 0);
+    const lines = [];
+    const row = (...cells) => lines.push(cells.map(csvCell).join(';'));
+    const has = (v) => v !== null && v !== undefined;
+    const s = data.summary;
+    row(L.n, L.id, L.student, L.subject, L.topic, L.language, L.task, L.student_answer, L.correct, L.diagnosis,
+      L.hints, L.check_question);
+    (data.rows || []).forEach((r) => {
+      if (r.status !== 'checked') {
+        row(r.n, has(r.id) ? r.id : '', has(r.student) ? r.student : '', label(r.subject || ''), topic(r.topic),
+          r.language ? label('lang_' + r.language) : '', has(r.task) ? r.task : '',
+          has(r.student_answer) ? r.student_answer : '', L.skipped, label('reason_' + r.reason), '', '');
+        return;
+      }
+      const a = r.answer || {};
+      row(r.n, r.id, r.student, label(r.subject), topic(r.topic), label('lang_' + r.language), r.task, r.student_answer,
+        r.correct ? L.yes : L.no, a.diagnosis, (a.hint_steps || []).join(' | '), a.check_question);
+    });
+    const tail = (c, n) => (withPct ? [percent(c, n)] : []);
+    row();
+    row(L.summary);
+    row(L.total, s.total);
+    row(L.checked, s.checked);
+    row(L.correct_count, s.correct);
+    row(L.share, ofTotal(s.correct, s.checked));
+    if (withPct) row(L.share_pct, percent(s.correct, s.checked));
+    [['by_subject', L.subject, label], ['by_topic', L.topic, topic], ['by_language', L.language, (k) => label('lang_' + k)]]
+      .forEach(([key, title, fmt]) => {
+        let groups = s[key] || [];
+        if (!groups.length) return;
+        // как в кабинете: тема с одной записью не попадает в начало «самых трудных»
+        if (key === 'by_topic') groups = groups.slice().sort((a, b) => (a.total < 2) - (b.total < 2));
+        row();
+        row(L[key]);
+        row(title, L.total, L.correct_count, L.share, ...(withPct ? [L.share_pct] : []));
+        groups.forEach((g) => row(fmt(g.key), g.total, g.correct, ofTotal(g.correct, g.total), ...tail(g.correct, g.total)));
       });
-      if (!res.ok) throw new Error(String(res.status));
-      const blob = await res.blob();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = (state.lang === 'kk' ? 'synyp-qorytyndysy' : 'otchet-klassa') + '.csv';
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-      setStatus(null);
-      log('log_export');
-    } catch (e) {
-      setStatus('err_network', null, true);
-    } finally {
-      btn.disabled = false;
+    const te = s.top_errors || { items: [] };
+    if ((te.items || []).length) {
+      row();
+      row(L.top_errors);
+      row(te.by === 'error_type' ? L.error_type : L.subject, L.count);
+      te.items.forEach((e) => row(te.by === 'error_type' ? errName(e.key) : label(e.key), ofErrors(e.count, te.wrong)));
     }
+    if ((s.students || []).length) {
+      row();
+      row(L.students);
+      row(L.student, L.total, L.correct_count, L.share, ...(withPct ? [L.share_pct] : []), L.needs_help);
+      s.students.forEach((st) => row(st.key, st.total, st.correct, ofTotal(st.correct, st.total),
+        ...tail(st.correct, st.total), st.needs_help ? L.yes : L.no));
+    }
+    return '﻿' + lines.map((l) => l + '\r\n').join('');
+  }
+  /* csv:end */
+  function exportCsv() {
+    if (!state.data) return;
+    const ui = state.lang === 'kk' ? 'kk' : 'ru';
+    const csv = reportCsv(state.data, ui, {
+      topic: (x) => (ui === 'kk' && x ? (window.TOPIC_KK || {})[x] || x : x),
+      error: (k) => ((window.ERROR_TYPE_NAME || {})[ui] || {})[k] || k,
+    });
+    saveFile(csv, (ui === 'kk' ? 'synyp-qorytyndysy' : 'otchet-klassa') + '.csv');
+    log('log_export');
   }
 
   // ---------- План на 5 минут и пары взаимопомощи: чистые функции ----------

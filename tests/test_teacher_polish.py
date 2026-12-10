@@ -222,3 +222,99 @@ def test_template_button_and_hint():
     for word in ("«Задача»", "«Верный ответ»", "«Ответ ученика»", "«Есеп»", "«Дұрыс жауап»", "«Оқушы жауабы»"):
         assert word in JS, word
     assert "Разделитель — запятая или точка с запятой" in JS and "Бөлгіш — үтір немесе нүктелі үтір" in JS
+
+
+# ---------------------------------------------------------------- отчёт CSV в браузере из данных страницы
+
+def browser_csv(data: dict, ui: str, pct: bool) -> str:
+    """reportCsv из teacher.js в node: подписи тем и ошибок — те же словари, что у сервера."""
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("нет node")
+    from _node import run_node
+    from app.classroom import error_type_names, topic_names_kk
+    block = JS[JS.index("/* csv:begin */"):JS.index("/* csv:end */")]
+    names = {"topics": topic_names_kk(), "errors": error_type_names()[ui]}
+    script = block + """
+const inp = JSON.parse(require('fs').readFileSync(0, 'utf8'));
+const names = { topic: (x) => (inp.ui === 'kk' && x ? inp.names.topics[x] || x : x), error: (k) => inp.names.errors[k] || k };
+process.stdout.write(JSON.stringify(reportCsv(inp.data, inp.ui, names, inp.pct)));
+"""
+    out = run_node(node, script, stdin=json.dumps({"data": data, "ui": ui, "names": names, "pct": pct}))
+    assert out.returncode == 0, out.stderr
+    return json.loads(out.stdout)
+
+
+EDGE_ROWS = [
+    {"student": "Аня", "task": "=1+2", "correct_answer": "3", "student_answer": "-x", "topic": "дроби",
+     "subject": "math", "error_type": "sign"},
+    {"student": "Боря \"Б\"", "task": "Задача; с точкой с запятой\nи переводом строки", "correct_answer": "4",
+     "student_answer": "4", "topic": "производная сложной функции", "subject": "math"},
+    {"student": "Вика", "task": "", "correct_answer": "1", "student_answer": "1"},
+    {"student": "Гена", "task": "2+2", "correct_answer": "4", "student_answer": "+5", "subject": "physics",
+     "error_type": "chain_rule"},
+]
+
+
+@pytest.mark.parametrize("ui", ["ru", "kk"])
+@pytest.mark.parametrize("source", ["demo", "edge"])
+def test_browser_csv_matches_server_report(client, ui, source):
+    """Без колонки процентов файл из браузера байт в байт совпадает с серверным report_csv."""
+    if source == "demo":
+        body = (WEB / "teacher.demo.csv").read_bytes()
+        data = client.post("/class/check", content=body, headers={"Content-Type": "text/csv"}).json()
+        server = client.post(f"/class/check?format=csv&sep=semicolon&ui_lang={ui}", content=body,
+                             headers={"Content-Type": "text/csv"}).content
+    else:
+        data = client.post("/class/check", json=EDGE_ROWS).json()
+        server = client.post(f"/class/check?format=csv&sep=semicolon&ui_lang={ui}", json=EDGE_ROWS).content
+    ours = browser_csv(data, ui, pct=False)
+    assert ours.encode("utf-8") == server
+
+
+@pytest.mark.parametrize("ui,head", [("ru", "Доля верных, %"), ("kk", "Дұрыс жауап үлесі, %")])
+def test_browser_csv_has_sortable_percent(client, ui, head):
+    import csv
+    import io
+    body = (WEB / "teacher.demo.csv").read_bytes()
+    data = client.post("/class/check", content=body, headers={"Content-Type": "text/csv"}).json()
+    text = browser_csv(data, ui, pct=True)
+    assert text.startswith("﻿") and text.endswith("\r\n")
+    table = list(csv.reader(io.StringIO(text.lstrip("﻿"), newline=""), delimiter=";"))
+    heads = [i for i, line in enumerate(table) if head in line[1:]]
+    assert len(heads) == 4  # по предметам, темам, языкам и ученикам
+    for i in heads:
+        col = table[i].index(head)
+        for line in table[i + 1:]:
+            if not line or not line[0]:
+                break
+            total, correct = int(line[1]), int(line[2])
+            assert line[col] == str(round(100 * correct / total))
+    share = next(line for line in table if line and line[0] == head)
+    assert share[1] == str(round(100 * data["summary"]["correct"] / data["summary"]["checked"]))
+
+
+def test_export_button_does_not_recheck():
+    fn = JS[JS.index("function exportCsv()"):]
+    fn = fn[:fn.index("\n  }\n")]
+    assert "fetch(" not in fn and "reportCsv(state.data" in fn
+    assert "'synyp-qorytyndysy'" in fn and "'otchet-klassa'" in fn
+
+
+def test_export_in_browser_without_request(browser, base_url):
+    ctx, page, errors = open_page(browser, base_url, lang="kk", reduced="reduce")
+    try:
+        load_demo(page)
+        calls = []
+        page.on("request", lambda rq: calls.append(rq.url) if "/class/check" in rq.url else None)
+        with page.expect_download() as dl:
+            page.click("#export")
+        d = dl.value
+        assert d.suggested_filename == "synyp-qorytyndysy.csv"
+        raw = Path(d.path()).read_bytes()
+        assert raw.startswith(b"\xef\xbb\xbf") and b"\r\n" in raw
+        assert raw.decode("utf-8-sig").splitlines()[0].startswith("№;id;Оқушы;Пән;Тақырып")
+        assert "Дұрыс жауап үлесі, %" in raw.decode("utf-8-sig")
+        assert calls == [] and not errors, (calls, errors)
+    finally:
+        ctx.close()
