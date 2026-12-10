@@ -1,5 +1,4 @@
 IMAGE ?= ai-tutor:dev
-PORT ?= 8000
 PY ?= $(shell command -v python3 >/dev/null 2>&1 && python3 -c "" 2>/dev/null && echo python3 || echo python)
 # базовый образ мультиархитектурный (amd64, arm64): платформа по умолчанию — хоста; явный выбор: make docker-build PLATFORM=linux/arm64
 PLATFORM ?=
@@ -25,8 +24,8 @@ run-native:         ## без Docker: llama-server из PATH или LLAMA_SERVER
 docker-build:       ## собрать образ решения (нужен models/model.gguf)
 	docker build $(DOCKER_PLATFORM_FLAG) -t $(IMAGE) .
 
-docker-run:         ## запустить образ с лимитами оценки: 4 CPU, 8 ГБ, read-only, наружу порт PORT (8000)
-	docker run --rm $(DOCKER_PLATFORM_FLAG) --cpus=4 --cpuset-cpus=0-3 --memory=8g --memory-swap=8g --read-only --tmpfs /tmp:size=512m -p $(PORT):8000 $(IMAGE)
+docker-run:         ## запустить образ с лимитами оценки: 4 CPU, 8 ГБ, read-only, наружу только порт 8000
+	docker run --rm $(DOCKER_PLATFORM_FLAG) --cpus=4 --cpuset-cpus=0-3 --memory=8g --memory-swap=8g --read-only --tmpfs /tmp:size=512m -p 8000:8000 $(IMAGE)
 
 docker-run-offline: ## тот же запуск совсем без сети (--network none): видно, что образ стартует без сети; порт наружу при этом не пробрасывается, запросы — make check-image
 	docker run --rm $(DOCKER_PLATFORM_FLAG) --network none --cpus=4 --cpuset-cpus=0-3 --memory=8g --memory-swap=8g --read-only --tmpfs /tmp:size=512m $(IMAGE)

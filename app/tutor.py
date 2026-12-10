@@ -144,9 +144,12 @@ def reference_json(row: dict) -> str:
 def build_messages(row: dict, fewshot: list[dict], mode: str = "json") -> list[dict]:
     compact = mode == "compact"
     messages = [{"role": "system", "content": SYSTEM_PROMPT_COMPACT if compact else SYSTEM_PROMPT}]
-    # FEWSHOT_PLACE=inline: образец группы идёт не отдельным диалогом, а в том же сообщении,
-    # что и задача, — как опорный разбор этого типа ошибки, который модель подстраивает под задачу
-    inline = os.getenv("FEWSHOT_PLACE", "").strip() == "inline"
+    # FEWSHOT_PLACE=inline: эталон той же группы (FEWSHOT_MODE=lookup) идёт не отдельным диалогом,
+    # а в том же сообщении, что и задача, — как опорный разбор этого типа ошибки, который модель
+    # повторяет с числами задачи. Пример другой темы (группа не нашлась) остаётся отдельным диалогом:
+    # повторять его дословно нельзя
+    inline = (os.getenv("FEWSHOT_PLACE", "").strip() == "inline"
+              and bool(fewshot) and all(ex.get("_group") for ex in fewshot))
     if not inline:
         for ex in fewshot:
             messages.append({"role": "user", "content": user_message(ex, mode)})
