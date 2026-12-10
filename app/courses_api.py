@@ -31,7 +31,7 @@ from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field, ValidationError
 
 from app.classroom import MAX_NAME_CHARS, MAX_ROWS, plain, safe_cell
-from app.demo import clean_answer, same_answer
+from app.demo import _SURROGATE, clean_answer, same_answer
 from app.leak import _answer_unit, _task_unit, leaks_answer
 from app.tutor import TutorAnswer, fallback_answer, is_same_answer
 
@@ -295,8 +295,18 @@ def install_courses(app: FastAPI, tutor) -> None:
             msg = REPORT_TOO_BIG[ui_of(request)]
             # detail — его показывает тренажёр (web/practice.js); error и message — как у POST /class/check
             return JSONResponse({"error": "too_big", "message": msg, "detail": msg}, status_code=413)
+        # json.loads, как у FastAPI: одиночные половинки эмодзи (\ud800) в имени — не ошибка
         try:
-            req = ReportRequest.model_validate_json(raw)
+            data = json.loads(raw)
+        except (ValueError, UnicodeDecodeError) as e:
+            raise RequestValidationError([{"type": "json_invalid", "loc": ("body", getattr(e, "pos", 0)),
+                                           "msg": "JSON decode error", "input": {},
+                                           "ctx": {"error": getattr(e, "msg", str(e))}}]) from None
+        # проверка max_length не принимает строку с половинкой эмодзи; в отчёте их всё равно нет (plain)
+        if isinstance(data, dict) and isinstance(data.get("student"), str):
+            data["student"] = _SURROGATE.sub("", data["student"])
+        try:
+            req = ReportRequest.model_validate(data)
         except ValidationError as e:
             raise RequestValidationError(
                 [{**err, "loc": ("body", *err["loc"])} for err in e.errors(include_url=False)]) from None
