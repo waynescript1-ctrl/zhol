@@ -303,3 +303,47 @@ def test_practice_verdict_in_permanent_status(base_url, browser, lang):
     pg.wait_for_function("document.getElementById('fb-live').textContent === ''")
     ctx.close()
     assert not errors
+
+
+# ---------------------------------------------------------------- «Карта ошибок» в кабинете: фокус на синих клетках
+
+FOCUS_RING = """() => {""" + LUM + """
+  // на компьютере контур рисует кнопка с числом, на телефоне — вся плитка (td)
+  const a = document.activeElement, td = a.closest('td');
+  const host = getComputedStyle(td).outlineStyle !== 'none' ? td : a, cs = getComputedStyle(host);
+  const ring = parse(cs.outlineColor);
+  const m = cs.boxShadow.match(/(rgba?\\([^)]+\\)|color\\([^)]+\\))/);
+  const inner = m ? parse(m[1]) : null;
+  // все ступени шкалы и клетки без заливки: контур должен отличаться от каждой
+  const cells = {};
+  document.querySelectorAll('.errmap td.em-cell').forEach((td) => {
+    const lvl = (td.className.match(/em-l\\d|em-zero|em-sum/) || ['em-l0'])[0];
+    if (!(lvl in cells)) { const bg = bgOf(td); cells[lvl] = ratio(fgOn(ring, bg), bg); }
+  });
+  const cellBg = bgOf(td);
+  return { fv: a.matches(':focus-visible'), cls: td.className, host: host === td ? 'td' : 'button', style: cs.outlineStyle,
+           width: parseFloat(cs.outlineWidth), cells,
+           innerVsRing: inner ? ratio(fgOn(inner, cellBg), fgOn(ring, cellBg)) : 0 };
+}"""
+
+
+@pytest.mark.parametrize("viewport", [DESKTOP, PHONE], ids=["1366", "390"])
+@pytest.mark.parametrize("theme", ["light", "dark"])
+def test_errmap_cell_focus_ring_contrast(base_url, browser, theme, viewport):
+    ctx, pg, errors = _open(browser, base_url + "/web/teacher.html", theme=theme, viewport=viewport)
+    pg.click("#demo")
+    cell = pg.locator(".errmap .em-l4 button.em-n").first
+    cell.wait_for()
+    cell.focus()
+    pg.keyboard.press("Shift+Tab")              # фокус с клавиатуры — для :focus-visible
+    pg.keyboard.press("Tab")
+    res = pg.evaluate(FOCUS_RING)
+    ctx.close()
+    assert res["fv"] and "em-l4" in res["cls"], res
+    assert res["host"] == ("td" if viewport is PHONE else "button"), res
+    assert res["style"] == "solid" and res["width"] >= 2, res
+    assert "em-l4" in res["cells"] and len(res["cells"]) >= 3, res
+    for lvl, r in res["cells"].items():
+        assert r >= 3, (lvl, res)                # контур виден на любой клетке карты
+    assert res["innerVsRing"] >= 3, res          # двойной контур: внутренняя полоса отделена от внешней
+    assert not errors
