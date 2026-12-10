@@ -59,13 +59,15 @@
       </form>
     </section>
 
-    <!-- экран для класса: крупно, без пометки «типичная ошибка» -->
+    <!-- экран для класса: крупно; пометка «типичная ошибка» — только после кнопки «Показать типичную ошибку» -->
     <section class="poll-stage" id="showView" aria-labelledby="stageQ" hidden>
       <h1 id="stageQ" class="poll-stage-q"></h1>
       <ol id="stageList" class="poll-rows"></ol>
       <p class="poll-total" id="total"></p>
       <p class="poll-sr" id="live" role="status" aria-live="polite"></p>
       <div class="poll-actions">
+        <!-- видна, если при вводе вариант помечен «типичная ошибка» -->
+        <button type="button" class="poll-btn" id="revealBtn" hidden>Показать типичную ошибку</button>
         <button type="button" class="poll-btn" id="resetBtn" data-i18n="reset">Сбросить</button>
         <!-- после сброса 5 с можно вернуть счёт: плашка внизу экрана, кнопки не сдвигает -->
         <div class="poll-undo" id="undoBar" hidden>

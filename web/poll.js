@@ -1,7 +1,9 @@
 /* «Вопрос классу» (web/poll.html): учитель вводит вопрос и 2–4 варианта, показывает классу крупно
    и считает поднятые руки кнопками +1 / −1. Без сети: всё в памяти страницы, последний вопрос —
-   в localStorage ('zhol.poll.v1'). Пометка «типичная ошибка» видна только при вводе, не на экране класса.
-   Числа — только количество рук. Язык — общий ключ 'tutor.ui' (как на других страницах «Жол»). */
+   в localStorage ('zhol.poll.v1'). Пометка «типичная ошибка» ставится при вводе; на экране класса она
+   появляется только по кнопке «Показать типичную ошибку» — когда руки посчитаны, чтобы разобрать вариант
+   с классом (до голосования она не подсказывает ответ). Числа — только количество рук.
+   Язык — общий ключ 'tutor.ui' (как на других страницах «Жол»). */
 (function () {
   'use strict';
 
@@ -21,7 +23,7 @@
       opt_ph: 'Вариант {l}',
       opt_aria: 'Текст варианта {l}',
       typical: 'типичная ошибка',
-      typical_hint: 'Пометка только для вас: классу не показывается.',
+      typical_hint: 'Классу пометка не видна, пока вы не нажмёте «Показать типичную ошибку» на экране класса.',
       remove_opt: 'Убрать',
       remove_aria: 'Убрать вариант {l}',
       add_opt: 'Добавить вариант',
@@ -29,6 +31,11 @@
       err_q: 'Напишите вопрос.',
       err_opts: 'Нужно хотя бы два варианта с текстом.',
       reset: 'Сбросить',
+      reveal: 'Показать типичную ошибку',
+      reveal_off: 'Скрыть типичную ошибку',
+      typical_note: 'типичная ошибка — разберите',
+      reveal_live: 'Вариант {l} — типичная ошибка: разберите её с классом.',
+      reveal_hidden: 'Пометка типичной ошибки скрыта.',
       edit: 'Изменить вопрос',
       plus_aria: 'Плюс одна рука: вариант {l}',
       minus_aria: 'Минус одна рука: вариант {l}',
@@ -59,7 +66,7 @@
       opt_ph: '{l} нұсқасы',
       opt_aria: '{l} нұсқасының мәтіні',
       typical: 'жиі кездесетін қате',
-      typical_hint: 'Белгі тек сізге арналған: сыныпқа көрсетілмейді.',
+      typical_hint: 'Сынып экранында «Жиі кездесетін қатені көрсету» батырмасын баспайынша, белгі сыныпқа көрінбейді.',
       remove_opt: 'Алып тастау',
       remove_aria: '{l} нұсқасын алып тастау',
       add_opt: 'Нұсқа қосу',
@@ -67,6 +74,11 @@
       err_q: 'Сұрақты жазыңыз.',
       err_opts: 'Мәтіні бар кемінде екі нұсқа керек.',
       reset: 'Нөлдеу',
+      reveal: 'Жиі кездесетін қатені көрсету',
+      reveal_off: 'Жиі кездесетін қатені жасыру',
+      typical_note: 'жиі кездесетін қате — талдаңыз',
+      reveal_live: '{l} нұсқасы — жиі кездесетін қате: оны сыныппен талдаңыз.',
+      reveal_hidden: 'Жиі кездесетін қате белгісі жасырылды.',
       edit: 'Сұрақты өзгерту',
       plus_aria: 'Бір қол қосу: {l} нұсқасы',
       minus_aria: 'Бір қол азайту: {l} нұсқасы',
@@ -108,7 +120,7 @@
 
   // ---------- состояние ----------
   function blank() {
-    return { q: '', opts: [{ text: '', typical: false }, { text: '', typical: false }], counts: [0, 0], shown: false };
+    return { q: '', opts: [{ text: '', typical: false }, { text: '', typical: false }], counts: [0, 0], shown: false, reveal: false };
   }
   function clean(raw) {
     // всё, что не похоже на сохранённый вопрос, — пустой вопрос
@@ -123,7 +135,8 @@
     });
     var seen = false;
     opts.forEach(function (o) { if (o.typical) { if (seen) o.typical = false; seen = true; } });
-    return { q: typeof raw.q === 'string' ? raw.q.slice(0, 300) : '', opts: opts, counts: counts, shown: raw.shown === true };
+    return { q: typeof raw.q === 'string' ? raw.q.slice(0, 300) : '', opts: opts, counts: counts, shown: raw.shown === true,
+      reveal: raw.reveal === true && seen };
   }
   function load() {
     try { return clean(JSON.parse(localStorage.getItem(KEY))); } catch (e) { return blank(); }
@@ -256,6 +269,7 @@
     state.opts = keep.map(function (k) { return k.o; });
     state.counts = keep.map(function (k) { return k.n; });
     state.shown = true;
+    state.reveal = false;  // новый показ — пометка снова скрыта до подсчёта
     save();
     show();
   });
@@ -268,7 +282,8 @@
       var li = document.createElement('li');
       li.className = 'poll-row';
       li.innerHTML =
-        '<div class="poll-row-head"><span class="poll-letter" aria-hidden="true"></span><span class="poll-row-text"></span></div>' +
+        '<div class="poll-row-head"><span class="poll-letter" aria-hidden="true"></span>' +
+        '<div class="poll-row-what"><span class="poll-row-text"></span><span class="poll-row-note" hidden></span></div></div>' +
         '<div class="poll-bar-wrap"><div class="poll-track" aria-hidden="true"><div class="poll-bar"></div></div>' +
         '<span class="poll-count"></span></div>' +
         '<div class="poll-step"><button type="button" class="poll-btn poll-minus">−1</button>' +
@@ -282,6 +297,26 @@
       stageList.appendChild(li);
     });
     paintBars();
+    paintTypical();
+  }
+
+  // типичная ошибка на экране класса: рамка, полоса и подпись у помеченного варианта — только по кнопке
+  function typicalIndex() {
+    for (var i = 0; i < state.opts.length; i++) if (state.opts[i].typical) return i;
+    return -1;
+  }
+  function paintTypical() {
+    var ti = typicalIndex();
+    if (ti < 0) state.reveal = false;
+    Array.prototype.forEach.call(stageList.children, function (li, i) {
+      var on = state.reveal && i === ti;
+      li.classList.toggle('poll-row-typical', on);
+      var note = li.querySelector('.poll-row-note');
+      note.hidden = !on;
+      note.textContent = on ? t('typical_note') : '';
+    });
+    revealBtn.hidden = ti < 0;
+    revealBtn.textContent = t(state.reveal ? 'reveal_off' : 'reveal');
   }
 
   function paintBars() {
@@ -331,10 +366,20 @@
     qInput.focus();
   }
 
+  var revealBtn = $('revealBtn');
+  revealBtn.addEventListener('click', function () {
+    var ti = typicalIndex();
+    if (ti < 0) return;
+    state.reveal = !state.reveal;
+    save();
+    paintTypical();
+    live.textContent = state.reveal ? t('reveal_live', { l: letter(ti) }) : t('reveal_hidden');
+  });
+
   // ---------- сброс с отменой: 5 секунд счёт можно вернуть ----------
   var UNDO_MS = 5000;
   var resetBtn = $('resetBtn'), undoBar = $('undoBar'), undoBtn = $('undoBtn');
-  var undo = null;  // { counts, timer }: пока плашка видна, сброс можно отменить
+  var undo = null;  // { counts, reveal, timer }: пока плашка видна, сброс можно отменить
   function dropUndo() {
     if (!undo) return;
     clearTimeout(undo.timer);
@@ -347,10 +392,12 @@
     var total = state.counts.reduce(function (a, n) { return a + n; }, 0);
     if (!total) { live.textContent = t('reset_done'); return; }  // сбрасывать нечего
     dropUndo();
-    undo = { counts: state.counts.slice(), timer: setTimeout(dropUndo, UNDO_MS) };
+    undo = { counts: state.counts.slice(), reveal: state.reveal, timer: setTimeout(dropUndo, UNDO_MS) };
     state.counts = state.opts.map(function () { return 0; });
+    state.reveal = false;  // голосуют заново — пометка снова скрыта
     save();
     paintBars();
+    paintTypical();
     $('undoText').textContent = t('reset_done');
     undoBar.hidden = false;
     live.textContent = t('reset_live');
@@ -358,8 +405,10 @@
   undoBtn.addEventListener('click', function () {
     if (!undo) return;
     state.counts = undo.counts;
+    state.reveal = undo.reveal;
     save();
     paintBars();
+    paintTypical();
     dropUndo();
     live.textContent = t('undo_done');
   });

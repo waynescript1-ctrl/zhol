@@ -87,6 +87,11 @@ textarea.poll-input { resize: vertical; margin-bottom: 18px; }
 .poll-row-head { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .poll-row .poll-letter { width: clamp(40px, 3.6vw, 60px); height: clamp(40px, 3.6vw, 60px); font-size: clamp(20px, 2.2vw, 32px); }
 .poll-row-text { font-size: clamp(20px, 2.6vw, 38px); font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; min-width: 0; }
+.poll-row-what { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+/* «Показать типичную ошибку»: помеченный при вводе вариант — красная рамка, полоса и подпись «разберите» */
+.poll-row-note { color: var(--margin); font-size: clamp(16px, 1.5vw, 22px); font-weight: 700; line-height: 1.2; }
+.poll-row-typical { border-color: var(--margin); background: var(--margin-tint); }
+.poll-row-typical .poll-bar { background: var(--margin); }
 .poll-bar-wrap { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .poll-track { flex: 1; height: clamp(26px, 3vw, 44px); border-radius: var(--radius-sm); background: var(--paper-3, var(--disabled)); overflow: hidden; min-width: 0; }
 .poll-bar { height: 100%; width: calc(var(--share, 0) * 100%); background: var(--pen); border-radius: var(--radius-sm); transition: width var(--dur, .18s) var(--ease, ease); }

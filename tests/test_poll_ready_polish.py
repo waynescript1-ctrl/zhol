@@ -205,8 +205,9 @@ POLL_JS = (WEB / "poll.js").read_text(encoding="utf-8")
 
 def _poll(browser, base, lang="ru", w=1366, h=768, state=None):
     ctx, pg, errors = _page(browser, lang, w, h)
-    if state is not None:
-        ctx.add_init_script("localStorage.setItem('zhol.poll.v1', %s);" % json.dumps(json.dumps(state)))
+    if state is not None:  # один раз на вкладку: после перезагрузки — то, что сохранила страница
+        ctx.add_init_script("if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); "
+                            "localStorage.setItem('zhol.poll.v1', %s); }" % json.dumps(json.dumps(state)))
     pg.goto(base + "/web/poll.html")
     return ctx, pg, errors
 
@@ -370,6 +371,63 @@ def test_poll_fullscreen_button_and_keys(base, browser, lang):
         assert not _fs(pg)["stage"]
         pg.keyboard.press("KeyF")  # на экране ввода F — обычная буква
         assert not _fs(pg)["on"]
+        assert not errors, errors
+    finally:
+        ctx.close()
+
+
+def test_poll_typical_mark_is_used_on_class_screen():
+    """Пометка «типичная ошибка» не пропадает зря: на экране класса её показывает кнопка (после подсчёта)."""
+    for lang in ("ru", "kk"):
+        d = _dict(POLL_JS, lang)
+        assert d["reveal"] in d["typical_hint"]  # подсказка при вводе называет кнопку так же, как она подписана
+    assert "classList.toggle('poll-row-typical', on)" in POLL_JS
+
+
+def _typical(pg):
+    return pg.evaluate("""() => [...document.querySelectorAll('#stageList .poll-row')].map(r =>
+        r.classList.contains('poll-row-typical') ? r.querySelector('.poll-row-note').textContent : '')""")
+
+
+@pytest.mark.parametrize("lang", ["ru", "kk"])
+def test_poll_reveal_typical_mistake(base, browser, lang):
+    ctx, pg, errors = _poll(browser, base, lang, state=STAGE)
+    try:
+        note = "типичная ошибка — разберите" if lang == "ru" else "жиі кездесетін қате — талдаңыз"
+        show, hide = (("Показать типичную ошибку", "Скрыть типичную ошибку") if lang == "ru"
+                      else ("Жиі кездесетін қатені көрсету", "Жиі кездесетін қатені жасыру"))
+        assert _typical(pg) == ["", "", "", ""]  # до кнопки класс пометку не видит
+        assert pg.inner_text("#revealBtn") == show
+        pg.click("#revealBtn")
+        assert _typical(pg) == ["", note, "", ""]
+        assert pg.inner_text("#revealBtn") == hide
+        assert ("Б" if lang == "ru" else "B") in pg.inner_text("#live")
+        pg.reload()  # сохраняется вместе со счётом
+        assert _typical(pg) == ["", note, "", ""]
+
+        pg.click("#resetBtn")  # голосуют заново — пометка снова скрыта
+        assert _typical(pg) == ["", "", "", ""]
+        pg.click("#undoBtn")  # отмена сброса возвращает и её
+        assert _typical(pg) == ["", note, "", ""]
+        pg.click("#revealBtn")
+        assert _typical(pg) == ["", "", "", ""]
+        assert pg.inner_text("#revealBtn") == show
+
+        pg.click("#revealBtn")
+        pg.click("#editBtn")  # новый показ начинается со скрытой пометки
+        pg.click("#showBtn")
+        assert _typical(pg) == ["", "", "", ""]
+        assert not errors, errors
+    finally:
+        ctx.close()
+
+
+def test_poll_no_reveal_button_without_mark(base, browser):
+    plain = dict(STAGE, opts=[dict(o, typical=False) for o in STAGE["opts"]], reveal=True)
+    ctx, pg, errors = _poll(browser, base, "ru", state=plain)
+    try:
+        assert pg.is_hidden("#revealBtn")
+        assert _typical(pg) == ["", "", "", ""]
         assert not errors, errors
     finally:
         ctx.close()
