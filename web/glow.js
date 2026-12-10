@@ -3,8 +3,11 @@
    Свой код, без библиотек и сети. WebGL (фрагментный шейдер: fbm-шум с искривлением координат),
    при ошибке — тихий откат на Canvas2D (несколько размытых пятен).
    Где: .hero (главная, баннер строит app.js), .page-hero (кабинет учителя, слабее).
-   Бережно: буфер ≈ половина размера, dpr ≤ 1,5, кадр не чаще 60 fps, стоп при скрытой вкладке
-   и когда баннер вне экрана; prefers-reduced-motion → один статичный кадр.
+   Бережно: буфер ≈ половина размера, dpr ≤ 1,5, кадр не чаще 30 fps, стоп при скрытой вкладке
+   и когда баннер вне экрана; prefers-reduced-motion → один статичный кадр. Шейдер собирается
+   в фоне (KHR_parallel_shader_compile), главный поток его не ждёт. Первые кадры замеряются
+   (вместе с работой видеокарты): если медиана кадра больше 8 мс (слабый ПК, программный WebGL),
+   анимация останавливается на текущем кадре до конца сессии вкладки.
    window.ZholGlow.attach(el, {target, gain, size, light}) — для других страниц (слайды). */
 (function () {
   "use strict";
@@ -98,15 +101,17 @@
     if (!gl) return null;
     function sh(type, src) {
       var s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
-      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error("shader");
       return s;
     }
-    try {
-      var pr = gl.createProgram();
-      gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS));
-      gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS));
-      gl.linkProgram(pr);
-      if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error("link");
+    var u = {}, pr, vs, fs, ok = false;
+    /* Проверка компиляции и сборки — синхронный запрос к видеокарте: программный WebGL отвечает
+       секундами. С KHR_parallel_shader_compile статус спрашиваем, только когда сборка готова. */
+    var par = gl.getExtension("KHR_parallel_shader_compile");
+    function finish() {
+      if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) {
+        if (!gl.getShaderParameter(vs, gl.COMPILE_STATUS) || !gl.getShaderParameter(fs, gl.COMPILE_STATUS)) throw new Error("shader");
+        throw new Error("link");
+      }
       gl.useProgram(pr);
       var b = gl.createBuffer();
       gl.bindBuffer(gl.ARRAY_BUFFER, b);
@@ -114,10 +119,23 @@
       var loc = gl.getAttribLocation(pr, "a");
       gl.enableVertexAttribArray(loc);
       gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-      var u = {};
       ["uRes", "uK", "uT", "uC", "uR", "uM", "uW", "uGain", "uVein"].forEach(function (k) { u[k] = gl.getUniformLocation(pr, k); });
       gl.clearColor(0, 0, 0, 0);
+      ok = true;
+    }
+    var px = new Uint8Array(4);
+    try {
+      pr = gl.createProgram();
+      vs = sh(gl.VERTEX_SHADER, VS); fs = sh(gl.FRAGMENT_SHADER, FS);
+      gl.attachShader(pr, vs); gl.attachShader(pr, fs);
+      gl.linkProgram(pr);
+      if (!par) finish();
       return {
+        /* true — можно рисовать; false — шейдер ещё собирается; исключение — сборка не удалась */
+        ready: function () {
+          if (!ok && gl.getProgramParameter(pr, par.COMPLETION_STATUS_KHR)) finish();
+          return ok;
+        },
         draw: function (s) {
           gl.viewport(0, 0, s.bw, s.bh);
           gl.uniform2f(u.uRes, s.bw, s.bh); gl.uniform1f(u.uK, s.k); gl.uniform1f(u.uT, s.t);
@@ -127,6 +145,8 @@
           gl.clear(gl.COLOR_BUFFER_BIT);
           gl.drawArrays(gl.TRIANGLES, 0, 3);
         },
+        /* ждём, пока видеокарта дорисует кадр (чтение одного пикселя): только для замера первых кадров */
+        sync: function () { gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); },
         lost: function () { return gl.isContextLost(); },
         free: function () { var x = gl.getExtension("WEBGL_lose_context"); if (x) x.loseContext(); }
       };
@@ -162,8 +182,78 @@
         });
         c.globalCompositeOperation = "source-over";
       },
+      ready: function () { return true; },
+      sync: function () {},
       lost: function () { return false; },
       free: function () {}
+    };
+  }
+
+  /* ---------------------------------------------------------------- фоновый поток */
+  /* Создание WebGL-контекста и сборка шейдера — синхронные запросы к видеокарте. Программный WebGL
+     (видеокарты нет или браузер её не использует) отвечает на них секундами, и всё это время страница
+     не откликается. Поэтому холст передаётся в Worker (OffscreenCanvas): контекст создаётся и кадры
+     рисуются там, а главный поток только считает положение облака и отправляет его. Код потока —
+     те же makeGL/make2D, собранные в Blob (отдельного файла и сети не нужно). Нет OffscreenCanvas
+     или поток не запустился — рисуем на странице, как раньше. */
+  function workerMain() {
+    var cv = null, rnd = null;
+    self.onmessage = function (e) {
+      var d = e.data;
+      if (d.canvas) {
+        cv = d.canvas;
+        var mode = "webgl";
+        try { rnd = makeGL(cv); } catch (x) { rnd = null; }
+        if (!rnd) { mode = "2d"; try { rnd = make2D(cv); } catch (x) { rnd = null; } }
+        if (!rnd) { self.postMessage({ fail: true }); return; }
+        (function poll() {
+          var ok;
+          try { ok = rnd.ready(); } catch (x) { self.postMessage({ fail: true }); return; }
+          if (ok) self.postMessage({ ready: mode }); else setTimeout(poll, 30);
+        })();
+        return;
+      }
+      if (!rnd) return;
+      if (rnd.lost()) { self.postMessage({ lost: true }); return; }
+      var s = d.st, a = performance.now();
+      if (cv.width !== s.bw) cv.width = s.bw;
+      if (cv.height !== s.bh) cv.height = s.bh;
+      rnd.draw(s);
+      if (d.measure) rnd.sync();
+      self.postMessage({ done: true, cost: d.measure ? performance.now() - a : -1 });
+    };
+  }
+  var workerURL = "";
+  function remote(canvas, inst) {
+    if (!window.Worker || !window.Blob || !window.URL || !canvas.transferControlToOffscreen) return null;
+    var w = null;
+    try {
+      if (!workerURL) {
+        var src = '"use strict";var VS=' + JSON.stringify(VS) + ",FS=" + JSON.stringify(FS) + ";\n" +
+          lerp + "\n" + makeGL + "\n" + make2D + "\n(" + workerMain + ")();";
+        workerURL = URL.createObjectURL(new Blob([src], { type: "text/javascript" }));
+      }
+      w = new Worker(workerURL);
+      var off = canvas.transferControlToOffscreen();
+      w.postMessage({ canvas: off }, [off]);
+    } catch (e) { if (w) w.terminate(); return null; }
+    var ok = false, fail = false, gone = false, busy = false;
+    w.onmessage = function (e) {
+      var d = e.data;
+      if (d.done) { busy = false; if (d.cost >= 0 && !probed) sample(d.cost); }
+      else if (d.ready) { ok = true; inst.canvas.setAttribute("data-mode", d.ready); wake(true); }
+      else if (d.lost) { gone = true; wake(true); }
+      else if (d.fail) { fail = true; wake(true); }
+    };
+    w.onerror = function (e) { if (e && e.preventDefault) e.preventDefault(); fail = true; wake(true); };
+    inst.canvas.setAttribute("data-thread", "worker");
+    return {
+      remote: true,
+      ready: function () { if (fail) throw new Error("worker"); return ok; },
+      busy: function () { return busy; },
+      draw: function (s, measure) { busy = true; w.postMessage({ st: s, measure: measure }); return -1; },
+      lost: function () { return gone; },
+      free: function () { w.terminate(); }
     };
   }
 
@@ -176,14 +266,38 @@
     canvas.className = "glow-canvas";
     canvas.setAttribute("aria-hidden", "true");
     host.insertBefore(canvas, host.firstChild);
-    var rnd = makeGL(canvas);
-    if (!rnd) {
+    var inst = { host: host, canvas: canvas }, rnd = null;
+
+    /* новый холст на месте старого: старый уже отдан потоку или занят контекстом WebGL */
+    function fresh() {
       var c2 = canvas.cloneNode(false);
-      host.replaceChild(c2, canvas); canvas = c2;
-      rnd = make2D(canvas);
-      canvas.setAttribute("data-mode", "2d");
-    } else canvas.setAttribute("data-mode", "webgl");
-    if (!rnd) { canvas.remove(); return null; }
+      c2.removeAttribute("data-thread"); c2.removeAttribute("data-mode");
+      host.replaceChild(c2, canvas); canvas = inst.canvas = c2;
+    }
+    /* рисование на странице: WebGL, при ошибке — Canvas2D */
+    function useLocal(tryGL) {
+      var c = canvas, r = tryGL ? makeGL(c) : null, mode = "webgl";
+      if (!r) { if (tryGL) { fresh(); c = canvas; } r = make2D(c); mode = "2d"; }
+      if (!r) { rnd = null; return false; }
+      c.setAttribute("data-mode", mode);
+      rnd = { remote: false, ready: r.ready, lost: r.lost, free: r.free,
+        busy: function () { return false; },
+        draw: function (s, measure) {
+          var a = performance.now();
+          if (c.width !== s.bw) c.width = s.bw;
+          if (c.height !== s.bh) c.height = s.bh;
+          r.draw(s);
+          if (measure) r.sync();
+          return measure ? performance.now() - a : -1;
+        } };
+      return true;
+    }
+    rnd = remote(canvas, inst);
+    if (!rnd) {
+      fresh();
+      if (!useLocal(true)) { canvas.remove(); return null; }
+    }
+    if (still) canvas.setAttribute("data-still", "1");
 
     var st = { w: 0, h: 0, bw: 0, bh: 0, k: 1, t: 0, cx: 0, cy: 0, r: 100, mx: 0, my: 0, mp: 0,
       wx: 0, wy: 0, wa: 1, gain: 1, vein: 1 };
@@ -197,8 +311,8 @@
       var k = dpr * 0.5;
       if (st.w * k > 960) k = 960 / st.w;            // потолок буфера на очень широких экранах
       st.k = k;
-      var bw = Math.max(1, Math.round(st.w * k)), bh = Math.max(1, Math.round(st.h * k));
-      if (bw !== st.bw || bh !== st.bh) { canvas.width = bw; canvas.height = bh; st.bw = bw; st.bh = bh; }
+      // размер буфера холста меняет тот, кто рисует (страница или поток), перед кадром
+      st.bw = Math.max(1, Math.round(st.w * k)); st.bh = Math.max(1, Math.round(st.h * k));
       var tg = opt.target ? (typeof opt.target === "string" ? host.querySelector(opt.target) : opt.target) : null;
       if (tg) {
         var tr = tg.getBoundingClientRect();
@@ -216,15 +330,31 @@
       host.classList.toggle("glow-dark", dark);
     }
 
-    function frame(now) {
-      var t = (now - t0) / 1000;
-      st.t = reduced() ? 6 : t;
-      // дыхание: период ≈ 11 с
-      st.gain = st.baseGain * (reduced() ? 1 : (0.9 + 0.1 * Math.sin(t * 0.571)));
-      // курсор с инерцией
-      st.mx = lerp(st.mx, aim.x, 0.06); st.my = lerp(st.my, aim.y, 0.06); st.mp = lerp(st.mp, aim.p, 0.05);
-      st.wa = waveStart < 0 ? 1 : Math.min(1, (now - waveStart) / 1400);
-      rnd.draw(st);
+    /* Кадр. Возвращает время кадра в мс, если оно замерено здесь же (рисование на странице), иначе −1:
+       поток пришлёт своё время сам. Остановленное облако (still) перерисовывается только при смене темы
+       или размера: тот же момент времени, тот же курсор — картинка не меняется. */
+    function frame(now, probing) {
+      if (reduced()) { st.t = 6; st.gain = st.baseGain; }
+      else {
+        if (!still || !st.t) st.t = still ? 6 : (now - t0) / 1000;
+        // дыхание: период ≈ 11 с
+        st.gain = st.baseGain * (0.9 + 0.1 * Math.sin(st.t * 0.571));
+      }
+      if (!still) {
+        // курсор с инерцией
+        st.mx = lerp(st.mx, aim.x, 0.06); st.my = lerp(st.my, aim.y, 0.06); st.mp = lerp(st.mp, aim.p, 0.05);
+        st.wa = waveStart < 0 ? 1 : Math.min(1, (now - waveStart) / 1400);
+      }
+      return rnd.draw(st, probing);
+    }
+    /* можно ли рисовать; поток не запустился или шейдер не собрался — переход на страницу / Canvas2D */
+    function ready() {
+      if (!rnd) return false;
+      try { return rnd.ready(); } catch (e) {
+        var gl = rnd.remote;
+        rnd.free(); fresh();
+        return useLocal(gl) && ready();
+      }
     }
 
     function local(e) {
@@ -247,16 +377,18 @@
 
     var io = null;
     if (window.IntersectionObserver) {
-      io = new IntersectionObserver(function (es) { visible = es[es.length - 1].isIntersecting; wake(); });
+      // неподвижный кадр тоже дорисовываем, когда баннер впервые попал на экран
+      io = new IntersectionObserver(function (es) { visible = es[es.length - 1].isIntersecting; wake(true); });
       io.observe(host);
     }
     var ro = null;
     if (window.ResizeObserver) { ro = new ResizeObserver(function () { measure(); wake(true); }); ro.observe(host); }
 
-    var inst = { host: host, canvas: canvas, frame: frame, measure: measure, theme: theme,
-      active: function () { return visible && !document.hidden; },
-      free: function () { if (io) io.disconnect(); if (ro) ro.disconnect(); rnd.free(); },
-      lost: rnd.lost };
+    inst.frame = frame; inst.measure = measure; inst.theme = theme; inst.ready = ready;
+    inst.busy = function () { return !!rnd && rnd.busy(); };
+    inst.active = function () { return visible && !document.hidden; };
+    inst.free = function () { if (io) io.disconnect(); if (ro) ro.disconnect(); if (rnd) rnd.free(); };
+    inst.lost = function () { return !rnd || rnd.lost(); };
     theme(); measure();
     instances.push(inst);
     wake(true);
@@ -264,12 +396,41 @@
   }
 
   /* ---------------------------------------------------------------- общий цикл */
+  /* Не чаще 30 fps: на экране 60 Гц — каждый второй вызов requestAnimationFrame, на 120 Гц — каждый
+     четвёртый (запас 4 мс на неровный шаг кадров). */
+  var FRAME_MS = 1000 / 30 - 4;
+  /* Замер кадра вместе с работой видеокарты (чтение одного пикселя ждёт конца рисования). Первые
+     3 кадра не считаем (первый показ, загрузка шейдера), дальше — до 30 кадров. Медиана больше 8 мс
+     (слабый ПК, программный WebGL) — облако останавливается на текущем кадре до конца сессии вкладки;
+     если уже по 10 кадрам медиана больше 16 мс — сразу. */
+  var SKIP = 3, PROBE = 30, EARLY = 10, SLOW_MS = 8, KEY = "zhol.glow.still";
+  var still = false, probe = [], probed = false;
+  try { still = sessionStorage.getItem(KEY) === "1"; } catch (e) { /* без хранилища — замер на каждой странице */ }
+  if (still) probed = true;
+
+  function median(a) { var b = a.slice().sort(function (x, y) { return x - y; }); return b[b.length >> 1]; }
+  function sample(ms) {
+    if (probed) return;
+    probe.push(ms);
+    var n = probe.length - SKIP;
+    if (n < EARLY) return;
+    var m = median(probe.slice(SKIP));
+    if (m > SLOW_MS * 2 || (n >= PROBE && m > SLOW_MS)) stop();
+    else if (n >= PROBE) probed = true;
+  }
+  function stop() {
+    still = true; probed = true;
+    try { sessionStorage.setItem(KEY, "1"); } catch (e) { /* тогда только на этой странице */ }
+    instances.forEach(function (it) { it.canvas.setAttribute("data-still", "1"); });
+  }
+  function animating() { return !reduced() && !still; }
+
   var raf = 0, last = 0;
   function loop(now) {
     raf = 0;
-    if (now - last < 15) { raf = requestAnimationFrame(loop); return; }   // не чаще ~60 fps
+    if (now - last < FRAME_MS) { raf = requestAnimationFrame(loop); return; }
     last = now;
-    var any = false;
+    var any = false, wait = false, cost = 0, timed = false, probing = animating() && !probed;
     for (var i = instances.length - 1; i >= 0; i--) {
       var it = instances[i];
       if (!it.host.isConnected || !it.canvas.isConnected || it.lost()) {
@@ -277,13 +438,19 @@
         if (it.host.isConnected) { it.host.removeAttribute("data-glow"); scan(); }
         continue;
       }
-      if (it.active()) { it.frame(now); any = true; }
+      if (!it.active()) continue;
+      // поток ещё собирает шейдер или рисует прошлый кадр — новый не шлём, ждём
+      if (!it.ready() || it.busy()) { wait = true; continue; }
+      var c = it.frame(now, probing);
+      if (c >= 0) { cost += c; timed = true; }
+      any = true;
     }
-    if (any && !reduced()) raf = requestAnimationFrame(loop);
+    if (timed) sample(cost);
+    if (wait || (any && animating())) raf = requestAnimationFrame(loop);
   }
   function wake(force) {
     if (raf) return;
-    if (reduced() && !force) return;
+    if (!animating() && !force) return;
     raf = requestAnimationFrame(loop);
   }
   function redrawStatic() { instances.forEach(function (it) { it.theme(); it.measure(); }); last = 0; wake(true); }
@@ -307,7 +474,7 @@
     scan();
     if (document.body) new MutationObserver(soon).observe(document.body, { childList: true, subtree: true });
   }
-  /* WebGL-контекст создаётся после события load: первый показ страницы и DOMContentLoaded его не ждут. */
+  /* Холст подключается после события load: первый показ страницы и DOMContentLoaded его не ждут. */
   function later() { setTimeout(start, 0); }
   if (!window.ZHOL_GLOW_MANUAL) {
     if (document.readyState === "complete") start();
