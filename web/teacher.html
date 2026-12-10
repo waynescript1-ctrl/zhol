@@ -58,6 +58,7 @@
           <button type="button" id="demo" data-i18n="demo">Пример класса</button>
           <button type="button" id="local" data-i18n="local">Занятия на этом компьютере</button>
           <button type="button" id="plan-open" data-i18n="plan_open" hidden>План на 5 минут</button>
+          <button type="button" id="sheet-open" data-i18n="sheet_open" hidden>Листок для печати</button>
         </div>
       </div>
       <ol class="path-line" aria-hidden="true"><li></li><li></li><li></li></ol>
@@ -222,6 +223,18 @@
       <span class="eyebrow" data-i18n="plan_eyebrow">на следующий урок</span>
       <h2 id="plan-title" data-i18n="plan_title">План на 5 минут</h2>
       <div id="plan-body"></div>
+    </div>
+  </section>
+
+  <section class="plan-sheet print-sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" tabindex="-1" hidden>
+    <div class="plan-inner">
+      <div class="plan-bar no-print">
+        <button type="button" class="primary" id="sheet-print" data-i18n="print" disabled>Печать</button>
+        <button type="button" id="sheet-close" data-i18n="close">Закрыть</button>
+      </div>
+      <h2 id="sheet-title" data-i18n="sheet_title">Задачи на повторение</h2>
+      <p class="muted no-print" id="sheet-status" role="status" aria-live="polite"></p>
+      <div id="sheet-body"></div>
     </div>
   </section>
 
