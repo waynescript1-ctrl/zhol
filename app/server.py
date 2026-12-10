@@ -30,6 +30,20 @@ app = FastAPI(title="AI Tutor")
 tutor = Tutor()
 
 
+def _warm_lookup() -> None:
+    """Индексы эталонов строятся до первого запроса (иначе первый /tutor ждёт ~2–3 с)."""
+    from app import lookup
+    if lookup.enabled() or lookup.partial_fields() or os.getenv("FEWSHOT_MODE") == "lookup":
+        for level in ("group", "topic"):
+            try:
+                lookup.get_index(level)
+            except Exception:  # noqa: BLE001 — без индекса режим просто не срабатывает
+                log.exception("lookup index %s", level)
+
+
+_warm_lookup()
+
+
 # Если llama-server упал, docker/entrypoint.sh перезапускает его (несколько секунд на загрузку).
 # Запрос, попавший на падение, не сразу уходит в запасной текст: ждём /health и повторяем один раз.
 # Бюджет: вся генерация с ожиданием и повтором укладывается в таймаут первой попытки
