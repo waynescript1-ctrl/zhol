@@ -573,6 +573,32 @@
   });
   darkQuery.addEventListener("change", syncTheme);
 
+  /* Размер текста (A− / A+ в профиле): 3 шага — множитель --text-scale на :root, на него
+     умножается базовый размер шрифта в style.css. Выбор — в localStorage «zhol.textsize»
+     (0, 1, 2); скрипт в <head> ставит его ещё до отрисовки. */
+  const TEXT_SCALES = ["1", "1.15", "1.3"];
+  const TEXT_SIZE_KEY = "zhol.textsize";
+  let textSize = (() => {
+    try { const v = Number(localStorage.getItem(TEXT_SIZE_KEY)); return v >= 0 && v < TEXT_SCALES.length ? Math.trunc(v) : 0; }
+    catch (e) { return 0; }
+  })();
+  function applyTextSize() {
+    const root = document.documentElement;
+    if (textSize) root.style.setProperty("--text-scale", TEXT_SCALES[textSize]);
+    else root.style.removeProperty("--text-scale");
+    root.dataset.textsize = String(textSize);   // для раскладки: на телефоне при крупном тексте карточки тона — столбиком
+    $("textSizeName").textContent = t("textSizeNames")[textSize];
+    $("textSizeDown").disabled = textSize === 0;
+    $("textSizeUp").disabled = textSize === TEXT_SCALES.length - 1;
+  }
+  function setTextSize(n) {
+    textSize = Math.max(0, Math.min(TEXT_SCALES.length - 1, n));
+    try { localStorage.setItem(TEXT_SIZE_KEY, String(textSize)); } catch (e) { /* приватный режим */ }
+    applyTextSize();
+  }
+  $("textSizeDown").addEventListener("click", () => setTextSize(textSize - 1));
+  $("textSizeUp").addEventListener("click", () => setTextSize(textSize + 1));
+
   /* Шапка на телефоне (web/shell.css): разделы, ученик, проектор, тема и язык — в меню «☰».
      Esc и нажатие вне меню закрывают его; после Esc фокус возвращается на кнопку меню. */
   const topBar = document.querySelector(".top");
@@ -614,6 +640,7 @@
     $("profileChip").title = t("profileHint");
     $("profileChip").setAttribute("aria-label", t("profileHint"));
     syncTheme();
+    applyTextSize();
     for (const opt of $("cSubject").options) opt.textContent = opt.value ? t("subjects")[opt.value] : t("pickSubject");
     for (const opt of $("cLang").options) opt.textContent = t("langNames")[opt.value];
     maskCorrect($("cCorrect").classList.contains("is-masked"));
@@ -1200,11 +1227,86 @@
     if (delta > 0) (box || window).scrollBy({ top: delta, behavior: instant ? "auto" : smooth() });
   }
 
+  /* «Читать вслух» у разбора репетитора (window.speechSynthesis). Кнопка есть, только если
+     в браузере есть голос для языка разбора (ru-* для ru, kk-* для kk); голоса нет — нет и кнопки.
+     Читается только то, что уже на листе (разбор, шаги, проверочный вопрос); верного ответа
+     в разборе нет, и сюда он не добавляется. Повторное нажатие — стоп. */
+  const synth = "speechSynthesis" in window && typeof window.SpeechSynthesisUtterance === "function" ? window.speechSynthesis : null;
+  function voiceFor(lang) {
+    if (!synth) return null;
+    const want = String(lang || "").toLowerCase();
+    return synth.getVoices().find((v) => {
+      const vl = String(v.lang || "").toLowerCase().replace("_", "-");
+      return vl === want || vl.startsWith(want + "-");
+    }) || null;
+  }
+  let speaking = null;   // кнопка, чей текст сейчас читается
+  function stopSpeech() {
+    if (!synth) return;
+    const b = speaking;
+    speaking = null;
+    synth.cancel();
+    if (b) markSpeak(b, false);
+  }
+  function markSpeak(b, on) {
+    const L = UI[b.lang] || UI[state.ui];
+    b.setAttribute("aria-pressed", String(on));
+    b.querySelector(".speak-label").textContent = on ? L.readStop : L.readAloud;
+  }
+  /* Текст для чтения: из узлов записи, без самой кнопки. */
+  const speakText = (entry) => [...entry.querySelectorAll(".body p, .body li")]
+    .map((n) => n.textContent.trim()).filter(Boolean).join(" \n");
+  function speak(b) {
+    if (speaking === b) { stopSpeech(); return; }
+    stopSpeech();
+    const voice = voiceFor(b.lang);
+    const entries = b.speakEntries ? b.speakEntries() : [];
+    const text = entries.map(speakText).filter(Boolean).join(" \n");
+    if (!voice || !text) return;
+    const u = new SpeechSynthesisUtterance(text);
+    u.voice = voice;
+    u.lang = voice.lang;
+    const done = () => { if (speaking === b) { speaking = null; markSpeak(b, false); } };
+    u.onend = done;
+    u.onerror = done;
+    speaking = b;
+    markSpeak(b, true);
+    synth.speak(u);
+  }
+  function speakButton(lang, entries) {
+    const b = el("button", { type: "button", class: "ghost speak-btn", lang, "aria-pressed": "false" },
+      el("span", { class: "speak-icon", "aria-hidden": "true" }, "🔊"), el("span", { class: "speak-label" }));
+    b.speakEntries = entries;
+    b.addEventListener("click", () => speak(b));
+    markSpeak(b, false);
+    return b;
+  }
+  /* Поставить кнопку в запись разбора — только если голос для языка есть. */
+  function attachSpeak(host, lang, entries) {
+    host.dataset.speakLang = lang;
+    host.speakEntries = entries;
+    syncSpeak(host);
+  }
+  function syncSpeak(host) {
+    const have = host.querySelector(":scope > .body > .speak-btn");
+    if (voiceFor(host.dataset.speakLang)) {
+      if (!have) host.querySelector(":scope > .body").append(speakButton(host.dataset.speakLang, host.speakEntries));
+    } else if (have) {
+      if (speaking === have) stopSpeech();
+      have.remove();
+    }
+  }
+  // голоса в Chrome приходят не сразу: появились (или пропали) — расставить кнопки заново
+  if (synth && synth.addEventListener) synth.addEventListener("voiceschanged", () =>
+    dialog.querySelectorAll("[data-speak-lang]").forEach(syncSpeak));
+  window.addEventListener("pagehide", stopSpeech);
+
   function openSheet(x) {
     sheet = { x, own: 0, answers: 0, turn: null, revealed: 0, replied: false, list: null, error: false, added: null };
     // разбор идёт на языке задачи: lang на листе, чтобы экранный диктор читал подписи («Твой ответ»,
     // «Пропустить задачу», «Новый ответ») с верным произношением и в kk-интерфейсе
     dialog.lang = x.language;
+    stopSpeech();
     dialog.replaceChildren();
     greet(x);
     x.log.forEach(renderEvent);
@@ -1213,6 +1315,7 @@
   }
 
   function clearSheet() {
+    stopSpeech();
     sheet = null;
     lesson.shown = null;
     saveLesson();
@@ -1326,23 +1429,26 @@
 
   function explainBlock(r, correct, stamp) {
     const lang = sheet.x.language, p = ph(lang);
-    add(correct ? "" : "!", "diag", stamp,
+    const diag = add(correct ? "" : "!", "diag", stamp,
       correct || ownLead(r.data.diagnosis) ? null : el("p", { class: "lead", lang }, p.diagIntro),
       el("p", { class: "model", lang }, r.data.diagnosis));
+    const parts = [diag];
     const steps = r.data.hint_steps || [];
     if (steps.length) {
       const list = el("ol", { class: "steps", lang });
       steps.forEach((h) => list.append(el("li", null, h)));
-      add("", "path", correct ? null : el("p", { class: "lead", lang }, p.stepsIntro), list);
+      parts.push(add("", "path", correct ? null : el("p", { class: "lead", lang }, p.stepsIntro), list));
     }
     sheet.revealed = hintTotal(r);
-    checkEntry(r);
+    const check = checkEntry(r);
+    if (check) parts.push(check);
+    attachSpeak(diag, lang, () => parts.filter((n) => n.isConnected));
   }
 
   function checkEntry(r) {
     const lang = sheet.x.language;
-    if (!r.data || !r.data.check_question) return;
-    add("?", "check",
+    if (!r.data || !r.data.check_question) return null;
+    return add("?", "check",
       el("p", { class: "lead", lang }, ph(lang).checkIntro),
       el("p", { class: "model", lang }, r.data.check_question));
   }
@@ -1359,7 +1465,8 @@
     const i = sheet.revealed;
     if (!sheet.list) {
       sheet.list = el("ol", { class: "steps reveal", lang });
-      add("", "path", sheet.list);
+      const pathEntry = add("", "path", sheet.list);
+      attachSpeak(pathEntry, lang, () => [pathEntry]);   // читает только уже открытые подсказки
     }
     sheet.list.querySelectorAll("li.fresh").forEach((li) => li.classList.remove("fresh"));
     const lead = i === 1 ? p.diagIntro : TONE[lang].step(i - 1, steps.length, toneOf());
