@@ -25,7 +25,7 @@
 2. **Проверка на темах, которых модель не видела.** Темы убираются из обучения целиком, в обеих языковых версиях; на <!--n:holdout_rows-->354<!--/n--> записях отложенных тем chrF к эталонам вырос с 26.6 у базовой модели до 30.4, прирост на kk больше, чем на ru (+5,5 против +2,1). Это близость к эталонам, которые написала модель-учитель, а не оценка людьми.
    Доказательство: [train/split_topics.py](../train/split_topics.py), [data/synth/holdout_topics.csv](../data/synth/holdout_topics.csv), [reports/model_history/](../reports/model_history/README.md), [MODEL_HISTORY.md](MODEL_HISTORY.md).
 3. **Утечка ответа ловится в любой записи, а не только как то же число.** `0,61` и `0.610`, дроби и их приближения, интервалы, степени, `1e-3`, другие единицы той же величины, числа словами на ru и kk с падежными окончаниями («тоқсанға»), выражения, равные ответу. Числа из условия при этом остаются в шагах. Что ещё не закрыто — записано открыто.
-   Доказательство: [app/leak.py](../app/leak.py), [tests/LEAK_FINDINGS.md](../tests/LEAK_FINDINGS.md), <!--n:traps_total-->683<!--/n--> ловушек в [tests/traps/](../tests/traps/README.md).
+   Доказательство: [app/leak.py](../app/leak.py), [tests/LEAK_FINDINGS.md](../tests/LEAK_FINDINGS.md), <!--n:traps_total-->832<!--/n--> ловушек в [tests/traps/](../tests/traps/README.md).
 4. **Казахский как отдельная работа, а не перевод.** Окончания после чисел по сингармонизму (`4-ге` → `4-ке`, `6-ге` → `6-ға`), русские кальки → казахские слова, латинские буквы-двойники внутри кириллицы, язык проверяется по каждому полю ответа, а не по одной букве.
    Доказательство: [`fix_number_suffixes`](../app/kk_fix.py), [`language_ok`](../app/tutor.py), тесты `test_dative_table`, `test_russian_answer_on_kk_row_not_passed_by_calque_fix`, [KK_PARITY.md](KK_PARITY.md).
 5. **Цикл для школы: пакет задач → тренажёр → кабинет учителя.** Учитель кладёт `courses/<имя>/` (`course.json` + `tasks.csv`), `make course` собирает эталоны и дообучает модель (обучение — на GPU; без GPU `make course-check` проверяет пакет и цепочку до обучения на заглушке). Ученик решает в тренажёре, где верный ответ не уходит в браузер; учитель видит отчёт по классу из `POST /class/check`.
@@ -85,7 +85,7 @@
 42. **Обрезка огромного ввода**: условие до 4000 символов, ответы до 200. [`clip_row`](../app/tutor.py)
 43. **Одни флаги llama-server** в образе, Kaggle-ноутбуке и запуске без Docker. [scripts/llama_server_args.sh](../scripts/llama_server_args.sh)
 44. **chrF по полям ответа** с разбивкой по языку, предмету и верности ответа ученика; разбор худших записей. [bench/score_ref.py](../bench/score_ref.py), [bench/analyze.py](../bench/analyze.py)
-45. **<!--n:tests_total-->3154<!--/n--> тестов без модели** (`python -m pytest --collect-only -q`) и `make verify`: тесты, числа, ссылки в docs, бенч rule-бэкенда, секреты. [scripts/verify.sh](../scripts/verify.sh)
+45. **<!--n:tests_total-->3762<!--/n--> тестов без модели** (`python -m pytest --collect-only -q`) и `make verify`: тесты, числа, ссылки в docs, бенч rule-бэкенда, секреты. [scripts/verify.sh](../scripts/verify.sh)
 46. **`make preflight`** — `/health`, `/tutor` на ru и kk, `/class/check`, страница без внешних ссылок. [scripts/preflight.py](../scripts/preflight.py)
 47. **Без модели за минуту** — бэкенд `rule` с шаблонными ответами. [`RuleBackend`](../app/tutor.py)
 48. **Без Docker на трёх системах** (`make run-native`, PowerShell-скрипт). [scripts/run_native.sh](../scripts/run_native.sh), [scripts/run_native.ps1](../scripts/run_native.ps1)

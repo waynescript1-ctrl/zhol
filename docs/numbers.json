@@ -35,16 +35,16 @@
   },
   "release_quant": null,
   "tests_total": {
-    "raw": 3154,
-    "text": "3154",
+    "raw": 3762,
+    "text": "3762",
     "source": {
       "command": "pytest --collect-only -q",
       "date": "2026-12-10"
     }
   },
   "traps_total": {
-    "raw": 683,
-    "text": "683",
+    "raw": 832,
+    "text": "832",
     "source": {
       "command": "pytest --collect-only -q",
       "path": "tests/traps",
@@ -208,7 +208,7 @@
     "source": {
       "file": "docs/BEYOND.md",
       "rule": "строки «N. » в начале",
-      "sha256": "88dad96494c1bfc675145a9db527d1708cfd90dd9a9005bce14fb7d3452fc680",
+      "sha256": "8896ce48ad407564e2740b4b0bc5d555f77505863470c76b8078bf6d9b5140ce",
       "date": "2026-12-10"
     }
   },
@@ -248,7 +248,7 @@
     "source": {
       "file": "data/eval/unseen_courses.csv",
       "rule": "строки CSV без заголовка",
-      "sha256": "caf0c2deec679ab6e0e961c12201bbfb4b4d36f8910160fa6b207f9e71af9cbe",
+      "sha256": "3de3ac1bbd75682dc0dff840cb1af179775ffde6d5cb834084fe8fea34afeae0",
       "date": "2026-12-10"
     }
   },
@@ -275,5 +275,14 @@
   "lang_fixed_ru_base": null,
   "lang_fixed_ru_ours": null,
   "lang_fixed_kk_base": null,
-  "lang_fixed_kk_ours": null
+  "lang_fixed_kk_ours": null,
+  "traps_leak_numerals": {
+    "raw": 149,
+    "text": "149",
+    "source": {
+      "command": "pytest --collect-only -q",
+      "path": "tests/traps/test_trap_leak_numerals.py",
+      "date": "2026-12-10"
+    }
+  }
 }
