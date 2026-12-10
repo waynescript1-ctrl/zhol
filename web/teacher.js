@@ -1040,13 +1040,29 @@
     });
     return out.sort((a, b) => a.who.localeCompare(b.who) || a.mate.localeCompare(b.mate));
   }
+  // Темы с ошибками: неверные записи файла + трудные задачи занятий; сверху — где ошибок больше.
+  // Ими пользуются «План на 5 минут» и «Листок для печати».
+  function weakTopics(data) {
+    const topics = new Map();
+    const bump = (topic, subject) => {
+      topic = String(topic || '').trim();
+      if (!topic) return;
+      const h = topics.get(topic) || { topic, subject: String(subject || ''), n: 0 };
+      h.n++;
+      topics.set(topic, h);
+    };
+    ((data && data.rows) || []).forEach((r) => {
+      if (r && r.status === 'checked' && r.correct === false) bump(r.topic, r.subject);
+    });
+    ((data && data.entries) || []).forEach((e) => (e.tasks || []).forEach((x) => { if (pureHard(x)) bump(x.topic, x.subject); }));
+    return [...topics.values()].sort((a, b) => b.n - a.n || a.topic.localeCompare(b.topic));
+  }
   // План на 5 минут: три частые ошибки (вопрос для обсуждения — только из записей на языке интерфейса data.lang;
   // на другом языке вопрос не берётся), кому уделить время (до PLAN_PEOPLE имён) и до PLAN_TOPICS тем на повтор.
   // Если вопрос у всех ошибок один и тот же — он возвращается один раз в question, а у ошибок пустой.
   // errorNames — подписи типов ошибок (ERROR_TYPE_NAME).
   function plan(data) {
     const rows = ((data && data.rows) || []).filter((r) => r && r.status === 'checked');
-    const entries = (data && data.entries) || [];
     const names = (data && data.errorNames) || {};
     const lang = data && data.lang;
     const wrong = rows.filter((r) => r.correct === false);
@@ -1068,18 +1084,7 @@
         if (withTopic.topic) seen.add(String(withTopic.topic));
       });
     }
-    // темы с ошибками: записи файла + трудные задачи занятий; сверху — где их больше
-    const topics = new Map();
-    const bump = (topic, subject) => {
-      topic = String(topic || '').trim();
-      if (!topic) return;
-      const h = topics.get(topic) || { topic, subject: String(subject || ''), n: 0 };
-      h.n++;
-      topics.set(topic, h);
-    };
-    wrong.forEach((r) => bump(r.topic, r.subject));
-    entries.forEach((e) => (e.tasks || []).forEach((x) => { if (pureHard(x)) bump(x.topic, x.subject); }));
-    const topicList = [...topics.values()].sort((a, b) => b.n - a.n || a.topic.localeCompare(b.topic));
+    const topicList = weakTopics(data);
     topicList.forEach((h) => {
       if (errors.length < 3 && !seen.has(h.topic)) {
         errors.push({ name: '', topic: h.topic, subject: h.subject, question: '' });
