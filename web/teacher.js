@@ -18,7 +18,6 @@
       nav_errors: 'Частые ошибки',
       nav_journal: 'Журнал',
       lang_aria: 'Язык интерфейса',
-      eyebrow: 'кабинет учителя',
       title: 'Кабинет учителя',
       sub: 'Загрузите ответы класса в CSV: репетитор разберёт каждую запись и покажет, кому нужна поддержка и какие ошибки встречаются чаще. Всё работает без интернета.',
       upload: 'Загрузить CSV',
@@ -43,8 +42,8 @@
       share: 'Доля верных',
       skipped: 'Не проверено',
       donut_label: 'Верных ответов: {c} из {t}',
-      donut_big: '{c} из {t}',
-      donut_small: 'верно',
+      donut_big: '{c}',
+      donut_small: 'верно из {t}',
       by_subject: 'По предметам',
       by_language: 'По языку записи',
       by_topic: 'Темы, где труднее всего',
@@ -212,7 +211,6 @@
       nav_errors: 'Жиі қателер',
       nav_journal: 'Журнал',
       lang_aria: 'Интерфейс тілі',
-      eyebrow: 'мұғалім кабинеті',
       title: 'Мұғалім кабинеті',
       sub: 'Сыныптың жауаптарын CSV түрінде жүктеңіз: репетитор әр жазбаны талдап, кімге қолдау керек екенін және қандай қателер жиі кездесетінін көрсетеді. Бәрі интернетсіз жұмыс істейді.',
       upload: 'CSV файлын ашу',
@@ -237,8 +235,8 @@
       share: 'Дұрыс жауап үлесі',
       skipped: 'Тексерілмеді',
       donut_label: 'Дұрыс жауаптар: {t} ішінен {c}',
-      donut_big: '{t} ішінен {c}',
-      donut_small: 'дұрыс',
+      donut_big: '{c}',
+      donut_small: '{t} ішінен дұрыс',
       by_subject: 'Пәндер бойынша',
       by_language: 'Жазба тілі бойынша',
       by_topic: 'Ең қиын тақырыптар',
@@ -410,6 +408,7 @@
     files: [], // журналы из файлов других компьютеров: [{ name, device, lessons }] — только в памяти страницы
     fileErrors: [], // [{ name, error }] — файлы последнего выбора, которые не удалось прочитать
     journal: [], // [{ at: Date, key, args }]
+    status: null, // строка состояния: { key, args, error } или { text, error, body } — см. setStatus
   };
 
   try {
@@ -459,6 +458,8 @@
     if (state.data) render();
     renderLessons();
     renderJournal();
+    drawStatus();
+    reaskStatus();
   }
   function setLang(lang) {
     if (lang === state.lang) return;
@@ -491,11 +492,36 @@
   }
 
   // ---------- Состояние загрузки ----------
-  function setBusy(busy, text, isError) {
-    $('loader').hidden = !busy;
+  // Строка состояния хранится ключом словаря с параметрами, а не готовым текстом: applyLang перерисовывает
+  // её на новом языке. Ошибку файла сервер присылает готовым текстом на языке запроса (text) — при смене
+  // языка тот же файл (body) отправляется ещё раз с новым ui_lang, и строка берёт новый текст (reaskStatus).
+  function setStatus(key, args, isError, extra) {
+    state.status = key || (extra && extra.text) ? Object.assign({ key, args: args || null, error: !!isError }, extra) : null;
+    drawStatus();
+  }
+  function drawStatus() {
+    const s = state.status;
     const st = $('status');
-    st.textContent = text || '';
-    st.classList.toggle('error', !!isError);
+    st.textContent = !s ? '' : s.text != null ? s.text : t(s.key, s.args);
+    st.classList.toggle('error', !!(s && s.error));
+  }
+  async function reaskStatus() {
+    const s = state.status;
+    if (!s || !s.body) return;
+    try {
+      const res = await fetch('/class/check?ui_lang=' + state.lang, { method: 'POST', headers: { 'Content-Type': 'text/csv' }, body: s.body });
+      const data = await res.json();
+      if (state.status === s && !res.ok && data && data.message) {
+        s.text = data.message;
+        drawStatus();
+      }
+    } catch (e) {
+      /* остаётся прежний текст */
+    }
+  }
+  function setBusy(busy, key, args, isError, extra) {
+    $('loader').hidden = !busy;
+    setStatus(key, args, isError, extra);
     ['pick', 'demo', 'export', 'file'].forEach((id) => {
       $(id).disabled = busy;
     });
@@ -507,17 +533,29 @@
     const n = state.input && state.input.name;
     return n && typeof n === 'object' ? t(n.key) : String(n || '');
   }
+  // Новый файл не прочитался: отчёт, имя и «Скачать отчёт CSV» прошлого файла убираются, чтобы ошибка
+  // не стояла над отчётом, который к выбранному файлу не относится.
+  function clearReport() {
+    state.data = null;
+    state.input = null;
+    state.student = null;
+    $('file-name').textContent = '';
+    $('report').hidden = true;
+    $('student-card').hidden = true;
+    $('empty').hidden = !$('lessons').hidden;
+    renderErrmap();
+    renderExtras();
+  }
   async function check(body, name) {
-    // при ошибке остаётся прежний файл: отчёт на экране, «Скачать отчёт CSV» и подпись источника —
-    // от последней удачной загрузки, а не от файла, который не прочитался
-    const prev = state.input;
     state.input = { body, name };
-    const fail = (msg) => {
-      state.input = prev;
-      setBusy(false, msg, true);
-      log('log_error', { m: msg });
+    // key — ключ словаря (сеть), msg — готовый текст сервера про сам файл
+    const fail = (key, msg) => {
+      clearReport();
+      if (key) setBusy(false, key, null, true);
+      else setBusy(false, null, null, true, { text: msg, body });
+      log('log_error', { m: key ? t(key) : msg });
     };
-    setBusy(true, t('checking'));
+    setBusy(true, 'checking');
     let res;
     try {
       res = await fetch('/class/check?ui_lang=' + state.lang, {
@@ -526,7 +564,7 @@
         body,
       });
     } catch (e) {
-      fail(t('err_network'));
+      fail('err_network');
       return;
     }
     let data = null;
@@ -536,13 +574,14 @@
       data = null;
     }
     if (!res.ok || !data || !data.summary) {
-      fail((data && data.message) || t('err_network'));
+      if (data && data.message) fail(null, data.message);
+      else fail('err_network');
       return;
     }
     state.data = data;
     state.student = null;
     const s = data.summary;
-    setBusy(false, t('done', { n: s.checked, t: s.total }));
+    setBusy(false, 'done', { n: s.checked, t: s.total });
     log('log_checked', { n: s.checked, c: s.correct });
     $('empty').hidden = true;
     $('report').hidden = false;
@@ -555,7 +594,7 @@
   function takeFile(file) {
     if (!file) return;
     if (!/\.csv$/i.test(file.name) && !/csv|text\/plain|excel/i.test(file.type || '')) {
-      setBusy(false, t('err_type'), true);
+      setBusy(false, 'err_type', null, true);
       return;
     }
     log('log_file', { name: file.name });
@@ -563,14 +602,14 @@
   }
 
   async function loadDemo() {
-    setBusy(true, t('checking'));
+    setBusy(true, 'checking');
     let text;
     try {
       const r = await fetch('/web/teacher.demo.csv');
       if (!r.ok) throw new Error(String(r.status));
       text = await r.text();
     } catch (e) {
-      setBusy(false, t('err_network'), true);
+      setBusy(false, 'err_network', null, true);
       return;
     }
     log('log_demo');
@@ -604,8 +643,9 @@
       '<circle class="track" cx="90" cy="90" r="' + r + '" fill="none" stroke-width="16"/>' +
       '<circle class="value" cx="90" cy="90" r="' + r + '" fill="none" stroke-width="16" stroke-linecap="round" ' +
       'stroke-dasharray="' + on + ' ' + len.toFixed(2) + '" transform="rotate(-90 90 90)"/>' +
-      '<text class="big" x="90" y="94" text-anchor="middle">' + esc(t('donut_big', { c: s.correct, t: s.total })) + '</text>' +
-      '<text class="small" x="90" y="116" text-anchor="middle">' + esc(t('donut_small')) + '</text></svg>';
+      // крупно — только число верных, «из скольких» — мелкой второй строкой: так подпись помещается в кольцо на обоих языках
+      '<text class="big" x="90" y="96" text-anchor="middle">' + esc(t('donut_big', { c: s.correct, t: s.total })) + '</text>' +
+      '<text class="small" x="90" y="118" text-anchor="middle">' + esc(t('donut_small', { c: s.correct, t: s.total })) + '</text></svg>';
   }
 
   function renderSummary(s) {
@@ -725,20 +765,23 @@
         else if (r.correct) verdict = '<span class="chip ok">' + esc(t('v_ok')) + '</span>';
         else verdict = '<span class="chip support">' + esc(t('v_bad')) + '</span>';
         const meta = [subjectName(r.subject), topicKk(r.topic), langName(r.language)].filter(Boolean).map(esc).join(' · ');
+        // текст задачи и разбор — на языке задачи: lang на элементе, чтобы экранный диктор читал их
+        // с нужным произношением (заголовки и подписи — на языке интерфейса)
+        const tl = r.language === 'kk' || r.language === 'ru' ? ' lang="' + r.language + '"' : '';
         let body = '';
         if (r.status === 'checked' && r.answer) {
           const a = r.answer;
           body =
-            '<div class="rec-block"><h3>' + esc(t('diagnosis')) + '</h3><p>' + esc(a.diagnosis) + '</p></div>' +
-            '<div class="rec-block"><h3>' + esc(t('steps')) + '</h3><ol>' +
+            '<div class="rec-block"><h3>' + esc(t('diagnosis')) + '</h3><p' + tl + '>' + esc(a.diagnosis) + '</p></div>' +
+            '<div class="rec-block"><h3>' + esc(t('steps')) + '</h3><ol' + tl + '>' +
             (a.hint_steps || []).map((h) => '<li>' + esc(h) + '</li>').join('') + '</ol></div>' +
-            '<div class="rec-block"><h3>' + esc(t('question')) + '</h3><p>' + esc(a.check_question) + '</p></div>';
+            '<div class="rec-block"><h3>' + esc(t('question')) + '</h3><p' + tl + '>' + esc(a.check_question) + '</p></div>';
         } else if (r.reason_text) {
           body = '<p class="muted">' + esc(r.reason_text) + '</p>';
         }
         // Верный ответ из файла намеренно не выводится: в ответе API его и нет.
         return '<li><div class="rec-head">' + verdict + '<span>№' + esc(r.n) + '</span><span>' + meta + '</span></div>' +
-          '<p class="rec-task"><span class="visually-hidden">' + esc(t('task')) + ': </span>' + esc(r.task) + '</p>' +
+          '<p class="rec-task"><span class="visually-hidden">' + esc(t('task')) + ': </span><span' + tl + '>' + esc(r.task) + '</span></p>' +
           '<p class="rec-answer">' + esc(t('student_answer')) + ': <b>' + esc(r.student_answer) + '</b></p>' + body + '</li>';
       })
       .join('');
@@ -1061,7 +1104,7 @@
     if (!state.input) return;
     const btn = $('export');
     btn.disabled = true;
-    $('status').textContent = t('exporting');
+    setStatus('exporting');
     try {
       const res = await fetch('/class/check?format=csv&sep=semicolon&ui_lang=' + state.lang, {
         method: 'POST',
@@ -1078,11 +1121,10 @@
       a.click();
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-      $('status').textContent = '';
+      setStatus(null);
       log('log_export');
     } catch (e) {
-      $('status').textContent = t('err_network');
-      $('status').classList.add('error');
+      setStatus('err_network', null, true);
     } finally {
       btn.disabled = false;
     }
@@ -1385,10 +1427,11 @@
       if (!r.ok) throw new Error(String(r.status));
       v = await r.json();
     } catch (e) {
-      setBusy(false, t('err_network'), true);
+      setBusy(false, 'err_network', null, true);
       return;
     }
-    // время в файле — минуты от начала примера; пример «прошёл» за последний час
+    // время в файле — минуты от начала последнего дня примера (он «прошёл» за последний час);
+    // отрицательное — прошлые дни: по ним в карточке ученика рисуется «Было → стало»
     const t0 = Date.now() - 60 * 60000;
     state.demoRaw = (v.entries || []).map((e) => ({
       student: e.student,
