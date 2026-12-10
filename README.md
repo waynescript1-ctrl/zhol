@@ -278,8 +278,6 @@ flowchart LR
 | Близость к эталону (chrF), kk | <!--n:quality_kk_base-->[ЦИФРА]<!--/n--> | <!--n:quality_kk_ours-->[ЦИФРА]<!--/n--> |
 | Близость к эталону (chrF), отложенные темы | <!--n:quality_holdout_base-->[ЦИФРА]<!--/n--> | <!--n:quality_holdout_ours-->[ЦИФРА]<!--/n--> |
 
-**Среди опубликованных моделей той же задачи.** Модель Жола (замер на v1.0, чистый Q4_0) — самая быстрая и самая лёгкая из 7 опубликованных моделей на одном стенде: 63 ток/с и 334 МБ против 48 ток/с и 447 МБ у следующей ([reports/speed_models](reports/speed_models/README.md)).
-
 Числа в метках подставляет [scripts/project_numbers.py](scripts/project_numbers.py) из [docs/numbers.json](docs/numbers.json); у каждого записан файл-источник и его SHA-256; сверка — `make numbers`. Числа промежуточных замеров (версии модели, кванты) лежат в [reports/](reports/README.md), ссылка у каждого — в [docs/MODEL_HISTORY.md](docs/MODEL_HISTORY.md) и [bench/QUANT.md](bench/QUANT.md).
 
 ### Инструменты

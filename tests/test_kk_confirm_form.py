@@ -44,7 +44,8 @@ def _kk_refs():
 @pytest.mark.parametrize("diag", ["Дұрыс: V = I·t / C.", "Дұрыс: M = 60, n = 6, m = 120.",
                                   "Дұрыс: сен 270₈ санын 2-ге бөліп, разрядтарды кері кестемен қалдырдың.",
                                   "дұрыс — N = (m/M)·k"])
-def test_unverified_formula_confirmation_replaced(diag):
+def test_unverified_formula_confirmation_replaced(diag, monkeypatch):
+    monkeypatch.setenv("TUTOR_CONFIRM_REPLACE", "1")
     out, tr = run(TutorAnswer(diag, STEPS, KK_CHECK), KK_RIGHT)
     assert out.diagnosis == CORRECT_WHY["physics"]["kk"] and tr["confirm_replaced"] == 1
     assert out.hint_steps == STEPS and out.check_question == KK_CHECK
@@ -156,3 +157,10 @@ def test_russian_topic_not_inserted_in_kk(correct):
     assert language_ok(TutorAnswer(fb["diagnosis"], fb["hints"], fb["check"]), "kk")
     assert _topic_diagnosis("kk", correct, "бөлшектерді қосу")            # казахская тема — как раньше
     assert "формула Байеса" in _topic_diagnosis("ru", correct, "формула Байеса")
+
+
+def test_confirmation_kept_by_default(monkeypatch):
+    """По умолчанию подтверждение модели не заменяется шаблоном: шаблон не засчитывается как ответ модели."""
+    monkeypatch.delenv("TUTOR_CONFIRM_REPLACE", raising=False)
+    out, tr = run(TutorAnswer("Дұрыс: h = 2,5R.", STEPS, KK_CHECK), KK_RIGHT)
+    assert out.diagnosis == "Дұрыс: h = 2,5R." and tr["confirm_replaced"] == 0

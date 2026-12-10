@@ -37,7 +37,8 @@ def run(ans: TutorAnswer, row: dict) -> tuple[TutorAnswer, dict]:
 
 # ------------------------------------------------------------------ 1. ученик прав: шаги
 
-def test_right_garbage_steps_replaced_ru():
+def test_right_garbage_steps_replaced_ru(monkeypatch):
+    monkeypatch.setenv("TUTOR_CONSOLIDATE", "1")
     ans = TutorAnswer("Верно: напряжение равно произведению тока на сопротивление.",
                       ["Затемнённый резистор — это резистор, сопротивление которого не меняется",
                        "Найди сопротивление резистора, если его сопротивление узнать по формуле"], RU_CHECK)
@@ -47,7 +48,8 @@ def test_right_garbage_steps_replaced_ru():
     assert out.diagnosis == ans.diagnosis and out.check_question == RU_CHECK
 
 
-def test_right_garbage_steps_replaced_kk():
+def test_right_garbage_steps_replaced_kk(monkeypatch):
+    monkeypatch.setenv("TUTOR_CONSOLIDATE", "1")
     ans = TutorAnswer("Дұрыс: кернеу ток пен кедергінің көбейтіндісіне тең.", ["I = U / R", "R₁ + R₂ = 7,1 кОм"],
                       KK_CHECK)
     out, tr = run(ans, KK_RIGHT)
@@ -253,7 +255,8 @@ class Fixed:
         return self.raw
 
 
-def test_tutor_applies_rules_and_counts():
+def test_tutor_applies_rules_and_counts(monkeypatch):
+    monkeypatch.setenv("TUTOR_CONSOLIDATE", "1")
     raw = json.dumps({"diagnosis": "Верно: напряжение равно произведению тока на сопротивление.",
                       "hint_steps": ["I = U / R", "Ток мал"],
                       "check_question": "Какое напряжение на резисторе сопротивлением 820 Ом при токе 50 мА?"},
@@ -267,3 +270,12 @@ def test_tutor_applies_rules_and_counts():
     assert s["consolidated_steps"] == 3 and s["check_replaced"] == 1 and s["check_reason"] == "repeat"
     assert s["script_fields"] == 0
     assert language_ok(ans, "ru") and not leaks_answer(ans.text(), "41", RU_TASK)
+
+
+def test_right_model_steps_kept_by_default(monkeypatch):
+    """По умолчанию шаги модели для верного ответа не заменяются шаблоном, повторы убираются."""
+    monkeypatch.delenv("TUTOR_CONSOLIDATE", raising=False)
+    ans = TutorAnswer("Дұрыс: кернеу ток пен кедергінің көбейтіндісіне тең.",
+                      ["I = U / R", "R₁ + R₂ = 7,1 кОм", "I = U / R"], KK_CHECK)
+    out, tr = run(ans, KK_RIGHT)
+    assert out.hint_steps == ["I = U / R", "R₁ + R₂ = 7,1 кОм"] and tr["consolidated_steps"] == 0
