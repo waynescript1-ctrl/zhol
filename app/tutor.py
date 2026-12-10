@@ -1662,7 +1662,14 @@ class Tutor:
         # FEWSHOT_MODE=retrieve — k похожих задач из train.csv вместо фиксированных примеров
         src = os.getenv("FEWSHOT_CSV")  # другой источник примеров, например для проверки на отложенных темах
         src = Path(src) if src else None
-        self.retriever = Retriever(src) if os.getenv("FEWSHOT_MODE") == "retrieve" else None
+        mode = os.getenv("FEWSHOT_MODE")
+        self.retriever = Retriever(src) if mode in ("retrieve", "lookup") else None
+        if mode == "lookup":
+            # FEWSHOT_MODE=lookup — примеры из группы, которую определило условие (app/lookup.py);
+            # если группа не выбралась, обычный подбор по похожим условиям
+            from app import lookup as _lookup
+            self.retriever = _lookup.LookupRetriever(
+                self.retriever, _lookup.RefIndex(_lookup.load_rows(src)) if src else None)
         self.k = k
         # FEWSHOT_K_RU / FEWSHOT_K_KK — своё число примеров для языка запроса (поле language);
         # так настройка для казахского не меняет ответы на русском
@@ -1759,6 +1766,12 @@ class Tutor:
             except Exception:  # noqa: BLE001 — сбой оценки = обычный путь через модель
                 score = None
         unfamiliar = score is not None and score < familiarity.threshold()
+        ref = self._ref_answer(row)
+        if ref is not None:
+            if tls is not None:
+                tls.stats = self._ref_stats(ref)
+                tls.trace = None
+            return ref, ""
         if unfamiliar:
             lang = "kk" if row.get("language") == "kk" else "ru"
             ans, raw = fallback_answer(lang, student_is_right(row), row.get("subject", ""), row_topic(row)), ""
@@ -1769,18 +1782,72 @@ class Tutor:
             ans = apply_mistake(ans, row, tls.trace if tls is not None else None)
         out = fix_kk_answer(ans, row)
         final = post_quality(out, row, tls.trace if tls is not None else None)
+        final, ref_fields = self._ref_partial(final, row)
         if tls is not None:
             try:
                 # replaced_fields и lang_fixed_fields — как раньше, до правил post_quality;
                 # срабатывания post_quality — отдельные счётчики (post_stats)
                 tls.stats = raw_stats(tls.trace, ans, out)
                 tls.stats.update(post_stats(tls.trace))
+                tls.stats["ref_fields"] = ref_fields
             except Exception:  # noqa: BLE001 — счётчик не должен ломать ответ
                 tls.stats = None
             if fam is not None and tls.stats is not None:
                 tls.stats.update(familiarity=score, unfamiliar_fallback=unfamiliar)
             tls.trace = None
         return final, raw
+
+    @staticmethod
+    def _ref_clean(ans: TutorAnswer, row: dict) -> bool:
+        """Эталонный текст не называет верный ответ (та же проверка, что у ответа модели)."""
+        correct, task = str(row.get("correct_answer") or ""), str(row.get("task") or "")
+        try:
+            return not (any(leaks_answer(t, correct, task) for t in (ans.diagnosis, *ans.hint_steps))
+                        or leaks_answer(ans.check_question, correct, task, question=True))
+        except Exception:  # noqa: BLE001 — сомнение в проверке = не отвечаем по эталону
+            return False
+
+    def _ref_answer(self, row: dict) -> TutorAnswer | None:
+        """TUTOR_REF_LOOKUP=1: весь ответ по эталону группы (app/lookup.py). None — идём через модель."""
+        from app import lookup
+        if not lookup.enabled(lookup._lang(row.get("language"))):
+            return None
+        try:
+            ans = lookup.ref_answer(row)
+        except Exception:  # noqa: BLE001 — сбой поиска = обычный путь
+            return None
+        lang = "kk" if row.get("language") == "kk" else "ru"
+        if (ans is None or not 2 <= len(ans.hint_steps) <= 4 or not language_ok(ans, lang)
+                or not self._ref_clean(ans, row)):
+            return None
+        return ans
+
+    def _ref_stats(self, ans: TutorAnswer) -> dict:
+        stats = raw_stats({"attempts": [{"json_ok": True, "parsed": True}]}, ans, ans)
+        stats.update(post_stats(None))
+        stats.update(fallback=True, ref_lookup=True, ref_fields=0)
+        return stats
+
+    def _ref_partial(self, ans: TutorAnswer | None, row: dict) -> tuple[TutorAnswer | None, int]:
+        """TUTOR_REF_FIELDS: шаги и/или вопрос модели заменяются эталоном темы. Диагноз пишет модель,
+        поэтому ответ остаётся ответом модели (заголовок X-Tutor-Fallback не ставится)."""
+        if ans is None:
+            return ans, 0
+        from app import lookup
+        if not lookup.partial_fields():
+            return ans, 0
+        try:
+            ref = lookup.ref_fields(row)
+        except Exception:  # noqa: BLE001
+            return ans, 0
+        if not ref:
+            return ans, 0
+        cand = TutorAnswer(ans.diagnosis, ref.get("hint_steps", ans.hint_steps),
+                           ref.get("check_question", ans.check_question))
+        lang = "kk" if row.get("language") == "kk" else "ru"
+        if not self._ref_clean(cand, row) or not language_ok(cand, lang):
+            return ans, 0
+        return cand, len(ref)
 
     def _answer(self, row: dict) -> tuple[TutorAnswer | None, str]:
         """Возвращает (ответ, сырой текст модели). Ответ всегда на языке записи: при другом
