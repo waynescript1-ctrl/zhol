@@ -171,3 +171,46 @@ def test_onboarding_from_phone_menu_returns_to_menu_button(base_url, browser):  
     assert pg.evaluate(ACTIVE) == "menuBtn"
     ctx.close()
     assert not errors, errors
+
+
+# ------------------------------------------------------------ 2. меню «☰»: фокус ушёл из меню — меню закрыто
+
+MENU = """() => { const a = document.activeElement, r = a.getBoundingClientRect();
+  const hit = document.elementFromPoint(r.x + r.width / 2, r.y + Math.min(r.height / 2, 10));
+  return { open: document.getElementById('menuBtn').getAttribute('aria-expanded') === 'true',
+           inMenu: !!a.closest('#topMenu, #menuBtn'), id: a.id || a.tagName,
+           covered: !!hit && !a.contains(hit) && !!hit.closest('#topMenu') }; }"""
+
+
+def test_menu_closes_on_focus_leave_static():
+    assert '$("topMenu").addEventListener("focusout", leaveMenu)' in APP
+    assert '$("menuBtn").addEventListener("focusout", leaveMenu)' in APP
+    i = APP.index("const leaveMenu")
+    assert "e.relatedTarget" in APP[i: i + 300] and "setMenu(false)" in APP[i: i + 300]
+
+
+@pytest.mark.parametrize("lang", ["ru", "kk"])
+def test_menu_tab_out_closes_menu(base_url, browser, lang):  # noqa: F811
+    ctx, pg, errors = _page(browser, base_url, PHONE, lang)
+    pg.focus("#menuBtn")
+    pg.keyboard.press("Enter")
+    pg.wait_for_function("() => document.getElementById('menuBtn').getAttribute('aria-expanded') === 'true'")
+    seen = []
+    for _ in range(12):  # Tab по пунктам меню: пока фокус в меню, оно открыто
+        pg.keyboard.press("Tab")
+        s = pg.evaluate(MENU)
+        seen.append(s["id"])
+        if not s["inMenu"]:
+            break
+        assert s["open"], seen
+    assert not s["inMenu"] and not s["open"] and not s["covered"], (seen, s)
+    assert pg.locator("#topMenu").is_hidden()
+    # Shift+Tab с кнопки «☰» при открытом меню — тоже закрывает
+    pg.focus("#menuBtn")
+    pg.keyboard.press("Enter")
+    pg.focus("#menuBtn")
+    pg.keyboard.press("Shift+Tab")
+    s = pg.evaluate(MENU)
+    assert not s["inMenu"] and not s["open"], s
+    ctx.close()
+    assert not errors, errors

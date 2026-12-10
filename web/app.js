@@ -639,6 +639,14 @@
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && menuOpen()) setMenu(false, true); });
   document.addEventListener("click", (e) => { if (menuOpen() && !e.target.closest("#topMenu, #menuBtn")) setMenu(false); });
   $("topMenu").addEventListener("click", (e) => { if (e.target.closest("a, #profileChip")) setMenu(false); });
+  // Tab из меню (или Shift+Tab с «☰») увёл фокус наружу — меню закрывается, а не висит поверх элемента
+  // в фокусе. Без relatedTarget (окно браузера потеряло фокус) меню не трогаем.
+  const leaveMenu = (e) => {
+    const to = e.relatedTarget;
+    if (menuOpen() && to instanceof Element && !to.closest("#topMenu, #menuBtn")) setMenu(false);
+  };
+  $("topMenu").addEventListener("focusout", leaveMenu);
+  $("menuBtn").addEventListener("focusout", leaveMenu);
 
   /* «Насколько ты уверен?» под верхним полем ответа (web/confid.js): необязательно,
      сбрасывается на новой задаче; на сервер не отправляется — только в журнал занятия. */
