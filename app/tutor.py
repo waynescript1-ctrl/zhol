@@ -157,7 +157,7 @@ def build_messages(row: dict, fewshot: list[dict], mode: str = "json") -> list[d
             messages.append({"role": "user", "content": user_message(ex, mode)})
             messages.append({"role": "assistant",
                              "content": reference_compact(ex) if compact else reference_json(ex)})
-    text = user_message(row, mode)
+    text = user_message(row, mode) + no_answer_note(row)
     if inline and fewshot:
         if os.getenv("FEWSHOT_ADAPT", "").strip() == "1":
             # числа и формулы условия примера в эталоне заменены на числа и формулы этой задачи
@@ -733,6 +733,87 @@ FALLBACK_CORRECT = {
 }
 
 
+# Условие задачи не пришло (пустое или из пробелов): разбирать нечего, модель не вызывается.
+# Ответ шаблонный — помечается X-Tutor-Fallback: 1, как другие запасные ответы.
+EMPTY_TASK = {
+    "ru": {"diagnosis": "Текст задачи не пришёл, поэтому разобрать решение пока нельзя.",
+           "hints": ["Пришли текст задачи целиком, вместе с вопросом",
+                     "Проверь, что твой ответ тоже записан"],
+           "check": "Какое условие у задачи, которую ты решал?"},
+    "kk": {"diagnosis": "Есептің мәтіні келмеді, сондықтан шығару жолын әзірге талдау мүмкін емес.",
+           "hints": ["Есептің мәтінін сұрағымен бірге толық жібер",
+                     "Өз жауабыңның да жазылғанын тексер"],
+           "check": "Сен шығарған есептің шарты қандай?"},
+}
+
+
+def empty_task(row: dict) -> bool:
+    """Условие пустое или из одних пробелов."""
+    return not str(row.get("task") or "").strip()
+
+
+def empty_task_answer(lang: str) -> TutorAnswer:
+    t = EMPTY_TASK["kk" if lang == "kk" else "ru"]
+    return TutorAnswer(t["diagnosis"], list(t["hints"]), t["check"])
+
+
+# Ученик не дал ответа: пусто, прочерк, «?», «не знаю», «хз», «білмеймін», «жоқ». Ошибки в вычислениях
+# у него нет — модель не должна её выдумывать (no_answer_note).
+_NO_ANSWER_MARKS = re.compile(r"[\s\-–—?？.,!…_/\\]*")
+_NO_ANSWER_WORDS = frozenset({
+    "не знаю", "незнаю", "не знаю как", "я не знаю", "хз", "не помню", "без понятия", "понятия не имею",
+    "нет ответа", "без ответа", "не решил", "не решила", "не смог", "не смогла", "не понял", "не поняла",
+    "не понимаю", "нет", "пусто", "пропуск",
+    "білмеймін", "білмеймін ғой", "білмедім", "білмейм", "жоқ", "жауап жоқ", "түсінбедім", "түсінбеймін",
+    "шығара алмадым", "шығармадым",
+    "idk", "i don t know", "dont know", "don t know", "n a",
+})
+# «нет» / «жоқ» — настоящий ответ, если верный ответ тоже «да/нет»
+_YES_NO = frozenset({"да", "нет", "иә", "жоқ", "верно", "неверно", "дұрыс", "бұрыс", "yes", "no", "true", "false"})
+
+
+def student_gave_no_answer(row: dict) -> bool:
+    """Ответа ученика нет: пусто, только прочерк или знаки вопроса, «не знаю», «хз», «білмеймін», «жоқ».
+    Совпадение с верным ответом и «нет»/«жоқ» при верном ответе «да/нет» — это ответ."""
+    student = str(row.get("student_answer") or "")
+    if _NO_ANSWER_MARKS.fullmatch(student):
+        return True
+    s, correct = _norm(student), _norm(row.get("correct_answer") or "")
+    if s not in _NO_ANSWER_WORDS or s == correct:
+        return False
+    return not (s in ("нет", "жоқ") and correct in _YES_NO)
+
+
+NO_ANSWER_NOTE = {
+    "ru": "Ученик не дал ответа: не придумывай ошибку в вычислениях, скажи, с чего начать решение.",
+    "kk": "Оқушы жауап бермеді: есептеуде қате ойлап таппа, шешуді неден бастау керегін айт.",
+}
+
+
+def no_answer_note(row: dict) -> str:
+    """Строка для сообщения модели, если ученик не дал ответа (иначе пусто)."""
+    if not student_gave_no_answer(row):
+        return ""
+    return "\n" + NO_ANSWER_NOTE["kk" if row.get("language") == "kk" else "ru"]
+
+
+# Ученик не дал ответа, а диагноз модели этого не говорит — значит, описывает несуществующее решение
+# («ты посчитал…, но забыл…»): такой диагноз заменяется этим (шаги и вопрос модели остаются).
+NO_ANSWER_DIAGNOSIS = {
+    "ru": "Ответа пока нет, поэтому начнём с начала: что дано в условии и что нужно найти.",
+    "kk": "Жауап әзірге жоқ, сондықтан басынан бастайық: шартта не берілген және нені табу керек.",
+}
+_SAYS_NO_ANSWER = re.compile(
+    r"не\s+(?:на|за)?писал|не\s+дал\w*\s+(?:\w+\s+)?ответ|не\s+ответил|нет\s+ответа|ответа\s+(?:\w+\s+)?нет"
+    r"|без\s+ответа|ответ\s+не\s+(?:дан|указан|записан|написан)|не\s+знаешь|не\s+решал|не\s+приступ"
+    r"|жауап\w*\s+(?:\w+\s+)?(?:жоқ|берме|жазба|жазылма)|жазбадың|бермедің|білмейсің|шығармадың", re.I)
+
+
+def says_no_answer(text: str) -> bool:
+    """Диагноз говорит, что ответа ученика нет («ты не написал ответ», «жауап жоқ»)."""
+    return bool(_SAYS_NO_ANSWER.search(str(text or "")))
+
+
 # Запасной ответ с учётом предмета: второй шаг и вопрос называют, что именно проверить
 # (без чисел и без ответа). Ключи — значения subject из train.csv.
 SUBJECT_HINTS = {
@@ -937,10 +1018,10 @@ def claims_right(text: str) -> bool:
 
 def verdict_conflict(ans: TutorAnswer, row: dict) -> bool:
     """Ответ модели спорит с проверкой совпадения ответов: ученик прав, а диагноз, шаг или вопрос
-    утверждают ошибку, или ученик точно неправ (числа), а диагноз говорит «верно»."""
+    утверждают ошибку, или ученик точно неправ (числа) либо не дал ответа, а диагноз говорит «верно»."""
     if student_is_right(row):
         return any(claims_error(t) for t in (ans.diagnosis, *ans.hint_steps, ans.check_question))
-    return student_surely_wrong(row) and claims_right(ans.diagnosis)
+    return (student_surely_wrong(row) or student_gave_no_answer(row)) and claims_right(ans.diagnosis)
 
 
 def reconcile_verdict(ans: TutorAnswer, row: dict) -> TutorAnswer:
@@ -950,10 +1031,15 @@ def reconcile_verdict(ans: TutorAnswer, row: dict) -> TutorAnswer:
     утверждений об ошибке остаются (до двух дополняются запасными), вопрос — если остался вопросом.
     Ученик точно неправ (числа), а диагноз говорит «верно» -> из диагноза убираются предложения «верно»;
     остаток остаётся, если он называет ошибку, иначе — запасной диагноз «неверно». Шаги и вопрос не меняются.
+    Ученик не дал ответа -> ошибки в вычислениях нет: остаток диагноза остаётся и без слов об ошибке.
+    Ученик не дал ответа, а диагноз этого не говорит (описывает решение, которого нет) -> диагноз
+    NO_ANSWER_DIAGNOSIS, шаги и вопрос модели остаются.
     TUTOR_TEMPLATE_FILL=1 — прежнее поведение: весь ответ заменяется запасным."""
+    lang = "kk" if row.get("language") == "kk" else "ru"
+    if student_gave_no_answer(row) and not says_no_answer(ans.diagnosis):
+        return TutorAnswer(NO_ANSWER_DIAGNOSIS[lang], list(ans.hint_steps), ans.check_question)
     if not verdict_conflict(ans, row):
         return ans
-    lang = "kk" if row.get("language") == "kk" else "ru"
     subject, topic = row.get("subject", ""), row_topic(row)
     right = student_is_right(row)
     if template_fill_on():
@@ -961,7 +1047,8 @@ def reconcile_verdict(ans: TutorAnswer, row: dict) -> TutorAnswer:
     fb = fallback_texts(lang, right, subject, topic)
     if not right:
         diag = keep_sentences(ans.diagnosis, claims_right)
-        diag = diag if _enough_words(diag) and claims_error(diag) else fb["diagnosis"]
+        named = claims_error(diag) or student_gave_no_answer(row)
+        diag = diag if _enough_words(diag) and named else fb["diagnosis"]
         return TutorAnswer(diag, list(ans.hint_steps), ans.check_question)
     diag = ans.diagnosis
     if claims_error(diag):
@@ -995,12 +1082,13 @@ def _norm(text: str) -> str:
     return " ".join(re.sub(r"[^\w]+", " ", str(text).lower().replace("ё", "е")).split())
 
 
-FALLBACK_DIAGNOSES = ({fb["diagnosis"] for d in (FALLBACK, FALLBACK_CORRECT) for fb in d.values()}
+FALLBACK_DIAGNOSES = ({fb["diagnosis"] for d in (FALLBACK, FALLBACK_CORRECT, EMPTY_TASK) for fb in d.values()}
+                      | set(NO_ANSWER_DIAGNOSIS.values())
                       | {t for v in CORRECT_WHY.values() for t in v.values()})
 _FALLBACK_DIAG_NORM = {_norm(t) for t in FALLBACK_DIAGNOSES}
-_FALLBACK_HINTS_NORM = {_norm(h) for d in (FALLBACK, FALLBACK_CORRECT) for fb in d.values()
+_FALLBACK_HINTS_NORM = {_norm(h) for d in (FALLBACK, FALLBACK_CORRECT, EMPTY_TASK) for fb in d.values()
                         for h in fb["hints"]}
-_FALLBACK_CHECK_NORM = {_norm(fb["check"]) for d in (FALLBACK, FALLBACK_CORRECT) for fb in d.values()}
+_FALLBACK_CHECK_NORM = {_norm(fb["check"]) for d in (FALLBACK, FALLBACK_CORRECT, EMPTY_TASK) for fb in d.values()}
 # шаблоны по предмету — тоже запасные: шаг и вопрос не «свои»
 _FALLBACK_HINTS_NORM |= {_norm(v[lang][0]) for v in SUBJECT_HINTS.values() for lang in v}
 _FALLBACK_CHECK_NORM |= {_norm(v[lang][1]) for v in SUBJECT_HINTS.values() for lang in v}
@@ -2166,6 +2254,15 @@ class Tutor:
             tls.trace = {"attempts": [], "retry_reason": None, "chosen": 0, "forced": False,
                          "forced_changed": 0}
             tls.stats = None
+        if empty_task(row):
+            # условия нет — модель не вызывается: честный шаблон «пришли текст задачи»
+            ans = empty_task_answer(row.get("language", ""))
+            if tls is not None:
+                stats = raw_stats({"attempts": [{"parsed": False}]}, ans, ans)
+                stats.update(post_stats(None))
+                stats.update(fallback=True, empty_task=True, ref_fields=0)
+                tls.stats, tls.trace = stats, None
+            return ans, ""
         fam, score = getattr(self, "familiarity", None), None
         if fam is not None:
             try:
