@@ -107,7 +107,9 @@ def test_weird_values_never_500(path, make):
 @pytest.mark.parametrize("path", ["/demo/check", "/demo/tutor", "/courses/electricity/answer",
                                   "/courses/electricity/report", "/class/check"])
 @pytest.mark.parametrize("body", [b"", b"not json", b"[1,2", b"null", b"123", b'"s"', b"{}",
-                                  b"\xff\xfe\x00", BIG.encode()])
+                                  b"\xff\xfe\x00", BIG.encode()],
+                         ids=["empty", "not-json", "broken-array", "null", "number", "string", "empty-object",
+                              "bad-utf8", "big"])
 def test_broken_bodies_give_4xx_with_message(path, body):
     r = post(path, body)
     if path == "/class/check" and body in (b"{}", b"null", b"123", b'"s"'):

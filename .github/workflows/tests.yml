@@ -1,10 +1,8 @@
 name: Tests
 
-# Тесты на rule-бэкенде: без модели, без Docker (базовый образ с моделью большой).
+# Только ручной запуск: тесты на Linux; основная проверка на трёх ОС — ci.yml.
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
 
 permissions:
   contents: read

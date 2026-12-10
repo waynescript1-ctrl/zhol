@@ -10,6 +10,8 @@ from pathlib import Path
 
 import pytest
 
+from _node import run_node
+
 WEB = Path(__file__).resolve().parents[1] / "web"
 NODE = shutil.which("node")
 
@@ -24,7 +26,7 @@ def run_js(code: str):
         + (WEB / "confid.js").read_text(encoding="utf-8") + "\n"
         + f"process.stdout.write(JSON.stringify(({code})));\n"
     )
-    out = subprocess.run([NODE, "-e", src], capture_output=True, text=True, timeout=30)
+    out = run_node(NODE, src)
     assert out.returncode == 0, out.stderr
     return json.loads(out.stdout)
 
