@@ -804,7 +804,8 @@
 
   /* ------------------------------------------------------------ сеть и время ответа */
 
-  async function api(path, body, kind) {
+  /* withHeaders — вернуть и заголовки ответа: { data, headers } (нужно разбору: X-Tutor-Source). */
+  async function api(path, body, kind, withHeaders) {
     const started = performance.now();
     let ok = false;
     try {
@@ -815,7 +816,8 @@
       });
       ok = res.ok;
       if (!res.ok) throw new Error("HTTP " + res.status);
-      return await res.json();
+      const data = await res.json();
+      return withHeaders ? { data, headers: res.headers } : data;
     } finally {
       if (kind) {
         state.timings.unshift({ kind, path, ms: performance.now() - started, ok });
@@ -1262,12 +1264,35 @@
   }
   const reqOf = (x) => ({ sampleId: x.sampleId, subject: x.subject, language: x.language, topic: x.topic, task: x.task, correct: correctOf(x) });
 
-  function askTutor(req, student) {
-    if (req.sampleId) return api("/demo/tutor", { sample_id: req.sampleId, student_answer: student }, "tutor");
-    return api("/tutor", {
-      subject: req.subject, language: req.language, task: req.task,
-      correct_answer: req.correct, student_answer: student,
-    }, "tutor");
+  /* Разбор и его источник: { body, source }. */
+  async function askTutor(req, student) {
+    const r = req.sampleId
+      ? await api("/demo/tutor", { sample_id: req.sampleId, student_answer: student }, "tutor", true)
+      : await api("/tutor", {
+        subject: req.subject, language: req.language, task: req.task,
+        correct_answer: req.correct, student_answer: student,
+      }, "tutor", true);
+    return { body: r.data, source: tutorSource(r.headers) };
+  }
+
+  /* Откуда разбор: model — дообученная модель, reference — эталонные разборы train.csv, template — шаблон.
+     Только по заголовкам (тело ответа — строго три поля): X-Tutor-Source, если он есть;
+     иначе X-Tutor-Fallback: 1 — шаблон, без него — модель. Пока POST /tutor ставит только
+     X-Tutor-Fallback, эталон по нему показывается как шаблон. */
+  const SOURCES = ["model", "reference", "template"];
+  function tutorSource(headers) {
+    const head = String((headers && headers.get("X-Tutor-Source")) || "").trim().toLowerCase();
+    if (SOURCES.includes(head)) return head;
+    return headers && headers.get("X-Tutor-Fallback") === "1" ? "template" : "model";
+  }
+  /* Метка источника у разбора на листе — на языке интерфейса; пояснение — в title и для диктора. */
+  const SOURCE_KEYS = { model: ["srcModel", "srcModelNote"], reference: ["srcRef", "srcRefNote"], template: ["srcTpl", "srcTplNote"] };
+  function sourceTag(r) {
+    const keys = r && SOURCE_KEYS[r.src];
+    if (!keys) return null;
+    const note = t(keys[1]);
+    return el("span", { class: "src-tag", lang: state.ui, title: note, "data-src": r.src },
+      t(keys[0]), el("span", { class: "visually-hidden" }, " — " + note));
   }
 
   function checkAnswer(req, student) {
@@ -1509,7 +1534,7 @@
       return saved ? saved.textContent : "";
     }
     const copy = body.cloneNode(true);
-    copy.querySelectorAll(".stamp, .speak-btn").forEach((n) => n.remove());
+    copy.querySelectorAll(".stamp, .src-tag, .speak-btn").forEach((n) => n.remove());
     copy.querySelectorAll("p, li, div").forEach((n) => n.append(" "));   // абзацы не слипаются
     return copy.textContent;
   }
@@ -1598,7 +1623,7 @@
     if (!r.data) { add("!", "error", takeStamp(), say(L.errEmpty, "say", lang)); return; }
     if (sheet.answers > 1) add("", "note", takeStamp(), say(p.notYet, "say", lang));
     // после второй и следующих ошибок — другой вопрос: что изменилось в решении
-    if (r.mode === "socrates") add("?", "soc", takeStamp(), el("p", { class: "say soc-q", lang }, sheet.own > 1 && p.socAgain ? p.socAgain : p.socOpen));
+    if (r.mode === "socrates") add("?", "soc", takeStamp(), sourceTag(r), el("p", { class: "say soc-q", lang }, sheet.own > 1 && p.socAgain ? p.socAgain : p.socOpen));
     else explainBlock(r, false, takeStamp());
   }
 
@@ -1635,7 +1660,7 @@
      «Читать вслух» у разбора читает только то, что уже на листе: sheet.parts пополняет renderHint. */
   function explainBlock(r, correct, stamp) {
     const lang = sheet.x.language, p = ph(lang);
-    const diag = add(correct ? "" : "!", "diag", stamp,
+    const diag = add(correct ? "" : "!", "diag", stamp, sourceTag(r),
       correct || ownLead(softDiag(r.data.diagnosis)) ? null : el("p", { class: "lead", lang }, p.diagIntro),
       el("p", { class: "model", lang }, correct ? r.data.diagnosis : softDiag(r.data.diagnosis)));
     const parts = [diag];
@@ -2037,13 +2062,13 @@
     try {
       // первый ответ: разбор и проверка вместе (верный сразу — репетитор объясняет почему);
       // новый ответ: сначала быстрая проверка, модель зовём только для неверного
-      let answer = null, ok;
+      let answer = null, source = null, ok;
       if (answersOf(x).length === 1) {
         const [a, check] = await Promise.all([askTutor(req, ans.text), checkAnswer(req, ans.text)]);
-        answer = a; ok = !!check.correct;
+        answer = a.body; source = a.source; ok = !!check.correct;
       } else {
         ok = !!(await checkAnswer(req, ans.text)).correct;
-        if (!ok && sheet === s) answer = await askTutor(req, ans.text);
+        if (!ok && sheet === s) ({ body: answer, source } = await askTutor(req, ans.text));
       }
       const ms = Math.round(performance.now() - t0);
       busy(false);
@@ -2054,7 +2079,8 @@
         ? { diagnosis: answer.diagnosis, hint_steps: answer.hint_steps || [], check_question: answer.check_question || "" } : null;
       if (ok) finish(x, solvedStatus(x));
       const firstTurn = answersOf(x).length === 1;
-      addEvent({ k: "res", correct: ok, mode: state.mode, ms, data });
+      // src — источник разбора (метка на листе); в итог занятия и путь ученика не идёт
+      addEvent({ k: "res", correct: ok, mode: state.mode, ms, data, ...(data && source ? { src: source } : {}) });
       syncForm();
       focusTail();
       if (firstTurn && isPhone()) scrollToAnswer(sheet.added);
