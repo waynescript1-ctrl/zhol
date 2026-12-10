@@ -56,7 +56,7 @@ def test_broken_model_answer_is_marked(client, text):
 
 def test_server_exception_is_marked(client, monkeypatch):
     c = client(MODEL)
-    monkeypatch.setattr(server, "answer_with_flag", lambda row: (_ for _ in ()).throw(ValueError("x")))
+    monkeypatch.setattr(server, "answer_with_source", lambda row: (_ for _ in ()).throw(ValueError("x")))
     r = c.post("/tutor", json=ROW)
     assert r.status_code == 200 and r.headers.get("X-Tutor-Fallback") == "1"
 
@@ -66,3 +66,18 @@ def test_answer_is_fallback_rules():
     assert answer_is_fallback(True, fb)
     assert answer_is_fallback(False, TutorAnswer("свой", ["a", "b"], "c"))
     assert not answer_is_fallback(True, TutorAnswer("Ты перепутал знаки.", ["Шаг один тут", "Шаг два тут"], "Что?"))
+
+
+def test_source_header(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app import server
+    from app.tutor import TutorAnswer
+    ans = TutorAnswer("Диагноз", ["Шаг 1", "Шаг 2"], "Вопрос?")
+    client = TestClient(server.app)
+    for flag, src in ((False, "model"), (True, "reference"), (True, "template")):
+        monkeypatch.setattr(server, "answer_with_source", lambda row, f=flag, s=src: (ans, f, s))
+        r = client.post("/tutor", json={"task": "2+2", "correct_answer": "4", "student_answer": "5",
+                                        "subject": "math", "language": "ru"})
+        assert r.headers["X-Tutor-Source"] == src
+        assert (r.headers.get("X-Tutor-Fallback") == "1") == flag
+        assert set(r.json()) == {"diagnosis", "hint_steps", "check_question"}
