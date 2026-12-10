@@ -121,3 +121,53 @@ def test_language_buttons_lang_live(base_url, browser, lang):  # noqa: F811
     assert s["label"] == {"ru": "Переключить на казахский", "kk": "Орысшаға ауыстыру"}[other]
     ctx.close()
     assert not errors, errors
+
+
+# ------------------------------------------------------------ 1. после окна знакомства фокус — в форме, а не на <body>
+
+ACTIVE = "() => { const a = document.activeElement; return a && a !== document.body ? a.id || a.tagName : 'BODY'; }"
+
+
+def _closed(pg):
+    """Окно закрыто и событие close уже обработано (оно приходит отдельной задачей после close())."""
+    pg.wait_for_function("() => !document.getElementById('onboarding').open")
+    pg.evaluate("() => new Promise((r) => setTimeout(r, 50))")
+
+
+def test_onboarding_close_focus_static():
+    i = APP.index('$("onboarding").addEventListener("close"')
+    block = APP[i: APP.index("\n  });\n", i)]
+    assert "taskStart()" in block and "menuBtn" in block
+    start = _fn("taskStart")
+    assert '"sampleSelect"' in start and '"studentAnswer"' in start
+
+
+@pytest.mark.parametrize("size", [PHONE, DESK])
+@pytest.mark.parametrize("how", ["skip", "start"])
+def test_onboarding_close_moves_focus_to_task(base_url, browser, size, how):  # noqa: F811
+    ctx, pg, errors = _page(browser, base_url, size, "ru", skip=False)
+    pg.wait_for_selector("#onboarding[open]")
+    if how == "skip":
+        pg.focus("#obSkip")
+    else:
+        pg.fill("#obName", "Аян")
+        pg.focus("#obSubmit")
+    pg.keyboard.press("Enter")
+    _closed(pg)
+    assert pg.evaluate(ACTIVE) == "sampleSelect"
+    pg.keyboard.press("Tab")  # первый Tab — дальше по форме задачи, а не с начала страницы
+    assert pg.evaluate("() => !!document.activeElement.closest('.task-panel')")
+    ctx.close()
+    assert not errors, errors
+
+
+def test_onboarding_from_phone_menu_returns_to_menu_button(base_url, browser):  # noqa: F811
+    ctx, pg, errors = _page(browser, base_url, PHONE, "kk")
+    pg.click("#menuBtn")
+    pg.click("#profileChip")
+    pg.wait_for_selector("#onboarding[open]")
+    pg.keyboard.press("Escape")  # знакомство пропущено — Esc закрывает окно
+    _closed(pg)
+    assert pg.evaluate(ACTIVE) == "menuBtn"
+    ctx.close()
+    assert not errors, errors

@@ -728,9 +728,29 @@
     document.querySelectorAll('input[name="tone"]').forEach((r) => { r.checked = r.value === tone; });
     $("obSubmit").textContent = state.profile ? t("obUpdate") : t("obSave");
     const dlg = $("onboarding");
+    if (!dlg.open) obOpener = document.activeElement;
     if (typeof dlg.showModal === "function") { if (!dlg.open) dlg.showModal(); } else dlg.setAttribute("open", "");
     $("obName").focus();
   }
+
+  /* Окно знакомства закрыто («Пропустить», «Начать», Esc при заполненном профиле). Браузер возвращает
+     фокус туда, где он был до окна; но при входе окно открывается само (фокуса ещё нигде нет), а «Профиль»
+     в меню «☰» на телефоне к закрытию уже скрыт — тогда фокус оставался на <body> и первый Tab уходил
+     мимо формы. В этих случаях — на кнопку меню (окно открыли из него) или на первое поле задачи. */
+  let obOpener = null;
+  const shown = (n) => !!n && n.isConnected && !n.disabled && n.getClientRects().length > 0;
+  function taskStart() {
+    const ids = (state.source === "custom" ? ["cSubject", "cTask"] : ["sampleSelect"]).concat(["taskFold", "studentAnswer", "runBtn"]);
+    return ids.map($).find(shown) || null;
+  }
+  $("onboarding").addEventListener("close", () => {
+    const a = document.activeElement;
+    const from = obOpener;
+    obOpener = null;
+    if (a && a !== document.body && !$("onboarding").contains(a) && shown(a)) return;
+    const back = from && from.closest && from.closest("#topMenu") && shown($("menuBtn")) ? $("menuBtn") : taskStart();
+    if (back) back.focus();
+  });
 
   $("obForm").addEventListener("submit", (e) => {
     const name = $("obName").value.trim();
