@@ -81,7 +81,9 @@
   --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
 
   --gutter: 0px;
-  font-size: 18px;
+  /* размер текста (A− / A+ в профиле): 1 / 1.15 / 1.3, ставит web/app.js; все rem растут вместе с ним */
+  --text-scale: 1;
+  font-size: calc(18px * var(--text-scale));
 }
 
 /* ---------- тёмная тема: выбрана кнопкой (data-theme) или системой, если выбора нет. Только на экране. */
@@ -634,7 +636,18 @@ dialog::backdrop { background: rgba(10, 10, 11, .45); }
 #obForm { padding: 1.6rem 1.6rem 1.4rem; display: flex; flex-direction: column; gap: .9rem; }
 #obForm h2 { margin: 0; font-size: 1.4rem; font-weight: 600; letter-spacing: -.02em; }
 .ob-lead { margin: 0; color: var(--muted); font-size: .82rem; }
-.tone-pick { border: 0; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; }
+.tone-pick { border: 0; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; min-width: 0; }
+.tone-pick label > span { min-width: 0; overflow-wrap: break-word; }
+/* крупный и очень крупный текст на телефоне: три карточки тона в ряд не помещаются — по одной в строку */
+@media (max-width: 480px) {
+  :root:is([data-textsize="1"], [data-textsize="2"]) .tone-pick { grid-template-columns: minmax(0, 1fr); gap: .4rem; }
+  :root:is([data-textsize="1"], [data-textsize="2"]) .tone-pick label > span { flex-direction: row; flex-wrap: wrap; align-items: baseline; column-gap: .5rem; }
+  /* «Насколько уверен?» (web/confid.css): три кнопки в ряд рвут слова посередине — столбиком */
+  :root:is([data-textsize="1"], [data-textsize="2"]) .conf-seg { flex-direction: column; }
+  :root:is([data-textsize="1"], [data-textsize="2"]) .conf-seg button + button { margin-left: 0; margin-top: -1px; }
+  :root:is([data-textsize="1"], [data-textsize="2"]) .conf-seg button:first-child { border-radius: var(--radius-ctl) var(--radius-ctl) 0 0; }
+  :root:is([data-textsize="1"], [data-textsize="2"]) .conf-seg button:last-child { border-radius: 0 0 var(--radius-ctl) var(--radius-ctl); }
+}
 .tone-pick legend { font-size: .78rem; font-weight: 500; color: var(--ink-soft); margin-bottom: .4rem; padding: 0; }
 .tone-pick label { position: relative; cursor: pointer; }
 .tone-pick input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
@@ -647,7 +660,8 @@ dialog::backdrop { background: rgba(10, 10, 11, .45); }
 .tone-pick input:checked + span { border-color: var(--pen); box-shadow: inset 0 0 0 .5px var(--pen); }
 .tone-pick input:checked + span strong { color: var(--pen-text); }
 .tone-pick input:focus-visible + span { outline: 2px solid var(--pen); outline-offset: 2px; }
-.ob-actions { display: flex; justify-content: space-between; align-items: center; gap: .75rem; margin-top: .3rem; }
+.ob-actions { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .75rem; margin-top: .3rem; }   /* крупный текст на 360px: кнопка уходит на новую строку, а не за край */
+.ob-actions .primary { margin-left: auto; }
 .ob-actions .primary { min-width: 9rem; }
 @media (prefers-reduced-motion: no-preference) {
   dialog[open] { animation: pop .2s var(--ease) both; }
@@ -711,14 +725,14 @@ dialog::backdrop { background: rgba(10, 10, 11, .45); }
 }
 
 @media (max-width: 1100px) and (min-width: 801px) and (min-height: 600px) {
-  :root { font-size: 17px; }
+  :root { font-size: calc(17px * var(--text-scale)); }
   .layout { grid-template-columns: minmax(290px, 330px) 1fr; }
   .brand-sub { display: none; }
 }
 
 /* большой экран 1920×1080: лист не полупустой — крупнее шрифт, шире колонка и строки */
 @media (min-width: 1600px) and (min-height: 900px) {
-  :root { font-size: 21px; }
+  :root { font-size: calc(21px * var(--text-scale)); }
   .layout { grid-template-columns: minmax(360px, 420px) 1fr; }
   .entry .body { max-width: 54rem; }
   .hero { padding-top: 3.2rem; }
@@ -728,7 +742,7 @@ dialog::backdrop { background: rgba(10, 10, 11, .45); }
 
 /* Узкий экран или низкий (меньше 600px по высоте): одна колонка, страница прокручивается целиком. */
 @media screen and (max-width: 800px), screen and (max-height: 599.98px) {
-  :root { font-size: 16px; }
+  :root { font-size: calc(16px * var(--text-scale)); }
   .top { flex-wrap: wrap; padding: .5rem .85rem; gap: .4rem; }
   .top-actions { display: contents; }
   .brand { order: 1; flex: 1 1 auto; }
@@ -1118,3 +1132,14 @@ label.think-setting input[type="checkbox"] { width: 1.375rem; height: 1.375rem; 
   .lang-switch button { min-height: 44px; min-width: 44px; }
   .theme-btn { min-height: 44px; min-width: 44px; }
 }
+
+/* ------------------------------------------------------------ размер текста */
+
+.text-size { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem .8rem;
+  margin-top: .9rem; font-size: .78rem; color: var(--ink-soft); }
+.text-size-ctl { display: flex; align-items: center; gap: .4rem; min-width: 0; }
+.text-size-ctl button { min-width: 2.75rem; min-height: 2.75rem; padding: .3rem .6rem; font-weight: 650; font-size: .92rem; }
+.text-size-ctl button:disabled { opacity: .45; cursor: default; }
+.text-size-ctl output { min-width: 6.5em; text-align: center; font-weight: 600; color: var(--ink); }
+
+@media print { .text-size { display: none !important; } }

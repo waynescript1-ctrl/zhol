@@ -573,6 +573,32 @@
   });
   darkQuery.addEventListener("change", syncTheme);
 
+  /* Размер текста (A− / A+ в профиле): 3 шага — множитель --text-scale на :root, на него
+     умножается базовый размер шрифта в style.css. Выбор — в localStorage «zhol.textsize»
+     (0, 1, 2); скрипт в <head> ставит его ещё до отрисовки. */
+  const TEXT_SCALES = ["1", "1.15", "1.3"];
+  const TEXT_SIZE_KEY = "zhol.textsize";
+  let textSize = (() => {
+    try { const v = Number(localStorage.getItem(TEXT_SIZE_KEY)); return v >= 0 && v < TEXT_SCALES.length ? Math.trunc(v) : 0; }
+    catch (e) { return 0; }
+  })();
+  function applyTextSize() {
+    const root = document.documentElement;
+    if (textSize) root.style.setProperty("--text-scale", TEXT_SCALES[textSize]);
+    else root.style.removeProperty("--text-scale");
+    root.dataset.textsize = String(textSize);   // для раскладки: на телефоне при крупном тексте карточки тона — столбиком
+    $("textSizeName").textContent = t("textSizeNames")[textSize];
+    $("textSizeDown").disabled = textSize === 0;
+    $("textSizeUp").disabled = textSize === TEXT_SCALES.length - 1;
+  }
+  function setTextSize(n) {
+    textSize = Math.max(0, Math.min(TEXT_SCALES.length - 1, n));
+    try { localStorage.setItem(TEXT_SIZE_KEY, String(textSize)); } catch (e) { /* приватный режим */ }
+    applyTextSize();
+  }
+  $("textSizeDown").addEventListener("click", () => setTextSize(textSize - 1));
+  $("textSizeUp").addEventListener("click", () => setTextSize(textSize + 1));
+
   /* Шапка на телефоне (web/shell.css): разделы, ученик, проектор, тема и язык — в меню «☰».
      Esc и нажатие вне меню закрывают его; после Esc фокус возвращается на кнопку меню. */
   const topBar = document.querySelector(".top");
@@ -614,6 +640,7 @@
     $("profileChip").title = t("profileHint");
     $("profileChip").setAttribute("aria-label", t("profileHint"));
     syncTheme();
+    applyTextSize();
     for (const opt of $("cSubject").options) opt.textContent = opt.value ? t("subjects")[opt.value] : t("pickSubject");
     for (const opt of $("cLang").options) opt.textContent = t("langNames")[opt.value];
     maskCorrect($("cCorrect").classList.contains("is-masked"));
