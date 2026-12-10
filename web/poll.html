@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <title>Вопрос классу · Жол</title>
+  <script>try{var jt=localStorage.getItem("tutor.theme");if(jt==="dark"||jt==="light")document.documentElement.dataset.theme=jt;}catch(e){}</script>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http%3A//www.w3.org/2000/svg' viewBox='-2 -2 28 28'%3E%3Crect x='-2' y='-2' width='28' height='28' rx='6' fill='%2308090B'/%3E%3Cpath d='M4 18 C9 18 9 6 14 6 S20 12 20 12' fill='none' stroke='%23F2F3F5' stroke-width='1.6' stroke-linecap='round'/%3E%3Ccircle cx='4' cy='18' r='2' fill='%2308090B' stroke='%23F2F3F5' stroke-width='1.6'/%3E%3Ccircle cx='20' cy='12' r='2' fill='%2308090B' stroke='%233D6BFF' stroke-width='1.6'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/web/style.css">
+  <link rel="stylesheet" href="/web/poll.css">
+</head>
+<body class="poll-body">
+  <a class="poll-skip" href="#main" data-i18n="skip">К содержанию</a>
+
+  <header class="poll-top">
+    <a class="poll-brand" href="/" aria-label="Жол">
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M4 18 C9 18 9 6 14 6 S20 12 20 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="4" cy="18" r="2" fill="var(--desk)" stroke="currentColor" stroke-width="1.5"/><circle cx="20" cy="12" r="2" fill="var(--desk)" stroke="#2f5bff" stroke-width="1.5"/></svg>
+      <span>Жол</span>
+    </a>
+    <a class="poll-back" href="/web/teacher.html" data-i18n="nav_teacher">Кабинет учителя</a>
+    <button type="button" class="poll-theme" id="themeBtn" aria-pressed="false" aria-label="Тёмная тема">
+      <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>
+    </button>
+    <div class="poll-lang" role="group" aria-label="Язык" data-i18n-aria="lang_aria">
+      <button type="button" data-lang="ru" aria-pressed="true">Рус</button>
+      <button type="button" data-lang="kk" aria-pressed="false">Қаз</button>
+    </div>
+  </header>
+
+  <main id="main" class="poll-main" tabindex="-1">
+    <!-- ввод вопроса: видит только учитель -->
+    <section class="poll-card" id="editView" aria-labelledby="pollTitle">
+      <h1 id="pollTitle" data-i18n="title">Вопрос классу</h1>
+      <p class="poll-sub" data-i18n="sub"></p>
+
+      <form id="pollForm" novalidate>
+        <label class="poll-label" for="question" data-i18n="q_label">Вопрос</label>
+        <textarea id="question" class="poll-input" rows="2" maxlength="300"></textarea>
+
+        <fieldset class="poll-opts">
+          <legend class="poll-label" data-i18n="opts_label">Варианты ответа</legend>
+          <ol id="optList" class="poll-opt-list"></ol>
+          <button type="button" class="poll-btn" id="addOpt" data-i18n="add_opt">Добавить вариант</button>
+        </fieldset>
+
+        <p class="poll-error" id="formError" role="alert" hidden></p>
+        <button type="submit" class="poll-btn poll-primary" id="showBtn" data-i18n="show">Показать классу</button>
+      </form>
+    </section>
+
+    <!-- экран для класса: крупно, без пометки «типичная ошибка» -->
+    <section class="poll-stage" id="showView" aria-labelledby="stageQ" hidden>
+      <h1 id="stageQ" class="poll-stage-q"></h1>
+      <ol id="stageList" class="poll-rows"></ol>
+      <p class="poll-total" id="total"></p>
+      <p class="poll-sr" id="live" role="status" aria-live="polite"></p>
+      <div class="poll-actions">
+        <button type="button" class="poll-btn" id="resetBtn" data-i18n="reset">Сбросить</button>
+        <button type="button" class="poll-btn" id="editBtn" data-i18n="edit">Изменить вопрос</button>
+      </div>
+      <p class="poll-keys" data-i18n="keys"></p>
+    </section>
+  </main>
+
+  <script src="/web/theme.js"></script>
+  <script src="/web/poll.js"></script>
+</body>
+</html>

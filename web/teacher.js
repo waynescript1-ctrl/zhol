@@ -130,7 +130,15 @@
       lessons_draft: 'занятие идёт',
       lessons_broken: 'Журнал занятий на этом компьютере не удалось прочитать: запись повреждена. Новые занятия запишутся в чистый журнал.',
       lessons_draft_note: 'Занятие, которое ещё идёт, записывается по ходу: незаконченная задача пока считается «прервана».',
+      dyn_title: 'Было → стало',
+      dyn_lead: 'Сколько задач ученик решил с первой попытки в каждом занятии. Внизу — номер занятия (№), над точкой — число задач. Занятие, которое ещё идёт, не учитывается.',
+      dyn_wait: 'Динамика появится после трёх занятий.',
+      dyn_wait_names: 'Динамика появится после трёх занятий: {names}.',
+      dyn_point: 'Занятие {i}, {d}: с первой попытки {c} из {t}.',
+      dyn_aria: '{name}: задачи, решённые с первой попытки, по занятиям. {points} Было {a}, стало {b}.',
+      dyn_dates: 'Занятие 1 — {a}; занятие {n} — {b}.',
       nav_practice: 'Тренажёр',
+      nav_poll: 'Вопрос классу',
       nav_pairs: 'Пары',
       lessons_demo: 'Показать на примере занятий',
       lessons_files_add: 'Добавить журналы из файлов',
@@ -316,7 +324,15 @@
       lessons_draft: 'сабақ жүріп жатыр',
       lessons_broken: 'Осы компьютердегі сабақтар журналын оқу мүмкін болмады — жазба бүлінген. Жаңа сабақтар таза журналға жазылады.',
       lessons_draft_note: 'Әлі жүріп жатқан сабақ барысында жазылады: аяқталмаған есеп әзірге «тоқтатылды» деп саналады.',
+      dyn_title: 'Бұрын → қазір',
+      dyn_lead: 'Оқушы әр сабақта неше есепті бірден шығарды. Төменде — сабақтың нөмірі (№), нүктенің үстінде — есеп саны. Әлі жүріп жатқан сабақ есептелмейді.',
+      dyn_wait: 'Динамиканы үш сабақтан кейін көресіз.',
+      dyn_wait_names: 'Динамиканы үш сабақтан кейін көресіз: {names}.',
+      dyn_point: '{i}-сабақ, {d}: бірден шығарылды — {c}, барлығы {t} есеп.',
+      dyn_aria: '{name}: бірден шығарылған есептер, сабақтар бойынша. {points} Бұрын {a} еді, қазір {b}.',
+      dyn_dates: '1-сабақ — {a}; {n}-сабақ — {b}.',
       nav_practice: 'Жаттықтырғыш',
+      nav_poll: 'Сыныпқа сұрақ',
       nav_pairs: 'Жұптар',
       lessons_demo: 'Сабақтар үлгісін көрсету',
       lessons_files_add: 'Журналдарды файлдардан қосу',
@@ -698,6 +714,10 @@
     }
     $('student-title').textContent = personName(st.key);
     $('student-meta').textContent = t('student_meta', { c: st.correct, t: st.total });
+    // занятия этого ученика (по имени) из журнала кабинета: пример, этот компьютер и файлы
+    const me = String(st.key || '').trim().toLocaleLowerCase();
+    const mine = me ? lessonEntries().filter((e) => e.student.name.toLocaleLowerCase() === me) : [];
+    $('student-dyn').innerHTML = dynBlock(lessonDynamics(mine), false);
     $('records').innerHTML = rows
       .map((r) => {
         let verdict;
@@ -895,6 +915,7 @@
     const sec = $('lessons');
     renderErrmap();
     renderExtras();
+    renderStudentCard(); // «Было → стало» в карточке берёт те же занятия
     if (sec.hidden) return;
     const demo = !!state.demoLessons;
     const nf = fileCount();
@@ -937,6 +958,7 @@
         s.cols.map((st) => { const n = s.count(p.tasks, st); return '<td class="num' + (n ? '' : ' zero') + '" data-label="' + esc(stLabel(st)) + '">' + n + '</td>'; }).join('') +
         '</tr>').join('') + '</tbody></table></div>';
     if (entries.some((e) => e.draft)) html += '<p class="muted small">' + esc(t('lessons_draft_note')) + '</p>';
+    html += '<div class="dyn">' + dynBlock(lessonDynamics(entries), true) + '</div>';
     body.innerHTML = html;
   }
 
@@ -950,6 +972,88 @@
       sec.scrollIntoView({ block: 'start' });
       sec.focus({ preventScroll: true });
     }
+  }
+
+  // ---------- «Было → стало»: задачи с первой попытки по занятиям ----------
+  // Чистая функция без DOM: тест запускает этот блок в node.
+  /* dynamics:begin */
+  const DYN_MIN = 3; // график — только когда у ученика законченных занятий не меньше трёх
+  // Занятия → ученики (имя + группа, как в таблице «Ученики») со списком законченных занятий по времени:
+  // { started, first — задач решено с первой попытки, total — всего задач }. Идущее занятие (draft) не берём:
+  // его итог ещё меняется.
+  function lessonDynamics(entries) {
+    const people = new Map();
+    (Array.isArray(entries) ? entries : []).forEach((e) => {
+      if (!e || e.draft || !Array.isArray(e.tasks) || !e.tasks.length) return;
+      const who = e.student && typeof e.student === 'object' ? e.student : {};
+      const name = String(who.name || '').trim();
+      const group = String(who.group || '').trim();
+      const k = name.toLocaleLowerCase() + '|' + group.toLocaleLowerCase();
+      const p = people.get(k) || { name, group, points: [] };
+      p.points.push({
+        started: Number(e.started) || 0,
+        first: e.tasks.filter((x) => x && x.status === 'solvedFirst').length,
+        total: e.tasks.length,
+      });
+      people.set(k, p);
+    });
+    return [...people.values()].map((p) => {
+      p.points.sort((a, b) => a.started - b.started);
+      p.ready = p.points.length >= DYN_MIN;
+      return p;
+    });
+  }
+  /* dynamics:end */
+
+  // Мини-график одного ученика: inline SVG, точки и линия. По горизонтали — номер занятия,
+  // над точкой — сколько задач решено с первой попытки. Шкала — от 0 до наибольшего числа задач в занятии.
+  function dynChart(p) {
+    const pts = p.points;
+    const n = pts.length;
+    const W = 300;
+    const H = 140;
+    const L = 26;
+    const R = 14;
+    const T = 22;
+    const B = 28;
+    const max = Math.max(1, ...pts.map((x) => x.total));
+    const x = (i) => L + (n === 1 ? (W - L - R) / 2 : (i * (W - L - R)) / (n - 1));
+    const y = (v) => T + (H - T - B) * (1 - v / max);
+    const every = n <= 10 ? 1 : Math.ceil(n / 8); // подписи не наползают друг на друга
+    const showLabel = (i) => i === 0 || i === n - 1 || i % every === 0;
+    const name = p.name || t('no_name');
+    const said = pts.map((q, i) => t('dyn_point', { i: i + 1, d: fmtDay(q.started), c: q.first, t: q.total })).join(' ');
+    const aria = t('dyn_aria', { name, points: said, a: pts[0].first, b: pts[n - 1].first });
+    let svg = '<svg class="dyn-svg" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(aria) + '">';
+    [0, max].forEach((v) => {
+      svg += '<line class="dyn-grid" x1="' + L + '" x2="' + (W - R + 4) + '" y1="' + y(v) + '" y2="' + y(v) + '"/>' +
+        '<text class="dyn-axis" x="' + (L - 6) + '" y="' + (y(v) + 4) + '" text-anchor="end">' + v + '</text>';
+    });
+    svg += '<polyline class="dyn-line" points="' + pts.map((q, i) => x(i).toFixed(1) + ',' + y(q.first).toFixed(1)).join(' ') + '"/>';
+    pts.forEach((q, i) => {
+      const cx = x(i).toFixed(1);
+      const cy = y(q.first).toFixed(1);
+      svg += '<circle class="dyn-dot" cx="' + cx + '" cy="' + cy + '" r="4"/>';
+      if (showLabel(i)) {
+        svg += '<text class="dyn-val" x="' + cx + '" y="' + (y(q.first) - 9).toFixed(1) + '" text-anchor="middle">' + q.first + '</text>' +
+          '<text class="dyn-axis" x="' + cx + '" y="' + (H - 8) + '" text-anchor="middle">№' + (i + 1) + '</text>';
+      }
+    });
+    svg += '</svg>';
+    return '<figure class="dyn-fig"><figcaption><b>' + esc(name) + '</b>' + (p.group ? ' <span class="muted">· ' + esc(p.group) + '</span>' : '') +
+      '</figcaption>' + svg + '<p class="muted small dyn-dates">' +
+      esc(t('dyn_dates', { a: fmtDay(pts[0].started), n, b: fmtDay(pts[n - 1].started) })) + '</p></figure>';
+  }
+  // Блок «Было → стало» для списка учеников: графики у тех, у кого не меньше трёх занятий,
+  // остальные — одной строкой. withNames=false — строка без имён (карточка одного ученика).
+  function dynBlock(list, withNames) {
+    const ready = list.filter((p) => p.ready);
+    const wait = list.filter((p) => !p.ready);
+    let html = '<h3>' + esc(t('dyn_title')) + '</h3>';
+    if (ready.length) html += '<p class="muted small">' + esc(t('dyn_lead')) + '</p><div class="dyn-list">' + ready.map(dynChart).join('') + '</div>';
+    if (!ready.length || (wait.length && !withNames)) html += '<p class="muted dyn-wait">' + esc(t('dyn_wait')) + '</p>';
+    else if (wait.length) html += '<p class="muted dyn-wait">' + esc(t('dyn_wait_names', { names: wait.map((p) => p.name || t('no_name')).join(', ') })) + '</p>';
+    return html;
   }
 
   // ---------- Отчёт CSV и печать ----------

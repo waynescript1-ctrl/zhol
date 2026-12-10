@@ -12,7 +12,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 WEB = ROOT / "web"
-PAGES = ["index.html", "practice.html", "teacher.html", "ready.html"]
+PAGES = ["index.html", "practice.html", "teacher.html", "ready.html", "poll.html"]
 # нужны не по тегу в HTML: манифест и его иконки (установка), демо-данные кабинета (fetch по кнопке)
 NOT_FROM_TAGS = {"/web/manifest.webmanifest", "/web/icons/icon-192.png", "/web/icons/icon-512.png",
                  "/web/teacher.demo.csv", "/web/teacher.demo.lessons.json"}

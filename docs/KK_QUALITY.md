@@ -1,7 +1,7 @@
 # Качество казахских разборов
 
 Источник: 55 kk-ответов модели F1 из замера `reports/image_f1/BENCH_REPORT.md` (09.12, `data/check.csv`),
-kk-эталоны `data/train.csv` (1007 записей), kk-строки `data/synth/synth_train.csv` (503).
+kk-эталоны `data/train.csv` (1007 записей), kk-строки `data/synth/synth_train.csv` (503; сырой выход `gen_refs.py`, в репозитории его нет — там итоговый `synth_final.csv`).
 Разметка и пересчёт: `python scripts/kk_review.py`.
 
 ## Что в ответах модели
