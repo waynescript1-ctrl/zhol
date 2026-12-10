@@ -123,6 +123,9 @@ def user_message(row: dict, mode: str = "json") -> str:
     )
     if mode == "compact":  # вердикт считает код (is_same_answer), модели не нужно сравнивать самой
         text += "\n" + VERDICT_LINE[student_is_right(row)]
+    elif os.getenv("TUTOR_ANALYSIS", "").strip() == "1":  # вердикт и связь ответов считает код
+        from app.error_relation import relation
+        text += "\n" + relation(row, student_is_right(row))
     if row.get("_lang_note"):  # повтор генерации после ответа не на том языке
         text += "\n" + row["_lang_note"]
     return text
@@ -1385,14 +1388,32 @@ def post_quality(ans: TutorAnswer | None, row: dict, trace: dict | None = None) 
               "confirm_replaced": 0}
 
     # 1. ученик прав: свои шаги модели проверяются, шаблонные не трогаем
+    # Шаги закрепления — шаблонный текст, он не засчитывается как ответ модели. По умолчанию шаги модели
+    # остаются, только повторы убираются; шаблон — если своих разных шагов меньше двух.
+    # TUTOR_CONSOLIDATE=1 — прежнее строгое правило (steps_ok).
     if right:
         own = [h for h in hints if _norm(h) not in _FALLBACK_HINTS_NORM]
-        if own and not steps_ok(own, task):
-            hints = consolidation_steps(lang, subject)
-            counts["consolidated_steps"] = len(hints)
+        if os.getenv("TUTOR_CONSOLIDATE", "").strip() == "1":
+            if own and not steps_ok(own, task):
+                hints = consolidation_steps(lang, subject)
+                counts["consolidated_steps"] = len(hints)
+        elif own:
+            seen, uniq = set(), []
+            for h in hints:
+                if _norm(h) not in seen:
+                    seen.add(_norm(h))
+                    uniq.append(h)
+            if len(uniq) >= 2:
+                hints = uniq
+            else:
+                hints = consolidation_steps(lang, subject)
+                counts["consolidated_steps"] = len(hints)
 
     # 4. kk, ученик прав: формула после «Дұрыс:», которой нет в эталонах, -> подтверждение по предмету
-    if right and lang == "kk" and unverified_confirmation(diag):
+    # Подтверждение по предмету — шаблонный текст: такой ответ помечается X-Tutor-Fallback и не засчитывается
+    # как ответ модели. Поэтому по умолчанию формулу модели оставляем; TUTOR_CONFIRM_REPLACE=1 — прежнее поведение.
+    if (right and lang == "kk" and os.getenv("TUTOR_CONFIRM_REPLACE", "").strip() == "1"
+            and unverified_confirmation(diag)):
         diag = correct_confirmation(lang, subject)
         counts["confirm_replaced"] = 1
 
