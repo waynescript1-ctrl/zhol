@@ -80,7 +80,7 @@ def save(p, name, element=None, **kw):
 
 
 def solve_to_hint(p, sample, lang, thought):
-    """Задача, «Сократ», пример ошибки → «Разобрать» → подсказка → «Моя мысль» → ещё подсказка."""
+    """Задача, «С вопросами», пример ошибки → «Разобрать» → подсказка → «Моя мысль» → ещё подсказка."""
     p.select_option("#sampleSelect", sample)
     p.locator('[data-mode="socrates"]').first.click()
     p.click("#exampleBtn")
