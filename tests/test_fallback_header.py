@@ -1,0 +1,68 @@
+"""Шаблонный ответ /tutor помечается заголовком X-Tutor-Fallback: 1, ответ модели — нет."""
+import json
+
+import pytest
+from fastapi.testclient import TestClient
+
+import app.server as server
+from app.tutor import TutorAnswer, answer_is_fallback, fallback_answer
+
+ROW = {"task": "Найдите 2+3.", "correct_answer": "5", "student_answer": "6",
+       "subject": "math", "language": "ru"}
+
+
+class FakeBackend:
+    deterministic = True
+
+    def __init__(self, text):
+        self.text = text
+
+    def generate(self, row, fewshot):
+        if isinstance(self.text, Exception):
+            raise self.text
+        return self.text
+
+
+MODEL = json.dumps({"diagnosis": "Ты ошибся при сложении двух чисел.",
+                    "hint_steps": ["Сложи единицы по порядку", "Проверь сумму вычитанием"],
+                    "check_question": "Чему равна сумма 4 и 3?"}, ensure_ascii=False)
+
+
+@pytest.fixture
+def client(monkeypatch):
+    def use(text):
+        monkeypatch.setattr(server.tutor, "backend", FakeBackend(text))
+        monkeypatch.setattr(server.tutor, "retriever", None, raising=False)
+        return TestClient(server.app)
+    return use
+
+
+def test_model_answer_has_no_header(client):
+    r = client(MODEL).post("/tutor", json=ROW)
+    assert r.status_code == 200
+    assert "x-tutor-fallback" not in {k.lower() for k in r.headers}
+    assert r.json()["hint_steps"]
+
+
+@pytest.mark.parametrize("text", ["не json вовсе", RuntimeError("llama-server down")])
+def test_broken_model_answer_is_marked(client, text):
+    r = client(text).post("/tutor", json=ROW)
+    assert r.status_code == 200
+    assert r.headers.get("X-Tutor-Fallback") == "1"
+    body = r.json()
+    assert set(body) == {"diagnosis", "hint_steps", "check_question"}
+    assert "5" not in json.dumps(body, ensure_ascii=False).replace("2+3", "")
+
+
+def test_server_exception_is_marked(client, monkeypatch):
+    c = client(MODEL)
+    monkeypatch.setattr(server, "answer_with_flag", lambda row: (_ for _ in ()).throw(ValueError("x")))
+    r = c.post("/tutor", json=ROW)
+    assert r.status_code == 200 and r.headers.get("X-Tutor-Fallback") == "1"
+
+
+def test_answer_is_fallback_rules():
+    fb = fallback_answer("ru", False, "math", "")
+    assert answer_is_fallback(True, fb)
+    assert answer_is_fallback(False, TutorAnswer("свой", ["a", "b"], "c"))
+    assert not answer_is_fallback(True, TutorAnswer("Ты перепутал знаки.", ["Шаг один тут", "Шаг два тут"], "Что?"))

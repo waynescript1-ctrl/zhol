@@ -240,7 +240,15 @@ def test_entrypoint_structure():
     assert "trap stop_all TERM INT" in sh
 
 
-@pytest.mark.skipif(not bash, reason="нет bash")
+def _bash_major() -> int:
+    if not bash:
+        return 0
+    r = subprocess.run([bash, "-c", "echo ${BASH_VERSINFO[0]}"], capture_output=True, text=True)
+    return int(r.stdout.strip() or 0)
+
+
+# entrypoint работает в контейнере (Debian, bash 5); /bin/bash 3.2 на macOS его не исполняет
+@pytest.mark.skipif(_bash_major() < 4, reason="нужен bash ≥ 4, как в образе")
 def test_supervisor_restarts_fake_llama(tmp_path):
     """Поддельный llama-server убивается дважды: надзор перезапускает его; лимит 2 за окно —
     третий раз не перезапускается и пишет об этом."""

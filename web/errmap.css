@@ -4,7 +4,6 @@
 .errmap {
   --em-acc: var(--pen, var(--accent));
   --em-ink: var(--ink, var(--text));
-  --em-on: var(--on-pen, #fff);
   --em-bg: var(--paper, var(--card));
   --em-line: var(--line);
   --em-line-2: var(--line-strong, var(--line));

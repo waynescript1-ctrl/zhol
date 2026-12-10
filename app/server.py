@@ -5,7 +5,7 @@
 POST /tutor всегда отвечает 200 и JSON формата ТЗ: тело запроса разбирается вручную
 (числа, null, лишние и пропущенные поля не дают 422), язык нормализуется к kk/ru,
 любая ошибка внутри даёт запасной ответ на языке записи.
-Пустой correct_answer при source="check" и id примера страницы живого разбора сервер
+Пустой correct_answer при source="demo" и id примера страницы живого разбора сервер
 подставляет сам (LIVE_EXAMPLES): так верный ответ примера не попадает в браузер.
 """
 
@@ -18,6 +18,7 @@ import os
 import re
 import time
 
+from fastapi.responses import JSONResponse
 from fastapi import FastAPI, Request
 from fastapi.concurrency import run_in_threadpool
 
@@ -144,42 +145,37 @@ def answer_value(value) -> str:
     return text
 
 
-# Примеры страницы живого разбора (web/live.html), дословно из data/check.csv. Верный ответ хранится
-# только здесь: GET /demo/live-examples отдаёт записи без него, страница шлёт в POST /tutor пару
-# source="check", id=N, и сервер подставляет ответ сам (как course+id в app/classroom.py).
-LIVE_SOURCE = "check"
+# Примеры страницы живого разбора (web/live.html): свои демо-задачи, их нет ни в data/check.csv,
+# ни в data/train.csv (это проверяет тест). Верный ответ хранится только здесь: GET /demo/live-examples
+# отдаёт записи без него, страница шлёт в POST /tutor пару source="demo", id=N, и сервер подставляет
+# ответ сам (как course+id в app/classroom.py).
+LIVE_SOURCE = "demo"
 LIVE_EXAMPLES = [
-    {"id": "2", "subject": "math", "language": "ru", "topic": "производная сложной функции",
-     "task": "Найдите f′(2), если f(x) = (5x − 1)^2.", "correct_answer": "90", "student_answer": "18"},
-    {"id": "56", "subject": "chemistry", "language": "ru", "topic": "массовая доля элемента",
-     "task": "Вычислите массовую долю элемента Fe в соединении Fe₂O₃ (M = 160 г/моль). Ответ в %, "
-             "округлите до десятых.", "correct_answer": "70", "student_answer": "35"},
-    {"id": "85", "subject": "informatics", "language": "ru", "topic": "маска подсети",
-     "task": "Сколько узлов можно адресовать в сети 192.168.0.0/29?", "correct_answer": "6",
-     "student_answer": "8"},
-    {"id": "4", "subject": "physics", "language": "kk", "topic": "формула тонкой линзы",
-     "task": "Зат фокус аралығы 15 см жинағыш линзадан 58 см қашықтықта тұр. Кескін линзадан қандай "
-             "қашықтықта пайда болады? Жауабын см-мен, ондыққа дейін дөңгелектеңіз.",
-     "correct_answer": "20,2", "student_answer": "11,9"},
-    {"id": "16", "subject": "math", "language": "kk", "topic": "тригонометрическое уравнение на отрезке",
-     "task": "sin(12x) = 0 теңдеуінің [0; π] кесіндісінде неше түбірі бар?", "correct_answer": "13",
-     "student_answer": "11"},
-    {"id": "83", "subject": "chemistry", "language": "kk", "topic": "массовая доля элемента",
-     "task": "H₃PO₄ құрамындағы O массалық үлесі қандай? Қосылыстың молярлық массасы 98 г/моль. "
-             "Жауабын пайызбен, ондыққа дейін.", "correct_answer": "65,3", "student_answer": "16,3"},
+    {"id": "1", "subject": "math", "language": "ru", "topic": "площадь прямоугольника",
+     "task": "Найдите площадь прямоугольника со сторонами 7 см и 12 см. Ответ дайте в см².",
+     "correct_answer": "84", "student_answer": "38"},
+    {"id": "2", "subject": "physics", "language": "kk", "topic": "закон Ома",
+     "task": "Кедергісі 20 Ом резистор арқылы 0,5 А ток өтеді. Резистордағы кернеу қандай? "
+             "Жауабын вольтпен беріңіз.", "correct_answer": "10", "student_answer": "40"},
+    {"id": "3", "subject": "math", "language": "ru", "topic": "проценты",
+     "task": "Куртка стоила 8000 тенге, её цену снизили на 15 %. Сколько стоит куртка после "
+             "скидки? Ответ в тенге.", "correct_answer": "6800", "student_answer": "1200"},
+    {"id": "4", "subject": "math", "language": "kk", "topic": "производная многочлена",
+     "task": "f(x) = 3x² − 4x функциясы берілген. f′(2) мәнін табыңыз.", "correct_answer": "8",
+     "student_answer": "4"},
 ]
 _LIVE_BY_ID = {r["id"]: r for r in LIVE_EXAMPLES}
 
 
 def live_example(data) -> dict | None:
-    """Пример живого разбора по паре source="check", id=N; None — пары нет или id неизвестен."""
+    """Пример живого разбора по паре source="demo", id=N; None — пары нет или id неизвестен."""
     if not isinstance(data, dict) or as_text(data.get("source")).lower() != LIVE_SOURCE:
         return None
     return _LIVE_BY_ID.get(as_text(data.get("id")))
 
 
 def fill_live_answer(data):
-    """Пустой correct_answer при source="check" и известном id — верный ответ примера, на сервере.
+    """Пустой correct_answer при source="demo" и известном id — верный ответ примера, на сервере.
     Явно присланный ответ не трогается: обычный запрос POST /tutor работает как раньше."""
     ex = live_example(data)
     if ex is None or as_text(data.get("correct_answer")):
@@ -216,13 +212,31 @@ async def answer(request: Request):
         row = normalize_row(fill_live_answer(data))
         lang = row["language"]
         right, subject, topic = student_is_right(row), row.get("subject", ""), row_topic(row)
-        parsed, _ = await run_in_threadpool(tutor.answer, row)
+        parsed, fallback = await run_in_threadpool(answer_with_flag, row)
         if parsed is None or not parsed.diagnosis or len(parsed.hint_steps) < 2:
-            parsed = fallback_answer(lang, right, subject, topic)
-        return parsed.to_dict()
+            parsed, fallback = fallback_answer(lang, right, subject, topic), True
+        return tutor_response(parsed.to_dict(), fallback)
     except Exception:  # noqa: BLE001 — любой сбой даёт запасной ответ, а не 500
         log.exception("tutor failed, fallback answer")
-        return fallback_answer(lang, right, subject, topic).to_dict()
+        return tutor_response(fallback_answer(lang, right, subject, topic).to_dict(), True)
+
+
+FALLBACK_HEADER = "X-Tutor-Fallback"
+
+
+def answer_with_flag(row: dict):
+    """tutor.answer и признак шаблонного ответа — в одном потоке (last_stats у каждого потока свой).
+    Без модели (бэкенд rule) любой ответ шаблонный."""
+    parsed, _ = tutor.answer(row)
+    stats = tutor.last_stats or {}
+    rule = type(tutor.backend).__name__ == "RuleBackend"
+    return parsed, bool(rule or stats.get("fallback", False))
+
+
+def tutor_response(body: dict, fallback: bool) -> JSONResponse:
+    """Шаблонный ответ помечается X-Tutor-Fallback: 1 — он оценивается по качеству, но не идёт
+    в замер скорости. Тело ответа то же."""
+    return JSONResponse(body, headers={FALLBACK_HEADER: "1"} if fallback else None)
 
 
 @app.get("/demo/live-examples")

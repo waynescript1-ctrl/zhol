@@ -30,7 +30,13 @@ fail() {
 
 if [ ! -f "${MODEL_PATH}" ]; then
   if [ -n "${BASE_MODEL_PATH:-}" ] && [ -f "${BASE_MODEL_PATH}" ]; then
-    echo "Нет ${MODEL_PATH} — запускаю базовую модель без дообучения (${BASE_MODEL_PATH})" >&2
+    {
+      echo "################################################################################"
+      echo "# ВНИМАНИЕ: models/model.gguf нет — запущена базовая модель без дообучения."
+      echo "# Скачайте model.gguf из релиза в models/ и пересоберите образ."
+      echo "# Ожидался файл: ${MODEL_PATH}; запущен: ${BASE_MODEL_PATH}"
+      echo "################################################################################"
+    } >&2
     MODEL_PATH="${BASE_MODEL_PATH}"
   else
     fail "нет модели ${MODEL_PATH}: положите GGUF-файл в models/model.gguf (см. README)"

@@ -372,7 +372,7 @@ def make_profile(pw, base: str, args, state_path: Path) -> None:
     dlg.locator('.ob-lang [data-lang="ru"]').click()
     page.fill("#obName", args.name)
     # «Пауза „Подумай“» (web/think.js, ключ tutor.think): как в сценарии выступления — снята,
-    # иначе каждая следующая подсказка ждёт 5 с (в показе — 2 с). --think оставляет её.
+    # иначе каждая следующая подсказка ждёт 2 с. --think оставляет её.
     think = dlg.locator("#obThink")
     if think.count():
         think.set_checked(bool(args.think))

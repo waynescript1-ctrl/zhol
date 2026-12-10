@@ -21,13 +21,13 @@
   "runs": {
    "base": {
     "bench": "base/bench_results.json",
-    "gguf": "scratchpad/base-q8.gguf",
+    "gguf": "models/base-q8.gguf",
     "gguf_bytes": 833589888,
     "gguf_sha256": "d724a36e3c1cce2fd7dbc9f63f94f17e1434ed5ab89b69d45439e3cd60de150e"
    },
    "ho1": {
     "bench": "ho1/bench_results.json",
-    "gguf": "scratchpad/ho1-q8.gguf",
+    "gguf": "models/ho1-q8.gguf",
     "gguf_bytes": 811841152,
     "gguf_sha256": "14f39b9a6a2ffadda5c6cea6dbf95673d605ad134fccb6974fa0a16cd89e4adc"
    }

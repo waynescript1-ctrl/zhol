@@ -1,6 +1,6 @@
 # Сравнение версий по рубрике ТЗ
 
-Итоги слепого попарного сравнения двух версий модели. Файлы пишет [scripts/rubric_compare.py](../../scripts/rubric_compare.py) `judge`; ночной круг [scripts/night_loop.sh](../../scripts/night_loop.sh) вызывает его сам.
+Итоги слепого попарного сравнения двух версий модели. Файлы пишет [scripts/rubric_compare.py](../../scripts/rubric_compare.py) `judge`.
 
 Имя файла: `<дата>_<A>_vs_<B>_<выборка>.json` и `.md`, A — база, B — новая версия.
 
