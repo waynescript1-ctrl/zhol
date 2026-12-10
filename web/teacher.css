@@ -2032,3 +2032,120 @@ body.plan-open {
 .local-pill {
   font-size: 12px;
 }
+
+/* ---------- Листок для печати: задачи по темам с ошибками, без ответов ---------- */
+body.sheet-open {
+  overflow: hidden;
+}
+.print-sheet h2 {
+  overflow-wrap: anywhere;
+}
+.sheet-msg {
+  margin: 12px 0;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 16px;
+}
+.sheet-src,
+.sheet-near {
+  margin: 0 0 10px;
+  overflow-wrap: anywhere;
+}
+.sheet-head {
+  padding: 10px 0 12px;
+  border-bottom: 1px solid var(--line);
+}
+.sheet-head p {
+  margin: 0 0 6px;
+  overflow-wrap: anywhere;
+}
+.sheet-topics {
+  font-weight: 600;
+}
+.sheet-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 24px;
+}
+.sheet-name {
+  display: inline-flex;
+  flex: 1 1 220px;
+  align-items: flex-end;
+  gap: 6px;
+  min-width: 0;
+}
+.sheet-fill {
+  flex: 1 1 auto;
+  min-width: 80px;
+  border-bottom: 1px solid currentColor;
+  height: 1.1em;
+}
+.sheet-tasks {
+  margin: 14px 0 0;
+  padding-left: 1.6em;
+}
+.sheet-tasks li {
+  margin: 0 0 18px;
+}
+.sheet-task {
+  margin: 0 0 6px;
+  font-size: 16px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.sheet-ans {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.sheet-lines span {
+  display: block;
+  height: 30px;
+  border-bottom: 1px solid var(--line);
+}
+.sheet-key {
+  margin: 20px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+}
+@media (max-width: 600px) {
+  #sheet-open,
+  .print-sheet .plan-bar button {
+    min-height: 44px;
+  }
+}
+@media print {
+  @page {
+    size: A4;
+    margin: 15mm;
+  }
+  body.sheet-open > *:not(#sheet) {
+    display: none !important;
+  }
+  body.sheet-open {
+    overflow: visible;
+  }
+  .print-sheet,
+  .print-sheet * {
+    color: #000 !important;
+    background: #fff !important;
+    box-shadow: none !important;
+  }
+  .print-sheet .sheet-lines span,
+  .print-sheet .sheet-head,
+  .print-sheet .sheet-key {
+    border-color: #000 !important;
+  }
+  .print-sheet .sheet-task {
+    font-size: 14px;
+  }
+  .print-sheet .sheet-ans,
+  .print-sheet .sheet-key {
+    font-size: 12px;
+  }
+  .sheet-tasks li {
+    break-inside: avoid;
+  }
+}

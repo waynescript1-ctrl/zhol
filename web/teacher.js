@@ -169,6 +169,20 @@
       plan_nothing: 'В этих данных такого нет.',
       plan_big: 'Крупно',
       log_plan: 'Открыт план на 5 минут',
+      sheet_open: 'Листок для печати',
+      sheet_title: 'Задачи на повторение',
+      sheet_topics: 'Темы: {list}',
+      sheet_date: 'Дата: {d}',
+      sheet_name: 'Имя и фамилия',
+      sheet_answer: 'Ответ:',
+      sheet_key: 'Ключ ответов у учителя.',
+      sheet_loading: 'Собираю задачи…',
+      sheet_src: 'Темы, где класс чаще ошибался: {list}.',
+      sheet_near: 'В учебных пакетах нет задач именно по этим темам, поэтому взяты задачи того же предмета.',
+      sheet_no_weak: 'В этих данных нет тем с ошибками, поэтому листок собирать не из чего.',
+      sheet_no_tasks: 'В учебных пакетах пока нет задач на этом языке по темам, где класс ошибался. Листок не собран.',
+      sheet_err: 'Не удалось получить задачи с сервера. Проверьте, что «Жол» запущен.',
+      log_sheet: 'Собран листок для печати',
       pairs_eyebrow: 'взаимопомощь',
       pairs_title: 'Пары взаимопомощи',
       pairs_lead: 'Кто с кем сядет: рядом с учеником, который ошибся в теме, — одноклассник, у которого по этой теме в этих данных всё верно и которому самому не нужна поддержка. У одного помощника — не больше двух учеников. Это только предложение, решаете вы.',
@@ -341,6 +355,20 @@
       plan_nothing: 'Бұл деректерде мұндай жоқ.',
       plan_big: 'Үлкейту',
       log_plan: '5 минуттық жоспар ашылды',
+      sheet_open: 'Басып шығаруға парақ',
+      sheet_title: 'Қайталауға арналған есептер',
+      sheet_topics: 'Тақырыптар: {list}',
+      sheet_date: 'Күні: {d}',
+      sheet_name: 'Аты-жөні',
+      sheet_answer: 'Жауабы:',
+      sheet_key: 'Жауаптар кілті мұғалімде.',
+      sheet_loading: 'Есептер жиналып жатыр…',
+      sheet_src: 'Сынып жиі қателескен тақырыптар: {list}.',
+      sheet_near: 'Оқу пакеттерінде дәл осы тақырыптар бойынша есеп жоқ, сондықтан сол пәннің есептері алынды.',
+      sheet_no_weak: 'Бұл деректерде қатесі бар тақырып жоқ, сондықтан парақ құрастыруға негіз жоқ.',
+      sheet_no_tasks: 'Сынып қателескен тақырыптар бойынша оқу пакеттерінде бұл тілде әзірге есеп жоқ. Парақ құрастырылмады.',
+      sheet_err: 'Серверден есептер алынбады. «Жол» іске қосылғанын тексеріңіз.',
+      log_sheet: 'Басып шығаруға парақ құрастырылды',
       pairs_eyebrow: 'өзара көмек',
       pairs_title: 'Өзара көмек жұптары',
       pairs_lead: 'Кім кіммен отырады: тақырыпта қателескен оқушының қасына — осы деректерде бұл тақырып бойынша бәрі дұрыс және өзіне қолдау қажет емес сыныптасы. Бір көмекшіге — екі оқушыдан артық емес. Бұл тек ұсыныс, шешімді сіз қабылдайсыз.',
@@ -1392,11 +1420,142 @@
     document.body.classList.remove('plan-open');
     if (planFrom && planFrom.focus) planFrom.focus();
   }
+  // ---------- Листок для печати ----------
+  // 5–6 задач по темам, где класс чаще ошибался. Условия — из GET /courses/{name}/tasks:
+  // этот API не отдаёт верных ответов, поэтому их нет и на листке (ключ — у учителя).
+  const SHEET_MAX = 6;
+  const sheetCache = new Map();
+  async function getJson(url) {
+    if (sheetCache.has(url)) return sheetCache.get(url);
+    const r = await fetch(url);
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const v = await r.json();
+    sheetCache.set(url, v);
+    return v;
+  }
+  // По очереди из каждой группы, пока не наберётся max: так в листок попадают разные темы.
+  function roundRobin(groups, max) {
+    const out = [];
+    const seen = new Set();
+    for (let i = 0; out.length < max; i++) {
+      let any = false;
+      for (const g of groups) {
+        const x = g[i];
+        if (!x) continue;
+        any = true;
+        if (seen.has(x.id) || out.length >= max) continue;
+        seen.add(x.id);
+        out.push(x);
+      }
+      if (!any) break;
+    }
+    return out;
+  }
+  // Задачи пакета, разложенные по темам (по одной на тему за круг).
+  function byTopic(list) {
+    const m = new Map();
+    list.forEach((x) => { if (!m.has(x.topic)) m.set(x.topic, []); m.get(x.topic).push(x); });
+    return roundRobin([...m.values()], list.length);
+  }
+  async function collectSheet(weak, lang) {
+    const courses = await getJson('/courses');
+    const q = (name, topic) => '/courses/' + encodeURIComponent(name) + '/tasks?lang=' + lang + (topic ? '&topic=' + encodeURIComponent(topic) : '');
+    const groups = [];
+    for (const w of weak) {
+      const c = courses.find((x) => (x.topics || []).includes(w.topic));
+      if (c) groups.push(await getJson(q(c.name, w.topic)));
+    }
+    let tasks = roundRobin(groups, SHEET_MAX);
+    let near = false;
+    if (!tasks.length) {
+      // точных тем нет: задачи пакетов того же предмета, что и темы с ошибками
+      const subjects = [...new Set(weak.map((w) => w.subject).filter(Boolean))];
+      const alt = [];
+      for (const s of subjects) {
+        for (const c of courses.filter((x) => x.subject === s)) alt.push(byTopic(await getJson(q(c.name, ''))));
+      }
+      tasks = roundRobin(alt, SHEET_MAX);
+      near = tasks.length > 0;
+    }
+    return { tasks, near };
+  }
+  function sheetTopic(x) {
+    return state.lang === 'kk' ? x.topic_kk || x.topic : x.topic;
+  }
+  let sheetFrom = null;
+  let sheetRun = 0;
+  async function renderSheet() {
+    const run = ++sheetRun;
+    const body = $('sheet-body');
+    const st = $('sheet-status');
+    $('sheet-print').disabled = true;
+    body.innerHTML = '';
+    const weak = weakTopics(planInput());
+    if (!weak.length) {
+      st.textContent = '';
+      body.innerHTML = '<p class="sheet-msg">' + esc(t('sheet_no_weak')) + '</p>';
+      return;
+    }
+    st.textContent = t('sheet_loading');
+    let res;
+    try {
+      res = await collectSheet(weak, state.lang === 'kk' ? 'kk' : 'ru');
+    } catch (e) {
+      if (run !== sheetRun) return;
+      st.textContent = '';
+      body.innerHTML = '<p class="sheet-msg">' + esc(t('sheet_err')) + '</p>';
+      return;
+    }
+    if (run !== sheetRun) return;
+    const src = '<p class="muted no-print sheet-src">' + esc(t('sheet_src', { list: weak.slice(0, 5).map(topicLine).join('; ') })) + '</p>';
+    if (!res.tasks.length) {
+      st.textContent = '';
+      body.innerHTML = src + '<p class="sheet-msg">' + esc(t('sheet_no_tasks')) + '</p>';
+      return;
+    }
+    st.textContent = '';
+    const topics = [...new Set(res.tasks.map(sheetTopic))];
+    const date = new Date().toLocaleDateString(state.lang === 'kk' ? 'kk-KZ' : 'ru-RU');
+    const lines = '<div class="sheet-lines" aria-hidden="true"><span></span><span></span></div>';
+    body.innerHTML = src +
+      (res.near ? '<p class="muted no-print sheet-near">' + esc(t('sheet_near')) + '</p>' : '') +
+      '<div class="sheet-head">' +
+        '<p class="sheet-topics">' + esc(t('sheet_topics', { list: topics.join('; ') })) + '</p>' +
+        '<p class="sheet-meta"><span>' + esc(t('sheet_date', { d: date })) + '</span>' +
+        '<span class="sheet-name">' + esc(t('sheet_name')) + ': <span class="sheet-fill" aria-hidden="true"></span></span></p>' +
+      '</div>' +
+      '<ol class="sheet-tasks">' + res.tasks.map((x) =>
+        '<li><p class="sheet-task">' + esc(x.task) + '</p>' +
+        '<p class="sheet-ans">' + esc(t('sheet_answer')) + '</p>' + lines + '</li>').join('') + '</ol>' +
+      '<p class="sheet-key">' + esc(t('sheet_key')) + '</p>';
+    $('sheet-print').disabled = false;
+  }
+  function openSheet() {
+    sheetFrom = document.activeElement;
+    $('sheet').hidden = false;
+    document.body.classList.add('sheet-open');
+    $('sheet').scrollTop = 0;
+    $('sheet').focus();
+    log('log_sheet');
+    renderSheet();
+  }
+  function closeSheet() {
+    sheetRun++;
+    $('sheet').hidden = true;
+    document.body.classList.remove('sheet-open');
+    if (sheetFrom && sheetFrom.focus) sheetFrom.focus();
+  }
+
   // Всё, что строится из файла и занятий вместе: плашка примера, кнопка плана, пары.
   function renderExtras() {
     const inp = planInput();
     $('demo-banner').hidden = !(state.demoLessons && !$('lessons').hidden);
     $('plan-open').hidden = !hasPlanData(inp);
+    $('sheet-open').hidden = !hasPlanData(inp);
+    if (!$('sheet').hidden) {
+      if (hasPlanData(inp)) renderSheet();
+      else closeSheet();
+    }
     renderPairs(inp);
     if (!$('plan').hidden) {
       if (hasPlanData(inp)) renderPlan();
@@ -1419,6 +1578,9 @@
   $('lessons-files-status').addEventListener('click', (e) => { if (e.target.closest('#lessons-files-off')) removeJournalFiles(); });
   $('plan-open').addEventListener('click', openPlan);
   $('plan-close').addEventListener('click', closePlan);
+  $('sheet-open').addEventListener('click', openSheet);
+  $('sheet-close').addEventListener('click', closeSheet);
+  $('sheet-print').addEventListener('click', () => { log('log_print'); window.print(); });
   $('plan-print').addEventListener('click', () => { log('log_print'); window.print(); });
   $('plan-big').addEventListener('click', () => {
     const on = !$('plan').classList.contains('plan-big');
@@ -1453,19 +1615,22 @@
     if (b) openStudent(Number(b.dataset.i));
   });
   $('close-student').addEventListener('click', closeStudent);
+  // план и листок — модальные (aria-modal): Tab и Shift+Tab ходят по кругу внутри
+  function trapTab(e, modal) {
+    const items = [...modal.querySelectorAll('button, a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])')]
+      .filter((x) => !x.disabled && x.getClientRects().length);
+    if (!items.length) return;
+    const first = items[0], last = items[items.length - 1], cur = document.activeElement;
+    const outside = !modal.contains(cur) || cur === modal;
+    if (e.shiftKey && (cur === first || outside)) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && (cur === last || outside)) { e.preventDefault(); first.focus(); }
+  }
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && !$('plan').hidden) closePlan();
+    if (e.key === 'Escape' && !$('sheet').hidden) closeSheet();
+    else if (e.key === 'Escape' && !$('plan').hidden) closePlan();
     else if (e.key === 'Escape' && state.student != null) closeStudent();
-    else if (e.key === 'Tab' && !$('plan').hidden) {
-      // план — модальный лист (aria-modal): Tab и Shift+Tab ходят по кругу внутри него
-      const items = [...$('plan').querySelectorAll('button, a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])')]
-        .filter((x) => !x.disabled && x.getClientRects().length);
-      if (!items.length) return;
-      const first = items[0], last = items[items.length - 1], cur = document.activeElement;
-      const outside = !$('plan').contains(cur) || cur === $('plan');
-      if (e.shiftKey && (cur === first || outside)) { e.preventDefault(); last.focus(); }
-      else if (!e.shiftKey && (cur === last || outside)) { e.preventDefault(); first.focus(); }
-    }
+    else if (e.key === 'Tab' && !$('sheet').hidden) trapTab(e, $('sheet'));
+    else if (e.key === 'Tab' && !$('plan').hidden) trapTab(e, $('plan'));
   });
   $('export').addEventListener('click', exportCsv);
   $('print').addEventListener('click', () => {
