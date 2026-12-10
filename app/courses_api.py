@@ -5,7 +5,9 @@
   POST /courses/{name}/answer            — {id, student_answer, student?}: сервер сам
                                            сравнивает с верным ответом и зовёт репетитора
   POST /courses/{name}/report            — {student, attempts: [{id, student_answer}]}:
-                                           CSV для кабинета учителя (POST /class/check)
+                                           CSV для кабинета учителя (POST /class/check);
+                                           тело не больше MAX_REPORT_BYTES, иначе 413 с текстом
+                                           на ru/kk (?ui_lang=ru|kk, как у POST /class/check)
   POST /courses/answer-key               — {tasks: [{course, id}]}: ключ ответов к листку для печати
                                            из кабинета учителя; только с этого компьютера
 
@@ -29,11 +31,12 @@ from pathlib import Path
 
 from fastapi import APIRouter, FastAPI, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import Response
-from pydantic import BaseModel, Field
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse, Response
+from pydantic import BaseModel, Field, ValidationError
 
 from app.classroom import MAX_NAME_CHARS, MAX_ROWS, plain, safe_cell
-from app.demo import clean_answer, same_answer
+from app.demo import _SURROGATE, clean_answer, same_answer
 from app.leak import _answer_unit, _task_unit, leaks_answer
 from app.tutor import TutorAnswer, fallback_answer, is_same_answer
 
@@ -45,6 +48,13 @@ MAX_ANSWER_CHARS = 200
 # по которым POST /class/check сам находит верный ответ на сервере
 REPORT_FIELDS = ("course", "id", "student", "subject", "topic", "language", "task",
                  "student_answer", "error_type")
+# Тело POST /courses/{name}/report: MAX_ROWS попыток по MAX_ANSWER_CHARS символов — меньше 100 КБ
+# даже в кириллице; 512 КБ — с запасом на экранирование \uXXXX. Больше — 413, тело дальше не читается.
+MAX_REPORT_BYTES = 512 * 1024
+REPORT_TOO_BIG = {
+    "ru": "Слишком много данных для отчёта: не больше 512 КБ за раз.",
+    "kk": "Есеп беруге деректер тым көп: бір ретте 512 КБ-тан аспауы керек.",
+}
 
 
 def course_dir(name: str) -> Path:
@@ -178,7 +188,7 @@ def typical_error(answer: str, row: dict) -> str:
 class AnswerRequest(BaseModel):
     id: str | int
     student_answer: str = Field(max_length=MAX_ANSWER_CHARS)
-    student: str | None = None
+    student: str | None = Field(default=None, max_length=MAX_NAME_CHARS)
 
 
 class Attempt(BaseModel):
@@ -187,8 +197,35 @@ class Attempt(BaseModel):
 
 
 class ReportRequest(BaseModel):
-    student: str = ""
+    student: str = Field(default="", max_length=MAX_NAME_CHARS)  # как maxlength поля в practice.html
     attempts: list[Attempt] = Field(max_length=MAX_ROWS)
+
+
+class TooBig(Exception):
+    pass
+
+
+async def read_report_body(request: Request) -> bytes:
+    """Тело запроса, но не больше MAX_REPORT_BYTES: чтение обрывается на превышении
+    (как read_limited в app/classroom.py)."""
+    declared = request.headers.get("content-length", "")
+    if declared.isdigit() and int(declared) > MAX_REPORT_BYTES:
+        raise TooBig
+    chunks, size = [], 0
+    async for chunk in request.stream():
+        size += len(chunk)
+        if size > MAX_REPORT_BYTES:
+            raise TooBig
+        chunks.append(chunk)
+    return b"".join(chunks)
+
+
+def ui_of(request: Request) -> str:
+    """Язык сообщения: ?ui_lang=ru|kk, иначе первый язык браузера (Accept-Language), иначе ru."""
+    ui = request.query_params.get("ui_lang", "").strip().lower()
+    if not ui:
+        ui = request.headers.get("accept-language", "").split(",")[0].strip().lower()
+    return "kk" if ui[:2] in ("kk", "kz") or ui.startswith("қаз") else "ru"
 
 
 # ключ ответов: на листке для печати не больше 6 задач — 12 с запасом
@@ -301,7 +338,32 @@ def install_courses(app: FastAPI, tutor) -> None:
         return {"id": row["id"], "correct": correct, **parsed.to_dict()}
 
     @router.post("/{name}/report")
-    def report(name: str, req: ReportRequest):
+    async def report(name: str, request: Request):
+        course_dir(name)  # неизвестный пакет — 404 до чтения тела
+        try:
+            raw = await read_report_body(request)
+        except TooBig:
+            msg = REPORT_TOO_BIG[ui_of(request)]
+            # detail — его показывает тренажёр (web/practice.js); error и message — как у POST /class/check
+            return JSONResponse({"error": "too_big", "message": msg, "detail": msg}, status_code=413)
+        # json.loads, как у FastAPI: одиночные половинки эмодзи (\ud800) в имени — не ошибка
+        try:
+            data = json.loads(raw)
+        except (ValueError, UnicodeDecodeError) as e:
+            raise RequestValidationError([{"type": "json_invalid", "loc": ("body", getattr(e, "pos", 0)),
+                                           "msg": "JSON decode error", "input": {},
+                                           "ctx": {"error": getattr(e, "msg", str(e))}}]) from None
+        # проверка max_length не принимает строку с половинкой эмодзи; в отчёте их всё равно нет (plain)
+        if isinstance(data, dict) and isinstance(data.get("student"), str):
+            data["student"] = _SURROGATE.sub("", data["student"])
+        try:
+            req = ReportRequest.model_validate(data)
+        except ValidationError as e:
+            raise RequestValidationError(
+                [{**err, "loc": ("body", *err["loc"])} for err in e.errors(include_url=False)]) from None
+        return await run_in_threadpool(make_report, name, req)
+
+    def make_report(name: str, req: ReportRequest) -> Response:
         folder = course_dir(name)
         by_id = {r["id"]: r for r in load_tasks(folder)}
         student = plain(req.student)[:MAX_NAME_CHARS]  # без половинок эмодзи: иначе 500 в UTF-8

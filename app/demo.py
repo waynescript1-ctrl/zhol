@@ -8,6 +8,10 @@ POST /tutor не меняется. Здесь только то, что нужн
   POST /demo/check    — совпадает ли новый ответ ученика с верным
 
 Верный ответ примера не уходит в браузер: страница получает только id.
+
+Страницы и статика сайта (/, /sw.js, /web/*) отдаются сжатыми (gzip, если браузер его принимает)
+и с заголовками X-Content-Type-Options, Referrer-Policy и Content-Security-Policy: frame-ancestors.
+Ответы API (/tutor, /demo/*, /class/*, /courses/*, /health) этот слой не трогает.
 """
 
 from __future__ import annotations
@@ -22,6 +26,8 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
+from starlette.datastructures import Headers, MutableHeaders
+from starlette.middleware.gzip import GZipMiddleware
 
 from app.leak import is_same_answer
 
@@ -106,6 +112,48 @@ async def validation_error(request: Request, exc: RequestValidationError):
         return JSONResponse({"detail": detail}, status_code=422)
 
 
+# Заголовки ответов сайта. CSP — только frame-ancestors (страницу нельзя встроить в чужой сайт):
+# полную политику не вводим, во всех страницах есть встроенный <script> темы.
+SITE_HEADERS = (
+    ("X-Content-Type-Options", "nosniff"),
+    ("Referrer-Policy", "no-referrer"),
+    ("Content-Security-Policy", "frame-ancestors 'self'"),
+)
+
+
+def is_site_path(path: str) -> bool:
+    """Страница или статика сайта: главная, service worker и всё под /web."""
+    return path in ("/", "/sw.js") or path == "/web" or path.startswith("/web/")
+
+
+class SiteMiddleware:
+    """gzip и заголовки SITE_HEADERS — только для ответов сайта (is_site_path). Запрос с Range
+    (кусок файла) не сжимается: Content-Range указывает на байты несжатого файла."""
+
+    def __init__(self, app, minimum_size: int = 1024, compresslevel: int = 6) -> None:
+        self.app = app
+        self.gzip = GZipMiddleware(self.with_headers, minimum_size=minimum_size, compresslevel=compresslevel)
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or not is_site_path(scope.get("path", "")):
+            await self.app(scope, receive, send)
+        elif "range" in Headers(scope=scope):
+            await self.with_headers(scope, receive, send)
+        else:
+            await self.gzip(scope, receive, send)
+
+    async def with_headers(self, scope, receive, send):
+        async def send_with_headers(message):
+            if message["type"] == "http.response.start":
+                headers = MutableHeaders(scope=message)
+                for name, value in SITE_HEADERS:
+                    if name not in headers:
+                        headers[name] = value
+            await send(message)
+
+        await self.app(scope, receive, send_with_headers)
+
+
 SOURCE_HEADER = "X-Tutor-Source"
 FALLBACK_HEADER = "X-Tutor-Fallback"   # то же имя, что у POST /tutor (app/server.py)
 
@@ -135,6 +183,7 @@ def install_demo(app: FastAPI, tutor) -> None:
     """Подключает эндпоинты /demo/* и отдаёт web/ по адресу /."""
     samples = {row["id"]: row for row in SAMPLES}
     app.add_exception_handler(RequestValidationError, validation_error)
+    app.add_middleware(SiteMiddleware)
     router = APIRouter(prefix="/demo")
 
     @router.get("/info")
