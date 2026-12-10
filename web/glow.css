@@ -11,7 +11,16 @@
 .hero[data-glow] > :not(.glow-canvas) { position: relative; z-index: 1; }
 /* в тёмной теме текст белый поверх светящегося синего — лёгкая тень для читаемости */
 .hero.glow-dark .hero-name, .page-hero.glow-dark h1 { text-shadow: 0 1px 18px rgba(8, 16, 60, .45); }
-.hero.glow-dark .hero-status, .page-hero.glow-dark .eyebrow { text-shadow: 0 1px 8px rgba(8, 16, 60, .6); }
+.page-hero.glow-dark .eyebrow { text-shadow: 0 1px 8px rgba(8, 16, 60, .6); }
+/* строка «Офлайн · ҚАЗ / РУС» мелкая и лежит прямо на облаке: светлее текст и тёмная полупрозрачная
+   плашка. Даже на самом ярком пикселе облака контраст не ниже 4.5:1. Плашку по высоте расширяет тень
+   того же цвета — раскладка баннера не сдвигается. */
+@media screen {
+  .hero.glow-dark .hero-status {
+    padding: 0 .55rem; border-radius: 999px; color: var(--hero-soft);
+    background: rgba(8, 9, 11, .62); box-shadow: 0 0 0 .25rem rgba(8, 9, 11, .62);
+  }
+}
 @media print { .glow-canvas { display: none; } }
 
 /* баннер с живым облаком: без большой дуги — путь показан тонкой прямой линией через шаги 01 → 02 → 03 */

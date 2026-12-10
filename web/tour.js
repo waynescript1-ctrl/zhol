@@ -438,6 +438,9 @@
       ? el("span", { class: "zt-btn-text zt-two" }, el("span", { lang: "kk" }, tk[key]), el("span", { lang: "ru" }, T.ru[key]))
       : el("span", { class: "zt-btn-text", lang }, t[key]));
     btnExit.replaceChildren(el("span", { "aria-hidden": "true" }, "×"), label("exit"));
+    /* На телефоне подпись скрыта и видно только «×»: имя кнопки — явно, на языке слайда
+       (на обложке и последнем слайде — на двух, как «Қайталау · Повторить»). */
+    btnExit.setAttribute("aria-label", lang === "both" ? `${tk.exit} · ${T.ru.exit}` : t.exit);
     btnExit.title = "Esc";
     btnPrev.replaceChildren(el("span", { "aria-hidden": "true" }, "←"), label("prev"));
     btnNext.replaceChildren(label("next"), el("span", { "aria-hidden": "true" }, "→"));
@@ -723,6 +726,15 @@
   });
 
   const savedTitle = document.title;
+  let focusBefore = null;   // что было в фокусе до показа — туда фокус вернётся после выхода
+
+  /* После выхода фокус — на прежнее место; если его не было (показ открылся вместе со страницей) —
+     на выбор задачи, с которого ученик начинает сам, а во вкладке «Задача учителя» — на поле ответа. */
+  function returnFocus() {
+    const shown = (n) => n && n !== document.body && n.isConnected && !n.disabled && n.getClientRects().length > 0;
+    const to = [focusBefore, document.getElementById("sampleSelect"), document.getElementById("studentAnswer")].find(shown);
+    if (to) to.focus();
+  }
 
   function exit() {
     if (!active) return;
@@ -743,10 +755,12 @@
     url.searchParams.delete("tour");
     url.searchParams.delete("n");
     history.replaceState(history.state, "", url.pathname + url.search + url.hash);
+    returnFocus();
   }
 
   function start() {
     active = true;
+    focusBefore = document.activeElement;
     document.documentElement.classList.add("zt-on");
     document.title = BOTH.title;
     document.body.append(root);

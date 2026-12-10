@@ -31,7 +31,7 @@ def test_strings_ru_kk():
         assert ru.get(k, "").strip() and kk.get(k, "").strip(), k
         assert ru[k] != kk[k], k
     assert ru["mk_title"] == "Тетрадь ошибок" and kk["mk_title"] == "Қате дәптері"
-    assert ru["mk_back"] == "Вернуться" and kk["mk_back"] == "Қайталау"
+    assert ru["mk_back"] == "Повторить" and kk["mk_back"] == "Қайталау"
     assert ru["mk_offer"] == "Повтори — теперь без подсказок?"
     assert "{n}" in ru["mk_count"] and "{n}" in kk["mk_count"]
 
