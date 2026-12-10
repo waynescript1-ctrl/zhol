@@ -84,7 +84,7 @@ curl -s localhost:8000/tutor -H 'Content-Type: application/json' -d '{
 
 Верный ответ (90) в разборе не назван.
 
-Полная проверка образа в условиях запуска (сборка с нуля, изолированная сеть, `/health`, полный бенч, скорость, запись только в `/tmp`) — `make check-image` (`LIMIT=10 make check-image` — быстрый прогон); что именно проверяется — [docs/RELEASE.md](docs/RELEASE.md).
+Полная проверка образа в условиях запуска (сборка с нуля, изолированная сеть, `/health`, полный бенч, скорость, запись только в `/tmp`) — `make check-image` (`LIMIT=10 make check-image` — быстрый прогон: бенч на 10 записях, но сборка с нуля и скачивание базового образа всё равно занимают минуты); что именно проверяется — [docs/RELEASE.md](docs/RELEASE.md).
 
 **На своём компьютере.** Docker на Linux и Windows работает теми же командами; на Mac с Apple Silicon и ARM-Linux — нативным arm64-вариантом базового образа, без эмуляции и ручных флагов. Без Docker: `make run-native` (macOS, Linux) или `powershell -ExecutionPolicy Bypass -File scripts\run_native.ps1` (Windows), нужен `llama-server` из llama.cpp. Платформы и подбор потоков — [docs/PLATFORMS.md](docs/PLATFORMS.md), если не запускается — [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
 
@@ -473,7 +473,7 @@ python -m bench.score_ref --csv data/synth/holdout_topics.csv bench_results.json
 - **Данные учеников хранятся в браузере одного компьютера:** профиль, тетрадь ошибок и выбор уверенности между устройствами не переносятся; журналы занятий с нескольких компьютеров переносятся файлами вручную и сливаются только в памяти страницы кабинета.
 - **Офлайн-кэш страниц** (service worker) браузер включает только по `https://` и на `localhost`; по адресу школьной сети вида `http://192.168.…` страницы открываются, но на устройстве не сохраняются.
 - **«Читать вслух»** появляется, только если в системе есть голос для языка разбора (ru или kk).
-- **Платформы.** Образ проверен на x86-64; вариант `linux/arm64` (Mac с Apple Silicon, ARM-Linux) запускался только под эмуляцией; запуск без Docker проверен на Windows 11 ([docs/PLATFORMS.md](docs/PLATFORMS.md#что-проверено)).
+- **Платформы.** Образ проверен на x86-64; вариант `linux/arm64` проверен нативно на Mac с Apple Silicon (colima, 4 CPU, 10.12: сборка, запуск без сети, `/health`, ответ модели), скорость на нём не замерялась; запуск без Docker проверен на Windows 11 ([docs/PLATFORMS.md](docs/PLATFORMS.md#что-проверено)).
 - **Дообучение** (Kaggle-ноутбук, `make course`) требует GPU — Kaggle T4 или свою видеокарту; сервис работает на CPU.
 
 ## Команда
