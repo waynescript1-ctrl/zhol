@@ -22,7 +22,7 @@
       foot: 'Маршруты: /health, /demo/info, /demo/samples, /demo/tutor. Верный ответ в браузер не приходит.',
       sum_wait: 'Проверяем…',
       sum_ok: 'Готово к показу',
-      sum_ok_warn: 'Готово к показу · предупреждений: {n}',
+      sum_warn: 'Не всё готово · предупреждений: {n}',
       sum_bad: 'Есть проблемы: {n}',
       what_to_do: 'Что сделать:',
       st_ok: 'готово', st_bad: 'проблема', st_wait: 'проверяется', st_warn: 'предупреждение',
@@ -36,7 +36,8 @@
       server_fix: 'Запустите сервер из папки проекта (make serve) и нажмите «Проверить ещё раз».',
 
       backend: 'Бэкенд разбора',
-      backend_rule: 'Без модели: ответы по шаблонам',
+      backend_rule: 'Модель не подключена: ответы по шаблонам. Для показа запустите модель.',
+      backend_rule_fix: 'Запустите сервер с моделью: make docker-run (через Docker) или make run-native (без Docker), затем нажмите «Проверить ещё раз».',
       backend_llamacpp: 'модель через llama-server (llamacpp)',
       backend_hf: 'модель через transformers (hf)',
       backend_other: 'бэкенд: {name}',
@@ -93,7 +94,7 @@
       foot: 'Маршруттар: /health, /demo/info, /demo/samples, /demo/tutor. Дұрыс жауап браузерге келмейді.',
       sum_wait: 'Тексеріп жатырмыз…',
       sum_ok: 'Көрсетуге дайын',
-      sum_ok_warn: 'Көрсетуге дайын · ескерту: {n}',
+      sum_warn: 'Толық дайын емес · ескерту: {n}',
       sum_bad: 'Мәселе бар: {n}',
       what_to_do: 'Не істеу керек:',
       st_ok: 'дайын', st_bad: 'мәселе', st_wait: 'тексерілуде', st_warn: 'ескерту',
@@ -107,7 +108,8 @@
       server_fix: 'Жоба қалтасында серверді іске қосыңыз (make serve) және «Қайта тексеру» батырмасын басыңыз.',
 
       backend: 'Талдау бэкенді',
-      backend_rule: 'Модельсіз: жауаптар шаблон бойынша',
+      backend_rule: 'Модель қосылмаған: жауаптар шаблон бойынша. Көрсету үшін модельді іске қосыңыз.',
+      backend_rule_fix: 'Серверді модельмен іске қосыңыз: make docker-run (Docker арқылы) немесе make run-native (Docker-сіз), содан кейін «Қайта тексеру» батырмасын басыңыз.',
       backend_llamacpp: 'llama-server арқылы модель (llamacpp)',
       backend_hf: 'transformers арқылы модель (hf)',
       backend_other: 'бэкенд: {name}',
@@ -228,7 +230,7 @@
     var box = document.getElementById('summary'), text;
     if (bad) { box.dataset.state = 'bad'; text = t('sum_bad', { n: bad }); }
     else if (wait) { box.dataset.state = 'wait'; text = t('sum_wait'); }
-    else if (warn) { box.dataset.state = 'warn'; text = t('sum_ok_warn', { n: warn }); }
+    else if (warn) { box.dataset.state = 'warn'; text = t('sum_warn', { n: warn }); }
     else { box.dataset.state = 'ok'; text = t('sum_ok'); }
     document.getElementById('summaryText').textContent = text;
   }
@@ -285,7 +287,9 @@
       if (my !== run) return;
       var name = r.data && typeof r.data.backend === 'string' ? r.data.backend : '';
       if (!name) { set('backend', 'bad', 'backend_bad', null, 'backend_fix'); return; }
-      var key = { rule: 'backend_rule', llamacpp: 'backend_llamacpp', hf: 'backend_hf' }[name] || 'backend_other';
+      // без модели разбор идёт по шаблонам: показывать так нельзя — предупреждение, итог не «Готово»
+      if (name === 'rule') { set('backend', 'warn', 'backend_rule', null, 'backend_rule_fix'); return; }
+      var key = { llamacpp: 'backend_llamacpp', hf: 'backend_hf' }[name] || 'backend_other';
       set('backend', 'ok', key, { name: name });
     }).catch(function () {
       if (my === run) set('backend', 'bad', 'backend_bad', null, 'backend_fix');
