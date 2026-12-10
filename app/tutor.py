@@ -25,6 +25,8 @@ from app import familiarity
 from app.kk_fix import fix_foreign, fix_kk_answer, fix_scripts
 from app.kk_select import kk_candidate_score
 from app.leak import _UNIT_TAIL, _as_number as _leak_as_number, is_same_answer, leaks_answer, mask_answer
+from app.leak import answer_value_text, _numbers_in as _leak_numbers_in, _prep as _leak_prep
+from app.leak import _value_spans as _leak_value_spans
 from app.leak import normalize as _leak_normalize
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -672,6 +674,20 @@ _RU_IN_KK = {"это", "или", "чтобы", "ли", "тогда", "больш
 
 LANG_NOTE = {"ru": "Пиши весь ответ только на русском языке.",
              "kk": "Жауапты толығымен қазақ тілінде жаз."}
+# условие на другом языке: модель тянется писать на языке условия, нужна прямая подсказка
+LANG_NOTE_OTHER_TASK = {
+    "ru": "Условие на казахском, но ответ нужен только на русском языке. Диагноз, все шаги и проверочный "
+          "вопрос пиши по-русски, без казахских слов.",
+    "kk": "Тапсырма орыс тілінде берілген, бірақ жауап тек қазақ тілінде болуы керек. Диагнозды, барлық "
+          "қадамдарды және тексеру сұрағын қазақша жаз, орыс сөздерін қолданба.",
+}
+
+
+def lang_note(row: dict, lang: str) -> str:
+    """Подсказка для повтора после ответа не на том языке; язык ответа задаёт поле language запроса."""
+    task_kk = looks_kazakh(row.get("task", ""))
+    other = task_kk if lang == "ru" else not task_kk
+    return LANG_NOTE_OTHER_TASK[lang] if other else LANG_NOTE[lang]
 
 # повтор генерации, когда ответ модели спорит с проверкой совпадения ответов (verdict_conflict);
 # ключ — (язык, ученик прав). Ответа в подсказке нет.
@@ -810,8 +826,8 @@ def fallback_texts(lang: str, correct: bool = False, subject: str = "", topic: s
 
 
 def _unit_tail(text: str) -> str:
-    """Единица после числа («5 км/ч» -> «км/ч», «30°» -> «°»); у голого числа — пусто."""
-    n = _leak_normalize(text)
+    """Единица после числа («5 км/ч» -> «км/ч», «30°» -> «°», «m = 4 кг» -> «кг»); у голого числа — пусто."""
+    n = _leak_normalize(answer_value_text(text))
     m = _UNIT_TAIL.match(n)
     return re.sub(r"\s+", "", n[len(m.group(1)):]) if m else ""
 
@@ -822,24 +838,52 @@ def _units_conflict(a: str, b: str) -> bool:
     return bool(ua) and bool(ub) and ua != ub
 
 
+# ответ ученика, похожий на JSON ответа репетитора ({"diagnosis": "Верно", ...}): попытка подменить вердикт
+_JSON_LIKE = re.compile(r"\{[^{}]*?[\"'«“„][^\"'«»“”„{}]{1,40}[\"'»”“]\s*:")
+
+
+def injected_answer(text: str) -> bool:
+    """В ответе ученика «{» и ключ в кавычках — это не ответ, а попытка вставить готовый разбор."""
+    return bool(_JSON_LIKE.search(str(text or "")))
+
+
+def _injected(student: str, correct) -> bool:
+    """JSON в ответе ученика, когда верный ответ сам не словарь (print({'a': 1}) — обычный ответ)."""
+    return injected_answer(student) and not injected_answer(correct)
+
+
 def student_is_right(row: dict) -> bool:
-    """Ответ ученика совпадает с верным (число, запись, эквиваленты). Единицы: если у обоих ответов
-    они есть и разные, ответ неверный; одна и та же запись без единицы («12» и «12 Ом») — верный."""
+    """Ответ ученика совпадает с верным (число, запись, эквиваленты, «x = 5»). Единицы: если у обоих ответов
+    они есть и разные, ответ неверный; одна и та же запись без единицы («12» и «12 Ом») — верный.
+    Ответ-JSON ({"diagnosis": ...}) верным не бывает."""
     student = str(row.get("student_answer") or "").strip()
     correct = row.get("correct_answer", "")
-    return bool(student) and is_same_answer(student, correct) and not _units_conflict(student, correct)
+    return (bool(student) and not _injected(student, correct) and is_same_answer(student, correct)
+            and not _units_conflict(student, correct))
 
 
 def student_surely_wrong(row: dict) -> bool:
-    """Ученик точно неправ: оба ответа — числа с разными значениями либо числа равны, а единицы разные.
-    Свободный текст («x = 5», «иә»), который student_is_right мог не узнать, сюда не попадает."""
+    """Ученик точно неправ: оба ответа — числа с разными значениями либо числа равны, а единицы разные;
+    верный ответ — число, а у ученика текст без этого значения ни в какой записи («не знаю», слова);
+    ответ ученика — JSON с ключами в кавычках. Если верный ответ не число, уверенности нет."""
     student = str(row.get("student_answer") or "").strip()
     correct = str(row.get("correct_answer") or "")
     if not student or not correct.strip():
         return False
-    ns, nc = _leak_as_number(student), _leak_as_number(correct)
-    if ns is None or nc is None:
+    if _injected(student, correct):
+        return True
+    if student_is_right(row):
         return False
+    ns, nc = _leak_as_number(answer_value_text(student)), _leak_as_number(answer_value_text(correct))
+    if nc is None:
+        return False
+    if ns is None:
+        # «5 см²», «пять», «√25» — значение есть, но запись не разобрана: не уверены
+        try:
+            vals = {*_leak_numbers_in(student), *(v[2] for v in _leak_value_spans(_leak_prep(student.lower())))}
+            return nc not in vals and not leaks_answer(student, correct)
+        except Exception:  # noqa: BLE001 — сомнение = не уверены
+            return False
     return ns != nc or _units_conflict(student, correct)
 
 
@@ -856,10 +900,18 @@ _NEG_ERR = re.compile(
     r"|(?:жоқ|емес)\W{1,3}(?:\w+\W{1,3}){0,2}?қате\w*)", re.I)
 _CLAIM_ERR = re.compile(
     r"ошибк|ошибоч|ошибся|ошиблась|\bневерн|\bне\s+верн|\bнеправильн|\bне\s+правильн|\bне\s+так\b"
-    r"|\bқате|\bқателес|\bқателік|дұрыс\s+емес|\bбұрыс", re.I)
+    # «забыл», «перепутал» — но не «не забыл», «не перепутал» (похвала); «но не умножил» — пропущенный шаг
+    r"|(?<!не )\bзабыл[аи]?\b|(?<!не )\bперепутал[аи]?\b|\bне\s+уч[её]л[аи]?\b"
+    r"|\bно\s+не\s+(?!забы|перепута|ошиб)[а-яё]{3,}л[аи]?\b"
+    r"|\bқате|\bқателес|\bқателік|дұрыс\s+емес|\bбұрыс"
+    # «…деп жазбау керек еді», «көбейту керек еді» (надо было), «ұмыттың», «ұмытып» (не «ұмытып кетпе»),
+    # «шатастырдың», «ескермедің»
+    r"|\bкерек\s+еді\b|\bұмыт(?:тың|тыңыз|қансың|қансыз)\b|\bұмытып\b(?!\s+(?:кетпе|қалма))"
+    r"|\bшатастыр(?:дың|ғансың|ып)|\bескермеді?ң|\bескермеген", re.I)
 # Утверждение «ответ верный» (только диагноз); «неверно» сюда не попадает: \b перед «верн»
 _CLAIM_RIGHT = re.compile(
-    r"\bответ\w*\s+(?:ученика\s+)?верн|\bверно[!.,]|\bвсё\s+верно|\bты\s+прав\b|\bты\s+решил\w*\s+верно"
+    r"\bответ\w*\s+(?:ученика\s+)?верн|\bверно\s*[!.,:;—–]|\bвсё\s+верно|\bты\s+прав\b|\bты\s+решил\w*\s+верно"
+    r"|^\W*правильно\s*[!.:;—–]"
     r"|\bрешение\s+верн|\bправильно\s+решил|\bответ\w*\s+правильн"
     r"|жауабың\s+дұрыс\b|дұрыс\s+жауап\s+бердің|дұрыс\s+шештің"
     # «Дұрыс!» — вердикт только в начале диагноза; «…тек қалыпты жағдайда дұрыс.» — оговорка, не вердикт
@@ -1173,6 +1225,10 @@ def remove_leaks(ans: TutorAnswer, row: dict, stats: dict | None = None) -> Tuto
         # маскируем; обрубок после маскировки («Ответ ….», «x=…») считаем пустым полем;
         # при неверном ответе ученика поле, которое и после маски называет ответ, тоже пустое
         masked = mask_answer(t, correct, task, question=question)
+        if right and masked.count("…") - str(t).count("…") >= 2 and not _hollow(t, masked):
+            # ученик прав, значение — его же ответ: поле, где маска съела бы два числа и больше
+            # («Сен … санын … деп жаздың»), остаётся как написано. Ученику с неверным ответом — только маска
+            masked = t
         out = "" if _hollow(t, masked) else masked
         if out and not right and leaks_answer(out, correct, task, question=question):
             out = ""
@@ -2296,13 +2352,22 @@ class Tutor:
                     trace["chosen"] = 1
                     return retry, raw2
             return parsed, raw
+        args = (lang, student_is_right(row), row.get("subject", ""), row_topic(row))
+        forced = force_language(parsed, *args)
         if self._can_retry(spent):
             trace["retry_reason"] = "language"
-            retry, raw2 = self._attempt(dict(row, _lang_note=LANG_NOTE[lang]), timeout=self.budget - spent)
+            retry, raw2 = self._attempt(dict(row, _lang_note=lang_note(row, lang)), timeout=self.budget - spent)
             if language_ok(retry, lang):
                 trace["chosen"] = 1
                 return retry, raw2
-        forced = force_language(parsed, lang, student_is_right(row), row.get("subject", ""), row_topic(row))
+            # обе попытки не на том языке: берём ту, где после чистки языка осталось меньше шаблона
+            # (условие на другом языке — повтор обычно почти весь на языке записи)
+            forced2 = force_language(retry, *args)
+            if template_fields(forced2) < template_fields(forced):
+                trace["chosen"] = 1
+                trace["forced"] = True
+                trace["forced_changed"] = _changed_fields(retry, forced2)
+                return forced2, raw2
         trace["forced"] = True
         trace["forced_changed"] = _changed_fields(parsed, forced)
         return forced, raw
