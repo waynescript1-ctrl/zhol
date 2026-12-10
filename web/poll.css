@@ -71,6 +71,11 @@ textarea.poll-input { resize: vertical; margin-bottom: 18px; }
 
 /* ---------- экран класса ---------- */
 .poll-stage-on .poll-main { max-width: min(96vw, 1400px); }
+/* на экране класса разделы сайта и Рус/Қаз скрыты: классу виден только вопрос; язык и переходы —
+   на экране ввода («Изменить вопрос» или Esc). Тема остаётся — у правого края */
+.poll-stage-on .poll-body .nav,
+.poll-stage-on .poll-body .poll-lang { display: none; }
+.poll-stage-on .poll-body .topbar .theme-btn { margin-left: auto; }
 .poll-stage-q { margin: 4px 0 24px; font-size: clamp(26px, 4.2vw, 56px); line-height: 1.15; letter-spacing: -0.02em; overflow-wrap: anywhere; }
 .poll-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 18px; }
 .poll-row {
@@ -105,6 +110,24 @@ textarea.poll-input { resize: vertical; margin-bottom: 18px; }
 .poll-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 @media (prefers-reduced-motion: reduce) { .poll-bar { transition: none; } }
+
+/* невысокий экран (ноутбук 1366×768, проектор 1280×720): вопрос, варианты, «Всего рук», кнопки и
+   подсказка помещаются без прокрутки; текст вариантов не мельче 20 px, числа — не мельче 28 px */
+@media (min-width: 761px) and (max-height: 800px) {
+  .poll-stage-on .poll-body .topbar { min-height: 52px; padding-top: 6px; padding-bottom: 6px; }
+  .poll-stage-on .poll-main { padding-top: 12px; padding-bottom: 12px; }
+  .poll-stage-q { margin: 0 0 14px; font-size: clamp(26px, 3vw, 40px); }
+  .poll-rows { gap: 10px; }
+  .poll-row { padding: 8px 14px; gap: 14px; }
+  .poll-row .poll-letter { width: 44px; height: 44px; font-size: 22px; }
+  .poll-row-text { font-size: clamp(22px, 2.2vw, 30px); }
+  .poll-track { height: 28px; }
+  .poll-count { font-size: clamp(28px, 2.8vw, 40px); }
+  .poll-step .poll-btn { min-height: 48px; min-width: 56px; font-size: 22px; }
+  .poll-total { margin-top: 10px; font-size: 20px; }
+  .poll-actions { margin-top: 10px; }
+  .poll-keys { margin-top: 8px; }
+}
 
 @media (max-width: 760px) {
   .poll-card { padding: 16px; }

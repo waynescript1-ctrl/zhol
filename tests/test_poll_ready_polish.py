@@ -291,3 +291,35 @@ def test_poll_undo_disappears_after_5_seconds_or_new_vote(base, browser):
         assert not errors, errors
     finally:
         ctx.close()
+
+
+def test_poll_stage_compact_rules():
+    css = (WEB / "poll.css").read_text(encoding="utf-8")
+    assert "@media (min-width: 761px) and (max-height: 800px)" in css
+    assert ".poll-stage-on .poll-body .nav,\n.poll-stage-on .poll-body .poll-lang { display: none; }" in css
+
+
+@pytest.mark.parametrize("lang", ["ru", "kk"])
+@pytest.mark.parametrize("w,h", [(1366, 768), (1280, 720), (1920, 1080)])
+def test_poll_stage_fits_screen(base, browser, lang, w, h):
+    """Экран класса целиком в окне: вопрос, четыре варианта, «Всего рук», кнопки и подсказка — без прокрутки;
+    разделы сайта и Рус/Қаз на экране класса скрыты, на экране ввода — видны."""
+    ctx, pg, errors = _poll(browser, base, lang, w, h, state=STAGE)
+    try:
+        m = pg.evaluate("""() => ({
+            sh: document.documentElement.scrollHeight, ih: innerHeight,
+            sw: document.documentElement.scrollWidth, iw: innerWidth,
+            bottom: Math.max(...['#total', '.poll-actions', '.poll-keys'].map(s =>
+                document.querySelector(s).getBoundingClientRect().bottom)),
+            text: parseFloat(getComputedStyle(document.querySelector('.poll-row-text')).fontSize),
+            count: parseFloat(getComputedStyle(document.querySelector('.poll-count')).fontSize)})""")
+        assert m["sh"] <= m["ih"] and m["bottom"] <= m["ih"], m
+        assert m["sw"] <= m["iw"], m
+        assert m["text"] >= 20 and m["count"] >= 28, m
+        assert pg.is_hidden(".topbar .nav") and pg.is_hidden(".poll-lang")
+        assert pg.is_visible("#themeBtn")
+        pg.click("#editBtn")
+        assert pg.is_visible(".topbar .nav") and pg.is_visible(".poll-lang")
+        assert not errors, errors
+    finally:
+        ctx.close()
