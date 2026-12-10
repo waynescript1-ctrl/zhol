@@ -477,3 +477,62 @@ def test_lessons_hard_list_skips_live_task(browser, base_url):
         assert not errors, errors
     finally:
         ctx.close()
+
+
+# ---------------------------------------------------------------- план: без повтора заголовка
+
+def plan_input(client, lang):
+    from app.classroom import error_type_names
+    d = client.post("/class/check", content=(WEB / "teacher.demo.csv").read_bytes(),
+                    headers={"Content-Type": "text/csv"}).json()
+    return {"rows": d["rows"], "top_errors": d["summary"]["top_errors"], "students": d["summary"]["students"],
+            "entries": [], "errorNames": error_type_names()[lang], "lang": lang}
+
+
+def test_plan_question_shared_by_those_who_have_one(client):
+    """В примере у двух ошибок один и тот же вопрос, у третьей его нет: вопрос — один раз над списком."""
+    p = pure_run("plan(d)", plan_input(client, "ru"))
+    assert p["question"] == "На каком шаге могла появиться ошибка?"
+    assert all(e["question"] == "" for e in p["errors"]) and len(p["errors"]) == 3
+    # разные вопросы остаются у своих ошибок
+    data = plan_input(client, "ru")
+    for r in data["rows"]:
+        if r.get("error_type") == "implication_as_and" and r.get("answer"):
+            r["answer"]["check_question"] = "Когда импликация ложна?"
+    p = pure_run("plan(d)", data)
+    assert p["question"] == "" and sorted(e["question"] for e in p["errors"])[1:] == [
+        "Когда импликация ложна?", "На каком шаге могла появиться ошибка?"]
+    # единственный вопрос — у своей ошибки, не над списком
+    data = plan_input(client, "ru")
+    for r in data["rows"]:
+        if r.get("error_type") == "implication_as_and" and r.get("answer"):
+            r["answer"]["check_question"] = ""
+    p = pure_run("plan(d)", data)
+    assert p["question"] == "" and [bool(e["question"]) for e in p["errors"]] == [True, False, False]
+
+
+def test_plan_renders_no_discuss_line():
+    fn = JS[JS.index("function renderPlan()"):JS.index("let planFrom = null;")]
+    assert "plan_discuss" not in JS and "Разберите с классом" not in JS and "Сыныппен талдаңыз" not in JS
+    assert "(e.question ? '<p class=\"plan-q\">" in fn
+
+
+@pytest.mark.parametrize("lang", ["ru", "kk"])
+def test_plan_items_have_heading_once(browser, base_url, lang):
+    ctx, page, errors = open_page(browser, base_url, lang=lang, reduced="reduce")
+    try:
+        load_demo(page)
+        page.click("#plan-open")
+        page.wait_for_selector("#plan:not([hidden]) .plan-errors li")
+        items = page.evaluate("""() => [...document.querySelectorAll('#plan .plan-errors > li')].map((li) => ({
+          head: li.querySelector('.plan-err-name').textContent,
+          rest: [...li.querySelectorAll('p:not(.plan-err-name)')].map((p) => p.textContent) }))""")
+        assert len(items) == 3
+        for it in items:
+            assert all(it["head"].lower() not in r.lower() for r in it["rest"]), it
+        # вопрос проверки на языке кабинета (ui_lang) у ошибок примера один — он над списком, один раз
+        assert page.eval_on_selector_all("#plan .plan-q", "els => els.length") == 1
+        assert page.query_selector("#plan .plan-q-shared")
+        assert not errors, errors
+    finally:
+        ctx.close()

@@ -169,7 +169,6 @@
       plan_src_files: 'журналы из файлов: {k}',
       plan_errors: '3 частые ошибки класса',
       plan_question: 'Вопрос для обсуждения',
-      plan_discuss: 'Разберите с классом: {topic}',
       plan_people: 'Кому уделить время',
       plan_topics: 'Что повторить завтра',
       plan_pairs: 'Кто с кем сядет',
@@ -374,7 +373,6 @@
       plan_src_files: 'файлдардағы журналдар: {k}',
       plan_errors: 'Сыныптың жиі кездесетін 3 қатесі',
       plan_question: 'Талқылауға сұрақ',
-      plan_discuss: 'Сыныппен талдаңыз: {topic}',
       plan_people: 'Кімге көбірек уақыт бөлу керек',
       plan_topics: 'Ертең нені қайталау керек',
       plan_pairs: 'Кім кіммен отырады',
@@ -1377,7 +1375,8 @@
   }
   // План на 5 минут: три частые ошибки (вопрос для обсуждения — только из записей на языке интерфейса data.lang;
   // на другом языке вопрос не берётся), кому уделить время (до PLAN_PEOPLE имён) и до PLAN_TOPICS тем на повтор.
-  // Если вопрос у всех ошибок один и тот же — он возвращается один раз в question, а у ошибок пустой.
+  // Если у ошибок с вопросом (их не меньше двух) вопрос один и тот же — он возвращается один раз в question,
+  // а у ошибок пустой: на странице он стоит над списком, а не повторяется в каждой ошибке.
   // errorNames — подписи типов ошибок (ERROR_TYPE_NAME).
   function plan(data) {
     const rows = ((data && data.rows) || []).filter((r) => r && r.status === 'checked');
@@ -1410,8 +1409,9 @@
       }
     });
     let question = '';
-    if (errors.length > 1 && errors.every((e) => e.question && e.question === errors[0].question)) {
-      question = errors[0].question;
+    const asked = errors.filter((e) => e.question);
+    if (asked.length > 1 && asked.every((e) => e.question === asked[0].question)) {
+      question = asked[0].question;
       errors.forEach((e) => { e.question = ''; });
     }
     return {
@@ -1686,18 +1686,11 @@
     html += '<p class="muted plan-src">' + esc(t('plan_src', { src: src.join(' + ') })) + '</p>';
     html += '<section class="plan-block"><h3>' + esc(t('plan_errors')) + '</h3>' + (p.errors.length
       ? (p.question ? '<p class="plan-q plan-q-shared"><span class="plan-q-label">' + esc(t('plan_question')) + ':</span> ' + esc(p.question) + '</p>' : '') +
-        '<ol class="plan-errors">' + p.errors.map((e) => {
-          // общий вопрос показан один раз над списком: у ошибки — только подпись и тема
-          if (p.question) return '<li><p class="plan-err-name">' + esc(cap(e.name || topicLine(e))) + '</p>' +
-            (e.name && e.topic ? '<p class="muted">' + esc(topicLine(e)) + '</p>' : '') + '</li>';
-          // без подписи ошибки и без вопроса в данных — одна нейтральная строка «Разберите с классом: тема»
-          if (!e.name && !e.question) return '<li><p class="plan-err-name">' + esc(t('plan_discuss', { topic: topicLine(e) })) + '</p></li>';
-          return '<li><p class="plan-err-name">' + esc(cap(e.name || topicLine(e))) + '</p>' +
-            (e.name && e.topic ? '<p class="muted">' + esc(topicLine(e)) + '</p>' : '') +
-            (e.question
-              ? '<p class="plan-q"><span class="plan-q-label">' + esc(t('plan_question')) + ':</span> ' + esc(e.question) + '</p>'
-              : '<p class="plan-q">' + esc(t('plan_discuss', { topic: e.name || topicLine(e) })) + '</p>') + '</li>';
-        }).join('') + '</ol>'
+        // у ошибки — подпись (или тема) и тема; вопрос — только свой, если он есть и не общий для всех
+        '<ol class="plan-errors">' + p.errors.map((e) => '<li><p class="plan-err-name">' + esc(cap(e.name || topicLine(e))) + '</p>' +
+          (e.name && e.topic ? '<p class="muted">' + esc(topicLine(e)) + '</p>' : '') +
+          (e.question ? '<p class="plan-q"><span class="plan-q-label">' + esc(t('plan_question')) + ':</span> ' + esc(e.question) + '</p>' : '') +
+          '</li>').join('') + '</ol>'
       : none) + '</section>';
     html += '<section class="plan-block"><h3>' + esc(t('plan_people')) + '</h3>' + (p.people.length
       ? '<ul class="plan-people">' + p.people.map((n) => '<li>' + esc(n) + '</li>').join('') + '</ul>' : none) + '</section>';
