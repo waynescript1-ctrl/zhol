@@ -171,3 +171,15 @@ def test_failed_upload_keeps_previous_report_source():
     assert "const prev = state.input;" in fn and "state.input = prev;" in fn
     # обе ветки ошибки идут через fail()
     assert fn.count("fail(") == 2 and "setBusy(false, msg, true)" in fn
+
+
+def test_donut_big_number_alone_total_on_second_line():
+    """Кольцо «Сводка по классу»: крупно только число верных, «из скольких» — мелкой второй строкой.
+    kk-подпись «15 ішінен 7» крупным шрифтом была шире кольца."""
+    js = (WEB / "teacher.js").read_text(encoding="utf-8")
+    for lang, small in (("ru", "верно из {t}"), ("kk", "{t} ішінен дұрыс")):
+        body = js[js.index("\n    " + lang + ": {"):]
+        assert re.search(r"^      donut_big: '\{c\}',$", body, re.M)
+        assert re.search(r"^      donut_small: '" + re.escape(small) + "',$", body, re.M)
+    fn = js[js.index("function renderDonut"):js.index("function renderSummary")]
+    assert "t('donut_small', { c: s.correct, t: s.total })" in fn

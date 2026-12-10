@@ -43,8 +43,8 @@
       share: 'Доля верных',
       skipped: 'Не проверено',
       donut_label: 'Верных ответов: {c} из {t}',
-      donut_big: '{c} из {t}',
-      donut_small: 'верно',
+      donut_big: '{c}',
+      donut_small: 'верно из {t}',
       by_subject: 'По предметам',
       by_language: 'По языку записи',
       by_topic: 'Темы, где труднее всего',
@@ -237,8 +237,8 @@
       share: 'Дұрыс жауап үлесі',
       skipped: 'Тексерілмеді',
       donut_label: 'Дұрыс жауаптар: {t} ішінен {c}',
-      donut_big: '{t} ішінен {c}',
-      donut_small: 'дұрыс',
+      donut_big: '{c}',
+      donut_small: '{t} ішінен дұрыс',
       by_subject: 'Пәндер бойынша',
       by_language: 'Жазба тілі бойынша',
       by_topic: 'Ең қиын тақырыптар',
@@ -604,8 +604,9 @@
       '<circle class="track" cx="90" cy="90" r="' + r + '" fill="none" stroke-width="16"/>' +
       '<circle class="value" cx="90" cy="90" r="' + r + '" fill="none" stroke-width="16" stroke-linecap="round" ' +
       'stroke-dasharray="' + on + ' ' + len.toFixed(2) + '" transform="rotate(-90 90 90)"/>' +
-      '<text class="big" x="90" y="94" text-anchor="middle">' + esc(t('donut_big', { c: s.correct, t: s.total })) + '</text>' +
-      '<text class="small" x="90" y="116" text-anchor="middle">' + esc(t('donut_small')) + '</text></svg>';
+      // крупно — только число верных, «из скольких» — мелкой второй строкой: так подпись помещается в кольцо на обоих языках
+      '<text class="big" x="90" y="96" text-anchor="middle">' + esc(t('donut_big', { c: s.correct, t: s.total })) + '</text>' +
+      '<text class="small" x="90" y="118" text-anchor="middle">' + esc(t('donut_small', { c: s.correct, t: s.total })) + '</text></svg>';
   }
 
   function renderSummary(s) {
