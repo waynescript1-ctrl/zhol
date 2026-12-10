@@ -717,6 +717,11 @@ def _topic_diagnosis(lang: str, correct: bool, topic: str) -> str:
     topic = " ".join(str(topic or "").split()).strip(" .«»\"")
     if not topic or len(topic) > MAX_TOPIC_CHARS or not re.search(r"[^\W\d_]", topic):
         return ""
+    # в kk-записях тема приходит по-русски («формула Байеса»); короткую русскую тему проверка
+    # языка поля не ловит, и в казахской фразе оказывались русские слова. Тема без казахских
+    # букв в kk не вставляется: остаётся шаблон по предмету.
+    if lang == "kk" and not looks_kazakh(topic):
+        return ""
     text = TOPIC_DIAGNOSIS[bool(correct)][lang].format(topic=topic)
     return "" if _wrong_lang(lang)(text) else text
 
@@ -1075,11 +1080,14 @@ def apply_mistake(ans: TutorAnswer | None, row: dict, trace: dict | None = None)
 
 # ---------------------------------------------------------------- качество итогового ответа
 #
-# Три детерминированных правила после всех правок (post_quality), без второй модели:
+# Детерминированные правила после всех правок (post_quality), без второй модели:
 #   1. ученик прав, а шаги модели не проходят проверку качества -> шаги закрепления по предмету;
-#   2. проверочный вопрос повторяет условие, искажён или пуст -> вопрос из банка по предмету;
+#   2. проверочный вопрос повторяет условие, искажён, пуст или (kk) не вопрос по форме ->
+#      вопрос из банка по предмету;
 #   3. чужая письменность в поле (оба языка) или смесь латиницы с кириллицей в слове (kk) ->
-#      шаг удаляется (если остаётся ≥2), иначе поле заменяется запасным текстом.
+#      шаг удаляется (если остаётся ≥2), иначе поле заменяется запасным текстом;
+#   4. kk, ученик прав, диагноз «Дұрыс: <формула>», которой нет среди эталонов ->
+#      подтверждение по предмету (CORRECT_WHY) без формулы.
 
 # Ученик прав: шаги закрепления (без чисел и без ответа)
 CONSOLIDATE_STEPS = {
@@ -1286,17 +1294,81 @@ def consolidation_steps(lang: str, subject: str) -> list[str]:
     return list(CONSOLIDATE_STEPS.get(str(subject or "").strip().lower(), CONSOLIDATE_DEFAULT)[lang])
 
 
+# kk-вопрос по форме: вопросительное слово или частица где угодно во фразе
+# («Ток екі есе артса, кернеу қалай өзгереді?», «…нәтиже шыға ма?», «Ал сенің тәсілің бойынша ше?»).
+# Фраза без них («…зат мөлшері өзгереді?», «…массасына бөл?») — утверждение или приказ со знаком вопроса.
+_KK_Q_ANY = re.compile(r"(?<![^\W\d_])(?:қанша\w*|қандай\w*|неге|нені|неше\w*|нешінші\w*|қалай\w*|қай\w*|"
+                       r"қашан|кім\w*|неліктен|не|нендей|неден|немен|несі|нешеу\w*|"
+                       r"ма|ме|ба|бе|па|пе|ше|ғой)(?![^\W\d_])", re.I)
+
+
+def kk_question_form(text: str) -> bool:
+    """В kk-вопросе есть вопросительное слово или частица (ма/ме/ба/бе/па/пе, ше)."""
+    return bool(_KK_Q_ANY.search(str(text or "")))
+
+
+# «Дұрыс: <формула или числа>» при верном ответе ученика (kk): формулу модель часто выдумывает.
+# По слепой оценке 147 kk-ответов при верном ответе ученика: после «Дұрыс:» знак действия, «=» или
+# цифры (62 ответа) — диагноз в среднем 41 из 100, у 55 % ноль; словами без формулы (31) — 84.
+# Только названия веществ без формулы («CH₄ жетіспейді», 21) — 69, их не трогаем. Формулы, которые
+# дословно есть в эталонах верных ответов (train.csv, synth_final.csv), тоже не трогаются.
+_CONFIRM_LEAD = re.compile(r"^\s*дұрыс\b\s*[!:.,—–-]?\s*", re.I)
+_FORMULA_SIGN = re.compile(r"[=≈^√×<>+]|[0-9]")
+_CONFIRM_SOURCES = (ROOT / "data" / "train.csv", ROOT / "data" / "synth" / "synth_final.csv")
+_confirm_known: frozenset[str] | None = None
+_confirm_lock = threading.Lock()
+
+
+def _known_confirmations() -> frozenset[str]:
+    """Хвосты «Дұрыс: …» из kk-эталонов верных ответов (нормализованные); читаются один раз."""
+    global _confirm_known
+    if _confirm_known is None:
+        with _confirm_lock:
+            if _confirm_known is None:
+                found = set()
+                for path in _CONFIRM_SOURCES:
+                    try:
+                        with path.open(encoding="utf-8-sig") as f:
+                            for r in csv.DictReader(f):
+                                if r.get("language") == "kk" and r.get("is_correct") == "true":
+                                    m = _CONFIRM_LEAD.match(r.get("ref_diagnosis") or "")
+                                    if m:
+                                        found.add(_norm(r["ref_diagnosis"][m.end():]))
+                    except OSError:  # нет файла — формулы просто не считаются проверенными
+                        continue
+                _confirm_known = frozenset(found)
+    return _confirm_known
+
+
+def unverified_confirmation(text: str) -> bool:
+    """kk-диагноз «Дұрыс: …» со знаком действия, «=» или цифрами, которого нет в эталонах."""
+    t = str(text or "")
+    m = _CONFIRM_LEAD.match(t)
+    if not m:
+        return False
+    tail = t[m.end():]
+    return bool(_FORMULA_SIGN.search(tail)) and _norm(tail) not in _known_confirmations()
+
+
+def correct_confirmation(lang: str, subject: str) -> str:
+    """Подтверждение верного ответа по предмету (без чисел и формул)."""
+    lang = "kk" if lang == "kk" else "ru"
+    return CORRECT_WHY.get(str(subject or "").strip().lower(), {}).get(lang) or FALLBACK_CORRECT[lang]["diagnosis"]
+
+
 def post_quality(ans: TutorAnswer | None, row: dict, trace: dict | None = None) -> TutorAnswer | None:
     """Правила качества итогового ответа (см. начало раздела). В trace пишет счётчики:
     consolidated_steps (шаги закрепления вместо шагов модели), check_replaced и check_reason
-    (repeat | script | empty), script_fields (поля, убранные или заменённые из-за письменности)."""
+    (repeat | script | empty | form), script_fields (поля, убранные или заменённые из-за письменности),
+    confirm_replaced (kk: «Дұрыс: <непроверенная формула>» заменено подтверждением по предмету)."""
     if ans is None:
         return ans
     lang = "kk" if row.get("language") == "kk" else "ru"
     subject, task = row.get("subject", ""), str(row.get("task") or "")
     right = student_is_right(row)
     diag, hints, check = ans.diagnosis, list(ans.hint_steps), ans.check_question
-    counts = {"consolidated_steps": 0, "check_replaced": 0, "check_reason": None, "script_fields": 0}
+    counts = {"consolidated_steps": 0, "check_replaced": 0, "check_reason": None, "script_fields": 0,
+              "confirm_replaced": 0}
 
     # 1. ученик прав: свои шаги модели проверяются, шаблонные не трогаем
     if right:
@@ -1304,6 +1376,11 @@ def post_quality(ans: TutorAnswer | None, row: dict, trace: dict | None = None) 
         if own and not steps_ok(own, task):
             hints = consolidation_steps(lang, subject)
             counts["consolidated_steps"] = len(hints)
+
+    # 4. kk, ученик прав: формула после «Дұрыс:», которой нет в эталонах, -> подтверждение по предмету
+    if right and lang == "kk" and unverified_confirmation(diag):
+        diag = correct_confirmation(lang, subject)
+        counts["confirm_replaced"] = 1
 
     # 3. письменность: чужая — в обоих языках, смесь латиницы и кириллицы в слове — в kk
     bad = mixed_script if lang == "kk" else foreign_script
@@ -1330,6 +1407,8 @@ def post_quality(ans: TutorAnswer | None, row: dict, trace: dict | None = None) 
         reason = "empty"
     elif mixed_script(q):
         reason = "script"
+    elif lang == "kk" and not kk_question_form(q):
+        reason = "form"
     elif check_repeats_task(q, task):
         reason = "repeat"
     if reason:
@@ -1349,7 +1428,8 @@ def post_stats(trace: dict | None) -> dict:
     return {"consolidated_steps": int(t.get("consolidated_steps", 0)),
             "check_replaced": int(t.get("check_replaced", 0)),
             "check_reason": t.get("check_reason"),
-            "script_fields": int(t.get("script_fields", 0))}
+            "script_fields": int(t.get("script_fields", 0)),
+            "confirm_replaced": int(t.get("confirm_replaced", 0))}
 
 
 # ---------------------------------------------------------------- служебные счётчики
