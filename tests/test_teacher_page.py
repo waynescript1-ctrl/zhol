@@ -164,12 +164,102 @@ def test_help_first_list_without_places_or_percent():
     assert 'id="help-first"' in (WEB / "teacher.html").read_text(encoding="utf-8")
 
 
-def test_failed_upload_keeps_previous_report_source():
-    """Файл не прочитался (нет колонок, сеть) — отчёт на экране и «Скачать отчёт CSV» остаются
-    от прошлой удачной загрузки: state.input возвращается к прежнему."""
+def test_failed_upload_clears_previous_report():
+    """Новый файл не прочитался (нет колонок, сеть) — отчёт, имя и источник «Скачать отчёт CSV» прошлого
+    файла убираются: ошибка не стоит над отчётом, который к выбранному файлу не относится."""
     js = (WEB / "teacher.js").read_text(encoding="utf-8")
     fn = js[js.index("async function check(body, name)"):]
     fn = fn[: fn.index("\n  }\n")]
-    assert "const prev = state.input;" in fn and "state.input = prev;" in fn
-    # обе ветки ошибки идут через fail()
-    assert fn.count("fail(") == 2 and "setBusy(false, msg, true)" in fn
+    # все ветки ошибки идут через fail(): сеть — ключом словаря, ответ сервера — текстом вместе с файлом
+    assert fn.count("fail(") == 3 and "{ text: msg, body }" in fn
+    assert "clearReport();" in fn and "state.input = prev" not in fn
+    clear = js[js.index("function clearReport()"):js.index("async function check(body, name)")]
+    for part in ("state.data = null;", "state.input = null;", "$('file-name').textContent = '';",
+                 "$('report').hidden = true;", "renderExtras();"):
+        assert part in clear, part
+
+
+def test_status_line_follows_language():
+    """Строка состояния хранится ключом с параметрами и перерисовывается в applyLang; текст ошибки файла
+    от сервера при смене языка запрашивается заново с новым ui_lang. В #status напрямую никто не пишет."""
+    js = (WEB / "teacher.js").read_text(encoding="utf-8")
+    apply = js[js.index("function applyLang()"):js.index("function setLang(")]
+    assert "drawStatus();" in apply and "reaskStatus();" in apply
+    assert js.count("$('status').textContent") == 0
+    reask = js[js.index("async function reaskStatus()"):js.index("function setBusy(")]
+    assert "'/class/check?ui_lang=' + state.lang" in reask and "state.status === s" in reask
+    assert not re.search(r"setBusy\([^)]*t\(", js), "в setBusy передаётся ключ, а не готовый текст"
+
+
+def test_donut_big_number_alone_total_on_second_line():
+    """Кольцо «Сводка по классу»: крупно только число верных, «из скольких» — мелкой второй строкой.
+    kk-подпись «15 ішінен 7» крупным шрифтом была шире кольца."""
+    js = (WEB / "teacher.js").read_text(encoding="utf-8")
+    for lang, small in (("ru", "верно из {t}"), ("kk", "{t} ішінен дұрыс")):
+        body = js[js.index("\n    " + lang + ": {"):]
+        assert re.search(r"^      donut_big: '\{c\}',$", body, re.M)
+        assert re.search(r"^      donut_small: '" + re.escape(small) + "',$", body, re.M)
+    fn = js[js.index("function renderDonut"):js.index("function renderSummary")]
+    assert "t('donut_small', { c: s.correct, t: s.total })" in fn
+
+
+def test_topbar_sections_wrap_instead_of_scrolling_on_desktop():
+    """Кабинет 721–1800 px: разделы — отдельной строкой под панелью с переносом, без прокрутки вбок
+    (на 1280/1366 «Журнал» обрезался, на kk — и «Сабақтар», «Жұптар»)."""
+    css = (WEB / "teacher.css").read_text(encoding="utf-8")
+    assert "@media screen and (max-width: 1800px) {\n  .topbar {\n    flex-wrap: wrap;" in css
+    shell = (WEB / "shell.css").read_text(encoding="utf-8")
+    block = shell[shell.index("/* 721–1800 px: разделы"):]
+    block = block[: block.index("\n}\n")]
+    assert "flex-wrap: wrap" in block and "overflow: visible" in block
+
+
+def test_topbar_sections_margin_matches_bar_padding_721_800():
+    """721–800 px: у панели поля 14 px (web/shell.css) — строка разделов выходит за них на 14 px, не на 16
+    (иначе страница на 2 px шире экрана)."""
+    shell = (WEB / "shell.css").read_text(encoding="utf-8")
+    assert ".top, .topbar { padding: 8px 14px;" in shell
+    block = shell[shell.index("@media (min-width: 721px) and (max-width: 800px) {"):]
+    assert ".topbar .nav { margin: 4px -14px 0; padding: 0 14px; }" in block[: block.index("\n}\n")]
+
+
+def test_lang_buttons_44px_on_phone():
+    """Кабинет, тренажёр, «Готов к уроку» на телефоне: кнопки «Рус/Қаз» — 44 px, рамка группы — вокруг них."""
+    shell = (WEB / "shell.css").read_text(encoding="utf-8")
+    block = shell[shell.index("/* кабинет, тренажёр, «Готов к уроку»: сами кнопки «Рус/Қаз»"):]
+    block = block[: block.index("\n}\n")]
+    assert ".topbar .lang { height: 46px; }" in block
+    assert ".topbar .lang button { height: 44px; min-height: 44px !important; }" in block
+
+
+def test_lessons_zero_cells_without_opacity():
+    """Нули в таблице занятий: цвет --muted без opacity (с opacity 0.6 контраст был 2.9 и 3.7)."""
+    css = (WEB / "teacher.css").read_text(encoding="utf-8")
+    body = css[css.index(".lessons-table td.zero {"):]
+    body = body[: body.index("}")]
+    assert "color: var(--muted);" in body and "opacity" not in body
+
+
+def test_btn_link_uses_accent_text_color():
+    """«Открыть репетитора →» — цвет --accent-text (тёмная тема: #93adff), а не --accent (4.3 на тёмном фоне)."""
+    css = (WEB / "teacher.css").read_text(encoding="utf-8")
+    body = css[css.index(".btn-link {\n  font-weight: 600;"):]
+    assert "color: var(--accent-text);" in body[: body.index("}")]
+
+
+def test_student_card_records_carry_task_language():
+    """Карточка ученика: текст задачи, «что увидел репетитор», шаги и вопрос — с lang задачи (kk на ru-странице
+    читается диктором по-казахски); заголовки блоков остаются на языке интерфейса."""
+    js = (WEB / "teacher.js").read_text(encoding="utf-8")
+    fn = js[js.index("$('records').innerHTML = rows"):js.index("function render()")]
+    assert "const tl = r.language === 'kk' || r.language === 'ru' ? ' lang=\"' + r.language + '\"' : '';" in fn
+    for part in ("'</h3><p' + tl + '>' + esc(a.diagnosis)", "'</h3><ol' + tl + '>'",
+                 "'</h3><p' + tl + '>' + esc(a.check_question)", "<span' + tl + '>' + esc(r.task)"):
+        assert part in fn, part
+
+
+def test_hero_title_without_duplicate_eyebrow():
+    """Над заголовком кабинета нет надписи, повторяющей его («кабинет учителя» / «Кабинет учителя»)."""
+    html = (WEB / "teacher.html").read_text(encoding="utf-8")
+    hero = html[html.index('<section class="page-hero"'):html.index('id="hero-title"')]
+    assert "eyebrow" not in hero

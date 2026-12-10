@@ -1176,9 +1176,9 @@ td .meter {
 .dyn-wait {
   margin: 6px 0 0;
 }
+/* нули тише остальных чисел за счёт цвета --muted, без прозрачности: контраст не ниже 4.5 в обеих темах */
 .lessons-table td.zero {
   color: var(--muted);
-  opacity: 0.6;
 }
 .lessons-empty {
   padding: 18px;
@@ -1194,8 +1194,10 @@ td .meter {
   margin: 0 0 12px;
   max-width: 62ch;
 }
+/* «Открыть репетитора →»: цвет текста-акцента — в тёмной теме --accent на фоне давал 4.3 */
 .btn-link {
   font-weight: 600;
+  color: var(--accent-text);
 }
 .tie {
   font-size: 13px;
@@ -1608,8 +1610,9 @@ td.num,
   color: var(--text);
   font-weight: 500;
 }
-/* узкий экран: меню — вторая строка, листается вбок */
-@media screen and (max-width: 1099.98px) {
+/* до 1800 px меню — вторая строка: в одну строку с кнопками на 1280–1366 не помещался «Журнал»
+   (на kk — и «Сабақтар», «Жұптар»). На 721–1800 px строка переносится (web/shell.css), на телефоне листается вбок */
+@media screen and (max-width: 1800px) {
   .topbar {
     flex-wrap: wrap;
     row-gap: 0;
@@ -2052,8 +2055,12 @@ body.plan-open {
 }
 
 /* ---------- Без процентов и оценок: счёт «N из M», нейтральные ярлыки состояния ---------- */
+/* В кольце крупно только N, «из M» — второй строкой: kk-подпись «M ішінен N» не помещалась в кольцо */
 .donut .big {
-  font-size: 24px;
+  font-size: 36px;
+}
+.donut .small {
+  font-size: 13px;
 }
 .chip.state,
 .chip.state.ok,
