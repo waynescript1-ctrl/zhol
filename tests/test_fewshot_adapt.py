@@ -1,0 +1,38 @@
+"""Подстановка чисел и формул условия задачи в эталон группы (FEWSHOT_ADAPT=1)."""
+from app import lookup
+
+
+def test_numbers_aligned_by_position():
+    subs = lookup.task_substitutions("Найди f′(1), если f(x) = (3x − 4)^2.", "Найди f′(2), если f(x) = (5x − 1)^2.")
+    assert subs == {"1": "2", "3": "5", "4": "1"}
+
+
+def test_formula_words_replaced():
+    subs = lookup.task_substitutions("Найди массовую долю O в KMnO₄ (M = 158).", "Найди массовую долю O в H₃PO₄ (M = 98).")
+    assert subs["KMnO₄"] == "H₃PO₄" and subs["158"] == "98"
+
+
+def test_unrelated_tasks_give_nothing():
+    assert lookup.task_substitutions("Сколько молей в 18 г воды?", "Найди производную sin(3x) в точке 0.") == {}
+
+
+def test_adapt_reference_changes_only_reference_fields():
+    ex = {"task": "Алфавит из 26 символов, текст из 200 символов.", "ref_hints": "Для алфавита из 26 символов найди i | Умножь i на 200",
+          "ref_diagnosis": "Ошибка в 26", "ref_check": "Сколько бит на символ?", "topic": "zz-test", "language": "ru"}
+    row = {"task": "Алфавит из 30 символов, текст из 64 символов."}
+    out = lookup.adapt_reference(ex, row)
+    assert out["ref_hints"] == "Для алфавита из 30 символов найди i | Умножь i на 64"
+    assert out["ref_diagnosis"] == "Ошибка в 30" and out["task"] == ex["task"] and ex["ref_hints"].endswith("200")
+
+
+def test_inline_message_uses_adapted_reference(monkeypatch):
+    from app import tutor
+    monkeypatch.setenv("FEWSHOT_PLACE", "inline")
+    monkeypatch.setenv("FEWSHOT_ADAPT", "1")
+    ex = {"task": "Алфавит из 26 символов, текст из 200 символов.", "correct_answer": "125", "student_answer": "130",
+          "ref_diagnosis": "Для 26 символов нужно 5 бит", "ref_hints": "Найди i | Умножь на 200", "ref_check": "Сколько бит?",
+          "topic": "zz-test", "language": "ru", "_group": "1"}
+    row = {"task": "Алфавит из 30 символов, текст из 64 символов.", "correct_answer": "40", "student_answer": "45",
+           "subject": "информатика", "topic": "zz-test", "language": "ru"}
+    text = "\n".join(m["content"] for m in tutor.build_messages(row, [ex]) if isinstance(m.get("content"), str))
+    assert "Умножь на 64" in text and "Умножь на 200" not in text

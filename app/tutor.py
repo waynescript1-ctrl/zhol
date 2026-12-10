@@ -157,6 +157,11 @@ def build_messages(row: dict, fewshot: list[dict], mode: str = "json") -> list[d
                              "content": reference_compact(ex) if compact else reference_json(ex)})
     text = user_message(row, mode)
     if inline and fewshot:
+        if os.getenv("FEWSHOT_ADAPT", "").strip() == "1":
+            # числа и формулы условия примера в эталоне заменены на числа и формулы этой задачи
+            # (задачи группы написаны по одному шаблону, app/lookup.py adapt_reference)
+            from app.lookup import adapt_reference
+            fewshot = [adapt_reference(ex, row) for ex in fewshot]
         refs = "\n".join(reference_compact(ex) if compact else reference_json(ex) for ex in fewshot)
         if os.getenv("FEWSHOT_INLINE_TASK", "").strip() == "1":
             # опорный разбор вместе с его задачей: модели видно, какие числа и вещества в нём чужие

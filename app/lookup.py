@@ -577,3 +577,94 @@ class LookupRetriever:
                 if got:
                     return got
         return self.fallback.top(row, k) if self.fallback is not None else []
+
+
+# ---------------------------------------------------------------- числа задачи в эталоне группы (FEWSHOT_ADAPT=1)
+
+_TOKEN = re.compile(r"\S+")
+_NUMBER = re.compile(r"(?<![\d.,])\d+(?:[.,]\d+)?(?![\d])")
+_PUNCT = "()[]{}.,;:!?«»\"'"
+
+
+def _token_core(tok: str) -> str:
+    return tok.strip(_PUNCT)
+
+
+def task_substitutions(example_task: str, task: str) -> dict[str, str]:
+    """Замены «как в условии примера» → «как в условии задачи». Задачи одной группы написаны по одному
+    шаблону: условия выравниваются по словам (difflib), и в несовпавших словах числа сопоставляются по
+    порядку (7 → 6, 0,05 → 0,1), а слова без чисел — целиком (KMnO₄ → H₃PO₄). Число, которому нашлось
+    два разных соответствия, не заменяется. Пусто, если условия не похожи (доля совпадения < 0,6)."""
+    import difflib
+    a, b = _TOKEN.findall(example_task or ""), _TOKEN.findall(task or "")
+    sm = difflib.SequenceMatcher(None, a, b, autojunk=False)
+    if not a or not b or sm.ratio() < 0.6:
+        return {}
+    pairs: dict[str, set[str]] = defaultdict(set)
+    for op, i1, i2, j1, j2 in sm.get_opcodes():
+        if op != "replace" or i2 - i1 != j2 - j1:
+            continue
+        for x, y in zip(a[i1:i2], b[j1:j2]):
+            nx, ny = _NUMBER.findall(x), _NUMBER.findall(y)
+            if nx and len(nx) == len(ny):
+                for u, v in zip(nx, ny):
+                    pairs[u].add(v)
+            elif not nx and not ny:
+                cx, cy = _token_core(x), _token_core(y)
+                if cx and cy and any(c.isupper() for c in cx) and any(c.isupper() for c in cy):
+                    pairs[cx].add(cy)  # формулы и обозначения: KMnO₄ → H₃PO₄
+    return {k: next(iter(v)) for k, v in pairs.items() if len(v) == 1 and k != next(iter(v))}
+
+
+_GROUP_CONST: dict[tuple, frozenset[str]] | None = None
+
+
+def _group_key(r: dict) -> tuple:
+    return (r.get("topic", ""), r.get("language", ""), str(r.get("is_correct", "")).lower(), r.get("error_type", ""))
+
+
+def group_constants(example: dict) -> frozenset[str]:
+    """Числа и слова-формулы, которые есть в эталонах не меньше 80 % записей группы примера в train.csv
+    (например «n−1» в правиле цепочки, «·100 %»): это часть правила, а не данные задачи, их не меняем."""
+    global _GROUP_CONST
+    if _GROUP_CONST is None:
+        groups: dict[tuple, list[dict]] = defaultdict(list)
+        try:
+            for r in load_rows():
+                groups[_group_key(r)].append(r)
+        except OSError:
+            pass
+        const = {}
+        for key, rows in groups.items():
+            cnt: Counter = Counter()
+            for r in rows:
+                text = " ".join((r.get("ref_diagnosis", ""), r.get("ref_hints", ""), r.get("ref_check", "")))
+                cnt.update(set(_NUMBER.findall(text)) | {_token_core(t) for t in _TOKEN.findall(text)})
+            const[key] = frozenset(k for k, c in cnt.items() if len(rows) >= 3 and c >= 0.8 * len(rows))
+        _GROUP_CONST = const
+    return _GROUP_CONST.get(_group_key(example), frozenset())
+
+
+def adapt_reference(example: dict, row: dict) -> dict:
+    """Эталон примера с числами и формулами условия задачи row (task_substitutions). Текст разбора
+    остаётся текстом эталона; ответ по-прежнему пишет модель — это пример в промпте, а не ответ.
+    Числа и формулы, общие для эталонов группы (group_constants), не меняются."""
+    subs = task_substitutions(example.get("task", ""), row.get("task", ""))
+    keep = group_constants(example)
+    subs = {k: v for k, v in subs.items() if k not in keep}
+    if not subs:
+        return example
+    nums = {k: v for k, v in subs.items() if _NUMBER.fullmatch(k)}
+    words = {k: v for k, v in subs.items() if k not in nums}
+
+    def sub(text: str) -> str:
+        text = _NUMBER.sub(lambda m: nums.get(m.group(0), m.group(0)), text or "")
+        for k, v in sorted(words.items(), key=lambda kv: -len(kv[0])):
+            text = re.sub(r"(?<![\w])" + re.escape(k) + r"(?![\w])", v, text)
+        return text
+
+    out = dict(example)
+    for f in ("ref_diagnosis", "ref_hints", "ref_check"):
+        if f in out:
+            out[f] = sub(out[f])
+    return out
