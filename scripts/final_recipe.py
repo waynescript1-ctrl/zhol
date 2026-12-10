@@ -105,8 +105,13 @@ def step_merge(a, r: dict, st: dict) -> None:
         out = a.work / "train_final.csv"
         a.work.mkdir(parents=True, exist_ok=True)
         run([sys.executable, "data/synth/merge_train.py", "--train", a.train_csv, "--synth", a.synth_csv,
-             "--out", str(out), "--synth-share", str(r["synth_share"])], a.dry_run)
+             "--out", str(out), "--synth-share", str(r["synth_share"]),
+             *(["--kk-imperative"] if a.kk_imperative else [])], a.dry_run)
         st["synth"] = "used"
+        if a.kk_imperative:
+            st["kk_imperative"] = True
+        else:
+            st.pop("kk_imperative", None)
         st["synth_share"] = r["synth_share"]
     else:
         if a.require_synth:
@@ -222,6 +227,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--require-synth", action="store_true", help="ошибка, если файла синтетики нет")
     ap.add_argument("--format", choices=["json", "compact"], default=RECIPE["format"],
                     help="формат ответа модели; compact — строки, JSON собирает сервис")
+    ap.add_argument("--kk-imperative", action="store_true",
+                    help="merge: kk-шаги из 3-го лица в повелительное (по умолчанию выкл, рецепт F2 без него)")
     ap.add_argument("--dry-run", action="store_true")
     a = ap.parse_args(argv)
     a.work = a.work if a.work.is_absolute() else ROOT / a.work

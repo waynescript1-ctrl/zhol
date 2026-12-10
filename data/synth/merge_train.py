@@ -2,6 +2,7 @@
 
     python data/synth/merge_train.py                          # вся синтетика
     python data/synth/merge_train.py --synth-share 0.3        # синтетики 30 % итога
+    python data/synth/merge_train.py --kk-imperative          # kk-шаги: 3-е лицо -> «сен»
 
 --synth-share — доля синтетических строк в итоговом файле (0 < доля < 1). Если синтетики
 не хватает, берётся вся, и об этом пишется. Синтетика отбирается поровну по языкам и
@@ -18,6 +19,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import gen_refs as g  # noqa: E402
+import kk_imperative as kki  # noqa: E402
 
 
 def pick_balanced(rows: list[dict], n: int) -> list[dict]:
@@ -72,6 +74,9 @@ def main(argv: list[str] | None = None) -> int:
                     help="доля синтетики в итоге (0..1); по умолчанию вся синтетика")
     ap.add_argument("--shuffle", action="store_true", help="перемешать строки")
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--kk-imperative", action="store_true",
+                    help="kk-шаги ref_hints (train и синтетика): последний глагол 3-го лица -> "
+                         "повелительное на «сен» (data/synth/kk_imperative.py); по умолчанию выкл")
     args = ap.parse_args(argv)
 
     train, synth = g.read_csv(args.train), g.read_csv(args.synth)
@@ -82,6 +87,9 @@ def main(argv: list[str] | None = None) -> int:
     rows, info = merge(train, synth, args.synth_share)
     if args.shuffle:
         random.Random(args.seed).shuffle(rows)
+    if args.kk_imperative:
+        rows, changed = kki.apply_rows(rows)
+        print(f"kk-imperative: изменено kk-шагов {changed}")
     g.write_csv(args.out, rows, g.COLUMNS)
     print(info)
     print(f"выход: {args.out} ({len(rows)} строк)")
