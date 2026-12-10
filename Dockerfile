@@ -26,7 +26,11 @@ ENV TUTOR_BACKEND=llamacpp \
     MODEL_PATH=/srv/tutor/models/model.gguf \
     LLAMA_URL=http://127.0.0.1:8081 \
     FEWSHOT_K=1 \
-    FEWSHOT_MODE=lookup
+    FEWSHOT_MODE=lookup \
+    LLAMA_EXTRA="--spec-type ngram-simple"
+# --spec-type ngram-simple: спекулятивное декодирование без второй модели — черновик следующих токенов
+# берётся из уже написанного текста (условие, пример в промпте), модель проверяет его за один шаг.
+# Текст ответа тот же, ответ быстрее. Флаг есть в llama.cpp b13075 базового образа.
 
 EXPOSE 8000
 ENTRYPOINT ["/entrypoint.sh"]

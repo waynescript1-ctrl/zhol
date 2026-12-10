@@ -26,6 +26,7 @@
 from __future__ import annotations
 
 import argparse
+import sys
 import csv
 import json
 import math
@@ -224,6 +225,10 @@ def print_report(metrics: dict, results: list[dict], examples: int) -> None:
 
 
 def main() -> None:
+    # вывод в файл или канал на Windows — не UTF-8: индексы вроде «₁» роняли бы печать отчёта
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser()
     parser.add_argument("--csv", default="data/check.csv")
     parser.add_argument("--url", help="адрес запущенного сервиса, напр. http://localhost:8000")
