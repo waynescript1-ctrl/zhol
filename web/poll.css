@@ -90,6 +90,18 @@ textarea.poll-input { resize: vertical; margin-bottom: 18px; }
 .poll-total { margin: 18px 0 0; font-size: clamp(18px, 2vw, 26px); color: var(--ink-soft); font-weight: 600; }
 .poll-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
 .poll-keys { margin: 14px 0 0; color: var(--muted); font-size: 14px; }
+/* «Счёт сброшен · Отменить»: плашка внизу экрана на 5 с, кнопки не сдвигает */
+.poll-undo {
+  position: fixed; left: 16px; right: 16px; bottom: 20px; z-index: 20; width: max-content; max-width: calc(100vw - 32px);
+  margin: 0 auto; display: flex; align-items: center; gap: 14px; padding: 8px 8px 8px 18px;
+  border-radius: var(--radius-lg); background: var(--ink); color: var(--paper); font-size: 17px; font-weight: 600;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, .25);
+}
+.poll-undo[hidden] { display: none; }
+.poll-undo-btn {
+  min-height: 44px; min-width: 44px; padding: 8px 18px; border: 0; border-radius: var(--radius-ctl);
+  background: var(--paper); color: var(--ink); font-size: 16px; font-weight: 700; cursor: pointer;
+}
 .poll-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 @media (prefers-reduced-motion: reduce) { .poll-bar { transition: none; } }

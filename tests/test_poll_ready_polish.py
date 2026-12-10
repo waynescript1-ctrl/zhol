@@ -232,3 +232,62 @@ def test_poll_error_hides_while_typing(base, browser, lang):
         assert not errors, errors
     finally:
         ctx.close()
+
+
+STAGE = {"q": "Что покажет амперметр, если сопротивление цепи увеличить вдвое при том же напряжении?",
+         "opts": [{"text": "Ток уменьшится вдвое", "typical": False},
+                  {"text": "Ток увеличится вдвое", "typical": True},
+                  {"text": "Ток не изменится", "typical": False},
+                  {"text": "Ток станет равен нулю", "typical": False}],
+         "counts": [2, 1, 1, 2], "shown": True}
+
+
+def _counts(pg):
+    return pg.eval_on_selector_all("#stageList .poll-row", "rows => rows.map(r => Number(r.dataset.count))")
+
+
+@pytest.mark.parametrize("lang", ["ru", "kk"])
+def test_poll_reset_can_be_undone(base, browser, lang):
+    ctx, pg, errors = _poll(browser, base, lang, state=STAGE)
+    try:
+        assert _counts(pg) == [2, 1, 1, 2]
+        pg.click("#resetBtn")
+        assert _counts(pg) == [0, 0, 0, 0]
+        assert pg.is_visible("#undoBar") and pg.is_visible("#undoBtn")
+        assert ("Отменить" if lang == "ru" else "Болдырмау") in pg.inner_text("#live")  # aria-live
+        pg.click("#undoBtn")
+        assert _counts(pg) == [2, 1, 1, 2]
+        assert pg.is_hidden("#undoBar")
+        assert pg.inner_text("#live") == ("Счёт возвращён." if lang == "ru" else "Санақ қайтарылды.")
+        # сохранено: после перезагрузки тот же счёт
+        pg.reload()
+        assert _counts(pg) == [2, 1, 1, 2]
+        assert not errors, errors
+    finally:
+        ctx.close()
+
+
+def test_poll_undo_disappears_after_5_seconds_or_new_vote(base, browser):
+    ctx, pg, errors = _page(browser, "ru")
+    ctx.add_init_script("localStorage.setItem('zhol.poll.v1', %s);" % json.dumps(json.dumps(STAGE)))
+    try:
+        pg.clock.install()
+        pg.goto(base + "/web/poll.html")
+        pg.click("#resetBtn")
+        pg.clock.run_for(4000)
+        assert pg.is_visible("#undoBar")
+        pg.clock.run_for(1100)
+        assert pg.is_hidden("#undoBar")  # 5 секунд прошло — сброс окончательный
+        assert _counts(pg) == [0, 0, 0, 0]
+
+        pg.click("#resetBtn")  # счёт уже нулевой: отменять нечего
+        assert pg.is_hidden("#undoBar")
+        pg.keyboard.press("Digit1")
+        pg.keyboard.press("Digit1")
+        pg.click("#resetBtn")
+        assert pg.is_visible("#undoBar")
+        pg.keyboard.press("Digit2")  # новый голос — прежний счёт уже не вернуть
+        assert pg.is_hidden("#undoBar") and _counts(pg) == [0, 1, 0, 0]
+        assert not errors, errors
+    finally:
+        ctx.close()

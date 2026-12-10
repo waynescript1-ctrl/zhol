@@ -67,6 +67,11 @@
       <p class="poll-sr" id="live" role="status" aria-live="polite"></p>
       <div class="poll-actions">
         <button type="button" class="poll-btn" id="resetBtn" data-i18n="reset">Сбросить</button>
+        <!-- после сброса 5 с можно вернуть счёт: плашка внизу экрана, кнопки не сдвигает -->
+        <div class="poll-undo" id="undoBar" hidden>
+          <span id="undoText"></span>
+          <button type="button" class="poll-undo-btn" id="undoBtn" data-i18n="undo">Отменить</button>
+        </div>
         <button type="button" class="poll-btn" id="editBtn" data-i18n="edit">Изменить вопрос</button>
       </div>
       <p class="poll-keys" data-i18n="keys"></p>

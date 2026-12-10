@@ -36,6 +36,9 @@
       total: 'Всего рук: {n}',
       live: 'Вариант {l}: рук {n}',
       reset_done: 'Счёт сброшен.',
+      reset_live: 'Счёт сброшен. Вернуть его можно кнопкой «Отменить» в течение 5 секунд.',
+      undo: 'Отменить',
+      undo_done: 'Счёт возвращён.',
       keys: 'Клавиши: 1–4 — плюс одна рука, Shift + 1–4 — минус одна, Esc — изменить вопрос.'
     },
     kk: {
@@ -68,6 +71,9 @@
       total: 'Барлық қол: {n}',
       live: '{l} нұсқасы: {n} қол',
       reset_done: 'Санақ нөлденді.',
+      reset_live: 'Санақ нөлденді. Оны 5 секунд ішінде «Болдырмау» батырмасымен қайтаруға болады.',
+      undo: 'Болдырмау',
+      undo_done: 'Санақ қайтарылды.',
       keys: 'Пернелер: 1–4 — бір қол қосу, Shift + 1–4 — бір қол азайту, Esc — сұрақты өзгерту.'
     }
   };
@@ -292,6 +298,7 @@
     if (i < 0 || i >= state.counts.length) return;
     var n = Math.max(0, Math.min(999, (state.counts[i] || 0) + d));
     if (n === state.counts[i]) return;
+    dropUndo();  // счёт пошёл заново — прежний уже не вернуть
     state.counts[i] = n;
     save();
     paintBars();
@@ -307,6 +314,7 @@
     if (first) first.focus();
   }
   function edit() {
+    dropUndo();
     state.shown = false;
     save();
     showView.hidden = true;
@@ -316,11 +324,37 @@
     qInput.focus();
   }
 
-  $('resetBtn').addEventListener('click', function () {
+  // ---------- сброс с отменой: 5 секунд счёт можно вернуть ----------
+  var UNDO_MS = 5000;
+  var resetBtn = $('resetBtn'), undoBar = $('undoBar'), undoBtn = $('undoBtn');
+  var undo = null;  // { counts, timer }: пока плашка видна, сброс можно отменить
+  function dropUndo() {
+    if (!undo) return;
+    clearTimeout(undo.timer);
+    undo = null;
+    var hadFocus = document.activeElement === undoBtn;
+    undoBar.hidden = true;
+    if (hadFocus) resetBtn.focus();
+  }
+  resetBtn.addEventListener('click', function () {
+    var total = state.counts.reduce(function (a, n) { return a + n; }, 0);
+    if (!total) { live.textContent = t('reset_done'); return; }  // сбрасывать нечего
+    dropUndo();
+    undo = { counts: state.counts.slice(), timer: setTimeout(dropUndo, UNDO_MS) };
     state.counts = state.opts.map(function () { return 0; });
     save();
     paintBars();
-    live.textContent = t('reset_done');
+    $('undoText').textContent = t('reset_done');
+    undoBar.hidden = false;
+    live.textContent = t('reset_live');
+  });
+  undoBtn.addEventListener('click', function () {
+    if (!undo) return;
+    state.counts = undo.counts;
+    save();
+    paintBars();
+    dropUndo();
+    live.textContent = t('undo_done');
   });
   $('editBtn').addEventListener('click', edit);
 
@@ -345,6 +379,7 @@
     document.querySelectorAll('[data-i18n-aria]').forEach(function (el) { el.setAttribute('aria-label', t(el.getAttribute('data-i18n-aria'))); });
     document.querySelectorAll('.poll-lang button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.lang === lang)); });
     if (errKey) errBox.textContent = t(errKey);
+    if (!undoBar.hidden) $('undoText').textContent = t('reset_done');
     if (showView.hidden) renderEdit(); else renderStage();
   }
   document.querySelectorAll('.poll-lang button').forEach(function (b) {
