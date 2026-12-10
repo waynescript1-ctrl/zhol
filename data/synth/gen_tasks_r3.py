@@ -792,7 +792,7 @@ def c_sum_of_coefficients(rng):
 def c_alkane_bonds(rng):
     n = rng.randint(2, 14)
     return dict(
-        ru=f"Сколько σ-связей в молекуле алкана, содержащего {n} {"атома" if n in (2, 3, 4) else "атомов"} углерода?",
+        ru=f"Сколько σ-связей в молекуле алкана, содержащего {n} {'атома' if n in (2, 3, 4) else 'атомов'} углерода?",
         kk=f"Құрамында {n} көміртек атомы бар алкан молекуласында неше σ-байланыс бар?",
         ans=str(3 * n + 1),
         errors={"only_carbon_carbon": str(n - 1), "only_carbon_hydrogen": str(2 * n + 2),
