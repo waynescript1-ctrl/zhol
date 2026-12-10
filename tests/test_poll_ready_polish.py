@@ -196,3 +196,39 @@ def test_header_buttons_on_the_right(base, browser, page, w, h):
         assert pg.evaluate("document.documentElement.scrollWidth - innerWidth") <= 0
     finally:
         ctx.close()
+
+
+# ---------- «Вопрос классу» ----------
+
+POLL_JS = (WEB / "poll.js").read_text(encoding="utf-8")
+
+
+def _poll(browser, base, lang="ru", w=1366, h=768, state=None):
+    ctx, pg, errors = _page(browser, lang, w, h)
+    if state is not None:
+        ctx.add_init_script("localStorage.setItem('zhol.poll.v1', %s);" % json.dumps(json.dumps(state)))
+    pg.goto(base + "/web/poll.html")
+    return ctx, pg, errors
+
+
+@pytest.mark.parametrize("lang", ["ru", "kk"])
+def test_poll_error_hides_while_typing(base, browser, lang):
+    ctx, pg, errors = _poll(browser, base, lang)
+    try:
+        pg.click("#showBtn")
+        assert pg.is_visible("#formError")
+        assert pg.get_attribute("#question", "aria-invalid") == "true"
+        pg.type("#question", "2 + 2 = ?")
+        assert pg.is_hidden("#formError")  # причина исправлена — ошибки больше нет
+        assert pg.get_attribute("#question", "aria-invalid") is None
+
+        pg.click("#showBtn")  # вариантов нет: вторая ошибка
+        assert pg.is_visible("#formError")
+        opts = pg.locator("#optList input[type=text]")
+        opts.nth(0).type("4")
+        assert pg.is_visible("#formError")  # один вариант — ещё мало
+        opts.nth(1).type("5")
+        assert pg.is_hidden("#formError")
+        assert not errors, errors
+    finally:
+        ctx.close()

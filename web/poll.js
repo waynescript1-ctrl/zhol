@@ -148,7 +148,7 @@
       inp.value = o.text;
       inp.placeholder = t('opt_ph', { l: letter(i) });
       inp.setAttribute('aria-label', t('opt_aria', { l: letter(i) }));
-      inp.addEventListener('input', function () { state.opts[i].text = inp.value; save(); });
+      inp.addEventListener('input', function () { state.opts[i].text = inp.value; save(); recheckError(); });
 
       var lab = document.createElement('label');
       lab.className = 'poll-typical';
@@ -195,7 +195,26 @@
     addBtn.disabled = state.opts.length >= MAX;
   }
 
-  qInput.addEventListener('input', function () { state.q = qInput.value; save(); });
+  // ошибка формы: прячется при вводе, как только её причина исправлена
+  var errKey = '';
+  function showError(key) {
+    errKey = key;
+    errBox.hidden = false;
+    errBox.textContent = t(key);
+    if (key === 'err_q') qInput.setAttribute('aria-invalid', 'true');
+  }
+  function clearError() {
+    errKey = '';
+    errBox.hidden = true;
+    errBox.textContent = '';
+    qInput.removeAttribute('aria-invalid');
+  }
+  function filled() { return state.opts.filter(function (o) { return o.text.trim(); }).length; }
+  function recheckError() {
+    if ((errKey === 'err_q' && qInput.value.trim()) || (errKey === 'err_opts' && filled() >= MIN)) clearError();
+  }
+
+  qInput.addEventListener('input', function () { state.q = qInput.value; save(); recheckError(); });
   addBtn.addEventListener('click', function () {
     if (state.opts.length >= MAX) return;
     state.opts.push({ text: '', typical: false });
@@ -217,12 +236,11 @@
     });
     var err = !state.q ? 'err_q' : (keep.length < MIN ? 'err_opts' : '');
     if (err) {
-      errBox.hidden = false;
-      errBox.textContent = t(err);
+      showError(err);
       (err === 'err_q' ? qInput : optList.querySelector('input[type=text]')).focus();
       return;
     }
-    errBox.hidden = true;
+    clearError();
     state.opts = keep.map(function (k) { return k.o; });
     state.counts = keep.map(function (k) { return k.n; });
     state.shown = true;
@@ -326,6 +344,7 @@
     document.querySelectorAll('[data-i18n]').forEach(function (el) { el.textContent = t(el.getAttribute('data-i18n')); });
     document.querySelectorAll('[data-i18n-aria]').forEach(function (el) { el.setAttribute('aria-label', t(el.getAttribute('data-i18n-aria'))); });
     document.querySelectorAll('.poll-lang button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.lang === lang)); });
+    if (errKey) errBox.textContent = t(errKey);
     if (showView.hidden) renderEdit(); else renderStage();
   }
   document.querySelectorAll('.poll-lang button').forEach(function (b) {
