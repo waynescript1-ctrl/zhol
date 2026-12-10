@@ -59,9 +59,9 @@
 
 .ready-foot { margin: 0 4px; color: var(--muted); font-size: 13px; line-height: 1.5; }
 
-:root { --bad: #b42318; --bad-soft: #fef3f2; --on-mark: #ffffff; }
+:root { --bad: #b42318; }
 @media screen {
-  :root[data-theme='dark'] { --bad: #f87171; --bad-soft: rgba(248, 113, 113, 0.1); --on-mark: #08090b; }
+  :root[data-theme='dark'] { --bad: #f87171; }
 }
 
 @media (max-width: 640px) {
