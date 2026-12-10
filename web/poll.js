@@ -464,6 +464,19 @@
     }
   });
 
+  // ---------- липкая шапка: Tab / Shift+Tab не прячут поле под ней ----------
+  // фактическая высота шапки -> --poll-head (из неё poll.css считает scroll-padding-top);
+  // шапка не липкая (низкое окно) или скрыта (полный экран) — отступ 0
+  var topbar = document.querySelector('.topbar');
+  function syncHead() {
+    var sticky = topbar.offsetParent !== null && getComputedStyle(topbar).position === 'sticky';
+    root.style.setProperty('--poll-head', (sticky ? Math.ceil(topbar.getBoundingClientRect().height) : 0) + 'px');
+  }
+  if (typeof ResizeObserver === 'function') new ResizeObserver(syncHead).observe(topbar);
+  window.addEventListener('resize', syncHead);
+  document.addEventListener('fullscreenchange', syncHead);
+  syncHead();
+
   // ---------- язык ----------
   function applyLang() {
     root.lang = lang;

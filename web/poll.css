@@ -32,6 +32,14 @@
   .poll-body .nav { height: 44px; border-top: 1px solid var(--line); }
 }
 
+/* Tab / Shift+Tab: поле не уходит под липкую шапку. Высоту шапки ставит poll.js в --poll-head;
+   без скрипта — примерно: 72 px, на узком экране (шапка в две строки) — 130 px */
+html { scroll-padding-top: calc(var(--poll-head, 72px) + 8px); }
+@media (max-width: 800px) { html { scroll-padding-top: calc(var(--poll-head, 130px) + 8px); } }
+/* низкое окно (масштаб 200 % на ноутбуке — 683×384, телефон боком): шапка не липкая,
+   иначе она закрывает треть экрана */
+@media (max-height: 480px) { .poll-body .topbar { position: static; } }
+
 .poll-main { max-width: 980px; margin: 0 auto; padding: 20px 16px 40px; }
 .poll-main:focus { outline: none; }
 .poll-card { background: var(--paper); border: 1px solid var(--edge); border-radius: var(--radius-lg); padding: 20px; }

@@ -444,3 +444,45 @@ def test_poll_no_reveal_button_without_mark(base, browser):
         assert not errors, errors
     finally:
         ctx.close()
+
+
+# ---------- масштаб 200 %: фокус не под шапкой, у галочек свои имена ----------
+
+FOCUS_POS = """() => { const a = document.activeElement, bar = document.querySelector('.topbar');
+  const r = a.getBoundingClientRect(), b = bar.getBoundingClientRect();
+  const sticky = getComputedStyle(bar).position === 'sticky';
+  const key = a.id || a.tagName + ':' + [...document.querySelectorAll(a.tagName)].indexOf(a);
+  return { name: key, inBar: !!a.closest('.topbar'),
+           top: r.top, bottom: r.bottom, barBottom: sticky ? b.bottom : 0, ih: innerHeight }; }"""
+
+
+@pytest.mark.parametrize("lang", ["ru", "kk"])
+@pytest.mark.parametrize("w,h", [(683, 384), (683, 600), (1366, 500)])
+def test_poll_focus_not_under_sticky_header(base, browser, lang, w, h):
+    """1366×768 при масштабе 200 % — окно 683×384: Tab и Shift+Tab по форме — поле, вариант, галочка
+    видны целиком, не под шапкой (липкой — на 683×600 она в две строки)."""
+    ctx, pg, errors = _poll(browser, base, lang, w, h)
+    try:
+        pg.click("#addOpt")
+        pg.click("#addOpt")
+        pg.focus("#showBtn")
+        seen = set()
+        for key in ["Shift+Tab"] * 15 + ["Tab"] * 15:
+            pg.keyboard.press(key)
+            f = pg.evaluate(FOCUS_POS)
+            if f["inBar"]:
+                continue
+            seen.add(f["name"])
+            assert f["top"] >= f["barBottom"] - 0.5 and f["bottom"] <= f["ih"] + 0.5, (key, f)
+        assert len(seen) >= 12  # прошли вопрос, 4 поля, 4 галочки, «Убрать», «Показать классу»
+        assert not errors, errors
+    finally:
+        ctx.close()
+
+
+def test_poll_scroll_padding_follows_header():
+    css = (WEB / "poll.css").read_text(encoding="utf-8")
+    assert "html { scroll-padding-top: calc(var(--poll-head, 72px) + 8px); }" in css
+    assert "@media (max-width: 800px) { html { scroll-padding-top: calc(var(--poll-head, 130px) + 8px); } }" in css
+    assert "root.style.setProperty('--poll-head'" in POLL_JS and "new ResizeObserver(syncHead)" in POLL_JS
+
