@@ -88,4 +88,19 @@ flowchart LR
 
 - **Бенч.** `bench/run_bench.py` прогоняет `data/check.csv` через сервис или напрямую (`--url`), считает долю корректного JSON, утечки, язык и время, пишет `bench_results.json` и отчёт `BENCH_REPORT.md` (`bench/report.py`). `bench/speed.py` — скорость в ток/с (медиана по записям), `bench/score_ref.py` — близость к эталонам (chrF), `bench/analyze.py` — разбор по предмету, языку и верности ответа с худшими записями.
 - **Отложенные темы.** `train/split_topics.py` откладывает темы целиком (обе языковые версии): обучение на `data/synth/train_minus_holdout.csv`, бенч и `score_ref` на `data/synth/holdout_topics.csv`. `FEWSHOT_CSV` позволяет не подсматривать отложенные темы и в подборе примеров.
-- **Тесты.** `python -m pytest` (каталог `tests/`): `test_tutor.py` — промпт, разбор, подбор примеров; `test_leak_masking.py` — формы записи ответа и маскировка; `test_robustness.py` — любые тела запроса, языки, обрезанный JSON, бюджет времени, entrypoint и флаги Makefile; `test_server.py` — HTTP-эндпоинты на rule-бэкенде; `test_kk_fix.py` — казахские правки; `test_platforms.py` — выбор числа потоков.
+- **Тесты.** `python -m pytest` (каталог `tests/`): `test_tutor.py` — промпт, разбор, подбор примеров; `test_leak_masking.py` — формы записи ответа и маскировка; `test_robustness.py` — любые тела запроса, языки, обрезанный JSON, бюджет времени, entrypoint и флаги Makefile; `test_server.py` — HTTP-эндпоинты на rule-бэкенде; `test_kk_fix.py` — казахские правки; `test_platforms.py` — выбор числа потоков. Страницы `web/` проверяют свои тесты (`test_teacher_page.py`, `test_poll_page.py`, `test_offline_cache.py` и др.).
+
+## Веб-страницы
+
+Каталог `web/` отдаёт тот же сервис (`app/demo.py`: `/web/…` — статика, `/` — главная, `/sw.js` — service worker с корня сайта). Без сборки, библиотек и внешних адресов. Верхняя панель общая для всех страниц (`shell.css`, на телефоне `phone.css`), фразы ru и kk — `phrases.js` и словари в самих скриптах страниц.
+
+| Страница | Скрипты | Стили | Описание |
+| --- | --- | --- | --- |
+| `/` (`index.html`) — репетитор | `app.js`, `phrases.js`, `think.js`, `similar.js`, `confid.js`, `path.js`, `qr.js`, `class.js`, `errmap.js`, `tour.js`, `projector.js`, `glow.js`, `motion.js`, `pwa.js` | `style.css`, `flow.css`, `tour.css`, `class.css`, `errmap.css`, `projector.css`, `glow.css`, `path.css`, `confid.css`, `qr.css`, `think.css`, `motion.css`, `compact.css`, `shell.css`, `phone.css` | [demo/README_PARTS.md](demo/README_PARTS.md) |
+| `/web/practice.html` — тренажёр | `practice.js`, `phrases.js`, `confid.js`, `projector.js`, `theme.js`, `pwa.js` | `teacher.css`, `practice.css`, `confid.css`, `projector.css`, `shell.css`, `phone.css` | [PRACTICE.md](PRACTICE.md) |
+| `/web/teacher.html` — кабинет учителя | `teacher.js`, `phrases.js`, `errmap.js`, `projector.js`, `theme.js`, `glow.js`, `motion.js`, `pwa.js` | `teacher.css`, `errmap.css`, `projector.css`, `glow.css`, `motion.css`, `shell.css`, `phone.css` | [TEACHER.md](TEACHER.md) |
+| `/web/poll.html` — «Вопрос классу» | `poll.js`, `theme.js`, `pwa.js` | `style.css`, `poll.css`, `shell.css`, `phone.css` | [CLASS_MODE.md](CLASS_MODE.md#после-проверки-листок-было--стало-вопрос-классу) |
+| `/web/ready.html` — готовность к показу | `ready.js`, `phrases.js`, `theme.js`, `pwa.js` | `teacher.css`, `ready.css`, `shell.css`, `phone.css` | [DEMO_LIVE.md](DEMO_LIVE.md) |
+| `/web/live.html` — живой разбор | `live.js`, `theme.js` | `teacher.css`, `live.css`, `shell.css` | [DEMO_LIVE.md](DEMO_LIVE.md) |
+
+Кроме страниц: `sw.js` (офлайн-кэш первых пяти страниц, список `ASSETS`), `manifest.webmanifest` и `icons/` (установка как приложение), `teacher.demo.csv` и `teacher.demo.lessons.json` (примеры для кабинета, без верных ответов). Что каждая страница подключает и что лежит в кэше, сверяют `tests/test_offline_cache.py` и `tests/test_docs_features.py`.
