@@ -127,7 +127,7 @@ def placeholders(s):
 # Строки, которые одинаковы в ru и kk по смыслу: (файл, ключ) -> причина.
 # Совпадают потому, что слово общее для обоих языков (заимствование или международное обозначение).
 SAME_OK_KEYS = {
-    "modeSocrates", "socrates",                              # режим «Сократ»
+    "modeSocrates", "socrates",                              # режим «С вопросами» (ключ socrates)
     "minUnit", "sec",                                         # единицы «мин», «с»
     "math", "physics", "chemistry", "informatics",            # названия предметов (live.js, phrases.js subjects.*)
     "s_math", "s_physics", "s_chemistry", "s_informatics",    # то же в кабинете учителя

@@ -89,12 +89,12 @@ def browser():
         br.close()
 
 
-def _open(browser, base_url, w, h):
+def _open(browser, base_url, w, h, path="/"):
     pg = browser.new_page(viewport={"width": w, "height": h})
     errors, tutor = [], []
     pg.on("pageerror", lambda e: errors.append(str(e)))
     pg.on("request", lambda r: "/demo/tutor" in r.url and tutor.append(r.url))
-    pg.goto(base_url + "/")
+    pg.goto(base_url + path)
     pg.click("#onboarding [data-lang=ru]")
     pg.fill("#obName", "Айгерим")
     pg.click("#obSubmit")
@@ -151,7 +151,7 @@ def test_enter_in_answer(base_url, browser):
 
 
 def test_enter_in_custom_task_is_newline(base_url, browser):
-    pg, errors, tutor = _open(browser, base_url, 1280, 720)
+    pg, errors, tutor = _open(browser, base_url, 1280, 720, "/?teacher=1")  # вкладка учителя
     pg.click("#srcCustom")
     pg.click("#cTask")
     pg.keyboard.type("a")
