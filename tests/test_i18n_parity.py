@@ -12,6 +12,8 @@ from pathlib import Path
 
 import pytest
 
+from _node import run_node
+
 WEB = Path(__file__).resolve().parent.parent / "web"
 
 pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="node не найден")
@@ -63,12 +65,12 @@ function collect(src) {
   flush(stack[0]);
   return res;
 }
-const files = process.argv.slice(1);
+const files = process.argv.slice(2);
 const out = [];
 for (const f of files) {
   const src = fs.readFileSync(f, 'utf8');
   collect(src).forEach((p, idx) => {
-    const rec = { file: f.split('/').pop(), idx };
+    const rec = { file: f.split(/[\\/]/).pop(), idx };
     for (const l of ['ru', 'kk']) {
       const o = p[l]; if (!o) { rec[l] = null; continue; }
       rec['line_' + l] = o.line;
@@ -96,8 +98,7 @@ _cache = {}
 
 def dictionaries():
     if "d" not in _cache:
-        r = subprocess.run(["node", "-e", NODE_SCRIPT, "--"] + [str(p) for p in JS_FILES],
-                           capture_output=True, text=True, timeout=60)
+        r = run_node("node", NODE_SCRIPT, JS_FILES)
         assert r.returncode == 0, r.stderr
         _cache["d"] = json.loads(r.stdout)
     return _cache["d"]

@@ -12,6 +12,8 @@ from pathlib import Path
 
 import pytest
 
+from _node import run_node
+
 ROOT = Path(__file__).resolve().parents[1]
 WEB = ROOT / "web"
 CLASS_JS = (WEB / "class.js").read_text(encoding="utf-8")
@@ -29,8 +31,7 @@ def run(expr: str, data) -> object:
     script = _block(CLASS_JS) + "\n" + _block(TEACHER_JS) + \
         "\nconst d = JSON.parse(require('fs').readFileSync(0, 'utf8'));\n" \
         "process.stdout.write(JSON.stringify(" + expr + "));\n"
-    out = subprocess.run([node, "-e", script], input=json.dumps(data, ensure_ascii=False),
-                         capture_output=True, text=True, timeout=30)
+    out = run_node(node, script, stdin=json.dumps(data, ensure_ascii=False))
     assert out.returncode == 0, out.stderr
     return json.loads(out.stdout)
 

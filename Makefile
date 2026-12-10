@@ -4,7 +4,7 @@ PY ?= $(shell command -v python3 >/dev/null 2>&1 && python3 -c "" 2>/dev/null &&
 PLATFORM ?=
 DOCKER_PLATFORM_FLAG = $(if $(PLATFORM),--platform $(PLATFORM))
 
-.PHONY: preflight numbers install bench speed serve run-native docker-build docker-run docker-run-offline docker-bench check check-image gguf verify release-check course course-check lang-audit final-recipe bench-all trim-vocab
+.PHONY: preflight numbers install bench speed serve run-native docker-build docker-run docker-run-offline docker-bench check check-image gguf verify release-check course course-check lang-audit final-recipe bench-all trim-vocab compare
 
 install:            ## зависимости сервиса
 	$(PY) -m pip install -r requirements.txt
@@ -95,3 +95,9 @@ final-recipe:       ## финальная сборка: merge (train.csv + си�
 
 trim-vocab:         ## срез словаря GGUF до нужных токенов (MODEL=in.gguf OUT=out.gguf; GGUF_PY=путь/к/llama.cpp/gguf-py, если нет пакета gguf); см. docs/VOCAB.md
 	$(PY) scripts/trim_vocab.py --model $(MODEL) --out $(OUT) $(if $(GGUF_PY),--gguf-py $(GGUF_PY))
+
+OURS ?= $(MODEL)
+OTHER ?=
+
+compare:            ## сравнить модели на своей машине в одинаковых условиях: OURS=наш.gguf OTHER="имя=путь.gguf имя2=образ:тег" [LLAMA_SERVER=...] [ARGS=--limit 20]
+	$(PY) scripts/compare.py --ours $(OURS) $(foreach o,$(OTHER),--other $(o)) $(if $(LLAMA_SERVER),--llama-server $(LLAMA_SERVER)) $(ARGS)

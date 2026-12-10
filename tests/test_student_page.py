@@ -10,6 +10,8 @@ from pathlib import Path
 
 import pytest
 
+from _node import run_node
+
 WEB = Path(__file__).resolve().parents[1] / "web"
 NODE = shutil.which("node")
 
@@ -23,7 +25,7 @@ def phrases():
         + "const f = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === 'function' ? String(v) : v]));\n"
         + "process.stdout.write(JSON.stringify({UI: {ru: f(UI.ru), kk: f(UI.kk)}, TONE: {ru: Object.fromEntries(Object.entries(TONE.ru).filter(([k]) => k !== 'step').map(([k, v]) => [k, f(v)]))}}));\n"
     )
-    out = subprocess.run([NODE, "-e", src], capture_output=True, text=True, timeout=30)
+    out = run_node(NODE, src)
     assert out.returncode == 0, out.stderr
     return json.loads(out.stdout)
 
