@@ -18,6 +18,7 @@ import os
 import re
 import time
 
+from fastapi.responses import JSONResponse
 from fastapi import FastAPI, Request
 from fastapi.concurrency import run_in_threadpool
 
@@ -211,13 +212,31 @@ async def answer(request: Request):
         row = normalize_row(fill_live_answer(data))
         lang = row["language"]
         right, subject, topic = student_is_right(row), row.get("subject", ""), row_topic(row)
-        parsed, _ = await run_in_threadpool(tutor.answer, row)
+        parsed, fallback = await run_in_threadpool(answer_with_flag, row)
         if parsed is None or not parsed.diagnosis or len(parsed.hint_steps) < 2:
-            parsed = fallback_answer(lang, right, subject, topic)
-        return parsed.to_dict()
+            parsed, fallback = fallback_answer(lang, right, subject, topic), True
+        return tutor_response(parsed.to_dict(), fallback)
     except Exception:  # noqa: BLE001 — любой сбой даёт запасной ответ, а не 500
         log.exception("tutor failed, fallback answer")
-        return fallback_answer(lang, right, subject, topic).to_dict()
+        return tutor_response(fallback_answer(lang, right, subject, topic).to_dict(), True)
+
+
+FALLBACK_HEADER = "X-Tutor-Fallback"
+
+
+def answer_with_flag(row: dict):
+    """tutor.answer и признак шаблонного ответа — в одном потоке (last_stats у каждого потока свой).
+    Без модели (бэкенд rule) любой ответ шаблонный."""
+    parsed, _ = tutor.answer(row)
+    stats = tutor.last_stats or {}
+    rule = type(tutor.backend).__name__ == "RuleBackend"
+    return parsed, bool(rule or stats.get("fallback", False))
+
+
+def tutor_response(body: dict, fallback: bool) -> JSONResponse:
+    """Шаблонный ответ помечается X-Tutor-Fallback: 1 — он оценивается по качеству, но не идёт
+    в замер скорости. Тело ответа то же."""
+    return JSONResponse(body, headers={FALLBACK_HEADER: "1"} if fallback else None)
 
 
 @app.get("/demo/live-examples")

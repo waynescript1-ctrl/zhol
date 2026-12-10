@@ -63,7 +63,8 @@ def make_caller(url: str | None):
             resp = requests.post(url.rstrip("/") + "/tutor", json=payload, timeout=30)
             resp.raise_for_status()
             raw = json.dumps(resp.json(), ensure_ascii=False)
-            return parse_answer(raw), raw
+            # шаблонный ответ сервис помечает X-Tutor-Fallback: 1 (в замер скорости не идёт)
+            return parse_answer(raw), raw, None, resp.headers.get("X-Tutor-Fallback") == "1"
         return call
 
     from app.tutor import Tutor
@@ -120,11 +121,12 @@ def evaluate(rows: list[dict], call) -> tuple[dict, list[dict]]:
         if i % 10 == 0 or i == len(rows):
             print(f"  ...{i}/{len(rows)}", flush=True)
         start = time.perf_counter()
-        stats = None
+        stats, header = None, None
         try:
             out = call(row)
             parsed, raw = out[0], out[1]
             stats = out[2] if len(out) > 2 else None
+            header = out[3] if len(out) > 3 else None
         except Exception as exc:  # noqa: BLE001 — в бенче любая ошибка = пустой ответ
             parsed, raw = None, f"ERROR: {exc}"
         elapsed = time.perf_counter() - start
@@ -137,7 +139,8 @@ def evaluate(rows: list[dict], call) -> tuple[dict, list[dict]]:
         lang_ok = ok and (looks_kazakh(text) == (row["language"] == "kk"))
         results.append({"row": row, "answer": parsed, "raw": raw, "json_ok": ok,
                         "leak": leak, "lang_ok": lang_ok, "latency": elapsed,
-                        "fallback": is_fallback(parsed), "stats": stats,
+                        "fallback": is_fallback(parsed) if header is None else header,
+                        "stats": stats,
                         "student_right": student_right})
 
     n = len(results) or 1

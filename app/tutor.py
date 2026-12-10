@@ -1433,7 +1433,19 @@ def raw_stats(trace: dict, ans: TutorAnswer | None, out: TutorAnswer | None) -> 
         "lang_forced": bool(trace.get("forced", False)),
         "mistake_type": trace.get("mistake"),
         "mistake_fields": int(trace.get("mistake_fields", 0)),
+        "fallback": answer_is_fallback(chosen.get("parsed", True), out),
     }
+
+
+def answer_is_fallback(model_parsed: bool, out: TutorAnswer | None) -> bool:
+    """Ответ целиком шаблонный: модель не дала разборчивого ответа (сбой, таймаут, не JSON)
+    или в итоговом ответе не осталось ни одного поля модели (диагноз, все шаги и вопрос —
+    из запасных шаблонов). Такой ответ сервис помечает заголовком X-Tutor-Fallback: 1."""
+    if out is None or not model_parsed:
+        return True
+    return (is_fallback(out) and bool(out.hint_steps)
+            and all(_norm(h) in _FALLBACK_HINTS_NORM for h in out.hint_steps)
+            and _norm(out.check_question) in _FALLBACK_CHECK_NORM)
 
 
 # ---------------------------------------------------------------- бэкенды
@@ -1620,7 +1632,7 @@ class Tutor:
         trace = self._trace()
         info = None
         if trace is not None:
-            info = {"masked_fields": 0}
+            info = {"masked_fields": 0, "parsed": raw_parsed is not None}
             try:
                 info.update(_raw_info(raw, raw_parsed, row, mode))
             except Exception:  # noqa: BLE001 — счётчик не должен ломать ответ
