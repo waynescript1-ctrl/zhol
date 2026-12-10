@@ -4,7 +4,7 @@
 её не видно, после открытия — строка 44 px с подписью «Проектор». Тренажёр и кабинет учителя:
 кнопка-значок 44 px в верхней панели. Режим включается и адресом ?projector=1.
 Приветствие главной в режиме проектора: подписи трёх шагов «01/02/03» на одном уровне, даже если
-заголовок шага переносится (kk на 390).
+заголовок шага переносится (kk на 390). Анкета ученика на телефоне: кнопки «Рус/Қаз» не ниже 44 px.
 Поведение — в браузере (Playwright, если установлен; иначе пропуск)."""
 from __future__ import annotations
 
@@ -177,3 +177,16 @@ def test_welcome_steps_aligned(base_url, browser, lang, viewport, projector):
     assert overflow <= 0
     assert not errors
 
+
+@pytest.mark.parametrize("viewport", [{"width": 360, "height": 780}, PHONE], ids=["360", "390"])
+def test_onboarding_language_buttons_44px_on_phone(base_url, browser, viewport):
+    pg = browser.new_page(viewport=viewport)
+    errors = []
+    pg.on("console", lambda m: m.type == "error" and errors.append(m.text))
+    pg.goto(base_url + "/")
+    sizes = pg.evaluate("""() => [...document.querySelectorAll('#onboarding .ob-lang button')]
+      .map((b) => [b.offsetWidth, b.offsetHeight])""")   # размер без анимации открытия окна
+    pg.close()
+    assert len(sizes) == 2
+    assert all(w >= 44 and h >= 44 for w, h in sizes), sizes
+    assert not errors

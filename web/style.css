@@ -1158,6 +1158,11 @@ label.think-setting input[type="checkbox"] { width: 1.375rem; height: 1.375rem; 
   .lang-switch button { min-height: 44px; min-width: 44px; }
   .theme-btn { min-height: 44px; min-width: 44px; }
 }
+/* анкета ученика на телефоне: «Рус/Қаз» — полные 44 px, рамка группы — вокруг кнопок (общее правило шапки в web/shell.css даёт 42) */
+@media (max-width: 800px) {
+  #onboarding .ob-lang { height: auto; }
+  #onboarding .ob-lang button { height: 44px; min-height: 44px !important; }
+}
 
 /* ------------------------------------------------------------ размер текста и «Читать вслух» */
 
