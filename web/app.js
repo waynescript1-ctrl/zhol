@@ -1272,20 +1272,17 @@
         subject: req.subject, language: req.language, task: req.task,
         correct_answer: req.correct, student_answer: student,
       }, "tutor", true);
-    return { body: r.data, source: tutorSource(r.headers, r.data) };
+    return { body: r.data, source: tutorSource(r.headers) };
   }
 
   /* Откуда разбор: model — дообученная модель, reference — эталонные разборы train.csv, template — шаблон.
-     Порядок: заголовок X-Tutor-Source (его ставит /demo/tutor); строковое поле "source" в теле ответа;
-     иначе X-Tutor-Fallback: 1 — шаблон, без него — модель. POST /tutor отличает только «модель» и «не модель»
-     (X-Tutor-Fallback), поэтому эталон по нему без поля "source" показывается как шаблон. */
+     Только по заголовкам (тело ответа — строго три поля): X-Tutor-Source, если он есть;
+     иначе X-Tutor-Fallback: 1 — шаблон, без него — модель. Пока POST /tutor ставит только
+     X-Tutor-Fallback, эталон по нему показывается как шаблон. */
   const SOURCES = ["model", "reference", "template"];
-  function tutorSource(headers, body) {
-    const norm = (v) => String(v || "").trim().toLowerCase();
-    const head = norm(headers && headers.get("X-Tutor-Source"));
+  function tutorSource(headers) {
+    const head = String((headers && headers.get("X-Tutor-Source")) || "").trim().toLowerCase();
     if (SOURCES.includes(head)) return head;
-    const field = body && typeof body.source === "string" ? norm(body.source) : "";
-    if (SOURCES.includes(field)) return field;
     return headers && headers.get("X-Tutor-Fallback") === "1" ? "template" : "model";
   }
   /* Метка источника у разбора на листе — на языке интерфейса; пояснение — в title и для диктора. */

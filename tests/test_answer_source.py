@@ -54,6 +54,17 @@ def test_rule_backend_is_template(client):
     assert set(r.json()) == {"diagnosis", "hint_steps", "check_question"}
 
 
+FIELDS = {"diagnosis", "hint_steps", "check_question"}
+
+
+def test_bodies_have_exactly_three_fields(client):
+    """Источник — только в заголовках: тела /demo/tutor и /tutor — ровно три поля по ТЗ."""
+    demo = client.post("/demo/tutor", json=SAMPLE)
+    tutor = client.post("/tutor", json={"subject": "math", "language": "ru", "task": "2x + 5 = 13",
+                                        "correct_answer": "4", "student_answer": "9"})
+    assert set(demo.json()) == FIELDS and set(tutor.json()) == FIELDS
+
+
 def test_reference_lookup(client, monkeypatch):
     import app.server as srv
     monkeypatch.setattr(srv.tutor, "backend", _Model())
@@ -220,8 +231,8 @@ def test_tag_on_rule_backend(base_url, browser, lang, text, viewport):
 @pytest.mark.parametrize("lang,headers,extra,text,src", [
     ("ru", {"X-Tutor-Source": "reference", "X-Tutor-Fallback": "1"}, None, "Ответ: эталон", "reference"),
     ("kk", {"X-Tutor-Source": "model"}, None, "Жауап: модель", "model"),
-    # без X-Tutor-Source: строковое поле "source" в теле
-    ("ru", {"X-Tutor-Fallback": "1"}, {"source": "reference"}, "Ответ: эталон", "reference"),
+    # источник — только в заголовках: поле "source" в теле не учитывается
+    ("ru", {"X-Tutor-Fallback": "1"}, {"source": "reference"}, "Ответ: шаблон", "template"),
     # только X-Tutor-Fallback: 1 — шаблон; без заголовков — модель
     ("kk", {"X-Tutor-Fallback": "1"}, None, "Жауап: шаблон", "template"),
     ("ru", {}, None, "Ответ: модель", "model"),
