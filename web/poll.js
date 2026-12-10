@@ -417,7 +417,7 @@
   // ---------- полный экран: Fullscreen API браузера (в старом Safari — с приставкой webkit) ----------
   var fsBtn = $('fsBtn');
   var fsOk = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
-  var fsLeftAt = 0;
+  var fsLeftAt = 0, fsOurExit = false;
   function fsEl() { return document.fullscreenElement || document.webkitFullscreenElement || null; }
   function enterFs() {
     var f = root.requestFullscreen || root.webkitRequestFullscreen;
@@ -427,12 +427,15 @@
   function exitFs() {
     var f = document.exitFullscreen || document.webkitExitFullscreen;
     if (!f || !fsEl()) return;
+    fsOurExit = true;
     var r = f.call(document);
     if (r && r.catch) r.catch(function () { /* уже вышли */ });
   }
   function syncFs() {
     var on = !!fsEl();
-    if (!on && root.classList.contains('poll-fs')) fsLeftAt = Date.now();
+    // вышли не кнопкой и не F, а самим браузером (его Esc) — тот же Esc не должен увести к вводу
+    if (!on && root.classList.contains('poll-fs') && !fsOurExit) fsLeftAt = Date.now();
+    if (!on) fsOurExit = false;
     root.classList.toggle('poll-fs', on);
     fsBtn.textContent = t(on ? 'fs_off' : 'fs_on');
   }
@@ -454,8 +457,8 @@
       if (fsEl()) exitFs(); else enterFs();
     } else if (e.key === 'Escape') {
       e.preventDefault();
-      if (fsEl()) { exitFs(); return; }
-      // браузер сам выходит из полного экрана по Esc: тот же Esc не уводит к вводу
+      // в полном экране (или браузер только что вышел из него по этому же Esc) — к вводу не уходим
+      if (fsEl() || root.classList.contains('poll-fs')) { exitFs(); return; }
       if (Date.now() - fsLeftAt < 500) return;
       edit();
     }
