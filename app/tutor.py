@@ -158,9 +158,18 @@ def build_messages(row: dict, fewshot: list[dict], mode: str = "json") -> list[d
     text = user_message(row, mode)
     if inline and fewshot:
         refs = "\n".join(reference_compact(ex) if compact else reference_json(ex) for ex in fewshot)
-        text += ("\n\nОпорный разбор задачи того же типа (тема и ошибка те же, числа другие). "
-                 "Повтори его фразы дословно, на том же языке; меняй только числа и обозначения — "
-                 "их бери только из условия этой задачи:\n" + refs)
+        if os.getenv("FEWSHOT_INLINE_TASK", "").strip() == "1":
+            # опорный разбор вместе с его задачей: модели видно, какие числа и вещества в нём чужие
+            ex = fewshot[0]
+            text += ("\n\nОпорный разбор задачи того же типа (тема и ошибка те же).\n"
+                     f"Его задача: {ex['task']}\nВерный ответ: {ex['correct_answer']}\n"
+                     f"Ответ ученика: {ex['student_answer']}\nРазбор:\n{refs}\n"
+                     "Повтори фразы разбора дословно, на том же языке. Числа, формулы, вещества и "
+                     "обозначения из его задачи замени на соответствующие из этой задачи.")
+        else:
+            text += ("\n\nОпорный разбор задачи того же типа (тема и ошибка те же, числа другие). "
+                     "Повтори его фразы дословно, на том же языке; меняй только числа и обозначения — "
+                     "их бери только из условия этой задачи:\n" + refs)
     messages.append({"role": "user", "content": text})
     return messages
 
@@ -1033,13 +1042,43 @@ _KK_PARTICLE = re.compile(r"(^|\s)(ма|ме|ба|бе|па|пе)(?=\s|[.!:;…]
 _RU_LI = re.compile(r"\sли(?=\s|[.!:;…]*$)", re.I)
 
 
+_REF_CHECK_SHAPES: frozenset[str] | None = None
+_ref_check_lock = threading.Lock()
+
+
+def _check_shape(text: str) -> str:
+    """Проверочное задание без чисел: нормализованный текст, где каждое слово с цифрой (число,
+    запись в другой системе счисления вроде A38B₁₆, формула) заменено на 0."""
+    return " ".join("0" if re.search(r"[0-9₀-₉⁰-⁹]", w) else w for w in _norm(text).split())
+
+
+def is_reference_check(text: str) -> bool:
+    """Задание той же формы, что проверочное задание эталона train.csv (с точностью до чисел).
+    В эталонах около 5 % заданий — не вопросы («Найди другой путь и сравни его длину…»):
+    модель, которая повторяет эталон группы, пишет так же, и такое задание не заменяется."""
+    global _REF_CHECK_SHAPES
+    if _REF_CHECK_SHAPES is None:
+        with _ref_check_lock:
+            if _REF_CHECK_SHAPES is None:
+                shapes = set()
+                try:
+                    with (ROOT / "data" / "train.csv").open(encoding="utf-8-sig") as f:
+                        shapes = {_check_shape(r.get("ref_check") or "") for r in csv.DictReader(f)}
+                except OSError:
+                    pass
+                shapes.discard("")
+                _REF_CHECK_SHAPES = frozenset(shapes)
+    return bool(_norm(text)) and _check_shape(text) in _REF_CHECK_SHAPES
+
+
 def fix_question(text: str, lang: str) -> str:
     """Проверочный вопрос оканчивается «?». Без «?» — дописываем, только если фраза
-    вопрос по форме (вопросительное слово, «ли», у kk частица ма/ме/ба/бе/па/пе); иначе ""."""
+    вопрос по форме (вопросительное слово, «ли», у kk частица ма/ме/ба/бе/па/пе); иначе "".
+    Задание в форме эталона train.csv (is_reference_check) остаётся как есть."""
     q = str(text or "").strip()
     if not _norm(q):
         return ""
-    if q.endswith(("?", "？")):
+    if q.endswith(("?", "？")) or is_reference_check(q):
         return q
     body = q.rstrip(" .!:;…")
     if lang == "kk":
@@ -1614,7 +1653,8 @@ def post_quality(ans: TutorAnswer | None, row: dict, trace: dict | None = None) 
     # 2. проверочный вопрос
     q = check.strip()
     reason = None
-    if not _norm(q) or not q.endswith(("?", "？")):
+    ref_form = is_reference_check(q)
+    if not _norm(q) or not (q.endswith(("?", "？")) or ref_form):
         reason = "empty"
     elif mixed_script(q):
         # вопрос без чужой письменности (слова не вырезаются: вопрос без слова теряет смысл)
@@ -1628,7 +1668,7 @@ def post_quality(ans: TutorAnswer | None, row: dict, trace: dict | None = None) 
     if reason is None and lang == "kk" and not kk_question_form(q) and template_fill_on():
         # kk-вопрос без вопросительного слова и частицы — слабая проверка формы: по умолчанию вопрос модели
         reason = "form"
-    elif reason is None and check_repeats_task(q, task):
+    elif reason is None and not ref_form and check_repeats_task(q, task):
         reason = "repeat"
     if reason:
         avoid = {_norm(diag)} | {_norm(h) for h in hints}

@@ -47,3 +47,14 @@ def test_topic_base_used_only_without_train_group(monkeypatch, tmp_path):
     finally:
         monkeypatch.delenv("FEWSHOT_LOOKUP_EXTRA")
         lookup.reset_index()
+
+
+def test_reference_form_check_is_kept():
+    """Проверочное задание в форме эталона train.csv остаётся, даже без «?» и с числами условия."""
+    from app.tutor import fix_question, is_reference_check
+    imperative = "Кемінде бір басқа жолды тауып, оның ұзындығын жауабыңмен салыстыр."
+    assert is_reference_check(imperative)
+    assert fix_question(imperative, "kk") == imperative
+    assert is_reference_check("A38B₁₆ санын екілік жүйеде қалай жазасың?")
+    assert not is_reference_check("Проверь себя ещё раз внимательно")
+    assert fix_question("Проверь себя ещё раз внимательно", "ru") == ""
