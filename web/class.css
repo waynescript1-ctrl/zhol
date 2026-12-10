@@ -23,7 +23,8 @@ body.class-open #workView, body.class-open #lessonView, body.class-open #lessonB
 .class-table .num { text-align: center; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .class-table thead th.num { white-space: normal; min-width: 4.5rem; }
 .class-table td.num { font-weight: 600; font-size: 1rem; }
-.class-table td.zero { color: var(--line-strong); font-weight: 400; }
+/* нули тише остальных чисел: обычный вес и цвет --muted (контраст не ниже 4.5 в обеих темах) */
+.class-table td.zero { color: var(--muted); font-weight: 400; }
 .class-table td.st-solvedFirst:not(.zero), .class-table td.st-solvedNoHints:not(.zero),
 .class-table td.st-solvedRepeat:not(.zero) { color: var(--ok); }
 .class-table td.st-solvedAfter:not(.zero) { color: var(--warn); }

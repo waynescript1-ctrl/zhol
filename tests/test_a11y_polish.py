@@ -145,3 +145,32 @@ def test_practice_last_hint_after_retry_focuses_answer(base_url, browser):
     ctx.close()
     assert focus == "answer"
     assert not errors
+
+
+# ---------------------------------------------------------------- «Итог класса»: нули в таблице
+
+ZEROS = """() => {""" + LUM + """
+  const z = [...document.querySelectorAll('.class-table td.zero')];
+  const n = document.querySelector('.class-table td.num:not(.zero)');
+  return { count: z.length,
+           ratios: z.map((e) => { const bg = bgOf(e); return ratio(fgOn(parse(getComputedStyle(e).color), bg), bg); }),
+           zeroWeight: z.length ? +getComputedStyle(z[0]).fontWeight : 0,
+           numWeight: n ? +getComputedStyle(n).fontWeight : 0 };
+}"""
+
+
+@pytest.mark.parametrize("theme", ["light", "dark"])
+def test_class_summary_zeros_readable(base_url, browser, theme):
+    ctx, pg, errors = _open(browser, base_url + "/", theme=theme)
+    pg.fill("#studentAnswer", "5")
+    pg.click("#runBtn")
+    pg.wait_for_selector("#dialog .tail .next", timeout=8000)
+    pg.click("#lessonBtn")
+    pg.click("#classOpenLesson")
+    pg.wait_for_selector(".class-table td.zero")
+    res = pg.evaluate(ZEROS)
+    ctx.close()
+    assert res["count"] > 0
+    assert min(res["ratios"]) >= 4.5, res          # читаемо: AA для обычного текста
+    assert res["zeroWeight"] < res["numWeight"]    # и тише остальных чисел
+    assert not errors
