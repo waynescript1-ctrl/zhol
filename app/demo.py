@@ -3,10 +3,15 @@
 POST /tutor не меняется. Здесь только то, что нужно странице:
   GET  /demo/info     — какой бэкенд запущен (rule / hf / llamacpp)
   GET  /demo/samples  — примеры задач из data/check.csv без верного ответа
-  POST /demo/tutor    — разбор примера по его id (верный ответ берётся на сервере)
+  POST /demo/tutor    — разбор примера по его id (верный ответ берётся на сервере);
+                        заголовок X-Tutor-Source: model | reference | template
   POST /demo/check    — совпадает ли новый ответ ученика с верным
 
 Верный ответ примера не уходит в браузер: страница получает только id.
+
+Страницы и статика сайта (/, /sw.js, /web/*) отдаются сжатыми (gzip, если браузер его принимает)
+и с заголовками X-Content-Type-Options, Referrer-Policy и Content-Security-Policy: frame-ancestors.
+Ответы API (/tutor, /demo/*, /class/*, /courses/*, /health) этот слой не трогает.
 """
 
 from __future__ import annotations
@@ -21,6 +26,8 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
+from starlette.datastructures import Headers, MutableHeaders
+from starlette.middleware.gzip import GZipMiddleware
 
 from app.leak import is_same_answer
 
@@ -105,10 +112,78 @@ async def validation_error(request: Request, exc: RequestValidationError):
         return JSONResponse({"detail": detail}, status_code=422)
 
 
+# Заголовки ответов сайта. CSP — только frame-ancestors (страницу нельзя встроить в чужой сайт):
+# полную политику не вводим, во всех страницах есть встроенный <script> темы.
+SITE_HEADERS = (
+    ("X-Content-Type-Options", "nosniff"),
+    ("Referrer-Policy", "no-referrer"),
+    ("Content-Security-Policy", "frame-ancestors 'self'"),
+)
+
+
+def is_site_path(path: str) -> bool:
+    """Страница или статика сайта: главная, service worker и всё под /web."""
+    return path in ("/", "/sw.js") or path == "/web" or path.startswith("/web/")
+
+
+class SiteMiddleware:
+    """gzip и заголовки SITE_HEADERS — только для ответов сайта (is_site_path). Запрос с Range
+    (кусок файла) не сжимается: Content-Range указывает на байты несжатого файла."""
+
+    def __init__(self, app, minimum_size: int = 1024, compresslevel: int = 6) -> None:
+        self.app = app
+        self.gzip = GZipMiddleware(self.with_headers, minimum_size=minimum_size, compresslevel=compresslevel)
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or not is_site_path(scope.get("path", "")):
+            await self.app(scope, receive, send)
+        elif "range" in Headers(scope=scope):
+            await self.with_headers(scope, receive, send)
+        else:
+            await self.gzip(scope, receive, send)
+
+    async def with_headers(self, scope, receive, send):
+        async def send_with_headers(message):
+            if message["type"] == "http.response.start":
+                headers = MutableHeaders(scope=message)
+                for name, value in SITE_HEADERS:
+                    if name not in headers:
+                        headers[name] = value
+            await send(message)
+
+        await self.app(scope, receive, send_with_headers)
+
+
+SOURCE_HEADER = "X-Tutor-Source"
+FALLBACK_HEADER = "X-Tutor-Fallback"   # то же имя, что у POST /tutor (app/server.py)
+
+
+def answer_source(tutor, parsed) -> str:
+    """Откуда разбор: «reference» — собран по эталонным разборам train.csv (TUTOR_REF_LOOKUP=1),
+    «template» — шаблон (бэкенд rule, ответ не прошёл проверки или пустой), «model» — написала модель.
+    Правила те же, что в server.answer_with_flag; last_stats читается в потоке вызова tutor.answer."""
+    stats = getattr(tutor, "last_stats", None) or {}
+    if stats.get("ref_lookup"):
+        return "reference"
+    rule = type(getattr(tutor, "backend", None)).__name__ == "RuleBackend"
+    if parsed is None or rule or stats.get("fallback", False):
+        return "template"
+    return "model"
+
+
+def source_headers(source: str) -> dict:
+    """X-Tutor-Source всегда; X-Tutor-Fallback: 1 — как у POST /tutor, для любого ответа не от модели."""
+    headers = {SOURCE_HEADER: source}
+    if source != "model":
+        headers[FALLBACK_HEADER] = "1"
+    return headers
+
+
 def install_demo(app: FastAPI, tutor) -> None:
     """Подключает эндпоинты /demo/* и отдаёт web/ по адресу /."""
     samples = {row["id"]: row for row in SAMPLES}
     app.add_exception_handler(RequestValidationError, validation_error)
+    app.add_middleware(SiteMiddleware)
     router = APIRouter(prefix="/demo")
 
     @router.get("/info")
@@ -128,15 +203,17 @@ def install_demo(app: FastAPI, tutor) -> None:
 
     @router.post("/tutor")
     def sample_tutor(req: SampleTutorRequest):
+        # обычная (не async) функция: FastAPI зовёт её в одном потоке из пула, поэтому
+        # tutor.answer и tutor.last_stats ниже читаются в том же потоке (как в server.answer_with_flag)
         row = samples.get(req.sample_id)
         if row is None:
             raise HTTPException(404, "unknown sample")
         parsed, _ = tutor.answer({
             "subject": row["subject"], "language": row["language"], "task": row["task"],
             "correct_answer": row["correct_answer"], "student_answer": req.student_answer})
-        if parsed is None:
-            return {"diagnosis": "", "hint_steps": [], "check_question": ""}
-        return parsed.to_dict()
+        source = answer_source(tutor, parsed)
+        body = parsed.to_dict() if parsed is not None else {"diagnosis": "", "hint_steps": [], "check_question": ""}
+        return JSONResponse(body, headers=source_headers(source))
 
     @router.post("/check")
     def check(req: CheckRequest):

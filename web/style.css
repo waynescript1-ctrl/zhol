@@ -1208,5 +1208,23 @@ label.think-setting input[type="checkbox"] { width: 1.375rem; height: 1.375rem; 
 .speak-btn { display: inline-flex; align-items: center; gap: .4rem; margin-top: .6rem; max-width: 100%;
   min-height: 2.75rem; padding: .35rem .85rem; font-size: .84rem; white-space: normal; text-align: left; }
 .speak-btn[aria-pressed="true"] { border-color: var(--pen); color: var(--pen-text); }
-.speak-icon { flex: none; font-size: 1em; line-height: 1; }
+.speak-icon { flex: none; width: 1.05rem; height: 1.05rem; fill: none; stroke: currentColor; stroke-width: 1.8;
+  stroke-linecap: round; stroke-linejoin: round; }
+.speak-icon .i-stop { display: none; }
+.speak-btn[aria-pressed="true"] .speak-icon .i-play { display: none; }
+.speak-btn[aria-pressed="true"] .speak-icon .i-stop { display: inline; }
 @media print { .speak-btn, .text-size { display: none !important; } }
+
+/* метка источника разбора на листе: «Ответ: модель / эталон / шаблон» (web/app.js, sourceTag).
+   Тихая рамка и --muted (контраст ≥4,5:1 в обеих темах); стоит под штампом времени справа,
+   на телефоне — своей строкой над текстом разбора. Размер в rem: на проекторе растёт вместе
+   с корнем, но остаётся мельче основного текста. */
+.src-tag {
+  display: inline-block; max-width: 100%; padding: 0 .45rem; border: 1px solid var(--line-strong, var(--line));
+  border-radius: var(--radius-xs, 6px); color: var(--muted); background: none;
+  font: 500 max(12px, .72rem)/1.6 var(--mono); letter-spacing: .03em; white-space: normal; cursor: help;
+}
+.entry .body > .src-tag { float: right; clear: right; margin: .25rem 0 .4rem 1rem; }
+@media screen and (max-width: 800px), screen and (max-height: 599.98px) {
+  .entry .body > .src-tag { float: none; display: table; margin: 0 0 .4rem; }
+}

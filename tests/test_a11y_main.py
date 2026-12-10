@@ -228,7 +228,7 @@ LIVE_LOG = r"""() => { window.__live = [];
   .observe(document.body, { childList: true, subtree: true, characterData: true }); }"""
 TAKE = "() => window.__live.splice(0)"
 SPOKEN = r"""(sel) => { const b = document.querySelector(sel + ' > .body').cloneNode(true);
-  b.querySelectorAll('.stamp, .speak-btn').forEach((n) => n.remove());
+  b.querySelectorAll('.stamp, .src-tag, .speak-btn').forEach((n) => n.remove());
   b.querySelectorAll('p, li, div').forEach((n) => n.append(' '));
   return b.textContent.replace(/\s+/g, ' ').trim(); }"""
 THINKING = {"ru": "Репетитор думает…", "kk": "Репетитор ойланып жатыр…"}
