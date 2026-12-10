@@ -418,8 +418,8 @@ html.show-marks #stage.r43 mark.tbd { font-size: 22px; line-height: 1.2; padding
     <div class="card"><b>Замер как в образе</b><span>Бенч ноутбука запускает модель с флагами образа: <code>llama_server_args.sh</code>, 4 потока.</span></div>
     <div class="card"><b>Ответ не в браузере</b><span>Задачи из списка и примеры живого разбора идут по номеру: верный ответ остаётся на сервере.</span></div>
     <div class="card"><b>Защита от утечки</b><span>Код маскирует верный ответ и убирает шаги, которые его выдают; формат держит JSON-схема.</span></div>
-    <div class="card"><b>Ученик думает сам</b><span>ҚАЗ / РУС, «Сократ» с паузой «Подумай», похожая задача; итог — путь ученика и QR-код, а не оценка.</span></div>
-    <div class="card"><b>Карта ошибок</b><span>Темы × исход задачи: где класс спотыкается. Режим «Проектор» (P) — крупно для класса.</span></div>
+    <div class="card"><b>Ученик думает сам</b><span>Шаги по одному, пауза «Подумай»; «Тетрадь ошибок» вернёт задачу через 1 и 3 дня; итог — путь ученика, а не оценка.</span></div>
+    <div class="card"><b>Карта ошибок</b><span>Темы × исход задачи: где класс спотыкается. По ним — листок для печати без ответов и «Вопрос классу».</span></div>
   </div>
   <p class="foot">Образ (<code>Dockerfile</code>): <code>models/model.gguf</code> в llama.cpp на CPU, без видеокарты · квантование Q4_0 с imatrix<span data-needs> · модель в релизе <mark class="chk">[ПРОВЕРИТЬ: release_url из docs/numbers.json]</mark></span></p>
 </section>
