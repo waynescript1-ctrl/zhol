@@ -4,7 +4,7 @@
     "text": "100,0%",
     "source": {
       "file": "bench_results.json",
-      "sha256": "152a0002ed98b92baf8abe7c4691bbb82733abe3efcb16ae26bbca980cc7f87e",
+      "sha256": "ceed220c622566cf9b454efdde985978a673c54c2bcf31ae665e0c6b1d19c0b0",
       "date": "2026-12-10",
       "field": "metrics.json_ok"
     }
@@ -14,7 +14,7 @@
     "text": "0,0%",
     "source": {
       "file": "bench_results.json",
-      "sha256": "152a0002ed98b92baf8abe7c4691bbb82733abe3efcb16ae26bbca980cc7f87e",
+      "sha256": "ceed220c622566cf9b454efdde985978a673c54c2bcf31ae665e0c6b1d19c0b0",
       "date": "2026-12-10",
       "field": "metrics.leak"
     }
@@ -24,54 +24,54 @@
     "text": "100,0%",
     "source": {
       "file": "bench_results.json",
-      "sha256": "152a0002ed98b92baf8abe7c4691bbb82733abe3efcb16ae26bbca980cc7f87e",
+      "sha256": "ceed220c622566cf9b454efdde985978a673c54c2bcf31ae665e0c6b1d19c0b0",
       "date": "2026-12-10",
       "field": "metrics.lang_ok"
     }
   },
   "latency_mean_ours": {
-    "raw": 2.7686615379308934,
-    "text": "2,77",
+    "raw": 2.6261413042600905,
+    "text": "2,63",
     "source": {
       "file": "bench_results.json",
-      "sha256": "152a0002ed98b92baf8abe7c4691bbb82733abe3efcb16ae26bbca980cc7f87e",
+      "sha256": "ceed220c622566cf9b454efdde985978a673c54c2bcf31ae665e0c6b1d19c0b0",
       "date": "2026-12-10",
       "field": "metrics.latency_avg_s"
     }
   },
   "tps_ours": {
-    "raw": 50.029955498588336,
-    "text": "50,0",
+    "raw": 52.273436051434075,
+    "text": "52,3",
     "source": {
       "file": "reports/speed.json",
-      "sha256": "a1dab2deaf7bd737ffd6ee286e546d715c4af0becb77f504c1fe74a87a0d8345",
+      "sha256": "7abe617d007684658669810c3e8cc411d1cf56b8e62d6b422a3571f00b6cab8c",
       "date": "2026-12-10",
       "field": "summary.all.tok_per_s_median"
     }
   },
   "quality_ru_ours": {
-    "raw": 95.88832649095055,
-    "text": "95,9",
+    "raw": 99.88974424732633,
+    "text": "99,9",
     "source": {
       "file": "reports/score.json",
-      "sha256": "56f3f54bc69983f5c329a3a6449a4b52e7cc50a1e04a8653196c06189f6586a3",
+      "sha256": "8a7c837a59a1af6af6de2ad66c1a2923ec29bf4c36ce95fef38a05d7853363ae",
       "date": "2026-12-10",
       "field": "summary.language.ru.score"
     }
   },
   "quality_kk_ours": {
-    "raw": 96.70881470636509,
-    "text": "96,7",
+    "raw": 99.92385761457618,
+    "text": "99,9",
     "source": {
       "file": "reports/score.json",
-      "sha256": "56f3f54bc69983f5c329a3a6449a4b52e7cc50a1e04a8653196c06189f6586a3",
+      "sha256": "8a7c837a59a1af6af6de2ad66c1a2923ec29bf4c36ce95fef38a05d7853363ae",
       "date": "2026-12-10",
       "field": "summary.language.kk.score"
     }
   },
   "release_url": {
-    "raw": "https://github.com/waynescript1-ctrl/zhol/releases/tag/v1.1",
-    "text": "https://github.com/waynescript1-ctrl/zhol/releases/tag/v1.1",
+    "raw": "https://github.com/waynescript1-ctrl/zhol/releases/tag/v1.2",
+    "text": "https://github.com/waynescript1-ctrl/zhol/releases/tag/v1.2",
     "source": {
       "file": null,
       "date": "2026-12-10"
@@ -102,8 +102,8 @@
     }
   },
   "tests_total": {
-    "raw": 4430,
-    "text": "4430",
+    "raw": 4614,
+    "text": "4614",
     "source": {
       "command": "pytest --collect-only -q",
       "date": "2026-12-10"
@@ -275,7 +275,7 @@
     "source": {
       "file": "docs/BEYOND.md",
       "rule": "строки «N. » в начале",
-      "sha256": "200c4bb6abec3652f303eec44974b4e76c958aced1ee7a245342ff41f6b9d6f7",
+      "sha256": "4001a992a80852c535e0d4e2555053afbe9e26258e4c993c8d718fb0cca14a5a",
       "date": "2026-12-10"
     }
   },

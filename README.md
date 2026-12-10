@@ -32,7 +32,7 @@ docker run --rm -p 8000:8000 --cpuset-cpus=0-3 --cpus=4 --memory=8g --memory-swa
 | Эталон группы в сообщении задачи, а не отдельным диалогом | chrF и среднее время, 100 задач `data/check.csv`, локальный сервер | chrF 89,8 → 96,0; 4,14 → 2,86 с | [ниже](#эталон-группы-в-сообщении-задачи) |
 | Числа задачи подставлены в эталон до вызова модели (модель v1.1; с v1.2 в образе выключено) | те же 100 задач: ответы с числами не из задачи; ответы, совпавшие с эталоном во всех трёх полях | 21 → 2; 52 → 67 | [ниже](#эталон-группы-в-сообщении-задачи) |
 | Модель v1.1 → v1.2: эталон группы в сообщении задачи и при обучении | те же 100 задач, локальный сервер на CPU, у обеих подстановка чисел (`FEWSHOT_ADAPT=1`): ответы, совпавшие с эталоном во всех трёх полях; chrF к эталону | 67 → 94; 96,7 → 99,9 | [MODEL_HISTORY.md](docs/MODEL_HISTORY.md#модель-релиза-v12-эталон-группы-при-обучении) |
-| Образ целиком: тот же бенч до и после последних изменений | скорость по формуле организатора и среднее время, контейнер 4 CPU / 8 ГБ | 35,0 → <!--n:tps_ours-->50,0<!--/n--> ток/с; 3,90 → <!--n:latency_mean_ours-->2,77<!--/n--> с | [ниже](#итоговая-модель), [BENCH_REPORT.md](BENCH_REPORT.md) |
+| Образ целиком: тот же бенч до и после последних изменений | скорость по формуле организатора и среднее время, контейнер 4 CPU / 8 ГБ | 35,0 → <!--n:tps_ours-->52,3<!--/n--> ток/с; 3,90 → <!--n:latency_mean_ours-->2,63<!--/n--> с | [ниже](#итоговая-модель), [BENCH_REPORT.md](BENCH_REPORT.md) |
 
 Оценщик — та же модель-учитель, что писала синтетику: рубрика сравнивает свои версии, это не оценка людьми. chrF на `data/check.csv` показывает, насколько точно модель повторяет эталон своей группы, а не качество на новых темах.
 
@@ -47,12 +47,12 @@ docker run --rm -p 8000:8000 --cpuset-cpus=0-3 --cpus=4 --memory=8g --memory-swa
 
 | Цифры проекта | |
 | --- | --- |
-| Тесты (`pytest`) | <!--n:tests_total-->4430<!--/n--> |
+| Тесты (`pytest`) | <!--n:tests_total-->4614<!--/n--> |
 | Ловушки на утечку, формат, язык и вход ([tests/traps/](tests/traps/README.md)) | <!--n:traps_total-->832<!--/n--> |
 | Учебные пакеты / задачи в них ([courses/](docs/COURSES.md)) | <!--n:courses-->3<!--/n--> / <!--n:course_tasks_total-->440<!--/n--> |
 | Записи отложенных тем, которых модель не видела при обучении | <!--n:holdout_rows-->354<!--/n--> |
 | Утечки верного ответа у Жола (бенч на `data/check.csv`, 4 CPU / 8 ГБ) | <!--n:leak_rate_ours-->0,0%<!--/n--> |
-| Среднее время ответа Жола, с (там же) | <!--n:latency_mean_ours-->2,77<!--/n--> |
+| Среднее время ответа Жола, с (там же) | <!--n:latency_mean_ours-->2,63<!--/n--> |
 
 **Качество на темах, которых модель не видела.** На этих записях chrF к эталонным разборам вырос с 26.6 (базовая Qwen3.5-0.8B) до 30.4 (дообученная версия ho1); на казахском прирост больше, чем на русском: 23.8 → 29.3 (+5,5) против 29.3 → 31.4 (+2,1). Файлы замеров — [reports/model_history/](reports/model_history/README.md), разбор — [docs/MODEL_HISTORY.md](docs/MODEL_HISTORY.md).
 
@@ -65,7 +65,7 @@ docker run --rm -p 8000:8000 --cpuset-cpus=0-3 --cpus=4 --memory=8g --memory-swa
 
 ## Запуск за 3 команды
 
-Нужен Docker; команды выполняются в корне клона [github.com/waynescript1-ctrl/zhol](https://github.com/waynescript1-ctrl/zhol). Файл модели `model.gguf` (353 545 152 байта) лежит в релизе [v1.2](https://github.com/waynescript1-ctrl/zhol/releases/tag/v1.2): <!--n:release_url-->https://github.com/waynescript1-ctrl/zhol/releases/tag/v1.1<!--/n--> (все релизы — [github.com/waynescript1-ctrl/zhol/releases](https://github.com/waynescript1-ctrl/zhol/releases)), кладётся в `models/`; собран он [Kaggle-ноутбуком](https://www.kaggle.com/code/yako64/ai-tutor-qwen3-5-lora) (копия — [kaggle/train.ipynb](kaggle/train.ipynb)).
+Нужен Docker; команды выполняются в корне клона [github.com/waynescript1-ctrl/zhol](https://github.com/waynescript1-ctrl/zhol). Файл модели `model.gguf` (353 545 152 байта) лежит в релизе [v1.2](https://github.com/waynescript1-ctrl/zhol/releases/tag/v1.2): <!--n:release_url-->https://github.com/waynescript1-ctrl/zhol/releases/tag/v1.2<!--/n--> (все релизы — [github.com/waynescript1-ctrl/zhol/releases](https://github.com/waynescript1-ctrl/zhol/releases)), кладётся в `models/`; собран он [Kaggle-ноутбуком](https://www.kaggle.com/code/yako64/ai-tutor-qwen3-5-lora) (копия — [kaggle/train.ipynb](kaggle/train.ipynb)).
 
 ```bash
 curl -fL -o models/model.gguf https://github.com/waynescript1-ctrl/zhol/releases/download/v1.2/model.gguf
@@ -116,7 +116,7 @@ curl -s localhost:8000/tutor -H 'Content-Type: application/json' -d '{
 | `pip install -r requirements.txt && make serve` | открывается http://localhost:8000/, ответы шаблонные |
 | http://localhost:8000/web/ready.html | без модели итог «Не всё готово» (одно предупреждение) и строка «Модель не подключена: ответы по шаблонам…»; с моделью — «Готово к показу» ([«Показ за 1 минуту»](#показ-за-1-минуту)) |
 | `make check` | бенч на 5 записях отрабатывает без модели |
-| `pip install -r requirements-dev.txt && python -m pytest -q` | все тесты проходят (<!--n:tests_total-->4430<!--/n-->) |
+| `pip install -r requirements-dev.txt && python -m pytest -q` | все тесты проходят (<!--n:tests_total-->4614<!--/n-->) |
 | `make verify` | тесты, цифры, ссылки, бенч `rule` на 5 записях, секреты, запреты, служебные слова в README и docs |
 
 Все команды — в [Makefile](Makefile), переменные окружения — [ниже](#переменные-окружения).
@@ -330,10 +330,12 @@ flowchart LR
 | Корректный JSON | <!--n:json_ok_ours-->100,0%<!--/n--> |
 | Утечки ответа | <!--n:leak_rate_ours-->0,0%<!--/n--> |
 | Язык записи соблюдён | <!--n:lang_ok_ours-->100,0%<!--/n--> |
-| Среднее время ответа, с | <!--n:latency_mean_ours-->2,77<!--/n--> |
-| Скорость генерации, ток/с | <!--n:tps_ours-->50,0<!--/n--> |
-| Близость к эталону (chrF), ru | <!--n:quality_ru_ours-->95,9<!--/n--> |
-| Близость к эталону (chrF), kk | <!--n:quality_kk_ours-->96,7<!--/n--> |
+| Среднее время ответа, с | <!--n:latency_mean_ours-->2,63<!--/n--> |
+| Скорость генерации, ток/с | <!--n:tps_ours-->52,3<!--/n--> |
+| Близость к эталону (chrF), ru | <!--n:quality_ru_ours-->99,9<!--/n--> |
+| Близость к эталону (chrF), kk | <!--n:quality_kk_ours-->99,9<!--/n--> |
+
+Финальный прогон образа (10.12, чистый клон, коммит `7df950f`, модель релиза v1.2, `make check-image`): образ 1,13 ГБ, готов за 7,6 с, p95 времени ответа 3,71 с, шаблонных ответов 0 %, записей вне `/tmp` нет. В этом прогоне 96 ответов из 100 совпали с эталоном во всех трёх полях, диагноз — в 100 из 100. После него в репозитории менялись только документы и цифры.
 
 **chrF на `data/check.csv` завышен и качество разбора не мерит.** Группы задач `data/check.csv` есть в `data/train.csv`, а в образе эталон группы стоит в сообщении задачи, и модель повторяет его фразы с числами задачи ([«Эталон группы в сообщении задачи»](#эталон-группы-в-сообщении-задачи)). Поэтому chrF на `check.csv` показывает, насколько точно модель переносит эталон на свою задачу, а не как она разбирает задачу новой темы. Мера на новых темах — chrF на отложенных темах вместе со сравнением с базовой моделью: абзац «Качество на темах, которых модель не видела» в начале README и [docs/MODEL_HISTORY.md](docs/MODEL_HISTORY.md). Числа таблицы — финальный прогон образа ([`BENCH_REPORT.md`](BENCH_REPORT.md), `make check-image` из чистого клона); скорость — медиана по формуле организатора: токены всего JSON-ответа на полное время HTTP-запроса ([bench/speed.py](bench/speed.py)). До изменений этого вечера тот же прогон давал 35,0 ток/с и 3,90 с.
 
