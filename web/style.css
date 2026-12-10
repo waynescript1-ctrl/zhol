@@ -531,6 +531,16 @@ input[type=text]:disabled, select:disabled, textarea:disabled { background-color
 /* прошлый ответ после разбора: зачёркнут нейтральной линией, не красной (перекрывает web/flow.css) */
 .entry.student .answer.ans-wrong { text-decoration-color: var(--line-strong); }
 
+/* телефон: смена языка одним нажатием в шапке; на широком экране — обычный переключатель «Рус/Қаз» */
+.lang-quick { display: none; }
+@media (max-width: 800px) {
+  .top .lang-quick {
+    display: inline-flex; align-items: center; justify-content: center; flex: none; order: 0;
+    box-sizing: border-box; min-width: 48px; height: 44px; min-height: 44px; padding: 0 10px;
+    border: 1px solid var(--line-strong); border-radius: var(--radius-ctl); background: transparent;
+    color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; line-height: 1; cursor: pointer;
+  }
+}
 
 .soc-controls { display: flex; flex-wrap: wrap; gap: .8rem; align-items: center; }
 .soc-count { font-size: .7rem; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }

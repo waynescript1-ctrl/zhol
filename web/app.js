@@ -632,6 +632,10 @@
     });
     document.querySelectorAll(".lang-switch button").forEach((b) =>
       b.setAttribute("aria-pressed", String(b.dataset.lang === state.ui)));
+    const other = state.ui === "ru" ? "kk" : "ru";
+    $("langQuick").textContent = other === "ru" ? "Рус" : "Қаз";
+    $("langQuick").lang = other;
+    $("langQuick").setAttribute("aria-label", t("langQuick"));
     $("obGoal").placeholder = t("obGoalPh");
     $("studentAnswer").placeholder = answerPh();
     if (topConf) topConf.setLang(state.ui);
@@ -714,6 +718,8 @@
 
   document.querySelectorAll(".lang-switch button").forEach((b) =>
     b.addEventListener("click", () => { state.ui = b.dataset.lang; store.set("tutor.ui", state.ui); applyUi(); }));
+  // телефон: язык — одним нажатием прямо в шапке, без меню
+  $("langQuick").addEventListener("click", () => { state.ui = state.ui === "ru" ? "kk" : "ru"; store.set("tutor.ui", state.ui); applyUi(); });
 
   /* ------------------------------------------------------------ сеть и время ответа */
 
